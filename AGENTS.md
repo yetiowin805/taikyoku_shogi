@@ -80,3 +80,12 @@ Rust tests need full git history (`git fetch --unshallow` in a shallow clone).
   from an existing one: parametrize the shared code instead.
 - **Python is normal Python:** one statement per line, one import per line (the formatter enforces this).
 - **`benchmarks/`** records results and the git rev they ran at, not copies of source files.
+
+## Search-agent rollout checks
+
+Keep rollout checks proportional to the change. For a batch of opt-in search variants:
+
+- Check the intended checkpoint, effective search settings and generation. Compare effective recipes with existing entrants so an alias does not occupy another tournament slot.
+- Use the normal admission checks. If a new worker path needs exercising, run one shallow search from a nonterminal position that reaches that path and produces a legal move. Share that check across entrants using the same path. A search that stops before the feature can run only checks startup.
+- Read back the admitted IDs and generation from the live scheduler. Waiting for a completed tournament game is unnecessary for registration.
+- Reserve old-agent comparisons for changes that could alter an existing policy, such as a changed default, shared pruning predicate, or checkpoint interpretation. Pick a case that exercises that risk. Leave strength comparisons to the tournament and broad repository checks to their usual workflow.
