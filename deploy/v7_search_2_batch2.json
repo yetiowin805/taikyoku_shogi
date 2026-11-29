@@ -45,16 +45,6 @@
       "experiment": "history_tactical_lmr_q_fix_history_reduction",
       "trial": "context_retry"
     },
-    "NNUE_W256_v7_S3_E_HLF_G3GA": {
-      "base_entrant": "NNUE_W256_v7_S3_E",
-      "experiment": "history_tactical_lmr_q_fix",
-      "trial": "growth_aware"
-    },
-    "NNUE_W256_v7_S3_Ao_HLF_G3GA": {
-      "base_entrant": "NNUE_W256_v7_S3_Ao",
-      "experiment": "history_tactical_lmr_q_fix",
-      "trial": "growth_aware"
-    },
     "NNUE_W256_v7_S3_E_HLF_G3PT": {
       "base_entrant": "NNUE_W256_v7_S3_E",
       "experiment": "history_tactical_lmr_q_fix",
