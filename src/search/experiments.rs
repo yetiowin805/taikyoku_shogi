@@ -64,10 +64,16 @@ impl SearchTrial {
         self != Self::None
     }
     pub(super) fn q_refill(self) -> bool {
-        matches!(self, Self::QRefill | Self::QRefillHistory)
+        matches!(
+            self,
+            Self::QRefill | Self::QRefillHistory | Self::HighValueRefillHistory
+        )
     }
     pub(super) fn q_history(self) -> bool {
-        matches!(self, Self::QHistory | Self::QRefillHistory)
+        matches!(
+            self,
+            Self::QHistory | Self::QRefillHistory | Self::HighValueRefillHistory
+        )
     }
     pub(super) fn internal_pvs(self) -> bool {
         matches!(
@@ -78,7 +84,10 @@ impl SearchTrial {
     pub(super) fn promote_pv(self) -> bool {
         matches!(
             self,
-            Self::PromotePv | Self::PvsPromote | Self::MajorThreatPvsPromote
+            Self::PromotePv
+                | Self::PvsPromote
+                | Self::MajorThreatPvsPromote
+                | Self::PromotePartialRoot
         )
     }
     pub(super) fn major_threat_lmr(self) -> bool {
@@ -88,10 +97,18 @@ impl SearchTrial {
                 | Self::MajorThreatPvsPromote
                 | Self::MajorThreatPartialRoot
                 | Self::MajorThreatHighValue
+                | Self::HighValuePartialRoot
+                | Self::HighValueRefillHistory
         )
     }
     pub(super) fn partial_root(self) -> bool {
-        matches!(self, Self::PartialRoot | Self::MajorThreatPartialRoot)
+        matches!(
+            self,
+            Self::PartialRoot
+                | Self::MajorThreatPartialRoot
+                | Self::HighValuePartialRoot
+                | Self::PromotePartialRoot
+        )
     }
 }
 
@@ -447,9 +464,13 @@ pub(super) fn new_major_targets(
         .iter_pieces_by_color(us.opposite())
         .filter(|piece| {
             is_large_hang_victim(piece, weights)
-                && (trial != SearchTrial::MajorThreatHighValue
-                    || material_piece_value(piece, weights)
-                        >= 2.0 * min_quiescence_enemy_material())
+                && (!matches!(
+                    trial,
+                    SearchTrial::MajorThreatHighValue
+                        | SearchTrial::HighValuePartialRoot
+                        | SearchTrial::HighValueRefillHistory
+                ) || material_piece_value(piece, weights)
+                    >= 2.0 * min_quiescence_enemy_material())
                 && !piece.piece_type.is_royal()
                 && entry.affects(piece.position)
                 && !attacked_memo(state, piece.position, us)

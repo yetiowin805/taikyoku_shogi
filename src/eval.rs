@@ -1180,13 +1180,17 @@ pub enum SearchTrial {
     MajorThreatPartialRoot,
     /// v7 search wave 2: spend ATK verification only on higher-value victims.
     MajorThreatHighValue,
+    // Wave-two combinations retain each component’s existing search behavior.
+    HighValuePartialRoot,
+    HighValueRefillHistory,
+    PromotePartialRoot,
     GrowthAware,
     PostCaptureSafety,
 }
 
 impl SearchTrial {
     /// Engine admission probes reject checkpoints requiring an unsupported trial.
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 20] = [
         Self::None,
         Self::ContextRetry,
         Self::QRefill,
@@ -1202,6 +1206,9 @@ impl SearchTrial {
         Self::MajorThreatPvsPromote,
         Self::MajorThreatPartialRoot,
         Self::MajorThreatHighValue,
+        Self::HighValuePartialRoot,
+        Self::HighValueRefillHistory,
+        Self::PromotePartialRoot,
         Self::GrowthAware,
         Self::PostCaptureSafety,
     ];
