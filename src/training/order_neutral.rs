@@ -55,7 +55,7 @@ pub fn from_state(state: &TourneyState) -> Fit {
             return result;
         }
     }
-    result.method = "Bradley-Terry + shared Black advantage; 15+5 weight=30; within SCCs; minimum squared shifts, edge gap >=100; active mean=1500";
+    result.method = "Bradley-Terry + shared Black advantage; 15+5 weight=30; within SCCs; minimum squared shifts, edge gap >=100; all-member mean=1500";
     if state.order_neutral_only {
         match super::retirement::evaluate(state, &result) {
             Ok(report) => result.retirement = Some(report),
@@ -66,32 +66,8 @@ pub fn from_state(state: &TourneyState) -> Fit {
             }
         }
     }
-    let inactive = if state.order_neutral_only {
-        inactive_agents(&result)
-    } else {
-        state.retired.clone()
-    };
-    // Inactive opponents retain all their evidence, but the active field defines
-    // the displayed center. Translation cannot alter any fitted difference.
-    for group in &result.weak_components {
-        let active: Vec<_> = group.iter().filter(|id| !inactive.contains(*id)).collect();
-        if active.is_empty() {
-            continue;
-        }
-        let values: Vec<_> = active
-            .iter()
-            .filter_map(|id| result.ratings.get(*id))
-            .collect();
-        if values.len() != active.len() {
-            continue;
-        }
-        let shift = 1500.0 - values.iter().copied().sum::<f64>() / values.len() as f64;
-        for id in group {
-            if let Some(r) = result.ratings.get_mut(id) {
-                *r += shift;
-            }
-        }
-    }
+    // The color fit already centers every SCC using all its members. The
+    // embedding preserves the all-member mean of each connected group.
     result
 }
 
@@ -382,7 +358,7 @@ fn embed_components(mut out: Fit) -> Fit {
             *out.ratings.get_mut(id).unwrap() += shifts[i];
         }
     }
-    out.method = "Bradley-Terry within SCCs; minimum squared agent shifts; edge gap >=100; active mean=1500 per connected group";
+    out.method = "Bradley-Terry within SCCs; minimum squared agent shifts; edge gap >=100; all-member mean=1500 per connected group";
     out.status = if out.weak_components.len() > 1 {
         "disconnected"
     } else {
@@ -445,6 +421,50 @@ mod tests {
         assert_eq!(serde_json::to_value(&state.slots).unwrap(), original);
         assert_eq!(state.ratings["a"].r, 1500.);
         assert_eq!(state.ratings["b"].r, 1500.);
+    }
+    #[test]
+    fn retirement_does_not_move_the_rating_scale() {
+        use crate::training::tournament::*;
+        let cfg = TourneyConfig {
+            format: TourneyFormat::RoundRobin,
+            entrants: ["agent00", "agent01"]
+                .iter()
+                .map(|n| TourneyEntrant {
+                    id: n.to_string(),
+                    model: format!("{n}.json"),
+                    engine: None,
+                    generation: None,
+                })
+                .collect(),
+            ..Default::default()
+        };
+        let mut state = build_schedule(&cfg);
+        state.order_neutral_only = false;
+        let mut g = state.slots[0].clone();
+        g.model_a = "agent00".into();
+        g.model_b = "agent01".into();
+        g.status = SlotStatus::Done;
+        g.score_a = Some(0.5);
+        state.slots = vec![g.clone()];
+        g.id += 1;
+        g.score_a = Some(1.);
+        g.a_is_black = !g.a_is_black;
+        state.slots.push(g);
+        let flipped: Vec<_> = state
+            .slots
+            .iter()
+            .cloned()
+            .map(|mut s| {
+                s.id += 2;
+                s.a_is_black = !s.a_is_black;
+                s
+            })
+            .collect();
+        state.slots.extend(flipped);
+        let before = from_state(&state);
+        assert!(before.ratings["agent00"] > 1500.);
+        state.retired.insert("agent01".into());
+        assert_eq!(before.ratings, from_state(&state).ratings);
     }
     use super::*;
     fn run(g: &[(&str, &str, f64)], names: &[&str]) -> Fit {
