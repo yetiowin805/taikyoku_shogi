@@ -104,3 +104,7 @@ libraries are absent. All file/queue and evidence-identity tests still run.
 After building, `node deploy/dashboard/check.cjs WEB_DIRECTORY` exercises
 navigation, archived evidence retention, retirement visibility and live report
 updates in JSDOM. It performs no network calls and takes no screenshots.
+
+## Ratings by time control
+
+The live refresh uses `clock_ratings.clock_tables(state, fit)` on the server, passing the same snapshot and production fitter used for combined ratings. It publishes `clock-ratings.html` with `render(tables, completed_games)`. The ratings dashboard links to its `#fast` and `#slow` sections. Historical slots missing the clock count as 1+1. All completed, scored games at each clock enter that fit. Each table displays only agents in SCCs of at least three members at its own clock.

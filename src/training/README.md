@@ -329,8 +329,11 @@ writing a checkpoint does not register it.
 
 `--format adaptive` replaces brackets with committed two-game, reversed-color
 pairs. Every worker uses the same allocator. Strong connectivity takes priority:
-the allocator adds both directed edges for every running or committed pending
-game, as if it will draw, before choosing the next pair. It reserves each new
+the allocator uses the base-clock graph (1+1 in the mixed-clock tournament).
+Completed games supply scoring edges and each running or committed pending game
+at that clock supplies a hypothetical draw. A 15+5 result or reservation cannot
+connect two groups for this decision. Slots without an explicit clock inherit
+the base clock. It reserves each new
 pair under the coordinator mutex before another worker can choose. Actual
 decisive results can restore connectivity priority. Pending return legs always
 finish, including after restart or a change in eligibility. Migration preserves
