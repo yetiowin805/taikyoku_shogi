@@ -90,9 +90,6 @@ pub struct Scheduler {
     pub pairs: Vec<Pair>,
     pub allocation_credit: [i64; 3],
     pub lane_pairs: [usize; 3],
-    /// Next eligible pair in the six-pair clock cycle. The first pair is long.
-    #[serde(default)]
-    top_five_clock_phase: u8,
     pub learning_picks: usize,
     pub anchor_picks: usize,
     pub confirmations: Vec<Confirmation>,
@@ -128,7 +125,6 @@ impl Default for Scheduler {
             pairs: vec![],
             allocation_credit: [0; 3],
             lane_pairs: [0; 3],
-            top_five_clock_phase: 0,
             learning_picks: 0,
             anchor_picks: 0,
             confirmations: vec![],
@@ -1336,52 +1332,28 @@ pub fn start_mode(state: &TourneyState, a: &str, b: &str) -> SlotStartMode {
     }
 }
 
-fn cadence_clock(state: &mut TourneyState, reason: &str) -> Option<super::clock::FischerControl> {
-    use super::clock::FischerControl;
-    if reason != "top_five_information" || state.time_control != Some(FischerControl::ONE_PLUS_ONE)
-    {
+fn pair_clock(state: &TourneyState, a: &str, b: &str) -> Option<super::clock::FischerControl> {
+    use super::clock::FischerControl as Clock;
+    if state.time_control != Some(Clock::ONE_PLUS_ONE) {
         return state.time_control;
     }
-    let phase = &mut state.adaptive.as_mut().unwrap().top_five_clock_phase;
-    let long = *phase == 0;
-    *phase = (*phase + 1) % 6;
-    if long {
-        Some(FischerControl::FIFTEEN_PLUS_FIVE)
+    let eligible = [a, b].iter().all(|&id| {
+        !state.retired.contains(id)
+            && state
+                .adaptive
+                .as_ref()
+                .and_then(|s| s.exposure.get(id))
+                .is_some_and(|e| {
+                    e.games >= 40
+                        && e.opponents >= MIN_OPPONENTS
+                        && e.outside_largest.unwrap_or(0) >= MIN_OUTSIDE
+                })
+    });
+    Some(if eligible {
+        Clock::FIFTEEN_PLUS_FIVE
     } else {
-        state.time_control
-    }
-}
-
-fn pair_clock(
-    state: &mut TourneyState,
-    reason: &str,
-    a: &str,
-    b: &str,
-) -> Option<super::clock::FischerControl> {
-    use super::clock::FischerControl as Clock;
-    let proposed = cadence_clock(state, reason);
-    if state.time_control != Some(Clock::ONE_PLUS_ONE) {
-        return proposed;
-    }
-    let exposure = &state.adaptive.as_ref()?.exposure;
-    let mut needs_long = false;
-    for agent in [a, b] {
-        let Some(e) = exposure.get(agent) else {
-            return Some(Clock::ONE_PLUS_ONE);
-        };
-        if e.games < 40
-            || e.opponents < MIN_OPPONENTS
-            || e.outside_largest.unwrap_or(0) < MIN_OUTSIDE
-        {
-            return Some(Clock::ONE_PLUS_ONE);
-        }
-        needs_long |= e.needs_long_games;
-    }
-    if needs_long {
-        Some(Clock::FIFTEEN_PLUS_FIVE)
-    } else {
-        proposed
-    }
+        Clock::ONE_PLUS_ONE
+    })
 }
 
 pub fn claim(state: &mut TourneyState) -> Result<Option<usize>, String> {
@@ -1411,7 +1383,7 @@ pub fn claim(state: &mut TourneyState) -> Result<Option<usize>, String> {
         .filter(|s| matches!(s.status, SlotStatus::Pending | SlotStatus::Running))
         .map(|s| s.id)
         .collect();
-    let time_control = pair_clock(state, &reason, &a, &b);
+    let time_control = pair_clock(state, &a, &b);
     let first_black = super::tournament::assign_a_is_black(state, &a, &b, id);
     for offset in 0..2 {
         state.slots.push(TourneySlot {
@@ -1468,35 +1440,12 @@ mod tests {
     };
 
     #[test]
-    fn long_clock_cadence_survives_resume_and_ignores_other_lanes() {
-        use crate::training::clock::FischerControl as Clock;
-        let mut s = fixture(3);
-        s.adaptive.get_or_insert_with(Default::default);
-        s.time_control = Some(Clock::ONE_PLUS_ONE);
-        for i in 0..13 {
-            assert_eq!(
-                cadence_clock(&mut s, "probe_confirmation"),
-                Some(Clock::ONE_PLUS_ONE)
-            );
-            let expected = if i % 6 == 0 {
-                Clock::FIFTEEN_PLUS_FIVE
-            } else {
-                Clock::ONE_PLUS_ONE
-            };
-            assert_eq!(
-                cadence_clock(&mut s, "top_five_information"),
-                Some(expected)
-            );
-            s = serde_json::from_slice(&serde_json::to_vec(&s).unwrap()).unwrap();
-        }
-    }
-
-    #[test]
     fn clock_override_requires_both_players_to_have_game_coverage() {
         use crate::training::clock::FischerControl as Clock;
         let mut s = fixture(2);
         s.time_control = Some(Clock::ONE_PLUS_ONE);
         let proof = Exposure {
+            long_opponents: 2,
             games: 40,
             opponents: 6,
             outside_largest: Some(20),
@@ -1517,28 +1466,19 @@ mod tests {
                 ..proof.clone()
             },
         );
-        assert_eq!(
-            pair_clock(&mut s, "top_five_information", "a", "b"),
-            Some(Clock::ONE_PLUS_ONE)
-        );
+        assert_eq!(pair_clock(&s, "a", "b"), Some(Clock::ONE_PLUS_ONE));
         s.adaptive
             .as_mut()
             .unwrap()
             .exposure
             .insert("b".into(), proof.clone());
-        assert_eq!(
-            pair_clock(&mut s, "probe_confirmation", "b", "a"),
-            Some(Clock::FIFTEEN_PLUS_FIVE)
-        );
+        assert_eq!(pair_clock(&s, "b", "a"), Some(Clock::FIFTEEN_PLUS_FIVE));
         s.adaptive
             .as_mut()
             .unwrap()
             .exposure
             .insert("a".into(), proof);
-        assert_eq!(
-            pair_clock(&mut s, "probe_confirmation", "b", "a"),
-            Some(Clock::ONE_PLUS_ONE)
-        );
+        assert_eq!(pair_clock(&s, "b", "a"), Some(Clock::FIFTEEN_PLUS_FIVE));
     }
 
     pub(super) fn fixture(n: usize) -> TourneyState {
