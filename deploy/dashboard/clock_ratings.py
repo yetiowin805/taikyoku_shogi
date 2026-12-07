@@ -62,3 +62,13 @@ def render(tables, total):
             )
         parts.append("</tbody></table>")
     return "".join(parts) + "</html>"
+
+
+def embed(tables, total):
+    """Self-contained control mounted beside the dashboard's ratings view."""
+    import json
+    from pathlib import Path
+
+    payload = json.dumps(tables, separators=(",", ":")).replace("<", r"\u003c")
+    template = Path(__file__).with_name("clock-ratings-panel.html").read_text()
+    return template.replace("__CLOCK_TABLES__", payload).replace("__TOTAL__", f"{total:,}")
