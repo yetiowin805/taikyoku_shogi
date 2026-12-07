@@ -30,6 +30,10 @@ pub struct Pair {
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Exposure {
+    #[serde(default)]
+    pub long_opponents: usize,
+    #[serde(default)]
+    pub needs_long_games: bool,
     pub games: usize,
     pub opponents: usize,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -101,6 +105,8 @@ pub struct Scheduler {
     pub scc_local_retirement: bool,
     #[serde(default)]
     pub held_out_retirement: bool,
+    #[serde(default)]
+    pub long_game_retirement: bool,
     pub completed_games: usize,
     pub actual_components: usize,
     pub assumed_components: usize,
@@ -131,6 +137,7 @@ impl Default for Scheduler {
             generation_matchups: generation_matchups::State::default(),
             scc_local_retirement: false,
             held_out_retirement: false,
+            long_game_retirement: false,
             completed_games: 0,
             actual_components: 0,
             assumed_components: 0,
@@ -772,6 +779,26 @@ pub fn refresh(state: &mut TourneyState) -> Result<(), String> {
     let mut report = BTreeMap::new();
     let mut inactive = BTreeSet::new();
     let labels = opponent_labels(state, &p)?;
+    let mut long_opponents = vec![BTreeSet::new(); p.names.len()];
+    for slot in state.slots.iter().filter(|s| {
+        s.status == SlotStatus::Done
+            && s.score_a.is_some()
+            && s.time_control.or(state.time_control)
+                == Some(super::clock::FischerControl::FIFTEEN_PLUS_FIVE)
+    }) {
+        let a = p
+            .names
+            .binary_search(&slot.model_a)
+            .map_err(|_| "unknown long-game agent")?;
+        let b = p
+            .names
+            .binary_search(&slot.model_b)
+            .map_err(|_| "unknown long-game agent")?;
+        if graph.component[a] == graph.component[b] {
+            long_opponents[a].insert(b);
+            long_opponents[b].insert(a);
+        }
+    }
     for i in registered {
         let inside = coverage[i]
             .iter()
@@ -785,6 +812,8 @@ pub fn refresh(state: &mut TourneyState) -> Result<(), String> {
         let upper = wilson_upper(counts[i], DRAWS);
         let reasons = protected.remove(&p.names[i]).unwrap_or_default();
         let mut e = Exposure {
+            long_opponents: long_opponents[i].len(),
+            needs_long_games: false,
             games,
             opponents,
             covered_generations: None,
@@ -804,7 +833,9 @@ pub fn refresh(state: &mut TourneyState) -> Result<(), String> {
         );
         e.needs_generation_opponents =
             otherwise_eligible && upper < threshold.probability && outside < MIN_OUTSIDE;
-        if otherwise_eligible && outside >= MIN_OUTSIDE {
+        let ready = otherwise_eligible && outside >= MIN_OUTSIDE;
+        e.needs_long_games = ready && e.long_opponents < 2;
+        if ready && !e.needs_long_games {
             inactive.insert(p.names[i].clone());
         }
         report.insert(p.names[i].clone(), e);
@@ -817,6 +848,7 @@ pub fn refresh(state: &mut TourneyState) -> Result<(), String> {
     a.assumed_components = assumed_components;
     a.scc_local_retirement = true;
     a.held_out_retirement = true;
+    a.long_game_retirement = true;
     a.exposure = report;
     a.retirement_threshold = Some(threshold);
     a.error = None;
@@ -1304,7 +1336,7 @@ pub fn start_mode(state: &TourneyState, a: &str, b: &str) -> SlotStartMode {
     }
 }
 
-fn pair_clock(state: &mut TourneyState, reason: &str) -> Option<super::clock::FischerControl> {
+fn cadence_clock(state: &mut TourneyState, reason: &str) -> Option<super::clock::FischerControl> {
     use super::clock::FischerControl;
     if reason != "top_five_information" || state.time_control != Some(FischerControl::ONE_PLUS_ONE)
     {
@@ -1317,6 +1349,38 @@ fn pair_clock(state: &mut TourneyState, reason: &str) -> Option<super::clock::Fi
         Some(FischerControl::FIFTEEN_PLUS_FIVE)
     } else {
         state.time_control
+    }
+}
+
+fn pair_clock(
+    state: &mut TourneyState,
+    reason: &str,
+    a: &str,
+    b: &str,
+) -> Option<super::clock::FischerControl> {
+    use super::clock::FischerControl as Clock;
+    let proposed = cadence_clock(state, reason);
+    if state.time_control != Some(Clock::ONE_PLUS_ONE) {
+        return proposed;
+    }
+    let exposure = &state.adaptive.as_ref()?.exposure;
+    let mut needs_long = false;
+    for agent in [a, b] {
+        let Some(e) = exposure.get(agent) else {
+            return Some(Clock::ONE_PLUS_ONE);
+        };
+        if e.games < 40
+            || e.opponents < MIN_OPPONENTS
+            || e.outside_largest.unwrap_or(0) < MIN_OUTSIDE
+        {
+            return Some(Clock::ONE_PLUS_ONE);
+        }
+        needs_long |= e.needs_long_games;
+    }
+    if needs_long {
+        Some(Clock::FIFTEEN_PLUS_FIVE)
+    } else {
+        proposed
     }
 }
 
@@ -1347,7 +1411,7 @@ pub fn claim(state: &mut TourneyState) -> Result<Option<usize>, String> {
         .filter(|s| matches!(s.status, SlotStatus::Pending | SlotStatus::Running))
         .map(|s| s.id)
         .collect();
-    let time_control = pair_clock(state, &reason);
+    let time_control = pair_clock(state, &reason, &a, &b);
     let first_black = super::tournament::assign_a_is_black(state, &a, &b, id);
     for offset in 0..2 {
         state.slots.push(TourneySlot {
@@ -1411,7 +1475,7 @@ mod tests {
         s.time_control = Some(Clock::ONE_PLUS_ONE);
         for i in 0..13 {
             assert_eq!(
-                pair_clock(&mut s, "probe_confirmation"),
+                cadence_clock(&mut s, "probe_confirmation"),
                 Some(Clock::ONE_PLUS_ONE)
             );
             let expected = if i % 6 == 0 {
@@ -1419,9 +1483,62 @@ mod tests {
             } else {
                 Clock::ONE_PLUS_ONE
             };
-            assert_eq!(pair_clock(&mut s, "top_five_information"), Some(expected));
+            assert_eq!(
+                cadence_clock(&mut s, "top_five_information"),
+                Some(expected)
+            );
             s = serde_json::from_slice(&serde_json::to_vec(&s).unwrap()).unwrap();
         }
+    }
+
+    #[test]
+    fn clock_override_requires_both_players_to_have_game_coverage() {
+        use crate::training::clock::FischerControl as Clock;
+        let mut s = fixture(2);
+        s.time_control = Some(Clock::ONE_PLUS_ONE);
+        let proof = Exposure {
+            games: 40,
+            opponents: 6,
+            outside_largest: Some(20),
+            ..Default::default()
+        };
+        let a = s.adaptive.get_or_insert_with(Default::default);
+        a.exposure.insert(
+            "a".into(),
+            Exposure {
+                needs_long_games: true,
+                ..proof.clone()
+            },
+        );
+        a.exposure.insert(
+            "b".into(),
+            Exposure {
+                games: 39,
+                ..proof.clone()
+            },
+        );
+        assert_eq!(
+            pair_clock(&mut s, "top_five_information", "a", "b"),
+            Some(Clock::ONE_PLUS_ONE)
+        );
+        s.adaptive
+            .as_mut()
+            .unwrap()
+            .exposure
+            .insert("b".into(), proof.clone());
+        assert_eq!(
+            pair_clock(&mut s, "probe_confirmation", "b", "a"),
+            Some(Clock::FIFTEEN_PLUS_FIVE)
+        );
+        s.adaptive
+            .as_mut()
+            .unwrap()
+            .exposure
+            .insert("a".into(), proof);
+        assert_eq!(
+            pair_clock(&mut s, "probe_confirmation", "b", "a"),
+            Some(Clock::ONE_PLUS_ONE)
+        );
     }
 
     pub(super) fn fixture(n: usize) -> TourneyState {
@@ -1694,6 +1811,13 @@ mod tests {
         );
         s.entrants[0].generation = Some("v7".into());
         refresh(&mut s).unwrap();
+        assert!(s.adaptive.as_ref().unwrap().exposure["agent07"].needs_long_games);
+        for a in 0..2 {
+            result(&mut s, a, 7, 1., 200 + a as u64);
+            s.slots.last_mut().unwrap().time_control =
+                Some(super::super::clock::FischerControl::FIFTEEN_PLUS_FIVE);
+        }
+        refresh(&mut s).unwrap();
         assert!(s.retired.contains("agent07"));
         s.entrants[7].generation = Some("handcrafted".into());
         refresh(&mut s).unwrap();
@@ -1765,6 +1889,8 @@ mod tests {
     fn scaled_cutoff_keeps_borderline_agents_and_retains_lifecycle_guards() {
         let cutoff = RetirementThreshold::from_state(&fixture(1000)).probability;
         let mut e = Exposure {
+            long_opponents: 2,
+            needs_long_games: false,
             covered_generations: None,
             outside_largest: Some(20),
             needs_generation_opponents: false,
@@ -1805,6 +1931,8 @@ mod tests {
             let cutoff = threshold.probability;
             assert_eq!(threshold.reactivation_probability, Some(cutoff));
             let mut e = Exposure {
+                long_opponents: 2,
+                needs_long_games: false,
                 covered_generations: None,
                 outside_largest: Some(20),
                 needs_generation_opponents: false,
@@ -1895,6 +2023,10 @@ mod tests {
         v2["adaptive"]
             .as_object_mut()
             .unwrap()
+            .remove("long_game_retirement");
+        v2["adaptive"]
+            .as_object_mut()
+            .unwrap()
             .remove("scc_local_retirement");
         v2["adaptive"]["retirement_threshold"]
             .as_object_mut()
@@ -1924,7 +2056,7 @@ mod tests {
                 .retirement
                 .unwrap()
                 .policy,
-            "adaptive-top5-heldout-scc9-g40-out20-o6-v7"
+            "adaptive-top5-heldout-scc9-g40-out20-o6-long2-v8"
         );
         // Check compatibility with pre-threshold scheduler JSON.
         let mut old = serde_json::to_value(&s).unwrap();
