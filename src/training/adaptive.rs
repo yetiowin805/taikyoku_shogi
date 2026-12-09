@@ -9,14 +9,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
+mod coverage;
 pub mod generation_matchups;
 
 const DRAWS: usize = 8192;
 const TOP_K: usize = 5;
-const LEARNING_TARGET_GAMES: usize = 40;
+
 pub(super) const MIN_OUTSIDE: usize = 20;
 const MIN_OPPONENTS: usize = 6;
-const WEIGHTS: [i64; 3] = [85, 10, 5];
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Pair {
@@ -34,6 +34,10 @@ pub struct Exposure {
     pub long_opponents: usize,
     #[serde(default)]
     pub needs_long_games: bool,
+    #[serde(default)]
+    pub fast_score_positive: bool,
+    #[serde(default)]
+    pub slow_score_positive: bool,
     pub games: usize,
     pub opponents: usize,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -112,6 +116,12 @@ pub struct Scheduler {
     pub archived_slots: Vec<usize>,
     pub error: Option<String>,
     #[serde(skip)]
+    selection_ratings: BTreeMap<String, f64>,
+    #[serde(skip)]
+    coverage_components: Vec<usize>,
+    #[serde(skip)]
+    coverage_records: Vec<[coverage::Record; 2]>,
+    #[serde(skip)]
     cache: Option<(u64, Arc<Posterior>)>,
 }
 
@@ -140,6 +150,9 @@ impl Default for Scheduler {
             archived_knockouts: vec![],
             archived_slots: vec![],
             error: None,
+            selection_ratings: Default::default(),
+            coverage_components: vec![],
+            coverage_records: vec![],
             cache: None,
         }
     }
@@ -271,6 +284,9 @@ pub struct Graph {
 }
 impl Graph {
     pub fn new(state: &TourneyState, names: &[String], draws: bool) -> Self {
+        Self::clock(state, names, draws, None)
+    }
+    fn clock(state: &TourneyState, names: &[String], draws: bool, slow: Option<bool>) -> Self {
         let n = names.len();
         let index: BTreeMap<_, _> = names
             .iter()
@@ -282,6 +298,9 @@ impl Graph {
             row[i] = true;
         }
         for s in &state.slots {
+            if slow.is_some_and(|c| c != coverage::slow(state, s)) {
+                continue;
+            }
             let score = match s.status {
                 SlotStatus::Done => s.score_a,
                 SlotStatus::Pending | SlotStatus::Running if draws => Some(0.5),
@@ -342,22 +361,6 @@ fn registered(state: &TourneyState, p: &Posterior) -> Vec<usize> {
         .collect()
 }
 
-fn exposure(state: &TourneyState, p: &Posterior) -> Vec<BTreeMap<usize, usize>> {
-    let index: BTreeMap<_, _> = p
-        .names
-        .iter()
-        .enumerate()
-        .map(|(i, s)| (s.as_str(), i))
-        .collect();
-    let mut out = vec![BTreeMap::new(); p.names.len()];
-    for s in state.slots.iter().filter(|s| s.status == SlotStatus::Done) {
-        let (a, b) = (index[s.model_a.as_str()], index[s.model_b.as_str()]);
-        *out[a].entry(b).or_default() += 1;
-        *out[b].entry(a).or_default() += 1;
-    }
-    out
-}
-
 fn opponent_labels<'a>(
     state: &'a TourneyState,
     p: &Posterior,
@@ -369,99 +372,6 @@ fn opponent_labels<'a>(
         }
     }
     Ok(labels)
-}
-
-fn generation_counts<'a, 'b>(
-    inside: impl Iterator<Item = (&'b usize, &'b usize)>,
-    labels: &[Option<&'a str>],
-) -> BTreeMap<&'a str, usize> {
-    let mut counts = BTreeMap::new();
-    for (&j, &games) in inside {
-        if let Some(label) = labels[j] {
-            *counts.entry(label).or_default() += games;
-        }
-    }
-    counts
-}
-
-// Change in squared shortfall, normalized so two useful games at zero coverage
-// have weight one. Recompute the largest group after adding the proposed pair.
-fn diversity_gain(total: usize, largest: usize, opponent_group: usize) -> f64 {
-    let before = MIN_OUTSIDE.saturating_sub(total - largest);
-    let after = MIN_OUTSIDE.saturating_sub(total + 2 - largest.max(opponent_group + 2));
-    (before.pow(2) - after.pow(2)) as f64 / (MIN_OUTSIDE.pow(2) - (MIN_OUTSIDE - 2).pow(2)) as f64
-}
-
-fn diversity_placement(
-    state: &TourneyState,
-    p: &Posterior,
-    counts: &[BTreeMap<usize, usize>],
-    pairs: &[(usize, usize)],
-    seed: u64,
-    information: impl Fn(usize, usize) -> f64,
-) -> Result<Option<(usize, usize)>, String> {
-    use rand::{Rng, SeedableRng};
-    let report = &state.adaptive.as_ref().unwrap().exposure;
-    if !report.values().any(|e| e.needs_generation_opponents) {
-        return Ok(None);
-    }
-    let graph = Graph::new(state, &p.names, false);
-    let labels = opponent_labels(state, p)?;
-    let mut rng = rand::rngs::StdRng::seed_from_u64(seed);
-    let mut weight = 1.0; // one ordinary placement opportunity
-    let mut choice = None;
-    for (i, name) in p.names.iter().enumerate() {
-        if !report
-            .get(name)
-            .is_some_and(|e| e.needs_generation_opponents)
-        {
-            continue;
-        }
-        let groups = generation_counts(
-            counts[i]
-                .iter()
-                .filter(|(j, _)| graph.component[**j] == graph.component[i]),
-            &labels,
-        );
-        let total = groups.values().sum();
-        let largest = groups.values().max().copied().unwrap_or(0);
-        let opponents: Vec<_> = pairs
-            .iter()
-            .filter_map(|&(a, b)| {
-                let j = if a == i {
-                    b
-                } else if b == i {
-                    a
-                } else {
-                    return None;
-                };
-                if graph.component[i] != graph.component[j] {
-                    return None;
-                }
-                let label = labels[j]?;
-                // With one prior pseudo-game, two further games reduce expected
-                // Beta posterior variance by a fraction 2/(n+3). This models
-                // direct scores separately from transitive strength information.
-                let n = counts[i].get(&j).copied().unwrap_or(0);
-                Some((j, label, information(i, j) * 2.0 / (n as f64 + 3.0)))
-            })
-            .collect();
-        let total_information: f64 = opponents.iter().map(|&(_, _, value)| value).sum();
-        if total_information <= 0.0 {
-            continue;
-        }
-        for &(j, label, pair_information) in &opponents {
-            let gain = diversity_gain(total, largest, groups.get(label).copied().unwrap_or(0))
-                * (pair_information / total_information);
-            if gain > 0.0 {
-                weight += gain;
-                if rng.gen::<f64>() * weight < gain {
-                    choice = Some((i, j));
-                }
-            }
-        }
-    }
-    Ok(choice)
 }
 
 fn generation_champions(
@@ -713,7 +623,7 @@ pub fn refresh(state: &mut TourneyState) -> Result<(), String> {
             }
         }
     }
-    let coverage = exposure(state, &p);
+    let records = coverage::records(state, &p, &graph.component, false)?;
     let mut protected = BTreeMap::<String, Vec<String>>::new();
     for (name, generation) in generation_matchups::refresh(state, &p, &published.ratings)? {
         protected
@@ -774,41 +684,18 @@ pub fn refresh(state: &mut TourneyState) -> Result<(), String> {
         .is_none();
     let mut report = BTreeMap::new();
     let mut inactive = BTreeSet::new();
-    let labels = opponent_labels(state, &p)?;
-    let mut long_opponents = vec![BTreeSet::new(); p.names.len()];
-    for slot in state.slots.iter().filter(|s| {
-        s.status == SlotStatus::Done
-            && s.score_a.is_some()
-            && s.time_control.or(state.time_control)
-                == Some(super::clock::FischerControl::FIFTEEN_PLUS_FIVE)
-    }) {
-        let a = p
-            .names
-            .binary_search(&slot.model_a)
-            .map_err(|_| "unknown long-game agent")?;
-        let b = p
-            .names
-            .binary_search(&slot.model_b)
-            .map_err(|_| "unknown long-game agent")?;
-        if graph.component[a] == graph.component[b] {
-            long_opponents[a].insert(b);
-            long_opponents[b].insert(a);
-        }
-    }
     for i in registered {
-        let inside = coverage[i]
-            .iter()
-            .filter(|(j, _)| graph.component[**j] == graph.component[i]);
-        let diversity = generation_counts(inside.clone(), &labels);
-        let outside =
-            diversity.values().sum::<usize>() - diversity.values().max().copied().unwrap_or(0);
-        let games = inside.clone().map(|(_, n)| n).sum();
-        let opponents = inside.filter(|(_, n)| **n >= 2).count();
+        let [fast, slow] = &records[i];
+        let games = fast.games;
+        let opponents = fast.opponents.values().filter(|&&n| n >= 2).count();
+        let outside = fast.outside();
         let probability = counts[i] as f64 / DRAWS as f64;
         let upper = wilson_upper(counts[i], DRAWS);
         let reasons = protected.remove(&p.names[i]).unwrap_or_default();
         let mut e = Exposure {
-            long_opponents: long_opponents[i].len(),
+            long_opponents: slow.opponents.len(),
+            fast_score_positive: fast.points > 0.,
+            slow_score_positive: slow.points > 0.,
             needs_long_games: false,
             games,
             opponents,
@@ -830,8 +717,8 @@ pub fn refresh(state: &mut TourneyState) -> Result<(), String> {
         e.needs_generation_opponents =
             otherwise_eligible && upper < threshold.probability && outside < MIN_OUTSIDE;
         let ready = otherwise_eligible && outside >= MIN_OUTSIDE;
-        e.needs_long_games = ready && e.long_opponents < 2;
-        if ready && !e.needs_long_games {
+        e.needs_long_games = ready && (e.long_opponents < 2 || slow.points == 0.);
+        if ready && fast.points > 0. && !e.needs_long_games {
             inactive.insert(p.names[i].clone());
         }
         report.insert(p.names[i].clone(), e);
@@ -848,463 +735,11 @@ pub fn refresh(state: &mut TourneyState) -> Result<(), String> {
     a.exposure = report;
     a.retirement_threshold = Some(threshold);
     a.error = None;
+    a.selection_ratings = published.ratings;
+    a.coverage_records = records;
+    a.coverage_components = graph.component;
     a.cache = Some((key, p));
     Ok(())
-}
-
-fn available_pairs(
-    state: &TourneyState,
-    p: &Posterior,
-    active: &[usize],
-    allowed: impl Fn(usize, usize) -> bool,
-) -> Vec<(usize, usize)> {
-    let busy: BTreeSet<_> = state
-        .slots
-        .iter()
-        .filter(|s| matches!(s.status, SlotStatus::Pending | SlotStatus::Running))
-        .map(|s| {
-            if s.model_a < s.model_b {
-                (&s.model_a, &s.model_b)
-            } else {
-                (&s.model_b, &s.model_a)
-            }
-        })
-        .collect();
-    let all: Vec<_> = active
-        .iter()
-        .enumerate()
-        .flat_map(|(k, &i)| active[k + 1..].iter().map(move |&j| (i, j)))
-        .filter(|&(i, j)| allowed(i, j))
-        .collect();
-    let free: Vec<_> = all
-        .iter()
-        .copied()
-        .filter(|&(i, j)| !busy.contains(&(&p.names[i], &p.names[j])))
-        .collect();
-    if free.is_empty() {
-        all
-    } else {
-        free
-    }
-}
-
-struct PlacementEvidence {
-    labels: Vec<Option<String>>,
-    outside: Vec<usize>,
-}
-
-impl PlacementEvidence {
-    fn new(state: &TourneyState, p: &Posterior) -> Result<Self, String> {
-        let labels: Vec<_> = opponent_labels(state, p)?
-            .into_iter()
-            .map(|g| g.map(str::to_owned))
-            .collect();
-        let mut evidence = Self {
-            outside: vec![0; labels.len()],
-            labels,
-        };
-        for slot in state.slots.iter().filter(|s| s.status == SlotStatus::Done) {
-            let a = p
-                .names
-                .binary_search(&slot.model_a)
-                .map_err(|_| "missing slot agent")?;
-            let b = p
-                .names
-                .binary_search(&slot.model_b)
-                .map_err(|_| "missing slot agent")?;
-            if evidence.different(a, b) {
-                evidence.outside[a] += 1;
-                evidence.outside[b] += 1;
-            }
-        }
-        Ok(evidence)
-    }
-
-    fn different(&self, a: usize, b: usize) -> bool {
-        matches!((&self.labels[a], &self.labels[b]), (Some(x),Some(y)) if x != y)
-    }
-
-    fn blocked(&self, a: usize, b: usize) -> bool {
-        self.labels[a].is_some()
-            && self.labels[a] == self.labels[b]
-            && self.outside[a] < 20
-            && self.outside[b] < 20
-    }
-
-    fn keep(&self, a: usize, b: usize, seed: u64) -> usize {
-        use rand::{Rng, SeedableRng};
-        match self.outside[a].cmp(&self.outside[b]) {
-            std::cmp::Ordering::Less => a,
-            std::cmp::Ordering::Greater => b,
-            std::cmp::Ordering::Equal => {
-                if rand::rngs::StdRng::seed_from_u64(seed).gen_bool(0.5) {
-                    a
-                } else {
-                    b
-                }
-            }
-        }
-    }
-}
-
-type Selection = (usize, usize, String);
-
-fn choose(state: &mut TourneyState, p: &Posterior, seed: u64) -> Result<Option<Selection>, String> {
-    let evidence = PlacementEvidence::new(state, p)?;
-    let active = registered(state, p)
-        .into_iter()
-        .filter(|&i| !state.retired.contains(&p.names[i]))
-        .collect::<Vec<_>>();
-    if active.len() < 2 {
-        return Err("adaptive scheduler needs at least two eligible agents".into());
-    }
-    // If no outside opponent exists, select only legal ordinary pairs (or idle).
-    let can_redirect = active
-        .iter()
-        .filter_map(|&i| evidence.labels[i].as_ref())
-        .collect::<BTreeSet<_>>()
-        .len()
-        >= 2;
-    let pairs = available_pairs(state, p, &active, |i, j| {
-        can_redirect || !evidence.blocked(i, j)
-    });
-    if pairs.is_empty() {
-        return Ok(None);
-    }
-    let (i, j, reason) = choose_from(state, p, seed, &active, &pairs, None, &evidence)?;
-    if !evidence.blocked(i, j) {
-        return Ok(Some((i, j, reason)));
-    }
-    let keep = evidence.keep(i, j, seed);
-    let pairs = available_pairs(state, p, &active, |a, b| {
-        (a == keep || b == keep) && evidence.different(a, b)
-    });
-    let result = choose_from(
-        state,
-        p,
-        seed,
-        &active,
-        &pairs,
-        Some((keep, &reason)),
-        &evidence,
-    )?;
-    Ok(Some(result))
-}
-
-fn choose_from(
-    state: &mut TourneyState,
-    p: &Posterior,
-    seed: u64,
-    active: &[usize],
-    pairs: &[(usize, usize)],
-    retry: Option<(usize, &str)>,
-    evidence: &PlacementEvidence,
-) -> Result<Selection, String> {
-    let actual = state
-        .adaptive
-        .as_ref()
-        .unwrap()
-        .cache
-        .as_ref()
-        .unwrap()
-        .1
-        .clone();
-    let graph = Graph::new(state, &p.names, true);
-    state.adaptive.as_mut().unwrap().assumed_components = graph.groups.len();
-    let draws = p.draws(64, seed);
-    let information = |i, j| p.information_score(i, j, &draws);
-    let cross: Vec<_> = pairs
-        .iter()
-        .copied()
-        .filter(|&(i, j)| graph.component[i] != graph.component[j])
-        .collect();
-    if !cross.is_empty() && retry.is_none_or(|(_, r)| r == "connectivity") {
-        let utility = |i: usize, j: usize| {
-            let merged: BTreeSet<_> = (0..p.names.len())
-                .filter(|&k| {
-                    (graph.reach[i][k] && graph.reach[k][j])
-                        || (graph.reach[j][k] && graph.reach[k][i])
-                })
-                .map(|k| graph.component[k])
-                .chain([graph.component[i], graph.component[j]])
-                .collect();
-            (merged.len() - 1) as f64 * p.outcome_information(i, j, &draws)
-        };
-        let &(i, j) = cross
-            .iter()
-            .max_by(|&&(a, b), &&(c, d)| {
-                utility(a, b)
-                    .total_cmp(&utility(c, d))
-                    .then_with(|| information(a, b).total_cmp(&information(c, d)))
-                    .then_with(|| (c, d).cmp(&(a, b)))
-            })
-            .unwrap();
-        return Ok((i, j, "connectivity".into()));
-    }
-    if retry.is_some_and(|(_, r)| r == "connectivity") {
-        let &(i, j) = pairs
-            .iter()
-            .max_by(|&&(a, b), &&(c, d)| information(a, b).total_cmp(&information(c, d)))
-            .ok_or("no cross-generation opponent")?;
-        return Ok((i, j, "connectivity".into()));
-    }
-    let selection_state = draw_completed(state);
-    let fit = super::order_neutral::from_state(&selection_state);
-    let ratings = if fit.error.is_some() {
-        &state.elo
-    } else {
-        &fit.ratings
-    };
-    if !p.names.iter().all(|name| ratings.contains_key(name)) {
-        return Err("no complete ratings for opponent selection".into());
-    }
-    let paths = anchors(state, p, ratings);
-    let anchor_pairs: Vec<_> = paths
-        .iter()
-        .flat_map(|v| v.windows(2).map(|w| (w[0], w[1])))
-        .filter(|&(i, j)| active.contains(&i) && active.contains(&j))
-        .filter(|&(i, j)| pairs.contains(&(i.min(j), i.max(j))))
-        .collect();
-    let a = state.adaptive.as_mut().unwrap();
-    let lane = if let Some((_, reason)) = retry {
-        match reason {
-            "generation_anchor" => 2,
-            "probe_discovery" | "probe_confirmation" | "probe_residual" => 1,
-            _ => 0,
-        }
-    } else {
-        for (credit, weight) in a.allocation_credit.iter_mut().zip(WEIGHTS) {
-            *credit += weight;
-        }
-        let lane = (0..3)
-            .max_by_key(|&i| (a.allocation_credit[i], std::cmp::Reverse(i)))
-            .unwrap();
-        a.allocation_credit[lane] -= 100;
-        let lane = if lane == 2 && anchor_pairs.is_empty() {
-            0
-        } else {
-            lane
-        };
-        a.lane_pairs[lane] += 1;
-        lane
-    };
-    if lane == 2 {
-        let pair = if anchor_pairs.is_empty() {
-            *pairs
-                .iter()
-                .max_by(|&&(a, b), &&(c, d)| information(a, b).total_cmp(&information(c, d)))
-                .ok_or("no replacement anchor")?
-        } else {
-            anchor_pairs
-                [a.anchor_picks.saturating_sub(usize::from(retry.is_some())) % anchor_pairs.len()]
-        };
-        if retry.is_none() {
-            a.anchor_picks += 1;
-        }
-        return Ok((pair.0, pair.1, "generation_anchor".into()));
-    }
-    if lane == 1 {
-        let mut probe_focal = retry.map(|(i, _)| i);
-        if retry.is_none() {
-            if let Some((i, j, reason)) = generation_matchups::choose(state, &actual) {
-                if !evidence.blocked(i, j) {
-                    return Ok((i, j, reason));
-                }
-                let keep = evidence.keep(i, j, seed);
-                if let Some(pair) = generation_matchups::choose_filtered(state, &actual, |a, b| {
-                    (a == keep || b == keep) && evidence.different(a, b)
-                }) {
-                    return Ok(pair);
-                }
-                // A conditional entrant only has admission for its qualified panel.
-                // If that panel cannot supply the replacement, use the ordinary
-                // probe lane for an active focal agent.
-                if active.contains(&keep) && active.iter().any(|&k| evidence.different(keep, k)) {
-                    return choose_from(
-                        state,
-                        p,
-                        seed,
-                        active,
-                        &available_pairs(state, p, active, |a, b| {
-                            (a == keep || b == keep) && evidence.different(a, b)
-                        }),
-                        Some((keep, "probe_residual")),
-                        evidence,
-                    );
-                }
-                probe_focal = None;
-            }
-        }
-        // Selection, including the champion identity, uses the draw-completed
-        // scheduling state. Published leader identity is used for counter protection.
-        let champion = probe_focal
-            .or_else(|| leader(&selection_state, p, ratings))
-            .ok_or("no eligible scheduling champion")?;
-        let candidates: Vec<_> = active
-            .iter()
-            .copied()
-            .filter(|&i| {
-                i != champion
-                    && pairs
-                        .iter()
-                        .any(|&(a, b)| (a == i && b == champion) || (b == i && a == champion))
-            })
-            .collect();
-        let candidates = if candidates.is_empty() {
-            // Existing commitments can occupy every legal opponent of this focal
-            // agent. Keep the original probe's busy-pair fallback within the guard.
-            let alternatives: Vec<_> = active
-                .iter()
-                .copied()
-                .filter(|&i| i != champion && !evidence.blocked(i, champion))
-                .collect();
-            if alternatives.is_empty() {
-                let &(i, j) = pairs.first().ok_or("no eligible probe")?;
-                return Ok((i, j, "probe_discovery".into()));
-            }
-            alternatives
-        } else {
-            candidates
-        };
-        let coverage = exposure(&selection_state, p);
-        if state.adaptive.as_ref().unwrap().lane_pairs[1] % 2 == 1 {
-            if let Some(&opponent) = candidates
-                .iter()
-                .find(|&&i| !coverage[champion].contains_key(&i))
-            {
-                return Ok((champion, opponent, "probe_discovery".into()));
-            }
-        }
-        let continuing = state
-            .adaptive
-            .as_ref()
-            .unwrap()
-            .confirmations
-            .iter()
-            .find(|c| {
-                c.leader == p.names[champion]
-                    && c.pair_slots.len() < 4
-                    && candidates.iter().any(|&i| p.names[i] == c.opponent)
-            });
-        if let Some(c) = continuing {
-            return Ok((
-                champion,
-                p.names.binary_search(&c.opponent).unwrap(),
-                "probe_confirmation".into(),
-            ));
-        }
-        let opponent = *candidates
-            .iter()
-            .max_by(|&&i, &&j| {
-                let score = |k| {
-                    let (mu, sd, _) = residual(&selection_state, p, champion, k, None);
-                    mu + sd * (draws[0][k] - p.mean[k]) / p.covariance[k][k].sqrt()
-                };
-                score(i).total_cmp(&score(j)).then(j.cmp(&i))
-            })
-            .unwrap();
-        let (mu, sd, n) = residual(state, &actual, champion, opponent, None);
-        if !evidence.blocked(champion, opponent)
-            && n >= 4
-            && normal_cdf(mu / sd) > 0.9
-            && !state
-                .adaptive
-                .as_ref()
-                .unwrap()
-                .confirmations
-                .iter()
-                .any(|c| c.leader == p.names[champion] && c.opponent == p.names[opponent])
-        {
-            state
-                .adaptive
-                .as_mut()
-                .unwrap()
-                .confirmations
-                .push(Confirmation {
-                    leader: p.names[champion].clone(),
-                    opponent: p.names[opponent].clone(),
-                    pair_slots: vec![],
-                });
-            return Ok((champion, opponent, "probe_confirmation".into()));
-        }
-        return Ok((champion, opponent, "probe_residual".into()));
-    }
-    let a = state.adaptive.as_mut().unwrap();
-    if retry.is_none() {
-        a.learning_picks += 1;
-    }
-    if retry.map_or(a.learning_picks % 2 == 1, |(_, r)| r == "placement") {
-        let counts = exposure(&selection_state, p);
-        if let Some((i, j)) = diversity_placement(state, p, &counts, pairs, seed, information)? {
-            return Ok((i, j, "placement".into()));
-        }
-        let under = active
-            .iter()
-            .copied()
-            .filter(|&i| retry.is_none_or(|(k, _)| k == i))
-            .filter(|&i| {
-                counts[i].values().sum::<usize>() < LEARNING_TARGET_GAMES
-                    || counts[i].values().filter(|&&n| n >= 2).count() < MIN_OPPONENTS
-            });
-        if let Some(i) = retry
-            .map(|(k, _)| k)
-            .or_else(|| under.min_by_key(|&i| (counts[i].values().sum::<usize>(), i)))
-        {
-            let opponents: Vec<_> = pairs
-                .iter()
-                .filter_map(|&(a, b)| {
-                    if a == i {
-                        Some(b)
-                    } else if b == i {
-                        Some(a)
-                    } else {
-                        None
-                    }
-                })
-                .collect();
-            if let Some(&j) = opponents.iter().max_by(|&&a, &&b| {
-                let novel = |j| counts[i].get(&j).copied().unwrap_or(0) < 2;
-                novel(a)
-                    .cmp(&novel(b))
-                    .then_with(|| information(i, a).total_cmp(&information(i, b)))
-                    .then(b.cmp(&a))
-            }) {
-                return Ok((i, j, "placement".into()));
-            }
-        }
-    }
-    // Reduce uncertainty at the membership boundary. Pure contrast variance
-    // spends too much of the learning budget sorting certain winners or losers.
-    // The Thompson gate still explores plausible top-five entrants, while this
-    // weight favors agents whose inclusion in the top five is unresolved.
-    let mut membership = vec![0.; p.names.len()];
-    for draw in &draws {
-        let mut rank = active.to_vec();
-        rank.sort_unstable_by(|&i, &j| draw[j].total_cmp(&draw[i]).then(i.cmp(&j)));
-        for i in rank.into_iter().take(TOP_K) {
-            membership[i] += 1. / draws.len() as f64;
-        }
-    }
-    let utility = |i, j| {
-        let uncertain = |k: usize| membership[k] * (1. - membership[k]);
-        information(i, j) * (uncertain(i) + uncertain(j) + 1. / draws.len() as f64)
-    };
-    let mut ranked = active.to_vec();
-    ranked.sort_unstable_by(|&i, &j| draws[0][j].total_cmp(&draws[0][i]).then(i.cmp(&j)));
-    let top: BTreeSet<_> = ranked.into_iter().take(TOP_K).collect();
-    let has_top = pairs
-        .iter()
-        .any(|(i, j)| top.contains(i) || top.contains(j));
-    let &(i, j) = pairs
-        .iter()
-        .filter(|&&(i, j)| !has_top || top.contains(&i) || top.contains(&j))
-        .max_by(|&&(a, b), &&(c, d)| {
-            utility(a, b)
-                .total_cmp(&utility(c, d))
-                .then_with(|| (c, d).cmp(&(a, b)))
-        })
-        .ok_or("no informative eligible pair")?;
-    Ok((i, j, "top_five_information".into()))
 }
 
 pub fn draw_completed(state: &TourneyState) -> TourneyState {
@@ -1332,30 +767,6 @@ pub fn start_mode(state: &TourneyState, a: &str, b: &str) -> SlotStartMode {
     }
 }
 
-fn pair_clock(state: &TourneyState, a: &str, b: &str) -> Option<super::clock::FischerControl> {
-    use super::clock::FischerControl as Clock;
-    if state.time_control != Some(Clock::ONE_PLUS_ONE) {
-        return state.time_control;
-    }
-    let eligible = [a, b].iter().all(|&id| {
-        !state.retired.contains(id)
-            && state
-                .adaptive
-                .as_ref()
-                .and_then(|s| s.exposure.get(id))
-                .is_some_and(|e| {
-                    e.games >= 40
-                        && e.opponents >= MIN_OPPONENTS
-                        && e.outside_largest.unwrap_or(0) >= MIN_OUTSIDE
-                })
-    });
-    Some(if eligible {
-        Clock::FIFTEEN_PLUS_FIVE
-    } else {
-        Clock::ONE_PLUS_ONE
-    })
-}
-
 pub fn claim(state: &mut TourneyState) -> Result<Option<usize>, String> {
     refresh(state)?;
     // The oldest committed leg wins regardless of lane, worker, or retirement.
@@ -1367,15 +778,21 @@ pub fn claim(state: &mut TourneyState) -> Result<Option<usize>, String> {
         s.status = SlotStatus::Running;
         return Ok(Some(s.id));
     }
-    let virtual_fit = model::fit(state, true)?;
+    let p = state
+        .adaptive
+        .as_ref()
+        .and_then(|a| a.cache.as_ref())
+        .ok_or("scheduler ratings unavailable")?
+        .1
+        .clone();
     let id = next_slot_id(state);
     let seed = state
         .seed_base
         .wrapping_add((id as u64).wrapping_mul(0x9e3779b97f4a7c15));
-    let Some((i, j, reason)) = choose(state, &virtual_fit, seed)? else {
+    let Some((i, j, reason, slow)) = coverage::select(state, &p, seed)? else {
         return Ok(None);
     };
-    let (a, b) = (virtual_fit.names[i].clone(), virtual_fit.names[j].clone());
+    let (a, b) = (p.names[i].clone(), p.names[j].clone());
     let mode = start_mode(state, &a, &b);
     let assumed = state
         .slots
@@ -1383,7 +800,11 @@ pub fn claim(state: &mut TourneyState) -> Result<Option<usize>, String> {
         .filter(|s| matches!(s.status, SlotStatus::Pending | SlotStatus::Running))
         .map(|s| s.id)
         .collect();
-    let time_control = pair_clock(state, &a, &b);
+    let time_control = if slow {
+        Some(super::clock::FischerControl::FIFTEEN_PLUS_FIVE)
+    } else {
+        state.time_control
+    };
     let first_black = super::tournament::assign_a_is_black(state, &a, &b, id);
     for offset in 0..2 {
         state.slots.push(TourneySlot {
@@ -1408,23 +829,14 @@ pub fn claim(state: &mut TourneyState) -> Result<Option<usize>, String> {
             start_mode: mode,
         });
     }
-    let assumed_components = Graph::new(state, &virtual_fit.names, true).groups.len();
+    let assumed_components = Graph::new(state, &p.names, true).groups.len();
     generation_matchups::record(state, &a, &b);
     let scheduler = state.adaptive.as_mut().unwrap();
     scheduler.assumed_components = assumed_components;
-    if reason == "probe_confirmation" {
-        if let Some(c) = scheduler
-            .confirmations
-            .iter_mut()
-            .find(|c| c.leader == a && c.opponent == b && c.pair_slots.len() < 4)
-        {
-            c.pair_slots.push([id, id + 1]);
-        }
-    }
     scheduler.pairs.push(Pair {
         slot_ids: [id, id + 1],
         agents: [a, b],
-        reason,
+        reason: reason.into(),
         evidence_games: scheduler.completed_games,
         assumed_draw_slots: assumed,
         seed,
@@ -1438,48 +850,6 @@ mod tests {
     use crate::training::tournament::{
         build_schedule, claim_for_worker, TourneyConfig, TourneyEntrant,
     };
-
-    #[test]
-    fn clock_override_requires_both_players_to_have_game_coverage() {
-        use crate::training::clock::FischerControl as Clock;
-        let mut s = fixture(2);
-        s.time_control = Some(Clock::ONE_PLUS_ONE);
-        let proof = Exposure {
-            long_opponents: 2,
-            games: 40,
-            opponents: 6,
-            outside_largest: Some(20),
-            ..Default::default()
-        };
-        let a = s.adaptive.get_or_insert_with(Default::default);
-        a.exposure.insert(
-            "a".into(),
-            Exposure {
-                needs_long_games: true,
-                ..proof.clone()
-            },
-        );
-        a.exposure.insert(
-            "b".into(),
-            Exposure {
-                games: 39,
-                ..proof.clone()
-            },
-        );
-        assert_eq!(pair_clock(&s, "a", "b"), Some(Clock::ONE_PLUS_ONE));
-        s.adaptive
-            .as_mut()
-            .unwrap()
-            .exposure
-            .insert("b".into(), proof.clone());
-        assert_eq!(pair_clock(&s, "b", "a"), Some(Clock::FIFTEEN_PLUS_FIVE));
-        s.adaptive
-            .as_mut()
-            .unwrap()
-            .exposure
-            .insert("a".into(), proof);
-        assert_eq!(pair_clock(&s, "b", "a"), Some(Clock::FIFTEEN_PLUS_FIVE));
-    }
 
     pub(super) fn fixture(n: usize) -> TourneyState {
         let mut s = build_schedule(&TourneyConfig {
@@ -1512,74 +882,6 @@ mod tests {
             round: 0,
             start_mode: SlotStartMode::Light,
         });
-    }
-
-    #[test]
-    fn early_cross_generation_evidence_uses_real_games_and_keeps_the_less_exposed_agent() {
-        let mut s = fixture(4);
-        for (e, label) in s.entrants.iter_mut().zip(["v2", "v3", "v6", "v7"]) {
-            e.generation = Some(label.into());
-        }
-        for k in 0..19 {
-            result(&mut s, 0, 2, 0.5, k);
-        }
-        result(&mut s, 0, 1, 1., 20);
-        result(&mut s, 1, 3, 0.5, 21);
-        s.slots.last_mut().unwrap().time_control =
-            Some(super::super::clock::FischerControl::FIFTEEN_PLUS_FIVE);
-        result(&mut s, 0, 3, 0.5, 22);
-        s.slots.last_mut().unwrap().status = SlotStatus::Running;
-        let p = model::fit(&s, true).unwrap();
-        let e = PlacementEvidence::new(&s, &p).unwrap();
-        assert_eq!(e.outside, [19, 1, 19, 1]);
-        assert!(e.blocked(0, 1));
-        assert_eq!(e.keep(0, 1, 99), 1);
-        s.slots.last_mut().unwrap().status = SlotStatus::Done;
-        assert!(!PlacementEvidence::new(&s, &p).unwrap().blocked(0, 1));
-    }
-
-    #[test]
-    fn connectivity_redirect_keeps_the_less_tested_endpoint_and_the_lane() {
-        let mut s = fixture(4);
-        // The virtual connectivity proposal is reproducible. Label its exact endpoints
-        // as peers and give one completed outside game only to the first endpoint.
-        result(&mut s, 0, 1, 0.5, 1);
-        refresh(&mut s).unwrap();
-        let p = model::fit(&s, true).unwrap();
-        let seed = (0..500)
-            .find(|&seed| {
-                let (a, b, _) = choose(&mut s, &p, seed).unwrap().unwrap();
-                (a < 2) != (b < 2)
-            })
-            .unwrap();
-        let (a, b, lane) = choose(&mut s, &p, seed).unwrap().unwrap();
-        let keep = if a >= 2 { a } else { b };
-        for (i, e) in s.entrants.iter_mut().enumerate() {
-            e.generation = Some(if i == a || i == b { "new" } else { "outside" }.into());
-        }
-        let (x, y, new_lane) = choose(&mut s, &p, seed).unwrap().unwrap();
-        assert_eq!(lane, new_lane);
-        assert!(x == keep || y == keep);
-        assert_ne!(s.entrants[x].generation, s.entrants[y].generation);
-    }
-
-    #[test]
-    fn new_pair_guard_waits_without_a_foreign_opponent_and_preserves_committed_legs() {
-        let mut s = fixture(2);
-        for e in &mut s.entrants {
-            e.generation = Some("young".into());
-        }
-        assert_eq!(claim(&mut s).unwrap(), None);
-        s.entrants.push(TourneyEntrant {
-            id: "outside".into(),
-            generation: Some("other".into()),
-            model: "unused".into(),
-            engine: None,
-        });
-        let first = claim(&mut s).unwrap().unwrap();
-        let slot = s.slots.iter().find(|g| g.id == first).unwrap();
-        assert!(slot.model_a == "outside" || slot.model_b == "outside");
-        assert_eq!(claim(&mut s).unwrap(), Some(first + 1));
     }
 
     #[test]
@@ -1698,25 +1000,6 @@ mod tests {
     }
 
     #[test]
-    fn allocations_are_exact_over_one_hundred_pairs_when_connected() {
-        let mut s = fixture(4);
-        s.entrants[0].generation = Some("handcrafted".into());
-        s.entrants[1].generation = Some("v6".into());
-        for a in 0..4 {
-            for b in a + 1..4 {
-                result(&mut s, a, b, 0.5, 0);
-            }
-        }
-        refresh(&mut s).unwrap();
-        let p = model::fit(&s, true).unwrap();
-        for seed in 0..100 {
-            let (_, _, reason) = choose(&mut s, &p, seed).unwrap().unwrap();
-            assert_ne!(reason, "connectivity");
-        }
-        assert_eq!(s.adaptive.as_ref().unwrap().lane_pairs, [85, 10, 5]);
-    }
-
-    #[test]
     fn weak_exposed_agent_retires_but_separated_or_generation_champion_does_not() {
         let mut s = fixture(10);
         for a in 0..7 {
@@ -1758,6 +1041,11 @@ mod tests {
                 Some(super::super::clock::FischerControl::FIFTEEN_PLUS_FIVE);
         }
         refresh(&mut s).unwrap();
+        assert!(!s.retired.contains("agent07")); // Still scoreless at 15+5.
+        result(&mut s, 0, 7, 0.5, 500);
+        s.slots.last_mut().unwrap().time_control =
+            Some(super::super::clock::FischerControl::FIFTEEN_PLUS_FIVE);
+        refresh(&mut s).unwrap();
         assert!(s.retired.contains("agent07"));
         s.entrants[7].generation = Some("handcrafted".into());
         refresh(&mut s).unwrap();
@@ -1773,15 +1061,6 @@ mod tests {
         }
         refresh(&mut s).unwrap();
         assert!(!s.retired.contains("agent07"));
-    }
-
-    #[test]
-    fn generation_coverage_marginal_gain() {
-        assert_eq!(diversity_gain(40, 40, 40), 0.);
-        assert_eq!(diversity_gain(40, 40, 0), 1.);
-        assert!(diversity_gain(40, 22, 10) > diversity_gain(40, 21, 10));
-        assert_eq!(diversity_gain(40, 20, 10), 0.); // 20/10/10 qualifies
-        assert!(diversity_gain(37, 19, 18) < diversity_gain(37, 19, 0)); // overtakes largest
     }
 
     #[test]
@@ -1830,6 +1109,8 @@ mod tests {
         let cutoff = RetirementThreshold::from_state(&fixture(1000)).probability;
         let mut e = Exposure {
             long_opponents: 2,
+            fast_score_positive: true,
+            slow_score_positive: true,
             needs_long_games: false,
             covered_generations: None,
             outside_largest: Some(20),
@@ -1872,6 +1153,8 @@ mod tests {
             assert_eq!(threshold.reactivation_probability, Some(cutoff));
             let mut e = Exposure {
                 long_opponents: 2,
+                fast_score_positive: true,
+                slow_score_positive: true,
                 needs_long_games: false,
                 covered_generations: None,
                 outside_largest: Some(20),
