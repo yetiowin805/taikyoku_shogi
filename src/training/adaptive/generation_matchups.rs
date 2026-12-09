@@ -17,6 +17,7 @@ const PROTECT_PROBABILITY: f64 = 0.90;
 const MARGIN_ELO: f64 = 50.;
 const PRIOR_SD_ELO: f64 = 100.;
 const FRESH_PAIRS: usize = 4;
+#[cfg(test)]
 const PAIRS_PER_PROBE: usize = 20;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -250,10 +251,12 @@ pub(super) fn refresh(
     Ok(protection)
 }
 
+#[cfg(test)]
 pub(super) fn choose(state: &TourneyState, p: &Posterior) -> Option<(usize, usize, String)> {
     choose_filtered(state, p, |_, _| true)
 }
 
+#[cfg(test)]
 pub(super) fn choose_filtered(
     state: &TourneyState,
     p: &Posterior,
@@ -517,35 +520,5 @@ mod tests {
         assert_eq!(tracking.scheduled_pairs, 0);
         assert_eq!(tracking.probe_pairs, 0);
         assert!(tracking.admissions.is_empty());
-    }
-
-    #[test]
-    fn normal_claim_honours_both_legs_without_reactivating_the_candidate() {
-        let (mut s, p, ratings) = setup();
-        for i in 0..4 {
-            add_pair(&mut s, i % 3, [1., 0.5]);
-        }
-        for opponent in [3, 4] {
-            add_pair(&mut s, opponent, [0.5, 0.5]);
-        }
-        refresh(&mut s, &p, &ratings).unwrap();
-        let key = super::super::evidence_key(&s);
-        let scheduler = s.adaptive.as_mut().unwrap();
-        scheduler.cache = Some((key, std::sync::Arc::new(p)));
-        scheduler.allocation_credit = [0, 1000, 0];
-        scheduler.generation_matchups.scheduled_pairs = 19;
-        let first = super::super::claim(&mut s).unwrap().unwrap();
-        assert!(s.retired.contains("agent05"));
-        let pair = s.adaptive.as_ref().unwrap().pairs.last().unwrap();
-        assert_eq!(pair.agents[0], "agent05");
-        assert_eq!(pair.reason, "probe_residual");
-        assert_eq!(pair.slot_ids, [first, first + 1]);
-        let second = super::super::claim(&mut s).unwrap().unwrap();
-        assert_eq!(second, first + 1);
-        assert!(s.retired.contains("agent05"));
-        assert_eq!(
-            s.adaptive.as_ref().unwrap().generation_matchups.probe_pairs,
-            1
-        );
     }
 }

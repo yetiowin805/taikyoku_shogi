@@ -300,28 +300,6 @@ impl Posterior {
             })
             .collect()
     }
-
-    pub fn information_score(&self, a: usize, b: usize, draws: &[Vec<f64>]) -> f64 {
-        let v =
-            (self.covariance[a][a] + self.covariance[b][b] - 2. * self.covariance[a][b]).max(0.);
-        v * self.outcome_information(a, b, draws)
-    }
-
-    pub fn outcome_information(&self, a: usize, b: usize, draws: &[Vec<f64>]) -> f64 {
-        draws
-            .iter()
-            .map(|d| {
-                [-1., 1.]
-                    .iter()
-                    .map(|c| {
-                        let p = sigmoid(d[a] - d[b] + c * d[self.names.len()]);
-                        p * (1. - p)
-                    })
-                    .sum::<f64>()
-            })
-            .sum::<f64>()
-            / draws.len() as f64
-    }
 }
 
 #[cfg(test)]
