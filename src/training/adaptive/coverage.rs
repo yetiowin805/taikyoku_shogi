@@ -164,7 +164,7 @@ pub(super) fn select(
         })
         .collect();
     let labels = opponent_labels(s, p)?;
-    for c in 0..2 {
+    for c in [0usize, 1] {
         let rank: Vec<_> = active
             .iter()
             .copied()
