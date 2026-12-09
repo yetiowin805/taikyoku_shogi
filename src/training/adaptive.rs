@@ -108,6 +108,8 @@ pub struct Scheduler {
     pub held_out_retirement: bool,
     #[serde(default)]
     pub long_game_retirement: bool,
+    #[serde(default)]
+    pub clock_coverage_policy: bool,
     pub completed_games: usize,
     pub actual_components: usize,
     pub assumed_components: usize,
@@ -144,6 +146,7 @@ impl Default for Scheduler {
             scc_local_retirement: false,
             held_out_retirement: false,
             long_game_retirement: false,
+            clock_coverage_policy: false,
             completed_games: 0,
             actual_components: 0,
             assumed_components: 0,
@@ -724,14 +727,20 @@ pub fn refresh(state: &mut TourneyState) -> Result<(), String> {
         report.insert(p.names[i].clone(), e);
     }
     state.retired = inactive;
-    let assumed_components = Graph::new(state, &p.names, true).groups.len();
+    let assumed_components = Graph::clock(state, &p.names, true, Some(false))
+        .groups
+        .len();
+    let actual_components = Graph::clock(state, &p.names, false, Some(false))
+        .groups
+        .len();
     let a = state.adaptive.as_mut().unwrap();
     a.completed_games = p.games;
-    a.actual_components = graph.groups.len();
+    a.actual_components = actual_components;
     a.assumed_components = assumed_components;
     a.scc_local_retirement = true;
     a.held_out_retirement = true;
     a.long_game_retirement = true;
+    a.clock_coverage_policy = true;
     a.exposure = report;
     a.retirement_threshold = Some(threshold);
     a.error = None;
@@ -829,7 +838,9 @@ pub fn claim(state: &mut TourneyState) -> Result<Option<usize>, String> {
             start_mode: mode,
         });
     }
-    let assumed_components = Graph::new(state, &p.names, true).groups.len();
+    let assumed_components = Graph::clock(state, &p.names, true, Some(false))
+        .groups
+        .len();
     generation_matchups::record(state, &a, &b);
     let scheduler = state.adaptive.as_mut().unwrap();
     scheduler.assumed_components = assumed_components;
@@ -884,6 +895,46 @@ mod tests {
         });
     }
 
+    #[test]
+    fn stages_follow_clock_specific_completed_evidence() {
+        use super::super::clock::FischerControl as Clock;
+        let mut s = fixture(8);
+        s.time_control = Some(Clock::ONE_PLUS_ONE);
+        for (i, e) in s.entrants.iter_mut().enumerate() {
+            e.generation = Some(format!("cohort{i}"));
+        }
+        for a in 0..8 {
+            for b in a + 1..8 {
+                result(&mut s, a, b, 0.5, 0);
+            }
+        }
+        let pick = |s: &mut TourneyState| {
+            refresh(s).unwrap();
+            let p = &s.adaptive.as_ref().unwrap().cache.as_ref().unwrap().1;
+            coverage::select(s, p, 42).unwrap().unwrap()
+        };
+        assert_eq!(pick(&mut s).2, "fast_coverage");
+        for a in 0..8 {
+            for b in a + 1..8 {
+                for k in 1..6 {
+                    result(&mut s, a, b, 0.5, k);
+                }
+            }
+        }
+        assert_eq!(pick(&mut s).2, "slow_connectivity");
+        for b in 1..8 {
+            result(&mut s, 0, b, 0.5, 10);
+            s.slots.last_mut().unwrap().time_control = Some(Clock::FIFTEEN_PLUS_FIVE);
+        }
+        let (a, b, why, _) = pick(&mut s);
+        assert_eq!(why, "slow_coverage");
+        assert!(a != 0 && b != 0);
+        for a in 1..8 {
+            result(&mut s, a, 1 + a % 7, 0.5, 11);
+            s.slots.last_mut().unwrap().time_control = Some(Clock::FIFTEEN_PLUS_FIVE);
+        }
+        assert_eq!(pick(&mut s).2, "rank_target");
+    }
     #[test]
     fn every_worker_repairs_connectivity_without_repeating_reserved_connections() {
         let mut s = fixture(8);
@@ -1250,6 +1301,10 @@ mod tests {
         v2["adaptive"]
             .as_object_mut()
             .unwrap()
+            .remove("clock_coverage_policy");
+        v2["adaptive"]
+            .as_object_mut()
+            .unwrap()
             .remove("scc_local_retirement");
         v2["adaptive"]["retirement_threshold"]
             .as_object_mut()
@@ -1279,7 +1334,7 @@ mod tests {
                 .retirement
                 .unwrap()
                 .policy,
-            "adaptive-top5-heldout-scc9-g40-out20-o6-long2-v8"
+            "adaptive-clock-coverage-positive-v9"
         );
         // Check compatibility with pre-threshold scheduler JSON.
         let mut old = serde_json::to_value(&s).unwrap();

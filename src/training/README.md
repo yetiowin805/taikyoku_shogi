@@ -336,30 +336,16 @@ decisive results can restore connectivity priority. Pending return legs always
 finish, including after restart or a change in eligibility. Migration preserves
 interrupted attempts and their return legs for retry; aborted attempts are not results.
 
-After this assumed-draw graph is connected, weighted deficits allocate 85% of
-new pairs to placement/top-five information, 10% to champion probing, and 5% to
-generation anchors. Connectivity pairs do not consume those shares. If fewer
-than two classified generations exist or their eligible links are already busy,
-the unavailable anchor share goes to learning.
-There is no dedicated probe worker. The first pair for any matchup uses the
-normal opening; every later pair uses light starts, including champion probes.
-Learning combines contrast information with uncertainty about top-five
-membership, so its main budget does not keep sorting already-certain winners.
+The allocator tries the following stages in order. Allocation uses completed-game combined ratings. Reserved and running legs occupy scheduling volume and supply temporary connectivity edges. They never contribute a win, draw, or published rating.
 
-Published ratings retain the existing unregularized Bradley–Terry/color fit.
-The separate scheduling model has independent, identical zero-centered strength
-priors (SD 4 log-odds, approximately 695 Elo) and a shared color prior (SD 1).
-It uses a Laplace covariance plus a positive-semidefinite cluster-sandwich term,
-grouping by matchup, seed, and start mode. These Gaussian probabilities are
-approximations, especially for sparse or nontransitive results. Adding the
-sandwich term is conservative relative to the Laplace covariance in every
-contrast; it is not a calibration guarantee. Selection fits assume unfinished
-games draw; exposure, inactivation and published evidence use completed games only.
+1. Repair 1+1 connectivity. Connect the leaders of the two smallest nonempty weak groups by eligible population. Within a weak group, pair the lowest eligible member of the leader’s SCC with the highest eligible outsider. Historical agents can lie on connecting paths.
+2. Sample an agent short of 1+1 coverage. Require 40 games, six opponents played twice and 20 games outside the largest opponent generation. Maximize the number of unmet criteria advanced, then sample with weight 1 / (max(1, absolute Elo difference) × (previous games + 2)). A scoreless agent that has the counts targets an expected cumulative score closest to half.
+3. Repair 15+5 connectivity using the same rule, among active agents with completed fast coverage and positive fast score.
+4. Sample a slow-eligible agent short of two distinct slow opponents or without a positive slow score. Choose a previously unplayed slow opponent minimizing the expected post-pair score’s distance from half.
+5. Allocate 15+5 using arithmetic target deficits. Rank weights are 1 for first, 1/2 for second and third, 1/4 for fourth through seventh, and so on. Count all slow games. For opponents, remove the selected agent, renormalize, and use its direct matchup counts only.
 
-An entrant needs 40 completed games overall and six opponents in the largest
-actual SCC with at least two games each before becoming inactive. The entrant
-must itself belong to that SCC. Separated entrants
-remain eligible for repair. Inactivation requires the 95% Monte Carlo upper
+Coverage-needing players can have at most one unfinished pair, even as opponents. An unavailable stage yields to the next. Retirement uses only completed same-SCC games, requires at least nine registered SCC members and a positive score at each clock, and retains prior protections and uncertainty thresholds.
+Inactivation requires the 95% Monte Carlo upper
 bound for top-five probability to be below `clamp(5 / active_agents, 0.0005, 0.01)` (8,192 joint draws);
 `active_agents` counts registered, non-inactive entrants before the eligibility
 pass. The cutoff is capped at 1% (up to 500 active entrants), is 0.5% at
