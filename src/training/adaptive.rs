@@ -271,6 +271,14 @@ pub struct Graph {
 }
 impl Graph {
     pub fn new(state: &TourneyState, names: &[String], draws: bool) -> Self {
+        Self::build(state, names, draws, false)
+    }
+
+    fn connectivity(state: &TourneyState, names: &[String], draws: bool) -> Self {
+        Self::build(state, names, draws, true)
+    }
+
+    fn build(state: &TourneyState, names: &[String], draws: bool, base_clock_only: bool) -> Self {
         let n = names.len();
         let index: BTreeMap<_, _> = names
             .iter()
@@ -282,6 +290,9 @@ impl Graph {
             row[i] = true;
         }
         for s in &state.slots {
+            if base_clock_only && s.time_control.or(state.time_control) != state.time_control {
+                continue;
+            }
             let score = match s.status {
                 SlotStatus::Done => s.score_a,
                 SlotStatus::Pending | SlotStatus::Running if draws => Some(0.5),
@@ -837,10 +848,11 @@ pub fn refresh(state: &mut TourneyState) -> Result<(), String> {
         report.insert(p.names[i].clone(), e);
     }
     state.retired = inactive;
-    let assumed_components = Graph::new(state, &p.names, true).groups.len();
+    let actual_components = Graph::connectivity(state, &p.names, false).groups.len();
+    let assumed_components = Graph::connectivity(state, &p.names, true).groups.len();
     let a = state.adaptive.as_mut().unwrap();
     a.completed_games = p.games;
-    a.actual_components = graph.groups.len();
+    a.actual_components = actual_components;
     a.assumed_components = assumed_components;
     a.scc_local_retirement = true;
     a.held_out_retirement = true;
@@ -1009,7 +1021,7 @@ fn choose_from(
         .unwrap()
         .1
         .clone();
-    let graph = Graph::new(state, &p.names, true);
+    let graph = Graph::connectivity(state, &p.names, true);
     state.adaptive.as_mut().unwrap().assumed_components = graph.groups.len();
     let draws = p.draws(64, seed);
     let information = |i, j| p.information_score(i, j, &draws);
@@ -1408,7 +1420,9 @@ pub fn claim(state: &mut TourneyState) -> Result<Option<usize>, String> {
             start_mode: mode,
         });
     }
-    let assumed_components = Graph::new(state, &virtual_fit.names, true).groups.len();
+    let assumed_components = Graph::connectivity(state, &virtual_fit.names, true)
+        .groups
+        .len();
     generation_matchups::record(state, &a, &b);
     let scheduler = state.adaptive.as_mut().unwrap();
     scheduler.assumed_components = assumed_components;
@@ -1536,6 +1550,23 @@ mod tests {
         assert_eq!(e.keep(0, 1, 99), 1);
         s.slots.last_mut().unwrap().status = SlotStatus::Done;
         assert!(!PlacementEvidence::new(&s, &p).unwrap().blocked(0, 1));
+    }
+
+    #[test]
+    fn connectivity_ignores_slow_results_and_reservations() {
+        use super::super::clock::FischerControl;
+        let mut s = fixture(3);
+        s.time_control = Some(FischerControl::ONE_PLUS_ONE);
+        result(&mut s, 0, 1, 0.5, 1);
+        result(&mut s, 1, 2, 0.5, 2);
+        s.slots.last_mut().unwrap().time_control = Some(FischerControl::FIFTEEN_PLUS_FIVE);
+        let names: Vec<_> = s.entrants.iter().map(|e| e.id.clone()).collect();
+        assert_eq!(Graph::new(&s, &names, false).groups.len(), 1);
+        assert_eq!(Graph::connectivity(&s, &names, false).groups.len(), 2);
+        s.slots.last_mut().unwrap().status = SlotStatus::Running;
+        assert_eq!(Graph::connectivity(&s, &names, true).groups.len(), 2);
+        s.slots.last_mut().unwrap().time_control = None;
+        assert_eq!(Graph::connectivity(&s, &names, true).groups.len(), 1);
     }
 
     #[test]
