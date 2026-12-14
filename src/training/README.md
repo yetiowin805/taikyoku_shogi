@@ -361,7 +361,11 @@ the 0.05% floor; the Monte Carlo guard remains in force at every pool size.
 On first reading an older scheduler checkpoint without the saved threshold,
 previous inactivation decisions are rechecked against the new cutoff. Reactivation
 uses that same dynamic cutoff on the top-five probability estimate, or occurs
-for insufficient exposure, protection, or separation from the largest SCC.
+for insufficient exposure or protection. At each clock independently (1+1 and
+15+5), the agent must belong to a strongly connected component containing
+strictly more than half of all registered entrants, counting active, retired,
+and unplayed entrants in the denominator. Only completed games supply edges.
+This gate applies to both new and existing retirements on refresh.
 Inactivation still requires the Monte Carlo upper bound to fall below the
 cutoff; a previously inactive agent can stay inactive within the resulting
 sampling-uncertainty band. The applied reactivation cutoff is saved alongside
