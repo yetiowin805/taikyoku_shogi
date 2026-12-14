@@ -29,6 +29,13 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --all-features -- -D warnings
       - run: cargo test --no-fail-fast
+      - name: Build dashboard pair preview
+        run: cargo build --locked --release --bin scheduler_preview
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scheduler-preview-linux
+          path: target/release/scheduler_preview
+          retention-days: 3
 
   python:
     runs-on: ubuntu-latest
