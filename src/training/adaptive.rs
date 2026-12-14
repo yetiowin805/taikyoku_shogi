@@ -110,6 +110,8 @@ pub struct Scheduler {
     pub long_game_retirement: bool,
     #[serde(default)]
     pub clock_coverage_policy: bool,
+    #[serde(default)]
+    pub clock_majority_retirement: bool,
     pub completed_games: usize,
     pub actual_components: usize,
     pub assumed_components: usize,
@@ -147,6 +149,7 @@ impl Default for Scheduler {
             held_out_retirement: false,
             long_game_retirement: false,
             clock_coverage_policy: false,
+            clock_majority_retirement: false,
             completed_games: 0,
             actual_components: 0,
             assumed_components: 0,
@@ -601,6 +604,18 @@ pub fn refresh(state: &mut TourneyState) -> Result<(), String> {
     for &i in &registered {
         groups[graph.component[i]].push(i);
     }
+    let fast_graph = Graph::clock(state, &p.names, false, Some(false));
+    let slow_graph = Graph::clock(state, &p.names, false, Some(true));
+    let registered_sizes = |g: &Graph| {
+        let mut sizes = vec![0; g.groups.len()];
+        for &i in &registered {
+            sizes[g.component[i]] += 1;
+        }
+        sizes
+    };
+    let fast_sizes = registered_sizes(&fast_graph);
+    let slow_sizes = registered_sizes(&slow_graph);
+    let half = state.entrants.len() / 2;
     let mut counts = vec![0; p.names.len()];
     for group in &groups {
         if group.len() <= TOP_K {
@@ -694,7 +709,13 @@ pub fn refresh(state: &mut TourneyState) -> Result<(), String> {
         let outside = fast.outside();
         let probability = counts[i] as f64 / DRAWS as f64;
         let upper = wilson_upper(counts[i], DRAWS);
-        let reasons = protected.remove(&p.names[i]).unwrap_or_default();
+        let mut reasons = protected.remove(&p.names[i]).unwrap_or_default();
+        if fast_sizes[fast_graph.component[i]] <= half {
+            reasons.push("outside_1+1_majority_scc".into());
+        }
+        if slow_sizes[slow_graph.component[i]] <= half {
+            reasons.push("outside_15+5_majority_scc".into());
+        }
         let mut e = Exposure {
             long_opponents: slow.opponents.len(),
             fast_score_positive: fast.points > 0.,
@@ -730,9 +751,7 @@ pub fn refresh(state: &mut TourneyState) -> Result<(), String> {
     let assumed_components = Graph::clock(state, &p.names, true, Some(false))
         .groups
         .len();
-    let actual_components = Graph::clock(state, &p.names, false, Some(false))
-        .groups
-        .len();
+    let actual_components = fast_graph.groups.len();
     let a = state.adaptive.as_mut().unwrap();
     a.completed_games = p.games;
     a.actual_components = actual_components;
@@ -741,6 +760,7 @@ pub fn refresh(state: &mut TourneyState) -> Result<(), String> {
     a.held_out_retirement = true;
     a.long_game_retirement = true;
     a.clock_coverage_policy = true;
+    a.clock_majority_retirement = true;
     a.exposure = report;
     a.retirement_threshold = Some(threshold);
     a.error = None;
@@ -1085,7 +1105,7 @@ mod tests {
         );
         s.entrants[0].generation = Some("v7".into());
         refresh(&mut s).unwrap();
-        assert!(s.adaptive.as_ref().unwrap().exposure["agent07"].needs_long_games);
+        assert!(!s.retired.contains("agent07"));
         for a in 0..2 {
             result(&mut s, a, 7, 1., 200 + a as u64);
             s.slots.last_mut().unwrap().time_control =
@@ -1094,6 +1114,23 @@ mod tests {
         refresh(&mut s).unwrap();
         assert!(!s.retired.contains("agent07")); // Still scoreless at 15+5.
         result(&mut s, 0, 7, 0.5, 500);
+        s.slots.last_mut().unwrap().time_control =
+            Some(super::super::clock::FischerControl::FIFTEEN_PLUS_FIVE);
+        refresh(&mut s).unwrap();
+        assert!(!s.retired.contains("agent07"));
+        // Agent 7 and agents 0..3 are exactly half the field at the slow clock.
+        for a in 1..4 {
+            result(&mut s, 0, a, 0.5, 500 + a as u64);
+            s.slots.last_mut().unwrap().time_control =
+                Some(super::super::clock::FischerControl::FIFTEEN_PLUS_FIVE);
+        }
+        s.retired.insert("agent07".into());
+        refresh(&mut s).unwrap();
+        assert!(!s.retired.contains("agent07"));
+        assert!(s.adaptive.as_ref().unwrap().exposure["agent07"]
+            .protected_by
+            .contains(&"outside_15+5_majority_scc".into()));
+        result(&mut s, 0, 4, 0.5, 504);
         s.slots.last_mut().unwrap().time_control =
             Some(super::super::clock::FischerControl::FIFTEEN_PLUS_FIVE);
         refresh(&mut s).unwrap();
@@ -1301,6 +1338,10 @@ mod tests {
         v2["adaptive"]
             .as_object_mut()
             .unwrap()
+            .remove("clock_majority_retirement");
+        v2["adaptive"]
+            .as_object_mut()
+            .unwrap()
             .remove("clock_coverage_policy");
         v2["adaptive"]
             .as_object_mut()
@@ -1334,7 +1375,7 @@ mod tests {
                 .retirement
                 .unwrap()
                 .policy,
-            "adaptive-clock-coverage-positive-v9"
+            "adaptive-clock-majority-scc-v10"
         );
         // Check compatibility with pre-threshold scheduler JSON.
         let mut old = serde_json::to_value(&s).unwrap();
