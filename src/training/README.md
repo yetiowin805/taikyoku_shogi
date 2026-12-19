@@ -345,6 +345,17 @@ The allocator tries the following stages in order. Allocation uses completed-gam
 5. Allocate 15+5 using arithmetic target deficits. Rank weights are 1 for first, 1/2 for second and third, 1/4 for fourth through seventh, and so on. Count all slow games. For opponents, remove the selected agent, renormalize, and use its direct matchup counts only.
 
 Coverage-needing players can have at most one unfinished pair, even as opponents. An unavailable stage yields to the next. Retirement uses only completed same-SCC games, requires at least nine registered SCC members and a positive score at each clock, and retains prior protections and uncertainty thresholds.
+At each clock separately, retirement also requires a cumulative score below
+50% against two distinct opponents, including at least one from a different
+known generation. Draws count half. Each completed game counts once, and a
+later recovery to 50% removes that losing record. An otherwise retiring agent
+missing this evidence enters coverage at the corresponding clock, with one
+unfinished pair at a time. Regular fast eligibility still unlocks slow play.
+The scheduler seeks an opponent against whom the agent has no losing record,
+requiring another generation when needed. It prefers the smallest win surplus,
+then the fewest meetings, then the highest combined rating. Ordinary slow
+opponent and positive-score coverage precedes this extra slow check.
+
 Inactivation requires the 95% Monte Carlo upper
 bound for top-five probability to be below `clamp(5 / active_agents, 0.0005, 0.01)` (8,192 joint draws);
 `active_agents` counts registered, non-inactive entrants before the eligibility
