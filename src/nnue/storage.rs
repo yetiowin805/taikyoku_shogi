@@ -11,6 +11,9 @@ pub(crate) struct Snapshot {
 
 // At width 2048 the row and delta payloads total 128 MiB, allocated lazily.
 const SLOTS: usize = 16384;
+// Eight adjacent keys share a set. Keep the same number of full-width rows.
+const ROW_WAYS: usize = 8;
+const _: () = assert!(ROW_WAYS.is_power_of_two() && SLOTS.is_multiple_of(ROW_WAYS));
 // Quiescence repeats the same multi-piece capture sweeps across many sibling
 // and cousin nodes. Caching a move's whole accumulator delta turns its 4-20
 // row reads per perspective into one. Keys are the exact changed-piece list.
@@ -23,7 +26,7 @@ fn piece_code(p: &Piece) -> u32 {
 #[derive(Debug, Default)]
 pub(super) struct Storage {
     // Owned by this accumulator, reusable across searches with the same model.
-    // Direct mapping bounds memory; full keys make collisions harmless. Rows
+    // Fixed capacity bounds memory; full keys make collisions harmless. Rows
     // live in flat arrays (slot * width), allocated on first use.
     keys: Vec<usize>,
     rows: Vec<i16>,
@@ -98,6 +101,25 @@ impl Drop for Accumulator {
         let _ = PARKED.try_with(|p| *p.borrow_mut() = Some(parked));
     }
 }
+
+fn row_key(piece: &Piece, side: usize) -> usize {
+    let ability = features::schema().row_classes[features::key(piece)];
+    let relative_color = usize::from(piece.color == Color::White) ^ side;
+    let square = if side == 1 {
+        1295 - piece.position.to_index()
+    } else {
+        piece.position.to_index()
+    };
+    (ability * 2 + relative_color) * 1296 + square
+}
+
+fn row_slot(key: usize) -> usize {
+    ((key as u64)
+        .wrapping_mul(0x9e3779b97f4a7c15)
+        .rotate_right(32) as usize)
+        % SLOTS
+}
+
 impl Accumulator {
     /// Offset in `rows` of the summed ability rows of `piece` from one
     /// perspective, with its cache key, or `None` if that sum does not fit
@@ -107,20 +129,20 @@ impl Accumulator {
         self.ensure_storage();
         // The cache identity is the exact selected feature set, including the
         // original ability list (White jumping pieces may differ from Black).
-        let ability = features::schema().row_classes[features::key(piece)];
-        let relative_color = usize::from(piece.color == Color::White) ^ side;
-        let square = if side == 1 {
-            1295 - piece.position.to_index()
-        } else {
-            piece.position.to_index()
-        };
-        let key = (ability * 2 + relative_color) * 1296 + square;
-        let slot = ((key as u64)
-            .wrapping_mul(0x9e3779b97f4a7c15)
-            .rotate_right(32) as usize)
-            % SLOTS;
-        if self.storage.keys[slot] == key {
-            return Some((slot * w, key));
+        let key = row_key(piece, side);
+        let mut slot = row_slot(key);
+        let base = slot & !(ROW_WAYS - 1);
+        // A set fills in order, with no deletion. On a full-set miss, replace
+        // the original hashed slot. A failed i16 conversion leaves it intact.
+        for i in base..base + ROW_WAYS {
+            let stored = self.storage.keys[i];
+            if stored == key {
+                return Some((i * w, key));
+            }
+            if stored == EMPTY {
+                slot = i;
+                break;
+            }
         }
         let mut wide = std::mem::take(&mut self.storage.wide);
         wide.clear();
@@ -429,6 +451,48 @@ mod tests {
         }
         out
     }
+    #[test]
+    fn colliding_rows_share_a_set_and_eviction_during_make_is_exact() {
+        let net = super::super::tests::net(32, "row-set");
+        let mut pieces = Vec::new();
+        let mut board = Board::new();
+        // Choose distinct squares and keys in set zero. The ninth row must
+        // evict one of the other eight while preparing the same move.
+        'types: for &kind in ALL_PIECE_TYPES {
+            for index in 0..1296 {
+                let square = Position::from_index(index).unwrap();
+                let piece = Piece::new(kind, Color::Black, square);
+                let key = row_key(&piece, 0);
+                if row_slot(key) < ROW_WAYS && board.is_empty(square) {
+                    board.place_piece(piece);
+                    pieces.push(piece);
+                    if pieces.len() > ROW_WAYS {
+                        break 'types;
+                    }
+                }
+            }
+        }
+        assert_eq!(pieces.len(), ROW_WAYS + 1);
+        let mut acc = Accumulator::new(net.clone(), &Board::new());
+        for (i, piece) in pieces[..ROW_WAYS].iter().enumerate() {
+            assert_eq!(
+                acc.ensure_row(piece, 0),
+                Some((i * net.width, row_key(piece, 0)))
+            );
+        }
+        for (i, piece) in pieces[..ROW_WAYS].iter().enumerate().rev() {
+            assert_eq!(acc.ensure_row(piece, 0).unwrap().0, i * net.width);
+        }
+        let original = reference(&net, &board);
+        acc.sums.clone_from(&original);
+        let snapshot = acc.save_and_apply(pieces.iter(), None);
+        let last_key = row_key(&pieces[ROW_WAYS], 0);
+        assert_eq!(acc.storage.keys[row_slot(last_key)], last_key);
+        assert_eq!(acc.sums, reference(&net, &Board::new()));
+        assert!(acc.restore_sums(snapshot));
+        assert_eq!(acc.sums, original);
+    }
+
     #[test]
     fn batched_moves_match_rebuild_including_i16_overflow_rows() {
         use crate::game_state::GameState;
