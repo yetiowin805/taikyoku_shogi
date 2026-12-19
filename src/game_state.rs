@@ -633,6 +633,12 @@ impl GameState {
         }
     }
 
+    /// Prepare position-dependent caches on the search's private working copy.
+    pub(crate) fn prepare_search(&mut self) {
+        self.board.prepare_search_cache();
+        self.prepare_search_repetition();
+    }
+
     /// Index a long immutable game history before exploring a search tree.
     /// This includes every prior position, irrespective of progress resets.
     pub(crate) fn prepare_search_repetition(&mut self) {
@@ -1526,10 +1532,11 @@ impl GameState {
                         &config.capabilities,
                         true,
                     )
+                    .into()
                 } else {
-                    piece.get_potential_targets(&self.board)
+                    self.board.standard_targets(piece)
                 };
-                for target in potential_targets {
+                for &target in potential_targets.iter() {
                     self.push_standard_moves(moves, piece, target);
                 }
             }
@@ -1558,7 +1565,7 @@ impl GameState {
             Color::White => rank <= 10,
         };
         let starts_in_zone = in_zone(piece.position.rank());
-        for target in piece.get_potential_targets(&self.board) {
+        for &target in self.board.standard_targets(piece).iter() {
             if starts_in_zone || in_zone(target.rank()) {
                 moves.push(Move::new_with_promotion(piece.position, target, true));
             }

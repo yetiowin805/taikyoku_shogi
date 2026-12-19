@@ -2460,7 +2460,7 @@ pub fn search_with_progress(
 
     let mut pos = nnue_root.take().unwrap_or_else(|| state.clone());
     pos.ensure_eval_inc(weights);
-    pos.prepare_search_repetition();
+    pos.prepare_search();
     let mut in_lr_check = stm_last_royal_in_check(&pos);
     let mut moves = pos.generate_legal_moves();
     if in_lr_check {
