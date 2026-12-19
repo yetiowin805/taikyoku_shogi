@@ -112,6 +112,8 @@ pub struct Scheduler {
     pub clock_coverage_policy: bool,
     #[serde(default)]
     pub clock_majority_retirement: bool,
+    #[serde(default)]
+    pub losing_record_retirement: bool,
     pub completed_games: usize,
     pub actual_components: usize,
     pub assumed_components: usize,
@@ -150,6 +152,7 @@ impl Default for Scheduler {
             long_game_retirement: false,
             clock_coverage_policy: false,
             clock_majority_retirement: false,
+            losing_record_retirement: false,
             completed_games: 0,
             actual_components: 0,
             assumed_components: 0,
@@ -641,7 +644,7 @@ pub fn refresh(state: &mut TourneyState) -> Result<(), String> {
             }
         }
     }
-    let records = coverage::records(state, &p, &graph.component, false)?;
+    let mut records = coverage::records(state, &p, &graph.component, false)?;
     let mut protected = BTreeMap::<String, Vec<String>>::new();
     for (name, generation) in generation_matchups::refresh(state, &p, &published.ratings)? {
         protected
@@ -702,8 +705,9 @@ pub fn refresh(state: &mut TourneyState) -> Result<(), String> {
         .is_none();
     let mut report = BTreeMap::new();
     let mut inactive = BTreeSet::new();
+    let labels = opponent_labels(state, &p)?;
     for i in registered {
-        let [fast, slow] = &records[i];
+        let [fast, slow] = &mut records[i];
         let games = fast.games;
         let opponents = fast.opponents.values().filter(|&&n| n >= 2).count();
         let outside = fast.outside();
@@ -742,8 +746,18 @@ pub fn refresh(state: &mut TourneyState) -> Result<(), String> {
             otherwise_eligible && upper < threshold.probability && outside < MIN_OUTSIDE;
         let ready = otherwise_eligible && outside >= MIN_OUTSIDE;
         e.needs_long_games = ready && (e.long_opponents < 2 || slow.points == 0.);
-        if ready && fast.points > 0. && !e.needs_long_games {
-            inactive.insert(p.names[i].clone());
+        if ready && fast.points > 0. {
+            fast.needs_losses = fast.lacks_losses(labels[i], &labels);
+            slow.needs_losses = !e.needs_long_games && slow.lacks_losses(labels[i], &labels);
+            if fast.needs_losses {
+                e.protected_by.push("missing_1+1_losing_records".into());
+            }
+            if slow.needs_losses {
+                e.protected_by.push("missing_15+5_losing_records".into());
+            }
+            if !fast.needs_losses && !e.needs_long_games && !slow.needs_losses {
+                inactive.insert(p.names[i].clone());
+            }
         }
         report.insert(p.names[i].clone(), e);
     }
@@ -761,6 +775,7 @@ pub fn refresh(state: &mut TourneyState) -> Result<(), String> {
     a.long_game_retirement = true;
     a.clock_coverage_policy = true;
     a.clock_majority_retirement = true;
+    a.losing_record_retirement = true;
     a.exposure = report;
     a.retirement_threshold = Some(threshold);
     a.error = None;
@@ -954,6 +969,23 @@ mod tests {
             s.slots.last_mut().unwrap().time_control = Some(Clock::FIFTEEN_PLUS_FIVE);
         }
         assert_eq!(pick(&mut s).2, "rank_target");
+        for clock in 0..2 {
+            let scheduler = s.adaptive.as_mut().unwrap();
+            scheduler.coverage_records[0][clock].needs_losses = true;
+            let (a, b, reason, slow) = pick(&mut s);
+            assert_eq!(a, 0);
+            assert_ne!(a, b);
+            assert_eq!(slow, clock == 1);
+            assert_eq!(
+                reason,
+                if slow {
+                    "slow_coverage"
+                } else {
+                    "fast_coverage"
+                }
+            );
+            s.adaptive.as_mut().unwrap().coverage_records[0][clock].needs_losses = false;
+        }
     }
     #[test]
     fn every_worker_repairs_connectivity_without_repeating_reserved_connections() {
@@ -1103,6 +1135,7 @@ mod tests {
             s.adaptive.as_ref().unwrap().exposure["agent07"].outside_largest,
             Some(0)
         );
+        s.entrants[7].generation = Some("v6".into());
         s.entrants[0].generation = Some("v7".into());
         refresh(&mut s).unwrap();
         assert!(!s.retired.contains("agent07"));
@@ -1135,6 +1168,14 @@ mod tests {
             Some(super::super::clock::FischerControl::FIFTEEN_PLUS_FIVE);
         refresh(&mut s).unwrap();
         assert!(s.retired.contains("agent07"));
+        result(&mut s, 0, 7, 0., 505);
+        s.slots.last_mut().unwrap().time_control =
+            Some(super::super::clock::FischerControl::FIFTEEN_PLUS_FIVE);
+        refresh(&mut s).unwrap();
+        assert!(!s.retired.contains("agent07"));
+        assert!(s.adaptive.as_ref().unwrap().exposure["agent07"]
+            .protected_by
+            .contains(&"missing_15+5_losing_records".into()));
         s.entrants[7].generation = Some("handcrafted".into());
         refresh(&mut s).unwrap();
         assert!(!s.retired.contains("agent07"));
@@ -1342,6 +1383,10 @@ mod tests {
         v2["adaptive"]
             .as_object_mut()
             .unwrap()
+            .remove("losing_record_retirement");
+        v2["adaptive"]
+            .as_object_mut()
+            .unwrap()
             .remove("clock_coverage_policy");
         v2["adaptive"]
             .as_object_mut()
@@ -1375,7 +1420,7 @@ mod tests {
                 .retirement
                 .unwrap()
                 .policy,
-            "adaptive-clock-majority-scc-v10"
+            "adaptive-losing-records-v11"
         );
         // Check compatibility with pre-threshold scheduler JSON.
         let mut old = serde_json::to_value(&s).unwrap();

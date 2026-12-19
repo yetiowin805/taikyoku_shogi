@@ -159,6 +159,14 @@ pub(super) fn evaluate(state: &TourneyState, fit: &Fit) -> Result<Report, String
                 if state
                     .adaptive
                     .as_ref()
+                    .is_some_and(|a| a.losing_record_retirement) =>
+            {
+                "adaptive-losing-records-v11"
+            }
+            Some(_)
+                if state
+                    .adaptive
+                    .as_ref()
                     .is_some_and(|a| a.clock_majority_retirement) =>
             {
                 "adaptive-clock-majority-scc-v10"

@@ -11,6 +11,8 @@ pub(super) struct Record {
     pub games: usize,
     pub points: f64,
     pub opponents: BTreeMap<usize, usize>,
+    margins: BTreeMap<usize, i32>,
+    pub(super) needs_losses: bool,
     gens: BTreeMap<String, usize>,
 }
 impl Record {
@@ -22,6 +24,23 @@ impl Record {
             *self.gens.entry(g.into()).or_default() += n;
         }
     }
+    fn losing_records(&self, own: Option<&str>, labels: &[Option<&str>]) -> (usize, bool) {
+        let mut count = 0;
+        let mut external = false;
+        for (&opponent, &margin) in &self.margins {
+            if margin < 0 {
+                count += 1;
+                external |= own.zip(labels[opponent]).is_some_and(|(a, b)| a != b);
+            }
+        }
+        (count, external)
+    }
+
+    pub(super) fn lacks_losses(&self, own: Option<&str>, labels: &[Option<&str>]) -> bool {
+        let (count, external) = self.losing_records(own, labels);
+        count < 2 || !external
+    }
+
     pub(super) fn outside(&self) -> usize {
         self.gens.values().sum::<usize>() - self.gens.values().max().copied().unwrap_or(0)
     }
@@ -65,6 +84,11 @@ pub(super) fn records(
             continue;
         }
         let c = usize::from(slow(s, g));
+        if let Some(points) = score {
+            let margin = (2. * points - 1.) as i32;
+            *rec[a][c].margins.entry(b).or_default() += margin;
+            *rec[b][c].margins.entry(a).or_default() -= margin;
+        }
         rec[a][c].add(b, labels[b], 1, score.unwrap_or(0.));
         rec[b][c].add(a, labels[a], 1, score.map_or(0., |v| 1. - v));
     }
@@ -160,7 +184,10 @@ pub(super) fn select(
         .collect();
     let free: Vec<_> = (0..p.names.len())
         .map(|i| {
-            !busy.contains(&p.names[i]) || actual[i][0].fast_ready() && actual[i][1].slow_ready()
+            !busy.contains(&p.names[i])
+                || actual[i][0].fast_ready()
+                    && actual[i][1].slow_ready()
+                    && !actual[i].iter().any(|record| record.needs_losses)
         })
         .collect();
     let labels = opponent_labels(s, p)?;
@@ -188,15 +215,47 @@ pub(super) fn select(
             .copied()
             .filter(|&i| {
                 free[i]
-                    && if c == 0 {
-                        !actual[i][0].fast_ready()
-                    } else {
-                        !actual[i][1].slow_ready()
-                    }
+                    && (actual[i][c].needs_losses
+                        || if c == 0 {
+                            !actual[i][0].fast_ready()
+                        } else {
+                            !actual[i][1].slow_ready()
+                        })
             })
             .collect();
         need.shuffle(&mut rng);
         for a in need {
+            let record = &actual[a][c];
+            if record.needs_losses {
+                let (_, external) = record.losing_records(labels[a], &labels);
+                // Prefer a fresh test against a strong opponent. A tied series
+                // can also turn negative, even when every opponent has played.
+                let mut candidates: Vec<_> = rank
+                    .iter()
+                    .copied()
+                    .filter(|&b| {
+                        a != b
+                            && free[b]
+                            && record.margins.get(&b).copied().unwrap_or(0) >= 0
+                            && (external || labels[a].zip(labels[b]).is_some_and(|(x, y)| x != y))
+                    })
+                    .collect();
+                candidates.sort_by_key(|b| {
+                    (
+                        record.margins.get(b).copied().unwrap_or(0),
+                        record.opponents.get(b).copied().unwrap_or(0),
+                    )
+                });
+                if let Some(&b) = candidates.first() {
+                    let reason = if c == 0 {
+                        "fast_coverage"
+                    } else {
+                        "slow_coverage"
+                    };
+                    return Ok(Some((a, b, reason, c == 1)));
+                }
+                continue;
+            }
             let v = &rec[a][c];
             let before = v.shortfalls();
             let mut opts: Vec<_> = rank
@@ -310,6 +369,22 @@ mod tests {
         };
         assert_eq!(bridge(&groups, &[0, 1, 2, 3], &[true; 4]), Some((2, 3)));
     }
+    #[test]
+    fn losing_records_require_distinct_opponents_and_an_external_loss() {
+        let labels = [Some("a"), Some("a"), Some("b")];
+        let mut record = Record::default();
+        record.margins.insert(0, -3);
+        record.margins.insert(1, -1);
+        record.margins.insert(2, 0);
+        assert!(record.lacks_losses(Some("a"), &labels));
+        record.margins.insert(2, -1);
+        assert!(!record.lacks_losses(Some("a"), &labels));
+        assert!(record.lacks_losses(None, &labels));
+        record.margins.insert(0, 0);
+        record.margins.insert(1, 1);
+        assert!(record.lacks_losses(Some("a"), &labels));
+    }
+
     #[test]
     fn score_target_and_arithmetic_deficit() {
         let winning = Record {
