@@ -1,4 +1,5 @@
 <script>
+  import { englishName } from './lib/board.js';
   import Board from './lib/Board.svelte';
   import AnalysisPanel from './lib/AnalysisPanel.svelte';
   import EvalSparkline from './lib/EvalSparkline.svelte';
@@ -585,6 +586,7 @@
       rank: dest.to_rank,
       popFile: pop?.file,
       popRank: pop?.rank,
+      pieceType: piece?.piece_type,
       symbol: piece?.symbol || '?',
       promotionSymbol: piece?.promotion_symbol || `+${piece?.symbol || '?'}`,
       color: piece?.color || 'Black',
@@ -616,7 +618,7 @@
     highlights = firstMarks(pendingMoves);
     const twoStep = pendingMoves.some(hasVia);
     log(
-      `Selected ${piece.symbol} at ${file},${rank} — ${pendingMoves.length} moves${twoStep ? ' (first step)' : ''}`,
+      `Selected ${englishName(piece.piece_type)} at ${file},${rank} — ${pendingMoves.length} moves${twoStep ? ' (first step)' : ''}`,
     );
   }
 

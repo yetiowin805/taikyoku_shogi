@@ -24,7 +24,19 @@ cd web && npm run dev       # http://127.0.0.1:5173 (proxies /api)
 
 ## Usage
 
-Open the UI, switch **Play** / **Debug**, load games, click pieces to move.
+Open the UI, switch **Play** / **Analysis** / **Debug**, load games, and click pieces to move.
+
+The board starts in **Kanji** mode. Black's pieces point up, White's point
+down, and promoted pieces show their current type in red. Hover over a piece
+or select it to see its full inscription, English name, abbreviation, side
+and square. Choose **ABC** for upright, color-coded abbreviations. The browser
+remembers this preference when local storage is available.
+
+Use **+** and **−** to zoom around a selected piece or the center of the view.
+Scroll to pan and click the percentage to fit the full board again.
+Blue dots show destinations, red outlines show captures, and a green outline
+means a two-step move can stop there. When offered a promotion, click the dark
+green square to promote or the light square to keep the current piece.
 
 In **Play**, the **Alpha-beta** panel sets depth / model / time for `ab`. **Runs** can start `ab vs ab` (or vs `mi`) autoplay and stop/save when done.
 
@@ -37,6 +49,23 @@ score from each agent, or click / drag to scrub the game. Offline eval traces
 use a single neutral line because they come from one model.
 
 Coordinates in the UI are shogi-style (file 1 = rightmost, rank 1 = top). Engine JSON / TSFEN stay 0-based — see [`src/README.md`](../src/README.md).
+
+### Maintaining the inscriptions
+
+[`pieceFaces.js`](src/lib/pieceFaces.js) maps each current engine type to
+its Japanese name and, if applicable, the name on the back. The chooser
+needs both because the API's short symbols can be empty or shared. Compare
+the [Taikyoku piece list](https://shogitter.com/rule/大局将棋/koma) for
+traditional names. The board follows this engine where variants differ,
+including 横将 for `SideGeneral`. The left and right howling dogs carry
+explicit 左 and 右 qualifiers. Run `npm test` in `web/` to check the table
+against `PieceType` and `promotes_to()` in the Rust source.
+
+The build ships a [licensed subset](public/fonts/OFL.txt) of Noto Serif CJK
+JP. No system Japanese font or network access is needed. If adding new
+characters, include them in `public/fonts/taikyoku.woff2` along with the
+existing inscriptions and rank numerals. If the font fails to load, the board
+uses **ABC**.
 
 ### Playing with NNUE
 

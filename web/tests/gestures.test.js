@@ -19,7 +19,7 @@ function app() {
   vm.runInContext(source, context);
   const run = code => vm.runInContext(code, context);
   const get = code => JSON.parse(run(`JSON.stringify(${code})`));
-  run(`snapshot = {turn: 'Black', pieces: [{file: 10, rank: 10, color: 'Black', symbol: 'P', promotion_symbol: 'G'}]};
+  run(`snapshot = {turn: 'Black', pieces: [{file: 10, rank: 10, color: 'Black', piece_type: 'Pawn', symbol: 'P', promotion_symbol: 'G'}]};
     boardPieces = snapshot.pieces;
     selected = {file: 10, rank: 10};
     pendingMoves = [{to_file: 10, to_rank: 11, promoted: false}, {to_file: 10, to_rank: 11, promoted: true}];
@@ -57,6 +57,7 @@ test('dismissal consumes the click and restores direct or second-leg highlights'
     if (twoStep) a.run(`leg = {file: 11, rank: 10}; pendingMoves = pendingMoves.map(m => ({...m, via_file: 11, via_rank: 10}));`);
     const expected = a.get('leg ? secondMarks(pendingMoves, leg) : firstMarks(pendingMoves)');
     a.run('offerPromotion(pendingMoves, leg)');
+    assert.equal(a.get('promoPrompt.pieceType'), 'Pawn');
     assert.equal(a.get('promoPrompt.promotionSymbol'), 'G');
     // The source square would otherwise deselect or back out of the first leg.
     await a.run('onCellClick({file: 10, rank: 10})');
