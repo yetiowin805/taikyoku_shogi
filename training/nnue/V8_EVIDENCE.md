@@ -1,6 +1,6 @@
 # V8 evidence · What the games can tell us
 
-[Decisions and proposed training runs](V8.md) · 19 December 2026
+[Decisions and proposed training runs](V8.md) · [Follow-up on style, reply search and storage](V8_FOLLOWUP.md) · 19 December 2026
 
 Everything here is retrospective. The unit of prediction is one position per game per reported ply. A played move is an example of a search decision. The winner is evidence about how play unfolded from there. Neither is a proof of optimal play.
 
