@@ -2,7 +2,8 @@ The [v8 proposal](V8.md) covers trainable material, smaller input representation
 and a matched pilot. The [game studies](V8_EVIDENCE.md) document the evidence,
 limitations and positions to replay. The [follow-up](V8_FOLLOWUP.md) tests
 formation bias, move choices after replies and smaller representations.
-These are research notes only.
+The [quiet-move study](V8_QUIET_MOVES.md) compares development choices,
+blocking moves and Capricorn promotion. These are research notes only.
 
 The [v6 automatic training pipeline](V6_TRAINING.md) prepares completed evidence and runs four regimes at widths 384 and 512.
 

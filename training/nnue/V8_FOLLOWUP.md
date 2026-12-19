@@ -8,6 +8,8 @@
 
 ## 1. A position can reveal who played it
 
+The [quiet-move study](V8_QUIET_MOVES.md) follows up on this result by playing the alternatives on identical boards and comparing outcomes. It also traces the extra Hook Mover activity back to promoted Capricorns.
+
 Take every 15+5 test game still in progress after 450 plies with a v7 NNUE on one side and an older NNUE on the other, including search variants. Of 304 games, 205 were against v6 and 99 against earlier nets. Score the exact same board with **256_v7_S3_E** and **384_v3**. Subtract the second score from the first, with both expressed from the v7 player's viewpoint. Call the difference **D**. The common fixed material cancels.
 
 Positive D means S3_E is more favorable to v7 than v3 is. Both could think v7 is losing. For example, −2,000 versus −7,000 gives D = +5,000.
