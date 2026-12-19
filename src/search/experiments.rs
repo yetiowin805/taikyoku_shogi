@@ -378,89 +378,91 @@ pub(super) fn record_cutoff(
     }
 }
 
+/// The pre-move attack status is shared by all siblings. Remember squares,
+/// not piece-list indices, since undo can reorder an army. The affected-ray
+/// test and the post-move attack probes still belong to each individual move.
 #[derive(Default)]
 pub(super) struct QuietThreats {
     threatened: Vec<Position>,
     royal_targets: Vec<Position>,
+    major_targets: Vec<Position>,
 }
 
-pub(super) fn threatened_majors(
+pub(super) fn reduction_targets<'a>(
+    cached: &'a std::cell::OnceCell<QuietThreats>,
     state: &GameState,
     weights: &EvalWeights,
-    mv: &Move,
-) -> QuietThreats {
-    let us = state.get_current_turn();
-    let entry = QuietEntry::new(mv);
-    let board = state.get_board();
-    QuietThreats {
-        threatened: board
-            .iter_pieces_by_color(us)
-            .filter(|p| {
-                is_large_hang_victim(p, weights)
-                    && entry.affects(p.position)
-                    && attacked_memo(state, p.position, us.opposite())
-            })
-            .map(|p| p.position)
-            .collect(),
-        royal_targets: board
-            .iter_pieces_by_color(us.opposite())
-            .filter(|p| {
-                p.piece_type.is_royal()
-                    && entry.affects(p.position)
-                    && !attacked_memo(state, p.position, us)
-            })
-            .map(|p| p.position)
-            .collect(),
+    ctx: &SearchContext,
+    reduction: u32,
+) -> Option<&'a QuietThreats> {
+    let policy = ctx.experiments.policy;
+    let trial = ctx.experiments.trial;
+    if reduction == 0 || !(policy.tactical_lmr() || trial == SearchTrial::MajorThreatLmr) {
+        return None;
     }
+    Some(cached.get_or_init(|| QuietThreats::before_move(state, weights, policy, trial)))
 }
 
-/// Third-wave ATK: only previously unattacked major targets on affected geometry.
-/// Geometry is a prescreen, never evidence of an attack; the post-move oracle verifies it.
-pub(super) fn new_major_targets(
-    state: &GameState,
-    weights: &EvalWeights,
-    mv: &Move,
-) -> Vec<Position> {
-    let us = state.get_current_turn();
-    let entry = QuietEntry::new(mv);
-    state
-        .get_board()
-        .iter_pieces_by_color(us.opposite())
-        .filter(|piece| {
-            is_large_hang_victim(piece, weights)
-                && !piece.piece_type.is_royal()
-                && entry.affects(piece.position)
-                && !attacked_memo(state, piece.position, us)
-        })
-        .map(|piece| piece.position)
-        .collect()
-}
+impl QuietThreats {
+    fn before_move(
+        state: &GameState,
+        weights: &EvalWeights,
+        policy: SearchExperiment,
+        trial: SearchTrial,
+    ) -> Self {
+        let us = state.get_current_turn();
+        let board = state.get_board();
+        let mut targets = Self::default();
+        if policy.tactical_lmr() {
+            targets.threatened = board
+                .iter_pieces_by_color(us)
+                .filter(|p| {
+                    is_large_hang_victim(p, weights)
+                        && attacked_memo(state, p.position, us.opposite())
+                })
+                .map(|p| p.position)
+                .collect();
+            targets.royal_targets = board
+                .royal_squares(us.opposite())
+                .iter()
+                .copied()
+                .filter(|&sq| !attacked_memo(state, sq, us))
+                .collect();
+        }
+        if trial == SearchTrial::MajorThreatLmr {
+            targets.major_targets = board
+                .iter_pieces_by_color(us.opposite())
+                .filter(|p| {
+                    !p.piece_type.is_royal()
+                        && is_large_hang_victim(p, weights)
+                        && !attacked_memo(state, p.position, us)
+                })
+                .map(|p| p.position)
+                .collect();
+        }
+        targets
+    }
 
-pub(super) fn creates_major_threat(state: &GameState, targets: &[Position]) -> bool {
-    let us = state.get_current_turn().opposite();
-    targets.iter().any(|&target| {
-        state
-            .get_board()
-            .get_piece(target)
-            .is_some_and(|piece| piece.color == us.opposite())
-            && attacked_memo(state, target, us)
-    })
-}
-
-pub(super) fn protect_quiet(state: &GameState, mv: &Move, before: &QuietThreats) -> bool {
-    let us = state.get_current_turn().opposite();
-    before
-        .royal_targets
-        .iter()
-        .any(|&target| attacked_memo(state, target, us))
-        || before.threatened.iter().any(|&target| {
-            let target = if target == mv.from { mv.to } else { target };
-            state
-                .get_board()
-                .get_piece(target)
-                .is_some_and(|p| p.color == us)
-                && !attacked_memo(state, target, us.opposite())
-        })
+    pub(super) fn protects(&self, state: &GameState, mv: &Move) -> bool {
+        let us = state.get_current_turn().opposite();
+        let entry = QuietEntry::new(mv);
+        self.royal_targets
+            .iter()
+            .any(|&target| entry.affects(target) && attacked_memo(state, target, us))
+            || self.threatened.iter().any(|&target| {
+                if !entry.affects(target) {
+                    return false;
+                }
+                let target = if target == mv.from { mv.to } else { target };
+                state.get_board().has_piece_of_color(target, us)
+                    && !attacked_memo(state, target, us.opposite())
+            })
+            || self.major_targets.iter().any(|&target| {
+                entry.affects(target)
+                    && state.get_board().has_piece_of_color(target, us.opposite())
+                    && attacked_memo(state, target, us)
+            })
+    }
 }
 
 /// Admit tactical q after a quiet move without changing its candidate filters.
@@ -862,19 +864,23 @@ mod tests {
         put(&mut state, PieceType::Rook, Color::Black, 10, 10);
         put(&mut state, PieceType::Rook, Color::White, 20, 15);
         let checking_line = Move::new(position(10, 10), position(20, 10));
-        let targets = new_major_targets(&state, &weights, &checking_line);
-        assert!(targets.contains(&position(20, 15)));
+        let targets = QuietThreats::before_move(
+            &state,
+            &weights,
+            SearchExperiment::Baseline,
+            SearchTrial::MajorThreatLmr,
+        );
+        assert!(targets.major_targets.contains(&position(20, 15)));
         let undo = state
-            .make_move_for_search_with_weights(checking_line, &weights)
+            .make_move_for_search_with_weights(checking_line.clone(), &weights)
             .unwrap();
-        assert!(creates_major_threat(&state, &targets));
+        assert!(targets.protects(&state, &checking_line));
         state.unmake_move_for_search(undo);
         let harmless = Move::new(position(10, 10), position(11, 10));
-        let targets = new_major_targets(&state, &weights, &harmless);
         let undo = state
-            .make_move_for_search_with_weights(harmless, &weights)
+            .make_move_for_search_with_weights(harmless.clone(), &weights)
             .unwrap();
-        assert!(!creates_major_threat(&state, &targets));
+        assert!(!targets.protects(&state, &harmless));
         state.unmake_move_for_search(undo);
     }
 
@@ -904,23 +910,32 @@ mod tests {
         put(&mut state, PieceType::Rook, Color::Black, 10, 10);
         put(&mut state, PieceType::Rook, Color::White, 10, 15);
         let mv = Move::new(position(10, 10), position(11, 10));
-        let before = threatened_majors(&state, &weights, &mv);
+        let before = QuietThreats::before_move(
+            &state,
+            &weights,
+            SearchExperiment::TacticalLmr,
+            SearchTrial::None,
+        );
         assert!(before.threatened.contains(&mv.from));
         let undo = state.make_move_for_search(mv.clone()).unwrap();
-        assert!(protect_quiet(&state, &mv, &before));
+        assert!(before.protects(&state, &mv));
         state.unmake_move_for_search(undo);
         let not_saved = Move::new(position(10, 10), position(10, 11));
-        let before = threatened_majors(&state, &weights, &not_saved);
         let undo = state.make_move_for_search(not_saved.clone()).unwrap();
-        assert!(!protect_quiet(&state, &not_saved, &before));
+        assert!(!before.protects(&state, &not_saved));
         state.unmake_move_for_search(undo);
 
         let mut royal = kings();
         put(&mut royal, PieceType::Rook, Color::Black, 12, 10);
         let mv = Move::new(position(12, 10), position(34, 10));
-        let before = threatened_majors(&royal, &weights, &mv);
+        let before = QuietThreats::before_move(
+            &royal,
+            &weights,
+            SearchExperiment::TacticalLmr,
+            SearchTrial::None,
+        );
         royal.make_move_for_search(mv.clone()).unwrap();
-        assert!(protect_quiet(&royal, &mv, &before));
+        assert!(before.protects(&royal, &mv));
     }
 
     #[test]

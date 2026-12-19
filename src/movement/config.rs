@@ -81,23 +81,10 @@ impl MovementConfig {
         from: crate::position::Position,
         to: crate::position::Position,
     ) -> bool {
-        let Some(direction) = crate::attack_utils::get_direction_toward(from, to) else {
-            return false;
-        };
-        Self::for_piece(piece).capabilities.iter().any(|cap| {
-            if let MovementCapability::Range {
-                directions,
-                blocking: BlockingMode::Capturing,
-                ..
-            } = cap
-            {
-                crate::attack_utils::adjust_directions_for_color(*directions, piece.color)
-                    & direction.to_bit()
-                    != 0
-            } else {
-                false
-            }
-        })
+        let dirs = crate::attack_utils::capturing_range_directions(piece);
+        dirs != 0
+            && crate::attack_utils::get_direction_toward(from, to)
+                .is_some_and(|dir| dirs & dir.to_bit() != 0)
     }
 
     /// Get movement config for a piece (handles special cases like promoted vs unpromoted RainDragon and Whale)

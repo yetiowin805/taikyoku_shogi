@@ -1306,6 +1306,14 @@ fn move_order_score(
     let Some(mover) = board.get_piece(mv.from) else {
         return i32::MIN / 4;
     };
+    // An ordinary move to an empty square cannot capture unless it sweeps a ray.
+    if !mv.is_two_step()
+        && !mv.is_free_eagle()
+        && board.is_empty(mv.to)
+        && crate::attack_utils::capturing_range_directions(&mover) == 0
+    {
+        return i32::MIN / 4;
+    }
     let captured_royals = captured_enemy_royal_count(state, mv);
     let enemy_royals = board.royal_count(mover.color.opposite()) as usize;
     if enemy_royals > 0 && captured_royals >= enemy_royals {
@@ -2539,8 +2547,8 @@ pub fn search_with_progress(
     let mut previous_iteration_duration: Option<Duration> = None;
     let mut iteration_budget = crate::training::clock::IterationBudget::default();
 
-    // Working copy already cloned above for last-royal evasion filtering.
-
+    // The root is unchanged across retries and completed depths.
+    let quiet_threats = std::cell::OnceCell::new();
     'depths: for d in 1..=max_depth {
         if ctx.timed_out() {
             break;
@@ -2653,20 +2661,11 @@ pub fn search_with_progress(
                     None
                 };
 
-                let defended = if quiet_red > 0 && ctx.experiments.policy.tactical_lmr() {
-                    experiments::threatened_majors(state, weights, mv)
-                } else {
-                    experiments::QuietThreats::default()
-                };
-                let major_targets =
-                    if quiet_red > 0 && ctx.experiments.trial == SearchTrial::MajorThreatLmr {
-                        experiments::new_major_targets(state, weights, mv)
-                    } else {
-                        Vec::new()
-                    };
                 if quiet_red > 0 && experiments::protect_history(&ctx, mv) {
                     quiet_red -= 1;
                 }
+                let protection =
+                    experiments::reduction_targets(&quiet_threats, state, weights, &ctx, quiet_red);
                 let previous_move = ctx.experiments.previous_move;
                 let incoming_move = experiments::incoming_move(state, mv, &ctx);
                 let quiet_entry = (!is_capture).then(|| QuietEntry::new(mv));
@@ -2676,11 +2675,7 @@ pub fn search_with_progress(
                 root_searched += 1;
                 ctx.experiments.quiet_entry = quiet_entry;
                 ctx.experiments.previous_move = incoming_move;
-                if quiet_red > 0
-                    && ((ctx.experiments.policy.tactical_lmr()
-                        && experiments::protect_quiet(&pos, mv, &defended))
-                        || experiments::creates_major_threat(&pos, &major_targets))
-                {
+                if protection.is_some_and(|targets| targets.protects(&pos, mv)) {
                     quiet_red -= 1;
                 }
                 ctx.last_ab_capture_enemy = move_loudness(state, weights, mv, is_capture);
@@ -3914,6 +3909,7 @@ fn search_move_list(
     let mut searched = Vec::new();
     let mut actually_searched = 0usize;
 
+    let quiet_threats = std::cell::OnceCell::new();
     for (i, mv) in moves.iter().enumerate() {
         if ctx.timed_out() {
             break;
@@ -3960,20 +3956,11 @@ fn search_move_list(
 
         let capture_enemy = move_loudness(state, weights, mv, is_capture);
         let mover_large = mover_is_large(state, mv);
-        let defended = if quiet_red > 0 && ctx.experiments.policy.tactical_lmr() {
-            experiments::threatened_majors(state, weights, mv)
-        } else {
-            experiments::QuietThreats::default()
-        };
-        let major_targets = if quiet_red > 0 && ctx.experiments.trial == SearchTrial::MajorThreatLmr
-        {
-            experiments::new_major_targets(state, weights, mv)
-        } else {
-            Vec::new()
-        };
         if quiet_red > 0 && experiments::protect_history(ctx, mv) {
             quiet_red -= 1;
         }
+        let protection =
+            experiments::reduction_targets(&quiet_threats, state, weights, ctx, quiet_red);
         let previous_move = ctx.experiments.previous_move;
         let incoming_move = experiments::incoming_move(state, mv, ctx);
         let quiet_entry = (!is_capture).then(|| QuietEntry::new(mv));
@@ -3982,11 +3969,7 @@ fn search_move_list(
         };
         ctx.experiments.quiet_entry = quiet_entry;
         ctx.experiments.previous_move = incoming_move;
-        if quiet_red > 0
-            && ((ctx.experiments.policy.tactical_lmr()
-                && experiments::protect_quiet(state, mv, &defended))
-                || experiments::creates_major_threat(state, &major_targets))
-        {
+        if protection.is_some_and(|targets| targets.protects(state, mv)) {
             quiet_red -= 1;
         }
         actually_searched += 1;

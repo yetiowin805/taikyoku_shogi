@@ -136,8 +136,13 @@ pub fn has_only_capturing_range_movement(piece: &Piece) -> bool {
 #[derive(Clone, Copy, Default)]
 struct RangeFilterInfo {
     directions: u8,
+    capturing: u8,
     only_capturing: bool,
     valid: bool,
+}
+
+pub(crate) fn capturing_range_directions(piece: &Piece) -> u8 {
+    range_filter_info(piece).capturing
 }
 
 fn range_filter_info(piece: &Piece) -> RangeFilterInfo {
@@ -178,6 +183,7 @@ fn range_filter_info_uncached(piece: &Piece) -> RangeFilterInfo {
     use crate::movement::types::BlockingMode;
     let config = MovementConfig::for_piece(piece);
     let mut directions = 0u8;
+    let mut capturing = 0u8;
     let mut has_capturing_range = false;
     let mut has_other_range = false;
     for capability in &config.capabilities {
@@ -187,8 +193,10 @@ fn range_filter_info_uncached(piece: &Piece) -> RangeFilterInfo {
             ..
         } = capability
         {
-            directions |= adjust_directions_for_color(*dirs, piece.color);
+            let adjusted = adjust_directions_for_color(*dirs, piece.color);
+            directions |= adjusted;
             if *blocking == BlockingMode::Capturing {
+                capturing |= adjusted;
                 has_capturing_range = true;
             } else {
                 has_other_range = true;
@@ -197,6 +205,7 @@ fn range_filter_info_uncached(piece: &Piece) -> RangeFilterInfo {
     }
     RangeFilterInfo {
         directions,
+        capturing,
         only_capturing: has_capturing_range && !has_other_range,
         valid: true,
     }
@@ -480,7 +489,7 @@ mod global_scan_cache_tests {
                 for promoted in [false, true] {
                     let mut piece = Piece::new(kind, color, Position::new(18, 18).unwrap());
                     piece.is_promoted = promoted;
-                    for base in [None, Some(PieceType::Pawn)] {
+                    for base in [None, Some(PieceType::Pawn), Some(PieceType::ReverseChariot)] {
                         piece.base_piece_type = base;
                         let expected = range_filter_info_uncached(&piece);
                         assert_eq!(
@@ -488,6 +497,18 @@ mod global_scan_cache_tests {
                             expected.only_capturing,
                             "{kind:?} {color:?} {promoted} {base:?}"
                         );
+                        let directions = MovementConfig::for_piece(&piece)
+                            .capabilities
+                            .iter()
+                            .fold(0, |mask, cap| match cap {
+                                MovementCapability::Range {
+                                    directions,
+                                    blocking: crate::movement::BlockingMode::Capturing,
+                                    ..
+                                } => mask | adjust_directions_for_color(*directions, color),
+                                _ => mask,
+                            });
+                        assert_eq!(capturing_range_directions(&piece), directions);
                         for direction in Direction::all() {
                             assert_eq!(
                                 has_range_movement_in_direction(&piece, direction),
