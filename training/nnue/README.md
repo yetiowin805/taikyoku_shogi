@@ -1,3 +1,7 @@
+The [v8 proposal](V8.md) covers trainable material, smaller input representations
+and a matched pilot. The [game studies](V8_EVIDENCE.md) document the evidence,
+limitations and positions to replay. These are research notes only.
+
 The [v6 automatic training pipeline](V6_TRAINING.md) prepares completed evidence and runs four regimes at widths 384 and 512.
 
 The [v6 pure NNUE postmortem and retry plan](V6_PURE_RETRY.md) records the
