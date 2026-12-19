@@ -11,6 +11,19 @@
 
 Exception: continuing the *same* unfinished PR/topic on its existing branch is fine. Stacking a different feature on top is not.
 
+## Local storage
+
+- For short-lived experiment worktrees, set `CARGO_INCREMENTAL=0` for Cargo commands.
+  Keep independent target directories so benchmark variants cannot reuse each other's binaries.
+- Put generated checkpoints, networks, and scratch data in ignored paths. Check with
+  `git check-ignore` before generating large files. Preserve source data and benchmark results.
+- After merge, remove the temporary worktree you created with `git worktree remove` from
+  another checkout. First verify its commits are merged or saved, no process needs it, and
+  there are no changes or valuable ignored files. Leave it in place if unsure. Never force removal.
+- For weekly local cleanup, preview `python3 deploy/local_maintenance.py` from the primary
+  checkout and use `--apply` to remove eligible caches. See [local maintenance](deploy/README.md#local-maintenance).
+  Preserve GUI and release builds, web assets, saved games, training data, and unfinished work.
+
 ## Pull request descriptions
 
 When creating or updating a PR, use [the PR template](.github/pull_request_template.md)

@@ -947,3 +947,38 @@ rollback until an off-site verified backup and live read checks have passed.
 For rollback, stop collectors, preserve the current database and WAL, restore the
 rollback database and matching older reader scripts, then verify SQLite integrity.
 The live game engine and tournament state do not change during this migration.
+
+## Local maintenance
+
+Run weekly from the primary checkout on Linux with Python 3.10+, Git and `lsof`.
+Preview first, then apply when builds and Git operations are idle.
+
+```sh
+python3 deploy/local_maintenance.py
+python3 deploy/local_maintenance.py --apply
+```
+
+- The script checks the main checkout and registered, unlocked worktrees directly under
+  `.worktrees/`. It clears Cargo's `deps`, `examples`, `build`, `.fingerprint` and
+  `incremental` directories only after 30 days without changes in `target/debug`.
+  The next debug build or test can take longer. It keeps top-level binaries, the
+  entire `target/gui` and `target/release` profiles, and the web frontend.
+- It considers only single-link `tmp_pack_XXXXXX` files older than seven days that
+  Git reports as stale in a dry run. It never prunes Git objects or removes worktrees.
+  The Git directory must be writable to apply pack cleanup.
+- The script skips visible open files and locked builds. Process visibility is limited
+  to the current user and namespace. The checks cannot prevent a new process starting.
+  If a step fails it exits nonzero. Earlier deletions still apply.
+- Old `data/nnue-*/training.tmp` files are flagged for manual review only. Keep
+  checkpoints, models, games and benchmark results outside Cargo build directories.
+  The backup and analysis ignore rules keep large untracked files out of normal Git
+  staging. They do not remove files from existing snapshots.
+
+For an optional systemd user timer, run `python3 deploy/local_maintenance.py --apply --install-weekly`.
+This cleans now, then installs a copy under `~/.local/share/taikyoku-local-maintenance/`
+and user units in `~/.config/systemd/user/`. It requires `/usr/bin/python3` 3.10+.
+The timer runs Sundays at 10:00 local time and catches up missed runs when the user
+manager starts. Rerun the install command to refresh the pinned script after updates.
+The timer serves one primary checkout per user. To inspect or disable it, use
+`systemctl --user status taikyoku-local-maintenance.timer` or
+`systemctl --user disable --now taikyoku-local-maintenance.timer`.
