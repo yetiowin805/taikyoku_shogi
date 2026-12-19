@@ -484,18 +484,9 @@ fn is_range_capability(cap: &MovementCapability) -> bool {
 
 /// First-leg empty+enemy landings for a range two-mover (0 otherwise).
 pub fn first_leg_landing_count(piece: &Piece, board: &Board) -> u32 {
-    if !is_range_two_mover(piece.piece_type) {
-        return 0;
-    }
-    let cfg = MovementConfig::for_piece_type(piece.piece_type);
-    for cap in &cfg.capabilities {
-        if let MovementCapability::TwoStep { first, second } = cap {
-            if is_range_capability(first) && is_range_capability(second) {
-                return MovementGenerator::capability_landing_count(piece, board, first) as u32;
-            }
-        }
-    }
-    0
+    first_range_leg(piece.piece_type).map_or(0, |first| {
+        MovementGenerator::capability_landing_count(piece, board, first) as u32
+    })
 }
 
 fn two_mover_mob_curve(m: f32, curve: u8) -> f32 {
@@ -546,23 +537,11 @@ fn two_mover_mobility_of(pieces: &[Piece], board: &Board, weights: &EvalWeights)
 }
 
 fn first_leg_range_dirs(piece: &Piece) -> u8 {
-    if !is_range_two_mover(piece.piece_type) {
-        return 0;
+    if let Some(MovementCapability::Range { directions, .. }) = first_range_leg(piece.piece_type) {
+        MovementGenerator::adjust_directions_for_color(*directions, piece.color)
+    } else {
+        0
     }
-    let cfg = MovementConfig::for_piece_type(piece.piece_type);
-    for cap in &cfg.capabilities {
-        if let MovementCapability::TwoStep { first, second } = cap {
-            if is_range_capability(first) && is_range_capability(second) {
-                if let MovementCapability::Range { directions, .. } = first.as_ref() {
-                    return MovementGenerator::adjust_directions_for_color(
-                        *directions,
-                        piece.color,
-                    );
-                }
-            }
-        }
-    }
-    0
 }
 
 /// Orthogonal or diagonal unit direction from `from` to `to`, if any.
@@ -690,15 +669,29 @@ fn last_royal_flight_penalty(board: &Board, color: Color, weights: &EvalWeights)
 
 /// True when the piece has a TwoStep whose both legs are range slides (Tengu family).
 pub fn is_range_two_mover(pt: PieceType) -> bool {
-    MovementConfig::for_piece_type(pt)
-        .capabilities
-        .iter()
-        .any(|cap| match cap {
-            MovementCapability::TwoStep { first, second } => {
-                is_range_capability(first) && is_range_capability(second)
-            }
-            _ => false,
-        })
+    first_range_leg(pt).is_some()
+}
+
+fn first_range_leg(pt: PieceType) -> Option<&'static MovementCapability> {
+    static TABLE: OnceLock<Vec<Option<&MovementCapability>>> = OnceLock::new();
+    let table = TABLE.get_or_init(|| {
+        let mut legs = vec![None; ALL_PIECE_TYPES.len()];
+        for &kind in ALL_PIECE_TYPES {
+            legs[kind as usize] = MovementConfig::for_piece_type(kind)
+                .capabilities
+                .iter()
+                .find_map(|cap| match cap {
+                    MovementCapability::TwoStep { first, second }
+                        if is_range_capability(first) && is_range_capability(second) =>
+                    {
+                        Some(first.as_ref())
+                    }
+                    _ => None,
+                });
+        }
+        legs
+    });
+    table[pt as usize]
 }
 
 /// Capturing-range pieces, plus FreeKing (regularly promotes to GreatGeneral).
@@ -3115,6 +3108,30 @@ mod tests {
         ));
         b.place_piece(piece);
         b
+    }
+
+    #[test]
+    fn cached_range_legs_match_first_two_slide_capability() {
+        for &kind in ALL_PIECE_TYPES {
+            let expected = MovementConfig::for_piece_type(kind)
+                .capabilities
+                .iter()
+                .find_map(|cap| {
+                    if let MovementCapability::TwoStep { first, second } = cap {
+                        if matches!(**first, MovementCapability::Range { .. })
+                            && matches!(**second, MovementCapability::Range { .. })
+                        {
+                            return Some(first.as_ref());
+                        }
+                    }
+                    None
+                });
+            assert_eq!(
+                first_range_leg(kind).map(std::ptr::from_ref),
+                expected.map(std::ptr::from_ref),
+                "{kind:?}"
+            );
+        }
     }
 
     #[test]

@@ -1306,6 +1306,14 @@ fn move_order_score(
     let Some(mover) = board.get_piece(mv.from) else {
         return i32::MIN / 4;
     };
+    // An ordinary move to an empty square cannot capture unless it sweeps a ray.
+    if !mv.is_two_step()
+        && !mv.is_free_eagle()
+        && board.is_empty(mv.to)
+        && crate::attack_utils::capturing_range_directions(&mover) == 0
+    {
+        return i32::MIN / 4;
+    }
     let captured_royals = captured_enemy_royal_count(state, mv);
     let enemy_royals = board.royal_count(mover.color.opposite()) as usize;
     if enemy_royals > 0 && captured_royals >= enemy_royals {
@@ -2452,7 +2460,7 @@ pub fn search_with_progress(
 
     let mut pos = nnue_root.take().unwrap_or_else(|| state.clone());
     pos.ensure_eval_inc(weights);
-    pos.prepare_search_repetition();
+    pos.prepare_search();
     let mut in_lr_check = stm_last_royal_in_check(&pos);
     let mut moves = pos.generate_legal_moves();
     if in_lr_check {
@@ -2539,8 +2547,8 @@ pub fn search_with_progress(
     let mut previous_iteration_duration: Option<Duration> = None;
     let mut iteration_budget = crate::training::clock::IterationBudget::default();
 
-    // Working copy already cloned above for last-royal evasion filtering.
-
+    // The root is unchanged across retries and completed depths.
+    let quiet_threats = std::cell::OnceCell::new();
     'depths: for d in 1..=max_depth {
         if ctx.timed_out() {
             break;
@@ -2653,20 +2661,11 @@ pub fn search_with_progress(
                     None
                 };
 
-                let defended = if quiet_red > 0 && ctx.experiments.policy.tactical_lmr() {
-                    experiments::threatened_majors(state, weights, mv)
-                } else {
-                    experiments::QuietThreats::default()
-                };
-                let major_targets =
-                    if quiet_red > 0 && ctx.experiments.trial == SearchTrial::MajorThreatLmr {
-                        experiments::new_major_targets(state, weights, mv)
-                    } else {
-                        Vec::new()
-                    };
                 if quiet_red > 0 && experiments::protect_history(&ctx, mv) {
                     quiet_red -= 1;
                 }
+                let protection =
+                    experiments::reduction_targets(&quiet_threats, state, weights, &ctx, quiet_red);
                 let previous_move = ctx.experiments.previous_move;
                 let incoming_move = experiments::incoming_move(state, mv, &ctx);
                 let quiet_entry = (!is_capture).then(|| QuietEntry::new(mv));
@@ -2676,11 +2675,7 @@ pub fn search_with_progress(
                 root_searched += 1;
                 ctx.experiments.quiet_entry = quiet_entry;
                 ctx.experiments.previous_move = incoming_move;
-                if quiet_red > 0
-                    && ((ctx.experiments.policy.tactical_lmr()
-                        && experiments::protect_quiet(&pos, mv, &defended))
-                        || experiments::creates_major_threat(&pos, &major_targets))
-                {
+                if protection.is_some_and(|targets| targets.protects(&pos, mv)) {
                     quiet_red -= 1;
                 }
                 ctx.last_ab_capture_enemy = move_loudness(state, weights, mv, is_capture);
@@ -3491,26 +3486,15 @@ fn same_root_move(a: &Move, b: &Move) -> bool {
 
 /// After an ID iteration: previous best first, then by that iteration's scores, else unchanged.
 fn reorder_root_moves(moves: &mut [Move], best: &Move, scored: &[(Move, i32)]) {
-    moves.sort_by(|a, b| {
-        let a_best = same_root_move(a, best);
-        let b_best = same_root_move(b, best);
-        match (a_best, b_best) {
-            (true, false) => std::cmp::Ordering::Less,
-            (false, true) => std::cmp::Ordering::Greater,
-            _ => {
-                let sa = scored
-                    .iter()
-                    .find(|(m, _)| same_root_move(m, a))
-                    .map(|(_, s)| *s)
-                    .unwrap_or(i32::MIN);
-                let sb = scored
-                    .iter()
-                    .find(|(m, _)| same_root_move(m, b))
-                    .map(|(_, s)| *s)
-                    .unwrap_or(i32::MIN);
-                sb.cmp(&sa)
-            }
-        }
+    // A route may be scored more than once. Preserve the first match in
+    // the supplied lines, including distinct intermediate and Free Eagle paths.
+    let mut scores = HashMap::with_capacity(scored.len());
+    for (mv, score) in scored {
+        scores.entry(mv).or_insert(*score);
+    }
+    moves.sort_by_cached_key(|mv| {
+        let score = scores.get(mv).copied().unwrap_or(i32::MIN);
+        std::cmp::Reverse((same_root_move(mv, best), score))
     });
 }
 
@@ -3925,6 +3909,7 @@ fn search_move_list(
     let mut searched = Vec::new();
     let mut actually_searched = 0usize;
 
+    let quiet_threats = std::cell::OnceCell::new();
     for (i, mv) in moves.iter().enumerate() {
         if ctx.timed_out() {
             break;
@@ -3971,20 +3956,11 @@ fn search_move_list(
 
         let capture_enemy = move_loudness(state, weights, mv, is_capture);
         let mover_large = mover_is_large(state, mv);
-        let defended = if quiet_red > 0 && ctx.experiments.policy.tactical_lmr() {
-            experiments::threatened_majors(state, weights, mv)
-        } else {
-            experiments::QuietThreats::default()
-        };
-        let major_targets = if quiet_red > 0 && ctx.experiments.trial == SearchTrial::MajorThreatLmr
-        {
-            experiments::new_major_targets(state, weights, mv)
-        } else {
-            Vec::new()
-        };
         if quiet_red > 0 && experiments::protect_history(ctx, mv) {
             quiet_red -= 1;
         }
+        let protection =
+            experiments::reduction_targets(&quiet_threats, state, weights, ctx, quiet_red);
         let previous_move = ctx.experiments.previous_move;
         let incoming_move = experiments::incoming_move(state, mv, ctx);
         let quiet_entry = (!is_capture).then(|| QuietEntry::new(mv));
@@ -3993,11 +3969,7 @@ fn search_move_list(
         };
         ctx.experiments.quiet_entry = quiet_entry;
         ctx.experiments.previous_move = incoming_move;
-        if quiet_red > 0
-            && ((ctx.experiments.policy.tactical_lmr()
-                && experiments::protect_quiet(state, mv, &defended))
-                || experiments::creates_major_threat(state, &major_targets))
-        {
+        if protection.is_some_and(|targets| targets.protects(state, mv)) {
             quiet_red -= 1;
         }
         actually_searched += 1;
@@ -6954,6 +6926,49 @@ mod tests {
             },
         );
         assert!(result.best_move.is_some());
+    }
+
+    #[test]
+    fn root_reordering_preserves_score_precedence_and_stable_route_ties() {
+        let from = Position::new(8, 9).unwrap();
+        let to = Position::new(10, 11).unwrap();
+        let x = Position::new(9, 9).unwrap();
+        let y = Position::new(9, 11).unwrap();
+        let best = Move::new(from, to);
+        let promoted = Move::new_with_promotion(from, to, true);
+        let via_x = Move::new_two_step(from, x, to);
+        let via_y = Move::new_two_step(from, y, to);
+        let eagle_x = Move::new_free_eagle(from, to, [x, to]);
+        let eagle_y = Move::new_free_eagle(from, to, [y, to]);
+        let mut moves = vec![
+            via_y.clone(),
+            eagle_y.clone(),
+            promoted.clone(),
+            via_x.clone(),
+            best.clone(),
+            eagle_x.clone(),
+            via_x.clone(),
+        ];
+        let scored = [
+            (eagle_x.clone(), 30),
+            (via_x.clone(), 20),
+            (via_y.clone(), 20),
+            (via_x.clone(), 10),
+            (promoted.clone(), i32::MIN),
+        ];
+        reorder_root_moves(&mut moves, &best, &scored);
+        assert_eq!(
+            moves,
+            [
+                best,
+                eagle_x,
+                via_y,
+                via_x.clone(),
+                via_x,
+                eagle_y,
+                promoted
+            ]
+        );
     }
 
     #[test]

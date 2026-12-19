@@ -3,10 +3,13 @@ use crate::piece::{Color, Piece};
 use crate::position::Position;
 use crate::tengu_attack;
 
+mod search_cache;
+
 /// Represents the 36x36 board
 /// Uses a flat vector for efficient access
 /// Maintains separate piece lists by color for fast iteration
 pub struct Board {
+    search_cache: Option<Box<search_cache::SearchCache>>,
     piece_slots: Box<[u16]>, // square → index in its color list; empty = u16::MAX
     occupied: [[u64; 21]; 2], // occupied squares by color
     global_attackers: [[u64; 21]; 2], // movers that need unaligned attack probes
@@ -27,6 +30,7 @@ impl Default for Board {
 impl Board {
     pub fn new() -> Board {
         Board {
+            search_cache: None,
             piece_slots: vec![u16::MAX; 1296].into_boxed_slice(),
             occupied: [[0; 21]; 2],
             global_attackers: [[0; 21]; 2],
@@ -104,6 +108,7 @@ impl Board {
         }
         list.push(piece);
         self.squares[index] = Some(piece);
+        self.update_change(index);
     }
 
     /// Constant-time removal. Deliberately changes traversal order after captures.
@@ -145,6 +150,7 @@ impl Board {
     pub fn remove_piece(&mut self, pos: Position) -> Option<Piece> {
         let piece = self.squares.get_mut(pos.to_index())?.take()?;
         self.remove_from_list(piece);
+        self.update_change(pos.to_index());
         Some(piece)
     }
 
@@ -216,6 +222,8 @@ impl Board {
         }
         self.squares[from.to_index()] = None;
         self.squares[to.to_index()] = Some(piece);
+        self.update_change(from.to_index());
+        self.update_change(to.to_index());
         self.piece_slots[from.to_index()] = u16::MAX;
         self.piece_slots[to.to_index()] = index as u16;
         let mask = &mut self.occupied[(piece.color == Color::White) as usize];
@@ -257,11 +265,29 @@ impl Board {
         attacker_color: Color,
         for_check: bool,
     ) -> bool {
+        if let Some(cache) = &self.search_cache {
+            if let Some(answer) = cache.attack(self, position, attacker_color, for_check) {
+                return answer;
+            }
+        }
+        is_position_attacked_by_piece_iter(
+            self,
+            position,
+            self.candidates(position, attacker_color),
+            for_check,
+        )
+    }
+
+    fn candidates(
+        &self,
+        position: Position,
+        attacker_color: Color,
+    ) -> impl Iterator<Item = &Piece> {
         let region = &crate::attack_utils::candidate_square_masks()[position.to_index()];
         let army = self.pieces_by_color(attacker_color);
         let occupied = self.occupied_by_color(attacker_color);
         let global = self.global_attackers_by_color(attacker_color);
-        let candidates = (0..21).flat_map(|word| {
+        (0..21).flat_map(move |word| {
             let mut squares = (region[word] & occupied[word]) | global[word];
             std::iter::from_fn(move || {
                 if squares == 0 {
@@ -273,14 +299,14 @@ impl Board {
                 debug_assert!(slot < army.len());
                 Some(&army[slot])
             })
-        });
-        is_position_attacked_by_piece_iter(self, position, candidates, for_check)
+        })
     }
 }
 
 impl Clone for Board {
     fn clone(&self) -> Board {
         Board {
+            search_cache: None,
             piece_slots: self.piece_slots.clone(),
             occupied: self.occupied,
             global_attackers: self.global_attackers,
