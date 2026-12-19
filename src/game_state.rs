@@ -249,12 +249,12 @@ fn is_boxed_in(piece: &Piece, board: &Board) -> bool {
 
 /// Generated Free Eagle routes fit inline. The boxed fallback retains the
 /// existing ability to deserialize or construct arbitrarily long routes.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct MovePath {
     storage: MovePathStorage,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 // Inline padding is zero-filled and private; overflow starts strictly above
 // five squares. These canonical forms make derived equality logical equality.
 enum MovePathStorage {
@@ -359,14 +359,14 @@ impl PartialEq<Vec<Position>> for MovePath {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum MoveData {
     Standard,
     TwoStep { intermediate: Position },
     FreeEagle { path: MovePath },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct Move {
     pub from: Position,
     pub to: Position,
