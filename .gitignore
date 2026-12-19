@@ -23,6 +23,9 @@ data/raw/starts/*
 !data/raw/starts/.gitkeep
 data/raw/tourney/*
 !data/raw/tourney/.gitkeep
+# Local optimizer backups and exported analysis networks can be hundreds of MB each.
+/data/backups/**/training.pt.zst
+/data/analysis/**/*.nnue
 data/derived/**
 !data/derived/.gitkeep
 !data/derived/positions/
