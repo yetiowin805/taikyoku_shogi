@@ -547,118 +547,10 @@ impl QPruneMode {
     }
 }
 
+mod table;
+use table::{TranspositionTable, TtBound, TtEntry};
+
 type MoveKey = (u8, u8, u8, u8, bool);
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum TtBound {
-    Exact,
-    Lower,
-    Upper,
-}
-
-#[derive(Clone, Copy)]
-struct TtEntry {
-    key: u64,
-    depth: u32,
-    score: i32,
-    bound: TtBound,
-    best: Option<MoveKey>, // from_file, from_rank, to_file, to_rank, promoted
-}
-
-struct TranspositionTable {
-    touched: Vec<usize>,
-    entries: Vec<Option<TtEntry>>,
-    clusters: usize,
-    set_mask: usize,
-}
-
-impl TranspositionTable {
-    fn new(size_pow2: usize) -> Self {
-        Self::with_clusters(size_pow2, 1)
-    }
-
-    fn with_clusters(size_pow2: usize, clusters: usize) -> Self {
-        let clusters = clusters.clamp(1, 8);
-        let n = size_pow2.next_power_of_two().max(1024);
-        // Mask indexing needs a power-of-two number of sets, independently of
-        // the cluster width. Keep the entry budget and round sets down; widths
-        // 1/2/4/8 retain their previous capacity and key-to-slot mapping.
-        let n_sets = 1usize << (n / clusters).ilog2();
-        let n = n_sets * clusters;
-        Self {
-            entries: take_tt_storage(n),
-            touched: Vec::new(),
-            clusters,
-            set_mask: n_sets - 1,
-        }
-    }
-
-    fn set_base(&self, key: u64) -> usize {
-        (key as usize & self.set_mask) * self.clusters
-    }
-
-    fn probe(&self, key: u64) -> Option<&TtEntry> {
-        let base = self.set_base(key);
-        for i in 0..self.clusters {
-            if let Some(e) = &self.entries[base + i] {
-                if e.key == key {
-                    return Some(e);
-                }
-            }
-        }
-        None
-    }
-
-    fn store(&mut self, entry: TtEntry) {
-        let base = self.set_base(entry.key);
-        if self.clusters == 1 {
-            let replace = match &self.entries[base] {
-                None => true,
-                Some(old) => entry.depth >= old.depth || old.key != entry.key,
-            };
-            if replace {
-                if self.entries[base].is_none() {
-                    self.touched.push(base);
-                }
-                self.entries[base] = Some(entry);
-            }
-            return;
-        }
-        let mut empty = None;
-        let mut worst = base;
-        let mut worst_depth = u32::MAX;
-        for i in 0..self.clusters {
-            let idx = base + i;
-            match &self.entries[idx] {
-                None => {
-                    empty = Some(idx);
-                    break;
-                }
-                Some(old) if old.key == entry.key => {
-                    if entry.depth >= old.depth {
-                        self.entries[idx] = Some(entry);
-                    }
-                    return;
-                }
-                Some(old) => {
-                    if old.depth < worst_depth {
-                        worst_depth = old.depth;
-                        worst = idx;
-                    }
-                }
-            }
-        }
-        let idx = empty.unwrap_or(worst);
-        if self.entries[idx].is_none() {
-            self.touched.push(idx);
-        }
-        self.entries[idx] = Some(entry);
-    }
-}
-
-fn position_hash(state: &GameState) -> u64 {
-    state.hash()
-}
 
 /// Q scores depend on selective context, not just the board. Include the exact
 /// budget: entry nodes allow tactics that deeper recapture-only nodes omit.
@@ -3641,26 +3533,15 @@ fn alphabeta_impl(
         return leaf_or_quiesce(state, weights, alpha, beta, is_pv, ctx);
     }
 
-    let key = position_hash(state) ^ royal_extension_key(ctx) ^ experiments::verification_key(ctx);
+    let key = state.hash() ^ royal_extension_key(ctx) ^ experiments::verification_key(ctx);
     let alpha_orig = alpha;
     let mut tt_move: Option<MoveKey> = None;
     if let Some(e) = ctx.tt.probe(key) {
         // Third-wave PV retries need the richer horizon: a scout's exact entry
         // must not immediately answer its PV verification. Keep its move hint.
         if e.depth >= depth && !(is_pv && ctx.experiments.trial.promote_pv()) {
-            match e.bound {
-                TtBound::Exact => return e.score,
-                TtBound::Lower => {
-                    if e.score >= beta {
-                        return e.score;
-                    }
-                    alpha = alpha.max(e.score);
-                }
-                TtBound::Upper => {
-                    if e.score <= alpha {
-                        return e.score;
-                    }
-                }
+            if let Some(score) = e.cutoff(&mut alpha, beta) {
+                return score;
             }
         }
         tt_move = e.best;
@@ -3784,20 +3665,8 @@ fn alphabeta_impl(
             return -weights.mate_score;
         }
         if !ctx.abort {
-            let bound = if best <= alpha_orig {
-                TtBound::Upper
-            } else if best >= beta {
-                TtBound::Lower
-            } else {
-                TtBound::Exact
-            };
-            ctx.tt.store(TtEntry {
-                key,
-                depth,
-                score: best,
-                bound,
-                best: best_move_key,
-            });
+            ctx.tt
+                .store_result(key, depth, best, best_move_key, alpha_orig, beta);
         }
         return best;
     }
@@ -3860,20 +3729,8 @@ fn alphabeta_impl(
     }
 
     if !ctx.abort {
-        let bound = if best <= alpha_orig {
-            TtBound::Upper
-        } else if best >= beta {
-            TtBound::Lower
-        } else {
-            TtBound::Exact
-        };
-        ctx.tt.store(TtEntry {
-            key,
-            depth,
-            score: best,
-            bound,
-            best: best_move_key,
-        });
+        ctx.tt
+            .store_result(key, depth, best, best_move_key, alpha_orig, beta);
     }
 
     best
@@ -4391,19 +4248,8 @@ fn quiesce_impl(
     if let Some(e) = ctx.q_tt.probe(key) {
         if e.depth >= qdepth {
             ctx.q_tt_hits += 1;
-            match e.bound {
-                TtBound::Exact => return e.score,
-                TtBound::Lower => {
-                    if e.score >= beta {
-                        return e.score;
-                    }
-                    alpha = alpha.max(e.score);
-                }
-                TtBound::Upper => {
-                    if e.score <= alpha {
-                        return e.score;
-                    }
-                }
+            if let Some(score) = e.cutoff(&mut alpha, beta) {
+                return score;
             }
         }
         tt_move = e.best;
@@ -4881,21 +4727,9 @@ fn quiesce_impl(
         }
     }
 
-    let bound = if best <= alpha_orig {
-        TtBound::Upper
-    } else if best >= beta {
-        TtBound::Lower
-    } else {
-        TtBound::Exact
-    };
     if !ctx.abort {
-        ctx.q_tt.store(TtEntry {
-            key,
-            depth: qdepth,
-            score: best,
-            bound,
-            best: best_move_key,
-        });
+        ctx.q_tt
+            .store_result(key, qdepth, best, best_move_key, alpha_orig, beta);
     }
     best
 }
@@ -5882,14 +5716,14 @@ mod tests {
         );
         let mut table = TranspositionTable::new(1024);
         table.store(TtEntry {
-            key: position_hash(&chariot),
+            key: chariot.hash(),
             depth: 3,
             score: 123,
             bound: TtBound::Exact,
             best: None,
         });
-        assert!(table.probe(position_hash(&chariot)).is_some());
-        assert!(table.probe(position_hash(&rabbit)).is_none());
+        assert!(table.probe(chariot.hash()).is_some());
+        assert!(table.probe(rabbit.hash()).is_none());
         gate_memo_new_search();
         assert!(gate_memo(&chariot, 1, || true));
         assert!(!gate_memo(&rabbit, 1, || false));
@@ -9555,85 +9389,9 @@ mod royal_al_search_tests {
     }
 }
 
-thread_local! { static TT_STORAGE: std::cell::RefCell<Vec<Vec<Option<TtEntry>>>> = const {std::cell::RefCell::new(Vec::new())}; }
-fn take_tt_storage(n: usize) -> Vec<Option<TtEntry>> {
-    TT_STORAGE
-        .with(|pool| {
-            let mut pool = pool.borrow_mut();
-            pool.iter()
-                .position(|v| v.len() == n)
-                .map(|i| pool.swap_remove(i))
-        })
-        .unwrap_or_else(|| vec![None; n])
-}
-impl Drop for TranspositionTable {
-    fn drop(&mut self) {
-        for i in self.touched.drain(..) {
-            self.entries[i] = None;
-        }
-        let entries = std::mem::take(&mut self.entries);
-        TT_STORAGE.with(|pool| {
-            let mut pool = pool.borrow_mut();
-            if pool.len() < 8 {
-                pool.push(entries);
-            }
-        });
-    }
-}
-
 #[cfg(test)]
 mod reusable_tt_tests {
     use super::*;
-
-    #[test]
-    fn every_allocated_cluster_is_addressable() {
-        for requested in [1usize, 1024, 1025, 4096] {
-            let budget = requested.next_power_of_two().max(1024);
-            for clusters in 1..=8 {
-                let table = TranspositionTable::with_clusters(requested, clusters);
-                let n_sets = table.entries.len() / clusters;
-                assert!(n_sets.is_power_of_two());
-                assert!(table.entries.len() <= budget);
-                assert!(n_sets * 2 > budget / clusters);
-                let mut visited = vec![false; n_sets];
-                for key in 0..2 * n_sets {
-                    let base = table.set_base(key as u64);
-                    assert_eq!(base, (key % n_sets) * clusters);
-                    assert!(base + clusters <= table.entries.len());
-                    visited[base / clusters] = true;
-                    if clusters.is_power_of_two() {
-                        assert_eq!(table.entries.len(), budget);
-                        assert_eq!(base, (key & (budget / clusters - 1)) * clusters);
-                    }
-                }
-                assert!(visited.into_iter().all(|reached| reached));
-            }
-        }
-    }
-
-    #[test]
-    fn all_cluster_slots_store_distinct_full_keys() {
-        for clusters in 1..=8 {
-            let mut table = TranspositionTable::with_clusters(1024, clusters);
-            let n_sets = table.entries.len() / clusters;
-            for key in 0..table.entries.len() {
-                table.store(TtEntry {
-                    key: key as u64,
-                    depth: 1,
-                    score: key as i32,
-                    bound: TtBound::Exact,
-                    best: None,
-                });
-            }
-            for key in 0..table.entries.len() {
-                let entry = table
-                    .probe(key as u64)
-                    .expect("every slot remains populated");
-                assert_eq!(entry.score, key as i32);
-                assert_eq!(table.set_base(key as u64), (key % n_sets) * clusters);
-            }
-        }
-    }
 
     #[test]
     fn cancelled_analysis_stops_before_starting_a_depth() {
@@ -9704,10 +9462,10 @@ mod reusable_tt_tests {
                         });
                     }
                 }
-                assert!(table.entries.iter().any(Option::is_some));
+                assert_eq!(table.probe(0).unwrap().score, 123);
             }
             let table = TranspositionTable::with_clusters(1024, clusters);
-            assert!(table.entries.iter().all(Option::is_none));
+            assert!((0..3072).all(|key| table.probe(key).is_none()));
         }
     }
 }
