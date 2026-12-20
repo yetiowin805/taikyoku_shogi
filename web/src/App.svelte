@@ -281,7 +281,10 @@
   }
 
   function applyResult(res, silent = false, { clearSearch = false, reset = false, played = false } = {}) {
-    if (!res) return;
+    if (!res?.snapshot) {
+      if (!res?.ok) log(res?.message || 'Request failed', 'err');
+      return;
+    }
     if (res.ok) {
       moveRecord = updateRecord(moveRecord, snapshot, res, { reset, played });
     }
@@ -299,12 +302,7 @@
       if (side === 'White') whiteSearch = res.search;
       else blackSearch = res.search;
     }
-    if (!silent) {
-      if (res.ok) log(res.message, 'ok');
-      else log(res.message, 'err');
-    } else if (!res.ok) {
-      log(res.message, 'err');
-    }
+    if (!silent || !res.ok) log(res.message, res.ok ? 'ok' : 'err');
     if (res.moves) pendingMoves = res.moves;
   }
 
@@ -366,7 +364,8 @@
   async function refreshModels() {
     try {
       const res = await api.listModels();
-      if (res.ok && res.models?.length) {
+      if (!res.ok) log(res.message || 'Could not load models', 'err');
+      else if (res.models?.length) {
         models = res.models;
         if (!models.includes(blackAbModel)) blackAbModel = models[0];
         if (!models.includes(whiteAbModel)) {
@@ -446,6 +445,11 @@
       if (!navIsCurrent(epoch)) return;
       applyResult(res, false, { played: true });
       if (res.ok) restartAnalysis();
+      else {
+        autoPlay = false;
+        runActive = false;
+        runLabel = '';
+      }
       clearGesture();
     } finally {
       busy = false;
@@ -537,7 +541,6 @@
     if (!navIsCurrent(epoch)) return;
     applyResult(res, true);
     if (!res.ok) {
-      log(res.message, 'err');
       clearGesture();
       return;
     }
@@ -720,6 +723,15 @@
   async function startRun(black, white, label, modelsPair) {
     replaying = false;
     if (analysisActive) stopAnalysis();
+    autoPlay = false;
+    runActive = false;
+    runLabel = '';
+    const epoch = beginNav();
+    const res = await api.newGame();
+    if (!navIsCurrent(epoch)) return;
+    applyResult(res, false, { clearSearch: true, reset: true });
+    if (!res.ok) return;
+
     mode = 'play';
     blackController = black;
     whiteController = white;
@@ -729,16 +741,10 @@
     }
     runLabel = label;
     runActive = true;
-    blackSearch = null;
-    whiteSearch = null;
     blackSearchExpanded = false;
     whiteSearchExpanded = false;
     clearGesture();
-    const epoch = beginNav();
-    const res = await api.newGame();
-    if (!navIsCurrent(epoch)) return;
-    applyResult(res);
-    if (res.ok) restartAnalysis();
+    restartAnalysis();
     autoPlay = true;
     log(
       `Started run: ${label} (ab depth=${abDepth}, q=${abQDepth}, Black=${blackAbModel}, White=${whiteAbModel}${abTimeMs > 0 ? `, time=${abTimeMs}ms` : ''})`,

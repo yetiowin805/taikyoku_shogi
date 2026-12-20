@@ -136,3 +136,22 @@ test('navigation sends one request at a time and recovers from a failed jump', a
   assert.equal(a.get('navigating'), false);
   assert.equal(await a.run('stepBack()'), true);
 });
+
+test('a failed new game preserves the current board and cannot start a run', async () => {
+  const a = app();
+  const before = a.get('snapshot');
+  a.run("moveRecord = [{ply:1}]; evalSeries = {points:[1]}; blackSearch = {score: 30}; api.newGame = async () => ({ok:false, message:'offline'})");
+  await a.run("startRun('ab', 'ab', 'test')");
+  assert.deepEqual(a.get('snapshot'), before);
+  assert.deepEqual(a.get('[moveRecord, evalSeries, blackSearch]'), [[{ply:1}], {points:[1]}, {score:30}]);
+  assert.deepEqual(a.get('[autoPlay, runActive, blackController]'), [false, false, 'human']);
+  assert.match(a.get('logLines[0]'), /offline/);
+});
+
+test('an agent failure pauses autoplay and releases the busy flag', async () => {
+  const a = app();
+  a.run("autoPlay = runActive = true; blackController = 'mi'; api.playAgent = async () => ({ok:false, message:'offline'})");
+  await a.run('runAgentIfNeeded()');
+  assert.deepEqual(a.get('[autoPlay, runActive, busy, snapshot.turn]'), [false, false, false, 'Black']);
+  assert.match(a.get('logLines[0]'), /offline/);
+});
