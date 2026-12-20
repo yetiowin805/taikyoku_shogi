@@ -44,7 +44,7 @@ export async function back(n = 1) {
 export async function getMoves(file, rank) {
   const q =
     file != null && rank != null
-      ? `?file=${file}&rank=${rank}`
+      ? `?file=${file}&rank=${rank}&compact=true`
       : '';
   return req(`/moves${q}`);
 }
