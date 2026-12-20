@@ -79,7 +79,11 @@
       <span>Depth <b>{search.depth}</b></span>
       <span title={search.nodes.toLocaleString() + ' nodes'}><b>{compact.format(search.nodes)}</b> nodes</span>
       <span title={nps.toLocaleString() + ' nodes per second'}><b>{compact.format(nps)}</b> n/s</span>
-      <span><b>{(elapsedMs / 1000).toFixed(1)}</b> s</span>
+      {#if elapsedMs < 1000}
+        <span><b>{elapsedMs}</b> ms</span>
+      {:else}
+        <span><b>{(elapsedMs / 1000).toFixed(1)}</b> s</span>
+      {/if}
     </div>
     {#each candidates as candidate, i}
       {@const mv = candidate.mv}

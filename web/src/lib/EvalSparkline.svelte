@@ -5,7 +5,7 @@
   let { series, cursor, length, preview = $bindable(null), onGoto } = $props();
 
   const W = 360, H = 100;
-  const left = 52, right = W - 10;
+  const left = 62, right = W - 10;
   let dragging = $state(false);
   let lines = $derived(evalLines(series));
   let scale = $derived(series.points.reduce((max, p) => Math.max(max, Math.abs(p.eval)), 1));
