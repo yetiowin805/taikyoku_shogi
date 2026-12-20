@@ -339,6 +339,7 @@ attack_map_groups! {
 fn generated_moves_apply_simulate_and_unmake_consistently_for_every_piece() {
     use crate::move_simulation::{simulate_move, BoardLike};
 
+    let weights = crate::eval::EvalWeights::seed();
     let board_pieces = |board: &dyn BoardLike| {
         let mut pieces = board.get_pieces_by_color(Color::Black);
         pieces.extend(board.get_pieces_by_color(Color::White));
@@ -388,6 +389,27 @@ fn generated_moves_apply_simulate_and_unmake_consistently_for_every_piece() {
                         assert_eq!(
                             board_pieces(manual.get_board()),
                             expected,
+                            "{piece:?} {mv:?}"
+                        );
+                        // Derive losses from actual play, including friendly path clears.
+                        let mut enemy = 0.0;
+                        let mut own = 0.0;
+                        for victim in &before {
+                            let square = victim.position;
+                            if square != mv.from
+                                && manual.get_board().get_piece(square) != Some(*victim)
+                            {
+                                let loss = if victim.color == color {
+                                    &mut own
+                                } else {
+                                    &mut enemy
+                                };
+                                *loss += crate::eval::material_piece_value(victim, &weights);
+                            }
+                        }
+                        assert_eq!(
+                            crate::search::capture_material_exchange(&state, &weights, mv),
+                            (enemy, own),
                             "{piece:?} {mv:?}"
                         );
                         let mut searched = state.clone();
