@@ -1,5 +1,6 @@
 <script>
   import { englishName } from './lib/board.js';
+  import { declineSquare, hasVia, moveMarks } from './lib/gestures.js';
   import Board from './lib/Board.svelte';
   import AnalysisPanel from './lib/AnalysisPanel.svelte';
   import ReviewPanel from './lib/ReviewPanel.svelte';
@@ -115,90 +116,8 @@
     promoPrompt = null;
   }
 
-  function hasVia(move) {
-    return move?.via_file != null && move?.via_rank != null;
-  }
-
-  function uniqueMarks(entries) {
-    const map = new Map();
-    for (const entry of entries) {
-      const key = `${entry.file},${entry.rank}`;
-      const prev = map.get(key);
-      if (!prev) map.set(key, { ...entry });
-      else {
-        prev.capture = prev.capture || entry.capture;
-        prev.stop = prev.stop || entry.stop;
-      }
-    }
-    return [...map.values()];
-  }
-
-  function firstMarks(moves) {
-    const occupied = new Set(
-      (snapshot?.pieces || []).map((p) => `${p.file},${p.rank}`),
-    );
-    return uniqueMarks(
-      moves.flatMap((move) => {
-        if (hasVia(move)) {
-          return [
-            {
-              file: move.via_file,
-              rank: move.via_rank,
-              capture: occupied.has(`${move.via_file},${move.via_rank}`),
-              stop: false,
-            },
-          ];
-        }
-        return [
-          {
-            file: move.to_file,
-            rank: move.to_rank,
-            capture: occupied.has(`${move.to_file},${move.to_rank}`),
-            stop: false,
-          },
-        ];
-      }),
-    );
-  }
-
-  function secondMarks(moves, via) {
-    const occupied = new Set(
-      (snapshot?.pieces || []).map((p) => `${p.file},${p.rank}`),
-    );
-    const marks = moves
-      .filter((m) => hasVia(m) && m.via_file === via.file && m.via_rank === via.rank)
-      .map((move) => ({
-        file: move.to_file,
-        rank: move.to_rank,
-        capture: occupied.has(`${move.to_file},${move.to_rank}`),
-        stop: false,
-      }));
-    const canStop = moves.some(
-      (m) => !hasVia(m) && m.to_file === via.file && m.to_rank === via.rank,
-    );
-    if (canStop) {
-      marks.push({ file: via.file, rank: via.rank, capture: false, stop: true });
-    }
-    return uniqueMarks(marks);
-  }
-
-  function declineSquare(file, rank, avoid) {
-    const blocked = new Set(
-      [...avoid, ...boardPieces].map((s) => `${s.file},${s.rank}`),
-    );
-    // Prefer adjacent cells, then the nearest empty cell on a crowded board.
-    for (let distance = 1; distance <= 70; distance++) {
-      for (let dx = -distance; dx <= distance; dx++) {
-        const dy = distance - Math.abs(dx);
-        for (const y of new Set([rank - dy, rank + dy])) {
-          const x = file + dx;
-          if (x >= 1 && x <= 36 && y >= 1 && y <= 36 && !blocked.has(`${x},${y}`)) {
-            return { file: x, rank: y };
-          }
-        }
-      }
-    }
-    return null;
+  function currentMarks() {
+    return moveMarks(pendingMoves, snapshot?.pieces || [], leg);
   }
 
   function sameAnalysis(prev, next) {
@@ -588,7 +507,7 @@
       { file: selected.file, rank: selected.rank },
     ];
     if (via) avoid.push(via);
-    const pop = declineSquare(dest.to_file, dest.to_rank, avoid);
+    const pop = declineSquare(dest.to_file, dest.to_rank, avoid, boardPieces);
     promoPrompt = {
       file: dest.to_file,
       rank: dest.to_rank,
@@ -623,7 +542,7 @@
       return;
     }
     pendingMoves = res.moves || [];
-    highlights = firstMarks(pendingMoves);
+    highlights = currentMarks();
     const twoStep = pendingMoves.some(hasVia);
     log(
       `Selected ${englishName(piece.piece_type)} at ${file},${rank} — ${pendingMoves.length} moves${twoStep ? ' (first step)' : ''}`,
@@ -656,7 +575,7 @@
         return;
       }
       promoPrompt = null;
-      highlights = leg ? secondMarks(pendingMoves, leg) : firstMarks(pendingMoves);
+      highlights = currentMarks();
       return;
     }
 
@@ -676,7 +595,7 @@
 
     if (leg && selected.file === file && selected.rank === rank) {
       leg = null;
-      highlights = firstMarks(pendingMoves);
+      highlights = currentMarks();
       return;
     }
 
@@ -731,7 +650,7 @@
       }
       if (cont.length) {
         leg = { file, rank };
-        highlights = secondMarks(pendingMoves, leg);
+        highlights = currentMarks();
         log(
           stops.length
             ? 'Click this square again to stop, or choose the second square'
