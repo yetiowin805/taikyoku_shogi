@@ -6,7 +6,6 @@ use crate::piece::Color;
 use crate::position::Position;
 use crate::training::eval_trace::{GameTrace, DEFAULT_EVAL_CLIP, DEFAULT_OUT_DIR};
 use serde::{Deserialize, Serialize};
-use std::fs;
 use std::path::Path;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -122,12 +121,7 @@ impl EvalSeriesDto {
     }
 
     pub fn from_eval_trace_file(game_id: &str) -> Option<Self> {
-        let path = Path::new(DEFAULT_OUT_DIR).join(format!("{game_id}.json"));
-        if !path.is_file() {
-            return None;
-        }
-        let text = fs::read_to_string(&path).ok()?;
-        let trace: GameTrace = serde_json::from_str(&text).ok()?;
+        let trace = GameTrace::load(Path::new(DEFAULT_OUT_DIR), game_id).ok()?;
         if trace.points.is_empty() {
             return None;
         }
