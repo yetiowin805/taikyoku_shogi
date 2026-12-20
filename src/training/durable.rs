@@ -67,8 +67,8 @@ mod tests {
     use super::*;
     #[test]
     fn failed_write_preserves_current_and_previous_checkpoint() {
-        let dir = std::env::temp_dir().join(format!("durable-save-{}", std::process::id()));
-        fs::create_dir_all(&dir).unwrap();
+        let fixture = crate::test_support::TempDir::new();
+        let dir = fixture.path();
         let path = dir.join("state.json");
         write(&path, b"old", true).unwrap();
         write(&path, b"current", true).unwrap();
@@ -87,6 +87,5 @@ mod tests {
             fs::read(dir.join("state.json.previous")).unwrap(),
             b"current"
         );
-        fs::remove_dir_all(dir).unwrap();
     }
 }

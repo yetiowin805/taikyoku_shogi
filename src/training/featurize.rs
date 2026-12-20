@@ -783,10 +783,10 @@ mod tests {
 
     #[test]
     fn featurize_dir_skips_nongame_json() {
-        let root = std::env::temp_dir().join(format!("tk-feat-skip-{}", std::process::id()));
+        let fixture = crate::test_support::TempDir::new();
+        let root = fixture.path();
         let games = root.join("games");
         let out = root.join("out");
-        let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(&games).unwrap();
         fs::write(games.join("state.json"), r#"{"slots":[]}"#).unwrap();
         let n = featurize_dir(&FeaturizeConfig {
@@ -797,6 +797,5 @@ mod tests {
         })
         .expect("skip non-game");
         assert_eq!(n, 0);
-        let _ = fs::remove_dir_all(&root);
     }
 }
