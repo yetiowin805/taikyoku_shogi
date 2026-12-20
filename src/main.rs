@@ -2,52 +2,13 @@
 use std::env;
 use taikyoku_shogi::debug_tool::DebugTool;
 use taikyoku_shogi::eval::{EvalCheckpoint, DEFAULT_MODEL_PATH};
-use taikyoku_shogi::game_history::{GameHistory, GameResult};
+use taikyoku_shogi::game_history::{to_japanese_numeral, GameHistory, GameResult};
 use taikyoku_shogi::game_state::GameState;
 use taikyoku_shogi::piece::Color;
 use taikyoku_shogi::player::player_by_name;
 use taikyoku_shogi::position::Position;
 use taikyoku_shogi::training::cli;
 use taikyoku_shogi::uci;
-
-/// Convert a number to Japanese/Chinese numerals (1-indexed, no zero)
-fn to_japanese_numeral(n: u8) -> String {
-    if n == 0 {
-        return "零".to_string();
-    }
-
-    let digits = ["", "一", "二", "三", "四", "五", "六", "七", "八", "九"];
-
-    let mut result = String::new();
-    let n = n as usize;
-
-    if n >= 30 {
-        let tens = n / 10;
-        let ones = n % 10;
-        result.push_str(digits[tens]);
-        result.push('十');
-        if ones > 0 {
-            result.push_str(digits[ones]);
-        }
-    } else if n >= 20 {
-        result.push('二');
-        result.push('十');
-        let ones = n % 10;
-        if ones > 0 {
-            result.push_str(digits[ones]);
-        }
-    } else if n >= 10 {
-        result.push('十');
-        let ones = n % 10;
-        if ones > 0 {
-            result.push_str(digits[ones]);
-        }
-    } else {
-        result.push_str(digits[n]);
-    }
-
-    result
-}
 
 /// Flip file number for shogi notation (rightmost is 1, leftmost is 36)
 /// Takes 0-indexed file (0-35) and returns 1-indexed flipped file (1-36)
