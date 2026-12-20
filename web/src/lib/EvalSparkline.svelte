@@ -1,231 +1,112 @@
 <script>
   import { evalLines, nearestEval } from './evalSeries.js';
-  /**
-   * Interactive black-absolute eval chart. Click / drag to scrub to a ply.
-   */
-  let {
-    series = null,
-    cursor = 0,
-    onGoto = () => {},
-  } = $props();
+  import { formatScore } from './review.js';
 
-  const W = 720;
-  const H = 144;
-  const PAD = { l: 62, r: 10, t: 12, b: 20 };
+  let { series, cursor, length, preview = $bindable(null), onGoto } = $props();
 
-  let hoverPly = $state(null);
+  const W = 360, H = 100;
+  const left = 62, right = W - 10;
   let dragging = $state(false);
-
-  let points = $derived(series?.points || []);
   let lines = $derived(evalLines(series));
-  let focus = $derived(series?.focus_plies || []);
+  let scale = $derived(series.points.reduce((max, p) => Math.max(max, Math.abs(p.eval)), 1));
+  let selected = $derived(preview ?? cursor);
+  let readings = $derived(lines.map(line => ({ ...line, sample: nearestEval(line.points, selected) })));
 
-  let bounds = $derived.by(() => {
-    if (!points.length) return null;
-    let minE = Infinity;
-    let maxE = -Infinity;
-    let maxP = 0;
-    for (const p of points) {
-      if (p.eval < minE) minE = p.eval;
-      if (p.eval > maxE) maxE = p.eval;
-      if (p.ply > maxP) maxP = p.ply;
-    }
-    if (minE === maxE) {
-      minE -= 100;
-      maxE += 100;
-    }
-    // Keep zero in view when the series crosses / is near it.
-    if (minE > 0) minE = 0;
-    if (maxE < 0) maxE = 0;
-    const pad = (maxE - minE) * 0.06 || 50;
-    return { minE: minE - pad, maxE: maxE + pad, maxP: Math.max(maxP, 1) };
-  });
-
-  function xOf(ply) {
-    const { maxP } = bounds;
-    const iw = W - PAD.l - PAD.r;
-    return PAD.l + (ply / maxP) * iw;
+  function x(ply) {
+    return left + (right - left) * ply / Math.max(length, 1);
   }
 
-  function yOf(ev) {
-    const { minE, maxE } = bounds;
-    const ih = H - PAD.t - PAD.b;
-    return PAD.t + ((maxE - ev) / (maxE - minE)) * ih;
+  function y(score) {
+    return H / 2 - score / scale * (H / 2 - 6);
   }
 
-  function pathD(linePoints) {
-    if (!bounds || linePoints.length < 1) return '';
-    return linePoints
-      .map((p, i) => `${i === 0 ? 'M' : 'L'}${xOf(p.ply).toFixed(1)},${yOf(p.eval).toFixed(1)}`)
-      .join(' ');
+  function path(points) {
+    return points.map(p => x(p.ply).toFixed(1) + ',' + y(p.eval).toFixed(1)).join(' ');
   }
 
-  function plyAtClientX(clientX, el) {
-    if (!bounds || !el) return 0;
-    const rect = el.getBoundingClientRect();
-    const x = ((clientX - rect.left) / rect.width) * W;
-    const iw = W - PAD.l - PAD.r;
-    const t = Math.min(1, Math.max(0, (x - PAD.l) / iw));
-    return Math.round(t * bounds.maxP);
+  function scrub(e) {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const px = (e.clientX - rect.left) * W / rect.width;
+    preview = Math.round(Math.min(1, Math.max(0, (px - left) / (right - left))) * length);
   }
 
-  function formatAbs(v) {
-    if (v == null || Number.isNaN(v)) return '—';
-    const n = Math.round(v);
-    if (n > 0) return `B+${n}`;
-    if (n < 0) return `W+${Math.abs(n)}`;
-    return '0';
+  function release() {
+    dragging = false;
+    preview = null;
   }
-
-  function onPointer(e, commit) {
-    const svg = e.currentTarget;
-    const ply = plyAtClientX(e.clientX, svg);
-    hoverPly = ply;
-    if (commit) onGoto(ply);
-  }
-
-  let markerPly = $derived(dragging && hoverPly != null ? hoverPly : cursor);
-  let selectedPly = $derived(hoverPly ?? markerPly);
-  let readings = $derived(lines.map(line => ({
-    ...line,
-    selected: nearestEval(line.points, selectedPly),
-    marker: nearestEval(line.points, markerPly),
-  })));
 </script>
 
-{#if series && points.length && bounds}
-  <div class="eval-spark">
-    <div class="eval-meta">
-      <span>Eval ({series.source}) · ply {selectedPly}</span>
-      <span class="hint">click / drag to scrub · B+ / W+ = side ahead</span>
-    </div>
-    <div class="eval-legend">
-      {#each readings as line (line.label)}
-        <span class="legend-item" style:color={line.color}>
-          <span class="swatch" class:dashed={line.dashed}></span>
-          <strong>{line.label}</strong>
-          <span>{formatAbs(line.selected.eval)} <span class="sample-ply">@ ply {line.selected.ply}</span></span>
-        </span>
-      {/each}
-    </div>
-    <svg
-      viewBox="0 0 {W} {H}"
-      role="img"
-      aria-label="Evaluation over the game, with separate lines for each evaluating agent. Positive scores favor Black; negative scores favor White."
-      onpointerdown={(e) => {
-        dragging = true;
-        e.currentTarget.setPointerCapture(e.pointerId);
-        onPointer(e, false);
-      }}
-      onpointermove={(e) => {
-        onPointer(e, false);
-      }}
-      onpointerup={(e) => {
-        if (dragging) onPointer(e, true);
-        dragging = false;
-      }}
-      onpointercancel={() => {
-        dragging = false;
-        hoverPly = null;
-      }}
-      onpointerleave={() => {
-        if (!dragging) hoverPly = null;
-      }}
-    >
-      <line class="zero" x1={PAD.l} x2={W - PAD.r} y1={yOf(0)} y2={yOf(0)} />
-      {#each focus as fp}
-        <line class="focus" x1={xOf(fp)} x2={xOf(fp)} y1={PAD.t} y2={H - PAD.b} />
-      {/each}
-      {#each lines as line (line.label)}
-        <path class="line" d={pathD(line.points)} stroke={line.color} stroke-dasharray={line.dashed ? '6 4' : undefined}>
-          <title>{line.label}</title>
-        </path>
-        {#if line.points.length === 1}
-          <circle class="dot" cx={xOf(line.points[0].ply)} cy={yOf(line.points[0].eval)} r="3" fill={line.color} />
-        {/if}
-      {/each}
-      <line class="cursor" x1={xOf(markerPly)} x2={xOf(markerPly)} y1={PAD.t} y2={H - PAD.b} />
-      {#each readings as line (line.label)}
-        <circle class="dot" cx={xOf(line.marker.ply)} cy={yOf(line.marker.eval)} r="3.5" fill={line.color} />
-      {/each}
-      <text class="axis" x={4} y={yOf(bounds.maxE) + 4}>{formatAbs(bounds.maxE)}</text>
-      <text class="axis" x={4} y={yOf(bounds.minE)}>{formatAbs(bounds.minE)}</text>
-      <text class="axis" x={PAD.l} y={H - 4}>0</text>
-      <text class="axis" x={W - PAD.r - 28} y={H - 4}>{bounds.maxP}</text>
-    </svg>
+<div class="chart">
+  <div class="heading">
+    <strong>Evaluation</strong>
+    <span>{series.source === 'eval_trace' ? 'Offline trace' : 'Game scores'} · Ply {selected}</span>
   </div>
-{/if}
+  <svg
+    viewBox="0 0 {W} {H}" preserveAspectRatio="none"
+    role="img" aria-label="Game evaluations. B+ favors Black and W+ favors White. Use the move controls to navigate."
+    onpointerdown={(e) => {
+      if (e.button !== 0 || !e.isPrimary) return;
+      dragging = true;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      scrub(e);
+    }}
+    onpointermove={(e) => { if (e.isPrimary) scrub(e); }}
+    onpointerup={(e) => {
+      if (!dragging || !e.isPrimary) return;
+      scrub(e);
+      onGoto(preview);
+      release();
+    }}
+    onpointercancel={release}
+    onpointerleave={() => { if (!dragging) preview = null; }}
+  >
+    <rect x={left} y="0" width={right - left} height={H / 2} fill="#e6efe9" />
+    <rect x={left} y={H / 2} width={right - left} height={H / 2} fill="#f3e9dc" />
+    {#each [0, .25, .5, .75, 1] as fraction}
+      {@const at = x(length * fraction)}
+      <line x1={at} x2={at} y1="0" y2={H} stroke="#d6d7ca" />
+    {/each}
+    <line x1={left} x2={right} y1={H / 2} y2={H / 2} stroke="#9a9e91" />
+    {#each series.focus_plies || [] as ply}
+      <line x1={x(ply)} x2={x(ply)} y1="0" y2={H} stroke="#b88b43" stroke-opacity=".45" />
+    {/each}
+    {#each lines as line (line.label)}
+      <polyline points={path(line.points)} stroke={line.color} stroke-width="1.65" fill="none"
+        stroke-linejoin="round" stroke-dasharray={line.dashed ? '5 3' : undefined} />
+    {/each}
+    <line x1={x(cursor)} x2={x(cursor)} y1="0" y2={H} stroke="#203b31" stroke-width="2" />
+    {#if preview != null}
+      <line x1={x(preview)} x2={x(preview)} y1="0" y2={H} stroke="#203b31" stroke-dasharray="3 3" />
+    {/if}
+    {#each readings as line (line.label)}
+      <circle cx={x(line.sample.ply)} cy={y(line.sample.eval)} r="3.4" fill={line.color} stroke="white" stroke-width="1.25" />
+    {/each}
+    <text x={left - 6} y="11">{formatScore(scale)}</text>
+    <text x={left - 6} y={H / 2 + 4}>0</text>
+    <text x={left - 6} y={H - 3}>{formatScore(-scale)}</text>
+  </svg>
+  <div class="legend">
+    {#each readings as line (line.label)}
+      <span style:color={line.color} title={line.label + ' · nearest plotted score at ply ' + line.sample.ply}>
+        <i class:dashed={line.dashed}></i>
+        {line.side || line.label}
+        <b>{formatScore(line.sample.eval)}</b>
+        <small>#{line.sample.ply}</small>
+      </span>
+    {/each}
+  </div>
+</div>
 
 <style>
-  .eval-spark {
-    margin-top: 0.55rem;
-    width: 100%;
-  }
-  .eval-meta {
-    display: flex;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    font-size: 0.8rem;
-    margin-bottom: 0.2rem;
-  }
-  .eval-meta .hint {
-    color: #5a5346;
-  }
-  .eval-legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.3rem 1.2rem;
-    margin-bottom: 0.35rem;
-    font-size: 0.8rem;
-  }
-  .legend-item {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-  }
-  .swatch {
-    width: 1.4rem;
-    border-top: 2px solid currentColor;
-  }
-  .swatch.dashed { border-top-style: dashed; }
-  .sample-ply { color: #5a5346; font-size: 0.7rem; }
-  svg {
-    display: block;
-    width: 100%;
-    height: auto;
-    background: #faf7ef;
-    border: 1px solid #c9c2b0;
-    cursor: crosshair;
-    touch-action: none;
-  }
-  .line {
-    fill: none;
-    stroke-width: 2;
-    stroke-linejoin: round;
-    stroke-linecap: round;
-  }
-  .zero {
-    stroke: #b0a890;
-    stroke-width: 1;
-    stroke-dasharray: 3 3;
-  }
-  .focus {
-    stroke: #c47a2c;
-    stroke-width: 1;
-    opacity: 0.55;
-  }
-  .cursor {
-    stroke: #1a1a1a;
-    stroke-width: 1.2;
-  }
-  .dot {
-    stroke: #faf7ef;
-    stroke-width: 1;
-  }
-  .axis {
-    fill: #5a5346;
-    font-size: 9px;
-    font-family: "IBM Plex Mono", ui-monospace, monospace;
-  }
+  .chart { padding: .6rem .75rem; border-top: 1px solid #d8d3c5; }
+  .heading, .legend, .legend span { display: flex; align-items: center; }
+  .heading, .legend { justify-content: space-between; flex-wrap: wrap; }
+  .heading { font-size: .86rem; margin-bottom: .5rem; }
+  .heading span, small { color: #66665b; font-size: .72rem; }
+  svg { display: block; width: 100%; height: clamp(88px, 11vh, 118px); cursor: crosshair; touch-action: none; }
+  text { text-anchor: end; fill: #5f655b; font: 11px sans-serif; }
+  .legend { margin-top: .48rem; gap: .35rem; font-size: .75rem; }
+  .legend span { gap: .27rem; }
+  i { width: .95rem; border-top: 2px solid; }
+  i.dashed { border-top-style: dashed; }
 </style>

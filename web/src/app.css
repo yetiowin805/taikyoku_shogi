@@ -26,6 +26,9 @@ button {
   display: grid;
   grid-template-rows: auto 1fr auto;
   min-height: 100vh;
+  --sidebar: clamp(364px, 29vw, 420px);
+  max-width: calc(clamp(620px, 100dvh - 140px, 1120px) + var(--sidebar) + 80px);
+  margin-inline: auto;
   gap: 0.5rem;
   padding: 0.75rem;
 }
@@ -38,19 +41,40 @@ button {
   background: #f7f4ec;
   border: 1px solid #c9c2b0;
   padding: 0.5rem 0.75rem;
+  border-radius: 7px;
+  font-size: .9rem;
+}
+
+.toolbar > strong {
+  font-size: 1.04rem;
+  color: #29453a;
+  margin-right: .5rem;
 }
 
 .toolbar .spacer {
   flex: 1;
 }
 
-.mode-btn {
-  border: 1px solid #8a8170;
-  background: #fff;
-  padding: 0.25rem 0.75rem;
+.toolbar button {
+  background: #fffdf7;
+  border: 1px solid #c1bba9;
+  border-radius: 5px;
+  color: #37473d;
+  padding: .34rem .75rem;
+  font-weight: 600;
 }
 
-.mode-btn.active {
+.toolbar button:hover { border-color: #2f5d50; }
+
+@media (max-width: 600px) {
+  .app { padding: .45rem; }
+  .toolbar { padding: .5rem; gap: .35rem; font-size: .8rem; }
+  .toolbar button { padding: .34rem .52rem; }
+  .toolbar > strong { margin-right: 0; }
+  .toolbar .spacer { display: none; }
+}
+
+.toolbar .mode-btn.active {
   background: #2f5d50;
   color: #fff;
   border-color: #2f5d50;
@@ -58,22 +82,15 @@ button {
 
 .main {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-columns: minmax(0, 1fr) var(--sidebar);
+  align-items: start;
   gap: 0.75rem;
   min-height: 0;
 }
 
-.main.analysis {
-  grid-template-columns: minmax(0, 1fr) 380px;
-}
-
 @media (max-width: 900px) {
   .main {
-    grid-template-columns: 1fr;
-  }
-
-  .main.analysis {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -96,7 +113,10 @@ button {
   flex-direction: column;
   gap: 0.5rem;
   min-height: 0;
+  min-width: 0;
 }
+
+.side select { max-width: 100%; }
 
 .panel {
   background: #f7f4ec;
@@ -152,58 +172,6 @@ button {
   font-size: 0.7rem;
 }
 
-.review-panel .count {
-  font-weight: normal;
-  color: #5a5346;
-  font-size: 0.85rem;
-}
-
-.review-panel .recorded-block {
-  margin: 0.45rem 0 0.25rem;
-  padding: 0.35rem 0.45rem;
-  background: #fffdf7;
-  border: 1px solid #d4cdb8;
-}
-
-.review-panel .recorded-block.next {
-  border-style: dashed;
-}
-
-.review-panel .recorded-head {
-  font-size: 0.75rem;
-  color: #5a5346;
-}
-
-.review-panel .recorded-move {
-  font-family: "IBM Plex Mono", ui-monospace, monospace;
-  font-size: 0.78rem;
-  margin: 0.15rem 0;
-}
-
-.review-panel .eval-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  align-items: baseline;
-  font-size: 0.8rem;
-}
-
-.review-panel .eval-row .meta {
-  color: #6a6356;
-}
-
-.review-panel .pos {
-  color: #1a6b3c;
-}
-
-.review-panel .neg {
-  color: #9b2c2c;
-}
-
-.review-panel .neu {
-  color: #444;
-}
-
 .status pre {
   margin: 0;
   white-space: pre-wrap;
@@ -230,4 +198,11 @@ button {
 
 .log .ok {
   color: #9ddea2;
+}
+
+@media (min-width: 901px) {
+  .board-wrap.scored {
+    position: relative;
+    padding-right: 2.1rem;
+  }
 }

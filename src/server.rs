@@ -139,7 +139,7 @@ async fn cancel_current_analysis(state: &AppState) {
 
 async fn api_state(State(state): State<AppState>) -> Json<CommandResult> {
     let tool = state.tool.lock().await;
-    Json(tool.ok_result("ok"))
+    Json(tool.ok_result_with_record("ok"))
 }
 
 async fn api_new(State(state): State<AppState>) -> Json<CommandResult> {
@@ -172,7 +172,7 @@ async fn api_load(
     cancel_current_analysis(&state).await;
     let mut tool = state.tool.lock().await;
     match tool.load_game(&body.filename) {
-        Ok(()) => Json(tool.ok_result(format!("Loaded {}", body.filename))),
+        Ok(()) => Json(tool.ok_result_with_record(format!("Loaded {}", body.filename))),
         Err(e) => Json(tool.err_result(e)),
     }
 }

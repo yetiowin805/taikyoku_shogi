@@ -1,7 +1,9 @@
 <script>
   import Board from './lib/Board.svelte';
   import AnalysisPanel from './lib/AnalysisPanel.svelte';
-  import EvalSparkline from './lib/EvalSparkline.svelte';
+  import ReviewPanel from './lib/ReviewPanel.svelte';
+  import EvalGauge from './lib/EvalGauge.svelte';
+  import { moveArrows, positionScore, reviewSeries, updateRecord } from './lib/review.js';
   import SearchPanel from './lib/SearchPanel.svelte';
   import * as api from './lib/api.js';
 
@@ -40,8 +42,12 @@
   let whiteController = $state('mi');
   let autoPlay = $state(false);
   let busy = $state(false);
-  let gotoPly = $state(0);
-  let evalSeries = $state(null);
+  let replaying = $state(false);
+  let navigating = false;
+  let moveRecord = $state.raw([]);
+  let evalSeries = $state.raw(null);
+  let chart = $derived.by(() => reviewSeries(evalSeries, moveRecord));
+  let candidateIndex = $state(null);
   let models = $state(['ab-seed.json']);
   let blackAbModel = $state('ab-seed.json');
   let whiteAbModel = $state('ab-seed.json');
@@ -72,6 +78,18 @@
       .filter((candidate) => candidate.mv)
       .map((candidate) => ({ ...candidate.mv, best: candidate.best })),
   );
+
+  let gauge = $derived.by(() => positionScore(
+    mode === 'analysis' ? analysisSearch : null, chart, moveRecord, snapshot?.cursor ?? 0,
+  ));
+
+  let boardArrows = $derived.by(() => {
+    if (mode === 'analysis' && analysisArrows.length) {
+      const candidate = analysisArrows[candidateIndex];
+      return candidate ? [candidate] : analysisArrows;
+    }
+    return selected ? [] : moveArrows(moveRecord[(snapshot?.cursor ?? 0) - 1]);
+  });
 
   let navEpoch = 0;
 
@@ -277,6 +295,9 @@
 
   function startAnalysis() {
     if (!snapshot) return;
+    replaying = false;
+    analysisSearch = null;
+    analysisElapsedMs = 0;
     autoPlay = false;
     mode = 'analysis';
     analysisActive = true;
@@ -287,7 +308,13 @@
   }
 
   function restartAnalysis() {
-    if (!analysisActive || mode !== 'analysis') return;
+    analysisSearch = null;
+    analysisElapsedMs = 0;
+    candidateIndex = null;
+    if (!analysisActive || mode !== 'analysis') {
+      analysisStatus = 'Ready';
+      return;
+    }
     const oldJobId = analysisJobId;
     analysisEpoch += 1;
     analysisJobId = null;
@@ -297,13 +324,9 @@
     void runAnalysis(epoch);
   }
 
-  function positionChanged() {
-    analysisSearch = null;
-    analysisElapsedMs = 0;
-    if (analysisActive && mode === 'analysis') restartAnalysis();
-  }
-
   function setMode(next) {
+    replaying = false;
+    candidateIndex = null;
     if (next !== 'analysis' && analysisActive) stopAnalysis();
     mode = next;
   }
@@ -337,10 +360,12 @@
     }
   }
 
-  function applyResult(res, silent = false, { clearSearch = false } = {}) {
+  function applyResult(res, silent = false, { clearSearch = false, reset = false, played = false } = {}) {
     if (!res) return;
+    if (res.ok) {
+      moveRecord = updateRecord(moveRecord, snapshot, res, { reset, played });
+    }
     snapshot = res.snapshot;
-    gotoPly = res.snapshot?.cursor ?? 0;
     // Always take the field when present (including null) so New/Load clear the chart.
     if ('eval_series' in res) {
       evalSeries = res.eval_series || null;
@@ -363,34 +388,11 @@
     if (res.moves) pendingMoves = res.moves;
   }
 
-  /** Black-absolute score → B+/W+ label. */
-  function formatBlackAbs(v) {
-    if (v == null) return '—';
-    if (v > 0) return `B+${v}`;
-    if (v < 0) return `W+${Math.abs(v)}`;
-    return '0';
-  }
-
-  function scoreClass(s) {
-    if (s == null) return '';
-    if (s > 50) return 'pos';
-    if (s < -50) return 'neg';
-    return 'neu';
-  }
-
-  function hasRecordedEval(rec) {
-    return rec && (rec.eval != null || rec.static_eval != null);
-  }
-
-  let recordedHasData = $derived.by(() => {
-    const r = snapshot?.recorded;
-    return hasRecordedEval(r?.last) || hasRecordedEval(r?.next);
-  });
-
   async function refresh() {
     try {
+      const epoch = navEpoch;
       const res = await api.getState();
-      applyResult(res, true);
+      if (navIsCurrent(epoch)) applyResult(res, true, { reset: true });
     } catch (e) {
       log(String(e), 'err');
     }
@@ -459,22 +461,25 @@
   }
 
   async function onNew() {
+    replaying = false;
     const epoch = beginNav();
     const res = await api.newGame();
     if (!navIsCurrent(epoch)) return;
     clearGesture();
-    applyResult(res);
-    if (res.ok) positionChanged();
+    applyResult(res, false, { clearSearch: true });
+    if (res.ok) restartAnalysis();
   }
 
   async function onLoad() {
     if (!selectedGame) return;
+    replaying = false;
+    if (autoPlay || runActive) void stopRun();
     const epoch = beginNav();
     const res = await api.loadGame(selectedGame);
     if (!navIsCurrent(epoch)) return;
     clearGesture();
-    applyResult(res, false, { clearSearch: true });
-    if (res.ok) positionChanged();
+    applyResult(res, false, { clearSearch: true, reset: true });
+    if (res.ok) restartAnalysis();
     if (res.ok && res.eval_series) {
       log(
         `Eval chart: ${res.eval_series.source} (${res.eval_series.points?.length || 0} pts)`,
@@ -513,12 +518,14 @@
     const turn = snapshot.turn;
     const ctrl = turn === 'Black' ? blackController : whiteController;
     if (ctrl === 'human') return;
+    replaying = false;
     const epoch = beginNav();
     busy = true;
     try {
       const res = await api.playAgent(ctrl, agentOptsFor(ctrl, turn));
       if (!navIsCurrent(epoch)) return;
-      applyResult(res);
+      applyResult(res, false, { played: true });
+      if (res.ok) restartAnalysis();
       clearGesture();
     } finally {
       busy = false;
@@ -547,6 +554,7 @@
   async function sendMove(matches, promote, via) {
     if (!selected || !matches?.length) return;
     const dest = matches[0];
+    replaying = false;
     const epoch = beginNav();
     const res = await api.applyMove({
       from_file: selected.file,
@@ -560,8 +568,8 @@
       direct: !via,
     });
     if (!navIsCurrent(epoch)) return;
-    applyResult(res);
-    if (res.ok) positionChanged();
+    applyResult(res, false, { played: true });
+    if (res.ok) restartAnalysis();
     clearGesture();
   }
 
@@ -621,7 +629,8 @@
   }
 
   async function onCellClick({ file, rank }) {
-    if (!snapshot) return;
+    if (!snapshot || navigating) return;
+    replaying = false;
     if (mode === 'play') {
       const ctrl = snapshot.turn === 'Black' ? blackController : whiteController;
       if (ctrl !== 'human') {
@@ -742,36 +751,40 @@
     offerPromotion(matches, null);
   }
 
-  async function stepBack() {
+  async function navigate(request) {
+    if (navigating || busy) return false;
+    if (autoPlay || runActive) void stopRun();
     const epoch = beginNav();
-    const res = await api.back(1);
-    if (!navIsCurrent(epoch)) return;
-    clearGesture();
-    applyResult(res, false, { clearSearch: true });
-    if (res.ok) positionChanged();
+    navigating = true;
+    try {
+      const res = await request();
+      if (!navIsCurrent(epoch)) return false;
+      clearGesture();
+      applyResult(res, false, { clearSearch: true });
+      if (res.ok) restartAnalysis();
+      return res.ok;
+    } catch (error) {
+      log(String(error), 'err');
+      return false;
+    } finally {
+      navigating = false;
+    }
   }
 
-  async function stepForward() {
-    const epoch = beginNav();
-    const res = await api.forward(1);
-    if (!navIsCurrent(epoch)) return;
-    clearGesture();
-    applyResult(res, false, { clearSearch: true });
-    if (res.ok) positionChanged();
+  function stepBack() {
+    return navigate(() => api.back(1));
   }
 
-  async function doGoto(ply) {
-    const epoch = beginNav();
-    const p = ply != null && ply !== '' ? Number(ply) : Number(gotoPly) || 0;
-    gotoPly = p;
-    const res = await api.gotoPly(p);
-    if (!navIsCurrent(epoch)) return;
-    clearGesture();
-    applyResult(res, false, { clearSearch: true });
-    if (res.ok) positionChanged();
+  function stepForward() {
+    return navigate(() => api.forward(1));
+  }
+
+  function doGoto(ply) {
+    return navigate(() => api.gotoPly(ply));
   }
 
   async function playOnce() {
+    replaying = false;
     const epoch = beginNav();
     const turn = snapshot?.turn || 'Black';
     const ctrl = turn === 'Black' ? blackController : whiteController;
@@ -779,11 +792,12 @@
     const res = await api.playAgent(agent, agentOptsFor(agent, turn));
     if (!navIsCurrent(epoch)) return;
     clearGesture();
-    applyResult(res);
-    if (res.ok) positionChanged();
+    applyResult(res, false, { played: true });
+    if (res.ok) restartAnalysis();
   }
 
   async function startRun(black, white, label, modelsPair) {
+    replaying = false;
     if (analysisActive) stopAnalysis();
     mode = 'play';
     blackController = black;
@@ -803,6 +817,7 @@
     const res = await api.newGame();
     if (!navIsCurrent(epoch)) return;
     applyResult(res);
+    if (res.ok) restartAnalysis();
     autoPlay = true;
     log(
       `Started run: ${label} (ab depth=${abDepth}, q=${abQDepth}, Black=${blackAbModel}, White=${whiteAbModel}${abTimeMs > 0 ? `, time=${abTimeMs}ms` : ''})`,
@@ -856,7 +871,7 @@
   </div>
 
   <div class="main" class:analysis={mode === 'analysis'}>
-    <div class="board-wrap">
+    <div class="board-wrap" class:scored={gauge || mode === 'analysis' || chart?.points?.length}>
       {#if promoPrompt && promoPrompt.popFile == null}
         <button onclick={() => {
           const { matches, via } = promoPrompt;
@@ -868,15 +883,13 @@
         pieces={boardPieces}
         selected={boardSelected}
         {highlights}
-        arrows={mode === 'analysis' ? analysisArrows : []}
+        arrows={boardArrows}
         choice={promoPrompt}
         {onCellClick}
       />
-      <EvalSparkline
-        series={evalSeries}
-        cursor={snapshot?.cursor ?? 0}
-        onGoto={doGoto}
-      />
+      {#if gauge}
+        <EvalGauge reading={gauge} />
+      {/if}
     </div>
 
     <div class="side">
@@ -890,6 +903,8 @@
           bind:cpuPercent={analysisCpuPercent}
           bind:lineCount={analysisLineCount}
           search={analysisSearch}
+          pieces={snapshot?.pieces || []}
+          bind:candidateIndex
           elapsedMs={analysisElapsedMs}
           status={analysisStatus}
           onStart={startAnalysis}
@@ -898,7 +913,31 @@
         />
       {/if}
 
-      {#if mode !== 'analysis'}
+      <ReviewPanel
+        rows={moveRecord}
+        series={chart}
+        cursor={snapshot?.cursor ?? 0}
+        length={snapshot?.timeline_len ?? 0}
+        {busy}
+        bind:replaying
+        onReplay={() => {
+          if (analysisActive) stopAnalysis();
+          if (autoPlay || runActive) void stopRun();
+          replaying = true;
+        }}
+        onGoto={doGoto}
+        onBack={stepBack}
+        onForward={stepForward}
+      />
+
+      {#if mode === 'debug'}
+        <div class="panel">
+          <button type="button" onclick={onSuggest}>Suggest mi</button>
+          <button type="button" onclick={playOnce}>Play mi here</button>
+        </div>
+      {/if}
+
+      {#if mode !== 'analysis' || !snapshot?.timeline_len}
       <div class="panel games-panel">
         <h3>
           Games
@@ -936,107 +975,6 @@
         {/if}
       </div>
       {/if}
-
-      <div class="panel review-panel">
-        <h3>
-          Review
-          <span class="count"
-            >ply {snapshot?.cursor ?? 0}/{snapshot?.timeline_len ?? 0}</span
-          >
-        </h3>
-        <div class="row">
-          <button type="button" onclick={stepBack} disabled={!snapshot?.cursor}
-            >◀ Back</button
-          >
-          <button
-            type="button"
-            onclick={stepForward}
-            disabled={(snapshot?.cursor ?? 0) >= (snapshot?.timeline_len ?? 0)}
-            >Forward ▶</button
-          >
-        </div>
-        <div class="row">
-          <input
-            type="range"
-            min="0"
-            max={snapshot?.timeline_len || 0}
-            bind:value={gotoPly}
-            onchange={doGoto}
-            disabled={!snapshot?.timeline_len}
-          />
-        </div>
-        <div class="row">
-          <input type="number" min="0" bind:value={gotoPly} style="width:5rem" />
-          <button type="button" onclick={doGoto}>Goto ply</button>
-        </div>
-
-        {#if recordedHasData}
-          <p class="hint">Scores are black-absolute (B+ / W+).</p>
-          {#if hasRecordedEval(snapshot.recorded?.last)}
-            {@const last = snapshot.recorded.last}
-            <div class="recorded-block">
-              <div class="recorded-head">
-                Played · ply {last.ply} · {last.side}
-              </div>
-              <div class="recorded-move">{last.label}</div>
-              <div class="eval-row">
-                <span
-                  >static
-                  <strong class={scoreClass(last.static_eval)}
-                    >{formatBlackAbs(last.static_eval)}</strong
-                  ></span
-                >
-                <span>→</span>
-                <span
-                  >search
-                  <strong class={scoreClass(last.eval)}
-                    >{formatBlackAbs(last.eval)}</strong
-                  ></span
-                >
-                {#if last.nodes != null}
-                  <span class="meta">{last.nodes} nodes</span>
-                {/if}
-              </div>
-            </div>
-          {/if}
-          {#if hasRecordedEval(snapshot.recorded?.next)}
-            {@const next = snapshot.recorded.next}
-            <div class="recorded-block next">
-              <div class="recorded-head">
-                Next · ply {next.ply} · {next.side}
-              </div>
-              <div class="recorded-move">{next.label}</div>
-              <div class="eval-row">
-                <span
-                  >static
-                  <strong class={scoreClass(next.static_eval)}
-                    >{formatBlackAbs(next.static_eval)}</strong
-                  ></span
-                >
-                <span>→</span>
-                <span
-                  >search
-                  <strong class={scoreClass(next.eval)}
-                    >{formatBlackAbs(next.eval)}</strong
-                  ></span
-                >
-                {#if next.nodes != null}
-                  <span class="meta">{next.nodes} nodes</span>
-                {/if}
-              </div>
-            </div>
-          {/if}
-        {:else if (snapshot?.timeline_len ?? 0) > 0}
-          <p class="hint">No recorded evals on this game’s moves.</p>
-        {/if}
-
-        {#if mode === 'debug'}
-          <div class="row">
-            <button type="button" onclick={onSuggest}>Suggest mi</button>
-            <button type="button" onclick={playOnce}>Play mi here</button>
-          </div>
-        {/if}
-      </div>
 
       {#if mode === 'play'}
         <div class="panel">
