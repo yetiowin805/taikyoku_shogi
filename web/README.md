@@ -29,7 +29,9 @@ Open the UI, switch **Play** / **Analysis** / **Debug**, load games, and click p
 The board starts in **Kanji** mode. Black's pieces point up, White's point
 down, and promoted pieces show their current type in red. Hover over a piece
 or select it to see its full inscription, English name, abbreviation, side
-and square. Choose **ABC** for upright, color-coded abbreviations. The browser
+and square. Choose **ABC** for upright, color-coded abbreviations. The move
+record and analysis lines follow the board setting. They show full English
+names in ABC mode or when the Japanese font is unavailable. The browser
 remembers this preference when local storage is available.
 
 Use **+** and **−** to zoom around a selected piece or the center of the view.

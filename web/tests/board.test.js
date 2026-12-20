@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import {
-  CELL, N, SIZE, drawPiece, englishName, latinLabel, rankName, squareAt, squareCenter,
+  CELL, N, SIZE, drawPiece, englishName, latinLabel, pieceName, rankName, squareAt, squareCenter,
 } from '../src/lib/board.js';
 import { pieceFaces } from '../src/lib/pieceFaces.js';
 
@@ -83,4 +83,10 @@ test('zoomed and scrolled pointer positions use the same grid as the tiles and a
 
 test('rank numerals span all three decades', () => {
   assert.deepEqual([1, 10, 13, 20, 36].map(rankName), ['一', '十', '十三', '二十', '三十六']);
+});
+
+test('review and analysis labels follow the board and keep an English accessible name', () => {
+  assert.deepEqual(pieceName('DragonKing', true), { title: 'Dragon King', text: '龍王', lang: 'ja' });
+  assert.deepEqual(pieceName('DragonKing', false), { title: 'Dragon King', text: 'Dragon King', lang: 'en' });
+  assert.deepEqual(pieceName('NewPiece', true), { title: 'New Piece', text: 'New Piece', lang: 'en' });
 });

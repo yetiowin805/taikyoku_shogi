@@ -30,6 +30,12 @@ export function englishName(type) {
   return type?.replace(/([a-z])([A-Z])/g, '$1 $2') || 'Unknown piece';
 }
 
+export function pieceName(type, kanji) {
+  const title = englishName(type);
+  const face = kanji && pieceFaces[type]?.[0];
+  return { title, text: face || title, lang: face ? 'ja' : 'en' };
+}
+
 export function latinLabel(piece) {
   const initials = piece.piece_type?.match(/[A-Z]/g)?.join('');
   return (piece.promoted ? '+' : '') + (piece.symbol || initials || '?');

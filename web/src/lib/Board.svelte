@@ -20,6 +20,7 @@
     arrows = [],
     choice = null,
     onCellClick = () => {},
+    kanji = $bindable(false),
   } = $props();
 
   let base;
@@ -27,9 +28,8 @@
   let viewport;
   let hover = $state(null);
   let zoom = $state(1);
-  let preferKanji = $state(true);
+  let preferKanji = true;
   let fontReady = $state(false);
-  let kanji = $derived(preferKanji && fontReady);
   // Match the screen pixel grid, with a cap for large zooms on HiDPI displays.
   let displayWidth = $state(SIZE);
   let pixels = $derived(Math.min(3200, Math.round(displayWidth * devicePixelRatio.current)));
@@ -43,13 +43,17 @@
     }
     if (!document.fonts) return;
     document.fonts.load('20px Taikyoku').then(
-      (faces) => { fontReady = faces.length > 0; },
+      (faces) => {
+        fontReady = faces.length > 0;
+        kanji = preferKanji && fontReady;
+      },
       () => { fontReady = false; },
     );
   });
 
   function setLabels(japanese) {
     preferKanji = japanese;
+    kanji = preferKanji && fontReady;
     try {
       localStorage.setItem('taikyoku.pieces', japanese ? 'kanji' : 'latin');
     } catch {
