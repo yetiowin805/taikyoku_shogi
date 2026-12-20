@@ -121,49 +121,6 @@
     return moveMarks(pendingMoves, snapshot?.pieces || [], leg);
   }
 
-  function sameAnalysis(prev, next) {
-    if (!prev || !next) return false;
-    if (
-      prev.depth !== next.depth ||
-      prev.nodes !== next.nodes ||
-      prev.score !== next.score ||
-      prev.best_move !== next.best_move ||
-      prev.side !== next.side
-    ) {
-      return false;
-    }
-    const left = prev.root_moves || [];
-    const right = next.root_moves || [];
-    if (left.length !== right.length) return false;
-    for (let i = 0; i < left.length; i++) {
-      if (
-        left[i].label !== right[i].label ||
-        left[i].score !== right[i].score ||
-        left[i].best !== right[i].best
-      ) {
-        return false;
-      }
-      const a = left[i].mv;
-      const b = right[i].mv;
-      if (!a || !b) {
-        if (a !== b) return false;
-        continue;
-      }
-      if (
-        a.from_file !== b.from_file ||
-        a.from_rank !== b.from_rank ||
-        a.to_file !== b.to_file ||
-        a.to_rank !== b.to_rank ||
-        a.promoted !== b.promoted ||
-        a.via_file !== b.via_file ||
-        a.via_rank !== b.via_rank
-      ) {
-        return false;
-      }
-    }
-    return true;
-  }
-
   function stopAnalysis(message = 'Analysis paused') {
     const jobId = analysisJobId;
     analysisActive = false;
@@ -193,7 +150,9 @@
         const view = await api.getAnalysis(started.job_id);
         if (!analysisActive || epoch !== analysisEpoch || mode !== 'analysis') return;
         if (!view?.ok) throw new Error(view?.message || 'Analysis update failed');
-        if (view.search && !sameAnalysis(analysisSearch, view.search)) {
+        // The server publishes one update per completed depth. Always take
+        // the final result, even if a partial iteration kept the same depth.
+        if (view.search && (!view.running || view.search.depth !== analysisSearch?.depth)) {
           analysisSearch = view.search;
         }
         analysisElapsedMs = Number(view.elapsed_ms) || 0;

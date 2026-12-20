@@ -1,6 +1,6 @@
 <script>
   import PieceName from './PieceName.svelte';
-  import { absoluteScore, formatScore, moveText } from './review.js';
+  import { absoluteScore, analysisPath, formatScore, moveText } from './review.js';
 
   let {
     kanji = false,
@@ -54,10 +54,7 @@
   }
 
   function route(mv) {
-    const path = [[mv.from_file, mv.from_rank]];
-    if (mv.via_file != null) path.push([mv.via_file, mv.via_rank]);
-    path.push([mv.to_file, mv.to_rank]);
-    return moveText({ path, promoted: mv.promoted });
+    return moveText({ path: analysisPath(mv), promoted: mv.promoted });
   }
 </script>
 
@@ -77,7 +74,7 @@
 
   {#if search}
     <div class="stats">
-      <span>Depth <b>{search.depth}</b></span>
+      <span>Depth <b>{search.depth}</b>{#if search.selected_depth > search.depth}<span title="Selected line depth"> / {search.selected_depth}</span>{/if}</span>
       <span title={search.nodes.toLocaleString() + ' nodes'}><b>{compact.format(search.nodes)}</b> nodes</span>
       <span title={nps.toLocaleString() + ' nodes per second'}><b>{compact.format(nps)}</b> n/s</span>
       {#if elapsedMs < 1000}

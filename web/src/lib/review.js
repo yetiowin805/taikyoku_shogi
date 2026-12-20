@@ -60,6 +60,15 @@ export function formatScore(score) {
   return (n > 0 ? 'B+' : 'W+') + Math.abs(n);
 }
 
+// Analysis and review both use one-based board coordinates.
+export function analysisPath(move) {
+  if (move.path?.length >= 2) return move.path;
+  const path = [[move.from_file, move.from_rank]];
+  if (move.via_file != null && move.via_rank != null) path.push([move.via_file, move.via_rank]);
+  path.push([move.to_file, move.to_rank]);
+  return path;
+}
+
 export function moveText(move, separator = ' → ') {
   if (!move?.path?.length) return move?.label || '';
   return move.path.map(square => square.join(',')).join(separator) + (move.promoted ? ' +' : '');
