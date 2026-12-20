@@ -495,8 +495,16 @@ impl DebugTool {
     }
 
     pub fn ok_result(&self, message: impl Into<String>) -> CommandResult {
+        self.command_result(true, message)
+    }
+
+    pub fn err_result(&self, message: impl Into<String>) -> CommandResult {
+        self.command_result(false, message)
+    }
+
+    fn command_result(&self, ok: bool, message: impl Into<String>) -> CommandResult {
         CommandResult {
-            ok: true,
+            ok,
             message: message.into(),
             snapshot: self.snapshot(),
             moves: None,
@@ -512,13 +520,8 @@ impl DebugTool {
         search: crate::search::SearchInfo,
     ) -> CommandResult {
         CommandResult {
-            ok: true,
-            message: message.into(),
-            snapshot: self.snapshot(),
-            moves: None,
             search: Some(search),
-            move_record: None,
-            eval_series: self.eval_series(),
+            ..self.ok_result(message)
         }
     }
 
@@ -528,25 +531,8 @@ impl DebugTool {
         moves: Vec<MoveDto>,
     ) -> CommandResult {
         CommandResult {
-            ok: true,
-            message: message.into(),
-            snapshot: self.snapshot(),
             moves: Some(moves),
-            search: None,
-            move_record: None,
-            eval_series: self.eval_series(),
-        }
-    }
-
-    pub fn err_result(&self, message: impl Into<String>) -> CommandResult {
-        CommandResult {
-            ok: false,
-            message: message.into(),
-            snapshot: self.snapshot(),
-            moves: None,
-            search: None,
-            move_record: None,
-            eval_series: self.eval_series(),
+            ..self.ok_result(message)
         }
     }
 }
@@ -554,7 +540,6 @@ impl DebugTool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::game_history::{MoveRecord, MoveRecordData};
     use crate::training::record::{AgentSpec, GameRecordV2, GameStart, GameStats, FORMAT_VERSION};
 
     #[test]
@@ -579,22 +564,17 @@ mod tests {
     #[test]
     fn snapshot_exposes_recorded_evals_at_cursor() {
         // Legal opening pawn push from a real AB game (internal coords).
-        let mv = MoveRecord {
-            move_number: 1,
-            color: Color::Black,
-            from_file: 17,
-            from_rank: 9,
-            to_file: 17,
-            to_rank: 12,
-            promoted: false,
-            data: MoveRecordData::Standard,
-            eval: Some(42),
-            static_eval: Some(10),
-            nodes: Some(99),
-            completed_depth: None,
-            selected_depth: None,
-            iteration_timings: Vec::new(),
-        };
+        let mv = GameHistory::move_to_record_with_eval(
+            &Move::new(
+                Position::new(17, 9).unwrap(),
+                Position::new(17, 12).unwrap(),
+            ),
+            Color::Black,
+            1,
+            Some(42),
+            Some(10),
+            Some(99),
+        );
         let v2 = GameRecordV2 {
             format_version: FORMAT_VERSION,
             game_id: "t".into(),
@@ -680,70 +660,29 @@ mod tests {
     }
 
     #[test]
-    fn recorded_series_prefers_search_eval() {
-        let moves = vec![
-            MoveRecord {
-                move_number: 1,
-                color: Color::White,
-                from_file: 0,
-                from_rank: 0,
-                to_file: 0,
-                to_rank: 1,
-                promoted: false,
-                data: MoveRecordData::Standard,
-                eval: Some(100),
-                static_eval: Some(50),
-                nodes: None,
-                completed_depth: None,
-                selected_depth: None,
-                iteration_timings: Vec::new(),
-            },
-            MoveRecord {
-                move_number: 2,
-                color: Color::Black,
-                from_file: 0,
-                from_rank: 1,
-                to_file: 0,
-                to_rank: 2,
-                promoted: false,
-                data: MoveRecordData::Standard,
-                eval: None,
-                static_eval: Some(20),
-                nodes: None,
-                completed_depth: None,
-                selected_depth: None,
-                iteration_timings: Vec::new(),
-            },
+    fn recorded_series_uses_search_then_static_and_omits_unscored_moves() {
+        let record = |i: u8, color, eval, stand_pat| {
+            let mv = Move::new(
+                Position::new(0, i).unwrap(),
+                Position::new(0, i + 1).unwrap(),
+            );
+            GameHistory::move_to_record_with_eval(&mv, color, i as usize + 1, eval, stand_pat, None)
+        };
+        let moves = [
+            record(0, Color::White, Some(100), Some(50)),
+            record(1, Color::Black, None, Some(20)),
+            record(2, Color::White, None, None),
         ];
-        let s = EvalSeriesDto::from_recorded_moves(&moves, "g1").unwrap();
-        assert_eq!(s.source, "recorded");
-        assert_eq!(s.points.len(), 2);
-        assert_eq!(s.points[0].ply, 1);
-        assert_eq!(s.points[0].eval, 100.0);
-        assert_eq!(s.points[0].side.as_deref(), Some("White"));
-        assert_eq!(s.points[1].ply, 2);
-        assert_eq!(s.points[1].eval, 20.0);
-        assert_eq!(s.points[1].side.as_deref(), Some("Black"));
-    }
-
-    #[test]
-    fn recorded_series_empty_without_scores() {
-        let moves = vec![MoveRecord {
-            move_number: 1,
-            color: Color::Black,
-            from_file: 0,
-            from_rank: 0,
-            to_file: 0,
-            to_rank: 1,
-            promoted: false,
-            data: MoveRecordData::Standard,
-            eval: None,
-            static_eval: None,
-            nodes: None,
-            completed_depth: None,
-            selected_depth: None,
-            iteration_timings: Vec::new(),
-        }];
-        assert!(EvalSeriesDto::from_recorded_moves(&moves, "g1").is_none());
+        let series = EvalSeriesDto::from_recorded_moves(&moves, "g1").unwrap();
+        let points: Vec<_> = series
+            .points
+            .iter()
+            .map(|p| (p.ply, p.eval, p.side.as_deref()))
+            .collect();
+        assert_eq!(
+            points,
+            [(1, 100.0, Some("White")), (2, 20.0, Some("Black"))]
+        );
+        assert!(EvalSeriesDto::from_recorded_moves(&moves[2..], "g1").is_none());
     }
 }

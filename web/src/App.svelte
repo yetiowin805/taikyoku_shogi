@@ -539,7 +539,7 @@
     const epoch = beginNav();
     const res = await api.getMoves(file, rank);
     if (!navIsCurrent(epoch)) return;
-    applyResult(res, true);
+    if (res.snapshot || !res.ok) applyResult(res, true);
     if (!res.ok) {
       clearGesture();
       return;

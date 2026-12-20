@@ -71,6 +71,16 @@ test('dismissal consumes the click and restores direct or second-leg highlights'
   }
 });
 
+test('compact piece selection updates hints without replacing the position or chart', async () => {
+  const a = app();
+  const before = a.get('snapshot');
+  a.run("function englishName(name) { return name; } evalSeries = { points: [1] }; api.getMoves = async () => ({ok:true, moves:[{to_file:9, to_rank:11}]})");
+  await a.run('selectPiece(10, 10, snapshot.pieces[0])');
+  assert.deepEqual(a.get('snapshot'), before);
+  assert.deepEqual(a.get('evalSeries'), { points: [1] });
+  assert.deepEqual(a.get('highlights'), [{file:9, rank:11, capture:false, stop:false}]);
+});
+
 test('promotion choices send the selected path and promotion flag', async () => {
   for (const promote of [true, false]) {
     const a = app();

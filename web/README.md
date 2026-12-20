@@ -110,3 +110,10 @@ reloaded. The saved game format is unchanged.
 Rebuild both the frontend and the Rust server. The server supplies
 `move_record` on initial state and successful load. With an older server,
 the GUI can only label moves around positions you have visited.
+
+## Piece selection
+
+The GUI requests `GET /api/moves?file=10&rank=11&compact=true` when selecting
+a piece. Successful compact responses contain only `ok`, `message` and `moves`.
+Omit `compact` for a full session snapshot. Errors keep the full response in
+both modes. Use `GET /api/state` to refresh after a change from another client.

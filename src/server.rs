@@ -69,6 +69,9 @@ fn default_one() -> usize {
 pub struct MovesQuery {
     pub file: Option<u8>,
     pub rank: Option<u8>,
+    /// Only return moves on success when the client already has a board.
+    #[serde(default)]
+    pub compact: bool,
 }
 
 #[derive(Deserialize)]
@@ -236,25 +239,81 @@ async fn api_back(
     }
 }
 
+#[derive(Serialize)]
+struct MoveList {
+    ok: bool,
+    message: String,
+    moves: Vec<crate::session_api::MoveDto>,
+}
+
 async fn api_moves(
     State(state): State<AppState>,
     Query(q): Query<MovesQuery>,
-) -> Json<CommandResult> {
+) -> axum::response::Response {
     let tool = state.tool.lock().await;
-    let from = match (q.file, q.rank) {
-        (Some(f), Some(r)) => Some((f, r)),
-        (None, None) => None,
-        _ => {
-            return Json(tool.err_result("Provide both file and rank, or neither"));
-        }
+    let moves = match (q.file, q.rank) {
+        (Some(f), Some(r)) => tool.legal_moves_dto(Some((f, r))),
+        (None, None) => tool.legal_moves_dto(None),
+        _ => Err("Provide both file and rank, or neither".into()),
     };
-    match tool.legal_moves_dto(from) {
+    let result = match moves {
         Ok(moves) => {
-            let n = moves.len();
-            Json(tool.ok_result_with_moves(format!("{} legal moves", n), moves))
+            let message = format!("{} legal moves", moves.len());
+            if q.compact {
+                // A snapshot recomputes the move count for the entire board.
+                drop(tool);
+                return Json(MoveList {
+                    ok: true,
+                    message,
+                    moves,
+                })
+                .into_response();
+            }
+            tool.ok_result_with_moves(message, moves)
         }
-        Err(e) => Json(tool.err_result(e)),
+        Err(e) => tool.err_result(e),
+    };
+    drop(tool);
+    Json(result).into_response()
+}
+
+#[tokio::test]
+async fn compact_move_selection_preserves_moves_and_default_error_contract() {
+    async fn request(state: &AppState, params: &str) -> serde_json::Value {
+        let uri = format!("/api/moves?{params}").parse().unwrap();
+        let query = Query::<MovesQuery>::try_from_uri(&uri).unwrap();
+        let response = api_moves(State(state.clone()), query).await;
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        serde_json::from_slice(&bytes).unwrap()
     }
+
+    let tool = DebugTool::new();
+    let mv = tool.legal_moves_dto(None).unwrap().remove(0);
+    let state = Arc::new(ServerState {
+        tool: Mutex::new(tool),
+        analysis: Mutex::new(None),
+        next_analysis_id: AtomicU64::new(1),
+    });
+    let params = format!("file={}&rank={}", mv.from_file, mv.from_rank);
+    let full = request(&state, &params).await;
+    let small = request(&state, &format!("{params}&compact=true")).await;
+    assert!(full["snapshot"]["pieces"].is_array());
+    assert_eq!(full.get("eval_series"), Some(&serde_json::Value::Null));
+    assert!(full.get("move_record").is_none() && full.get("search").is_none());
+    assert!(!full["moves"].as_array().unwrap().is_empty());
+    for key in ["ok", "message", "moves"] {
+        assert_eq!(small[key], full[key]);
+    }
+    assert!(small.get("snapshot").is_none());
+    assert!(small.get("eval_series").is_none());
+    let invalid = request(&state, "file=1&compact=true").await;
+    assert_eq!(invalid["ok"], false);
+    assert_eq!(invalid["snapshot"], full["snapshot"]);
+    assert_eq!(invalid.get("moves"), Some(&serde_json::Value::Null));
+    assert_eq!(invalid, request(&state, "file=1").await);
 }
 
 async fn api_move(
