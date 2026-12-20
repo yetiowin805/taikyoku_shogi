@@ -143,14 +143,18 @@ impl GameHistory {
         }
     }
 
-    /// End the game and save it
+    /// End the game on a successful save. Keep the recording for a retry on error.
     pub fn end_game(&mut self, result: GameResult) -> Result<String, String> {
         let mut game = self
             .current_game
             .take()
             .ok_or_else(|| "No game in progress".to_string())?;
         game.result = Some(result);
-        self.save_game(&game, None)
+        let saved = self.save_game(&game, None);
+        if saved.is_err() {
+            self.current_game = Some(game);
+        }
+        saved
     }
 
     /// Save an arbitrary game record (e.g. a branched debug session).
@@ -174,10 +178,10 @@ impl GameHistory {
             }
         };
 
-        let json = serde_json::to_string_pretty(game)
+        let json = serde_json::to_vec_pretty(game)
             .map_err(|e| format!("Failed to serialize game: {}", e))?;
 
-        fs::write(&path, json).map_err(|e| format!("Failed to write game file: {}", e))?;
+        crate::training::durable::write(Path::new(&path), &json, false)?;
 
         Ok(path)
     }
@@ -960,6 +964,38 @@ mod tests {
     use super::*;
     use std::fs;
     use std::time::{SystemTime, UNIX_EPOCH};
+
+    #[test]
+    fn failed_game_save_can_be_retried_with_the_same_moves() {
+        let dir = crate::test_support::TempDir::new();
+        let mut history = GameHistory::new(dir.path().to_str().unwrap());
+        history.start_game();
+        let mv = Move::new(
+            Position::new(10, 10).unwrap(),
+            Position::new(10, 11).unwrap(),
+        );
+        history.record_move(&mv, Color::Black, 1, mv.promoted, None);
+        let timestamp = history.current_game.as_ref().unwrap().timestamp;
+        let path = dir.path().join(format!("game_{timestamp}.json"));
+        fs::create_dir(&path).unwrap();
+        assert!(history.end_game(GameResult::Draw).is_err());
+        assert!(path.is_dir());
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+
+        fs::remove_dir(&path).unwrap();
+        let saved = history.end_game(GameResult::Draw).unwrap();
+        assert_eq!(Path::new(&saved), path);
+        let game = history.load_game(&saved).unwrap();
+        assert_eq!(game.timestamp, timestamp);
+        assert!(matches!(game.result, Some(GameResult::Draw)));
+        assert_eq!(game.moves.len(), 1);
+        assert_eq!(GameHistory::record_to_move(&game.moves[0]).unwrap(), mv);
+        assert_eq!(
+            fs::read(path).unwrap(),
+            serde_json::to_vec_pretty(&game).unwrap()
+        );
+        assert!(history.end_game(GameResult::Draw).is_err());
+    }
 
     fn tmp_root(label: &str) -> std::path::PathBuf {
         let nanos = SystemTime::now()
