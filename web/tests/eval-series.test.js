@@ -49,3 +49,21 @@ test('empty and one-sided games omit empty legend entries', () => {
   assert.equal(line.label, 'White agent');
   assert.equal(nearestEval(line.points, 10).eval, 0);
 });
+
+test('out-of-order traces are sorted on a copy and repeated plies use their first reading', () => {
+  const input = Object.freeze([{ ply: 9 }, { ply: 3, eval: 21 }, { ply: 3, eval: 42 }, { ply: 17 }]);
+  const [line] = evalLines({ source: 'eval_trace', points: input });
+  assert.deepEqual(line.points.map(p => p.ply), [3, 3, 9, 17]);
+  assert.equal(nearestEval(line.points, 3), input[1]);
+  assert.equal(nearestEval(line.points, 6), input[1]);
+  assert.equal(nearestEval(line.points, 7), input[0]);
+  assert.equal(nearestEval(input.slice(1, 3), 100), input[1]);
+});
+
+test('long sparse lines match the linear reference at and between samples', () => {
+  const points = Array.from({ length: 8192 }, (_, i) => ({ ply: Math.floor(i / 2) * 3 }));
+  for (let ply = -2; ply < 13000; ply += 137) {
+    const expected = points.reduce((a, b) => Math.abs(a.ply - ply) <= Math.abs(b.ply - ply) ? a : b);
+    assert.equal(nearestEval(points, ply), expected);
+  }
+});
