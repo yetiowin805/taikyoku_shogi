@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import * as gestures from '../src/lib/gestures.js';
 import { updateRecord } from '../src/lib/review.js';
 
 // Execute the real component handlers with API stubs. Rendering and effects are
@@ -15,7 +16,7 @@ function app() {
   const api = Object.fromEntries(['newGame', 'loadGame', 'back', 'forward', 'gotoPly', 'playAgent']
     .map(name => [name, async () => result]));
   api.applyMove = async body => { sent.push(body); return result; };
-  const context = vm.createContext({ api, updateRecord, $state: Object.assign(x => x, { raw: x => x }),
+  const context = vm.createContext({ api, ...gestures, updateRecord, $state: Object.assign(x => x, { raw: x => x }),
     $derived: Object.assign(x => x, { by: () => undefined }), $effect: () => {} });
   vm.runInContext(source, context);
   const run = code => vm.runInContext(code, context);
@@ -24,7 +25,7 @@ function app() {
     boardPieces = snapshot.pieces;
     selected = {file: 10, rank: 10};
     pendingMoves = [{to_file: 10, to_rank: 11, promoted: false}, {to_file: 10, to_rank: 11, promoted: true}];
-    highlights = firstMarks(pendingMoves);`);
+    highlights = currentMarks();`);
   return { run, get, sent };
 }
 function cleared(a) {
@@ -56,7 +57,7 @@ test('dismissal consumes the click and restores direct or second-leg highlights'
   for (const twoStep of [false, true]) {
     const a = app();
     if (twoStep) a.run(`leg = {file: 11, rank: 10}; pendingMoves = pendingMoves.map(m => ({...m, via_file: 11, via_rank: 10}));`);
-    const expected = a.get('leg ? secondMarks(pendingMoves, leg) : firstMarks(pendingMoves)');
+    const expected = a.get('currentMarks()');
     a.run('offerPromotion(pendingMoves, leg)');
     assert.equal(a.get('promoPrompt.pieceType'), 'Pawn');
     assert.equal(a.get('promoPrompt.promotionSymbol'), 'G');
@@ -82,14 +83,35 @@ test('promotion choices send the selected path and promotion flag', async () => 
   }
 });
 
+test('move marks combine promotion variants and filter continuations by the chosen leg', () => {
+  const first = { file: 11, rank: 10 };
+  const second = { file: 12, rank: 10 };
+  const path = { via_file: 11, via_rank: 10, to_file: 12, to_rank: 10 };
+  const moves = [
+    { to_file: 11, to_rank: 10 }, path, { ...path, promoted: true },
+    { ...path, via_rank: 9, to_rank: 8 },
+  ];
+  const pieces = [first, second];
+  assert.deepEqual(gestures.moveMarks(moves, pieces), [
+    { ...first, capture: true, stop: false },
+    { file: 11, rank: 9, capture: false, stop: false },
+  ]);
+  assert.deepEqual(gestures.moveMarks(moves, pieces, first), [
+    { ...second, capture: true, stop: false },
+    { ...first, capture: false, stop: true },
+  ]);
+  assert.deepEqual(gestures.moveMarks(moves, pieces, { file: 11, rank: 9 }), [
+    { file: 12, rank: 8, capture: false, stop: false },
+  ]);
+});
+
 test('decline square avoids pieces and edges, including crowded positions', () => {
-  const a = app();
-  a.run('boardPieces = [{file: 2, rank: 1}, {file: 1, rank: 2}]');
-  const square = a.get('declineSquare(1, 1, [{file: 1, rank: 1}])');
+  const pieces = [{ file: 2, rank: 1 }, { file: 1, rank: 2 }];
+  const square = gestures.declineSquare(1, 1, [{ file: 1, rank: 1 }], pieces);
   assert.ok(square.file >= 1 && square.rank >= 1);
   assert.ok(square.file + square.rank > 3);
-  a.run('boardPieces = Array.from({length: 1296}, (_, i) => ({file: i % 36 + 1, rank: Math.floor(i / 36) + 1}))');
-  assert.equal(a.get('declineSquare(1, 1, [])'), null);
+  const full = Array.from({ length: 1296 }, (_, i) => ({ file: i % 36 + 1, rank: Math.floor(i / 36) + 1 }));
+  assert.equal(gestures.declineSquare(1, 1, [], full), null);
 });
 
 test('loading and stepping back pause controllers before they can overwrite the record', async () => {
