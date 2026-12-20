@@ -4,6 +4,7 @@
   import { formatScore, moveText, reviewKey, visibleRows } from './review.js';
 
   let {
+    kanji = false,
     rows, series, cursor, length, busy, onGoto, onBack, onForward, onReplay,
     replaying = $bindable(false),
   } = $props();
@@ -106,7 +107,7 @@
               <span class="marker" class:white={side === 'White'} class:unknown={!side}>
                 <span class="sr-only">{side || ''}</span>
               </span>
-              <PieceName type={move?.piece_type} />
+              <PieceName {kanji} type={move?.piece_type} />
               <span class="route" class:long={move?.path?.length > 2} class:wide={!move?.piece_type} class:promoted={move?.promoted}>
                 {move?.path?.length > 2 ? moveText(move, '→') : label || 'Jump to move'}
               </span>

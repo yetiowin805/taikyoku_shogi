@@ -3,6 +3,7 @@
   import { absoluteScore, formatScore, moveText } from './review.js';
 
   let {
+    kanji = false,
     active = $bindable(false),
     models = [],
     model = $bindable('ab-seed.json'),
@@ -96,7 +97,7 @@
         onpointerleave={() => hovering = null}
         onclick={() => pinned = routeKey(candidate) === pinned ? null : routeKey(candidate)}>
         <span class="rank">{i + 1}</span>
-        <PieceName type={piece?.piece_type} />
+        <PieceName {kanji} type={piece?.piece_type} />
         <span class="route" class:wide={!piece}>{mv && piece ? route(mv) : candidate.label}</span>
         <b class:white={value < 0}>{formatScore(value)}</b>
       </button>

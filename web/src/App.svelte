@@ -38,6 +38,7 @@
           : p,
       );
   });
+  let kanji = $state(false);
   let boardSelected = $derived(leg || selected);
   let blackController = $state('human');
   let whiteController = $state('mi');
@@ -882,6 +883,7 @@
         }}>Stay unpromoted</button>
       {/if}
       <Board
+        bind:kanji
         pieces={boardPieces}
         selected={boardSelected}
         {highlights}
@@ -897,6 +899,7 @@
     <div class="side">
       {#if mode === 'analysis'}
         <AnalysisPanel
+          {kanji}
           bind:active={analysisActive}
           {models}
           bind:model={analysisModel}
@@ -916,6 +919,7 @@
       {/if}
 
       <ReviewPanel
+        {kanji}
         rows={moveRecord}
         series={chart}
         cursor={snapshot?.cursor ?? 0}

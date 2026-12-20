@@ -1,14 +1,12 @@
 <script>
-  let { type } = $props();
-  // The kanji board build provides the inscriptions and its Japanese font.
-  // The standard board also has unambiguous full engine names.
-  const faces = import.meta.glob('./pieceFaces.js', { eager: true, import: 'pieceFaces' })['./pieceFaces.js'];
-  let name = $derived(type?.replace(/([a-z])([A-Z])/g, '$1 $2'));
-  let face = $derived(faces?.[type]?.[0]);
+  import { pieceName } from './board.js';
+
+  let { type, kanji } = $props();
+  let name = $derived(pieceName(type, kanji));
 </script>
 
-{#if name}
-  <span title={name} lang={face ? 'ja' : 'en'} aria-label={name}>{face || name}</span>
+{#if type}
+  <span title={name.title} lang={name.lang} aria-label={name.title}>{name.text}</span>
 {/if}
 
 <style>
