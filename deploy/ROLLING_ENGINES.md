@@ -1,5 +1,7 @@
 # Update tournament engines between games
 
+For changes to ratings, retirement and matchmaking, see [rolling tournament policy](ROLLING_POLICY.md).
+
 Rolling mode keeps the tournament coordinator and bracket state alive. Each
 worker claims its normal CPU lease, reads `analysis/active-engine.json` once,
 and launches that immutable executable for one whole game. Both ordinary agents

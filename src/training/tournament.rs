@@ -332,6 +332,20 @@ fn score_from_result(a_is_black: bool, result: &Option<GameResult>) -> f64 {
 }
 
 pub(crate) fn ensure_ratings(state: &mut TourneyState) {
+    if let Some(result) = super::rolling_policy::dispatch(state, false) {
+        if let Err(error) = result {
+            super::rolling_policy::pause(state, error);
+        }
+        return;
+    }
+    ensure_builtin_ratings(state);
+}
+
+pub(super) fn ensure_builtin_ratings(state: &mut TourneyState) {
+    if let Some(a) = &mut state.adaptive {
+        a.publication = None;
+        a.policy_build = None;
+    }
     let previous_retired = state.retired.clone();
     if let Err(error) = super::adaptive::refresh(state) {
         state.runtime_control.assignments_paused = true;
@@ -1148,6 +1162,14 @@ pub fn save_state(cfg: &TourneyConfig, state: &TourneyState) -> Result<(), Strin
             false,
         )?;
     }
+    if let Some(report) = state.adaptive.as_ref().and_then(|a| a.publication.as_ref()) {
+        super::durable::write(
+            &dir.join("order-neutral-ratings.json"),
+            &report.ratings,
+            false,
+        )?;
+        return super::durable::write(&standings_path(cfg), report.standings.as_bytes(), false);
+    }
     let neutral = super::order_neutral::from_state(&state);
     super::durable::write(
         &dir.join("order-neutral-ratings.json"),
@@ -1168,7 +1190,10 @@ pub fn format_standings(state: &TourneyState) -> String {
     format_standings_with_fit(state, &super::order_neutral::from_state(state))
 }
 
-fn format_standings_with_fit(state: &TourneyState, neutral: &super::order_neutral::Fit) -> String {
+pub(super) fn format_standings_with_fit(
+    state: &TourneyState,
+    neutral: &super::order_neutral::Fit,
+) -> String {
     let scores = match_scores(state);
     let games = games_played(state);
     if state.order_neutral_only {
@@ -1363,6 +1388,12 @@ pub(crate) fn claim_for_worker(
 ) -> Option<usize> {
     if state.runtime_control.assignments_paused {
         return None;
+    }
+    if let Some(result) = super::rolling_policy::dispatch(state, true) {
+        return result.unwrap_or_else(|error| {
+            super::rolling_policy::pause(state, error);
+            None
+        });
     }
     if state.format == TourneyFormat::Adaptive && state.runtime_control.ratings_error.is_some() {
         // Previously committed pairs can supply the next result and trigger a new fit.
