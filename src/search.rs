@@ -13,7 +13,7 @@ use crate::path_utils;
 use crate::piece::{Color, Piece};
 use crate::position::Position;
 mod experiments;
-use crate::eval::{SearchExperiment, SearchTrial};
+use crate::eval::{SearchDefaults, SearchExperiment, SearchTrial};
 use experiments::{ExperimentState, QuietEntry};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
@@ -258,8 +258,6 @@ pub struct SearchConfig {
     /// Other widths can reduce table capacity: the set count rounds down to
     /// a power of two so every allocated set is reachable by the key mask.
     pub tt_clusters: u8,
-    /// Legacy compatibility flag; selective q TT keys now always include `prev_to`.
-    pub q_hash_prev_to: bool,
     /// After a PathClear/MultiLeg in q, children may not PathClear (D1).
     pub q_no_pathclear_reply: bool,
     /// Never expand PathClear/MultiLeg in q (SimpleTake dest recaptures remain).
@@ -293,32 +291,53 @@ pub struct SearchConfig {
 
 impl Default for SearchConfig {
     fn default() -> Self {
+        SearchDefaults::default().into()
+    }
+}
+
+impl From<SearchDefaults> for SearchConfig {
+    fn from(defaults: SearchDefaults) -> Self {
+        // Destructure exhaustively so a new checkpoint setting cannot be
+        // silently dropped on the way into the engine.
+        let SearchDefaults {
+            depth,
+            max_time_ms,
+            quiescence_depth,
+            sibling_mode,
+            q_loud_promo_simple_only,
+            hang_q_dest_multileg,
+            hang_q_dest_pathclear,
+            q_open_large_mover,
+            q_open_any_capture,
+            q_recapture_only,
+            q_own_large_only,
+            experiment,
+            trial,
+        } = defaults;
         Self {
-            depth: 2,
-            max_time_ms: None,
+            depth: depth.max(1),
+            max_time_ms,
+            quiescence_depth,
+            sibling_mode,
+            q_loud_promo_simple_only,
+            hang_q_dest_multileg,
+            hang_q_dest_pathclear,
+            q_open_large_mover,
+            q_open_any_capture,
+            q_recapture_only,
+            q_own_large_only,
+            experiment,
+            trial,
             fischer_soft_ms: None,
             cancel: None,
             cpu_percent: 100,
             collect_trace: false,
-            quiescence_depth: 2,
-            // PathAware: net-gain + top-N with SimpleTake hang + deep taper.
             q_prune_mode: QPruneMode::PathAware,
             tt_clusters: 1,
-            q_hash_prev_to: false,
             q_no_pathclear_reply: false,
             q_no_pathclear: false,
-            q_loud_promo_simple_only: false,
             track_q_unique: false,
-            sibling_mode: 0,
             q_no_pathclear_after_wipe: false,
-            hang_q_dest_multileg: true,
-            hang_q_dest_pathclear: true,
-            q_open_large_mover: false,
-            q_open_any_capture: false,
-            q_recapture_only: false,
-            q_own_large_only: true,
-            experiment: SearchExperiment::QFix,
-            trial: SearchTrial::None,
         }
     }
 }
@@ -427,16 +446,14 @@ pub struct SearchResult {
 }
 
 struct SearchContext {
+    config: SearchConfig,
     deadline: Option<Instant>,
-    cancel: Option<Arc<AtomicBool>>,
-    cpu_percent: u8,
     last_throttle: Instant,
     last_throttle_nodes: u64,
     nodes: u64,
     abort: bool,
     /// Ply counter for eval noise (does not rely on move_history during search).
     ply: usize,
-    quiescence_depth: u32,
     /// Entry q-ply budget for the current quiescence call (PathAware deep_ply).
     quiesce_entry_depth: u32,
     /// Wall-clock start of this `search()` call.
@@ -482,7 +499,6 @@ struct SearchContext {
     q_cap_index: usize,
     q_label: Option<LazyMoveLabel>,
     q_stand_pat: i32,
-    q_prune_mode: QPruneMode,
     q_caps_generated: u64,
     q_caps_searched: u64,
     /// Searched quiescence captures by kind (PathAware diagnostics).
@@ -501,22 +517,113 @@ struct SearchContext {
     q_tt_probes: u64,
     /// Instant when the current root index last advanced (for `rms=` logs).
     root_move_started: Instant,
-    q_no_pathclear_reply: bool,
-    q_no_pathclear: bool,
-    q_loud_promo_simple_only: bool,
-    track_q_unique: bool,
-    sibling_mode: u8,
-    q_no_pathclear_after_wipe: bool,
-    hang_q_dest_multileg: bool,
-    hang_q_dest_pathclear: bool,
-    q_open_large_mover: bool,
-    q_open_any_capture: bool,
-    q_recapture_only: bool,
-    q_own_large_only: bool,
     sib_reduced: u64,
     sib_researched: u64,
     royal_extension_spent: bool,
     royal_extensions: u64,
+}
+
+enum SearchStart {
+    Root,
+    Probe,
+}
+
+impl SearchContext {
+    fn root(config: &SearchConfig, ply: usize, deadline: Option<Instant>) -> Self {
+        let mut config = config.clone();
+        config.depth = config.depth.max(1);
+        config.cpu_percent = config.cpu_percent.clamp(10, 100);
+        Self::new(config, ply, deadline, SearchStart::Root)
+    }
+
+    // Probes use smaller tables, baseline policy and no S2 filtering.
+    // Keep these choices explicit when changing production defaults.
+    fn probe(ply: usize, qdepth: u32, mode: QPruneMode, deadline: Option<Instant>) -> Self {
+        let config = SearchConfig {
+            depth: 0,
+            quiescence_depth: qdepth,
+            q_prune_mode: mode,
+            experiment: SearchExperiment::Baseline,
+            q_own_large_only: false,
+            ..SearchConfig::default()
+        };
+        Self::new(config, ply, deadline, SearchStart::Probe)
+    }
+
+    fn new(
+        config: SearchConfig,
+        root_ply: usize,
+        deadline: Option<Instant>,
+        start: SearchStart,
+    ) -> Self {
+        let now = Instant::now();
+        let (phase, tt, q_tt) = match start {
+            SearchStart::Root => (
+                "root",
+                tt_from_config(1 << 20, &config),
+                tt_from_config(1 << 18, &config),
+            ),
+            SearchStart::Probe => (
+                "quiesce",
+                TranspositionTable::new(1024),
+                TranspositionTable::new(1 << 16),
+            ),
+        };
+        Self {
+            deadline,
+            last_throttle: now,
+            last_throttle_nodes: 0,
+            nodes: 0,
+            abort: false,
+            ply: root_ply,
+            quiesce_entry_depth: config.quiescence_depth,
+            search_started: now,
+            last_progress_log: now,
+            search_depth: config.depth,
+            root_index: 0,
+            root_total: 0,
+            root_label: None,
+            best_score: i32::MIN + 1,
+            phase,
+            tt,
+            q_tt,
+            killers: Vec::new(),
+            history: HashMap::new(),
+            experiments: ExperimentState::new(config.experiment).with_trial(config.trial),
+            allow_null: true,
+            last_ab_capture_enemy: 0.0,
+            last_ab_to: None,
+            last_ab_wipe: false,
+            last_ab_mover_large: false,
+            q_nodes: 0,
+            q_nodes_at_root_start: 0,
+            q_nodes_last_root: 0,
+            q_depth_left: 0,
+            q_caps_at_node: 0,
+            q_cap_index: 0,
+            q_label: None,
+            q_stand_pat: 0,
+            q_caps_generated: 0,
+            q_caps_searched: 0,
+            q_kind_simple: 0,
+            q_kind_path: 0,
+            q_kind_multi: 0,
+            root_pvs_tried: 0,
+            root_fail_high: 0,
+            root_near_best: 0,
+            root_moves_scored: 0,
+            q_unique: HashSet::new(),
+            q_unique_saturated: false,
+            q_tt_hits: 0,
+            q_tt_probes: 0,
+            root_move_started: now,
+            sib_reduced: 0,
+            sib_researched: 0,
+            royal_extension_spent: false,
+            royal_extensions: 0,
+            config,
+        }
+    }
 }
 
 impl QPruneMode {
@@ -1491,8 +1598,8 @@ impl QHangOpts {
 
     fn from_ctx(ctx: &SearchContext) -> Self {
         Self {
-            dest_multileg: ctx.hang_q_dest_multileg,
-            dest_pathclear: ctx.hang_q_dest_pathclear,
+            dest_multileg: ctx.config.hang_q_dest_multileg,
+            dest_pathclear: ctx.config.hang_q_dest_pathclear,
         }
     }
 
@@ -2385,78 +2492,8 @@ pub fn search_with_progress(
         pos
     });
     let static_eval = evaluate_with_ply(nnue_root.as_ref().unwrap_or(state), weights, root_ply);
-    let now = Instant::now();
-    let max_depth = config.depth.max(1);
-
-    let mut ctx = SearchContext {
-        deadline,
-        cancel: config.cancel.clone(),
-        cpu_percent: config.cpu_percent.clamp(10, 100),
-        last_throttle: now,
-        last_throttle_nodes: 0,
-        nodes: 0,
-        abort: false,
-        ply: root_ply,
-        quiescence_depth: config.quiescence_depth,
-        quiesce_entry_depth: config.quiescence_depth,
-        search_started: now,
-        last_progress_log: now,
-        search_depth: max_depth,
-        root_index: 0,
-        root_total: 0,
-        root_label: None,
-        best_score: i32::MIN + 1,
-        phase: "root",
-        tt: tt_from_config(1 << 20, config),
-        q_tt: tt_from_config(1 << 18, config),
-        killers: Vec::new(),
-        history: HashMap::new(),
-        experiments: ExperimentState::new(config.experiment).with_trial(config.trial),
-        allow_null: true,
-        last_ab_capture_enemy: 0.0,
-        last_ab_to: None,
-        last_ab_wipe: false,
-        last_ab_mover_large: false,
-        q_nodes: 0,
-        q_nodes_at_root_start: 0,
-        q_nodes_last_root: 0,
-        q_depth_left: 0,
-        q_caps_at_node: 0,
-        q_cap_index: 0,
-        q_label: None,
-        q_stand_pat: 0,
-        q_prune_mode: config.q_prune_mode,
-        q_caps_generated: 0,
-        q_caps_searched: 0,
-        q_kind_simple: 0,
-        q_kind_path: 0,
-        q_kind_multi: 0,
-        root_pvs_tried: 0,
-        root_fail_high: 0,
-        root_near_best: 0,
-        root_moves_scored: 0,
-        q_unique: HashSet::new(),
-        q_unique_saturated: false,
-        q_tt_hits: 0,
-        q_tt_probes: 0,
-        root_move_started: now,
-        q_no_pathclear_reply: config.q_no_pathclear_reply,
-        q_no_pathclear: config.q_no_pathclear,
-        q_loud_promo_simple_only: config.q_loud_promo_simple_only,
-        track_q_unique: config.track_q_unique,
-        sibling_mode: config.sibling_mode,
-        q_no_pathclear_after_wipe: config.q_no_pathclear_after_wipe,
-        hang_q_dest_multileg: config.hang_q_dest_multileg,
-        hang_q_dest_pathclear: config.hang_q_dest_pathclear,
-        q_open_large_mover: config.q_open_large_mover,
-        q_open_any_capture: config.q_open_any_capture,
-        q_recapture_only: config.q_recapture_only,
-        q_own_large_only: config.q_own_large_only,
-        sib_reduced: 0,
-        sib_researched: 0,
-        royal_extension_spent: false,
-        royal_extensions: 0,
-    };
+    let mut ctx = SearchContext::root(config, root_ply, deadline);
+    let max_depth = ctx.search_depth;
 
     let mut pos = nnue_root.take().unwrap_or_else(|| state.clone());
     pos.ensure_eval_inc(weights);
@@ -2655,7 +2692,7 @@ pub fn search_with_progress(
                     0
                 };
                 // Mode zero never consumes sibling metadata or stores representatives.
-                let wipe_key = if ctx.sibling_mode != 0 {
+                let wipe_key = if ctx.config.sibling_mode != 0 {
                     capturing_wipe_group_key(state, mv)
                 } else {
                     None
@@ -2689,7 +2726,7 @@ pub fn search_with_progress(
                 ctx.q_caps_at_node = 0;
                 ctx.q_cap_index = 0;
 
-                let (e_i, landing_hit) = if ctx.sibling_mode != 0 {
+                let (e_i, landing_hit) = if ctx.config.sibling_mode != 0 {
                     (
                         -evaluate_with_ply(&pos, weights, ctx.ply),
                         pos.get_board()
@@ -2699,7 +2736,7 @@ pub fn search_with_progress(
                     (0, false)
                 };
                 let sib = sibling_action(
-                    ctx.sibling_mode,
+                    ctx.config.sibling_mode,
                     wipe_key,
                     &sib_reps,
                     e_i,
@@ -3030,76 +3067,7 @@ pub fn probe_quiescence(
     });
     let static_eval = evaluate_with_ply(nnue_root.as_ref().unwrap_or(state), weights, root_ply);
     let deadline = max_time_ms.map(|ms| Instant::now() + Duration::from_millis(ms));
-    let now = Instant::now();
-    let mut ctx = SearchContext {
-        deadline,
-        cancel: None,
-        cpu_percent: 100,
-        last_throttle: now,
-        last_throttle_nodes: 0,
-        nodes: 0,
-        abort: false,
-        ply: root_ply,
-        quiescence_depth: qdepth,
-        quiesce_entry_depth: qdepth,
-        search_started: now,
-        last_progress_log: now,
-        search_depth: 0,
-        root_index: 0,
-        root_total: 0,
-        root_label: None,
-        best_score: i32::MIN + 1,
-        phase: "quiesce",
-        tt: TranspositionTable::new(1024),
-        q_tt: TranspositionTable::new(1 << 16),
-        killers: Vec::new(),
-        history: HashMap::new(),
-        experiments: ExperimentState::default(),
-        allow_null: true,
-        last_ab_capture_enemy: 0.0,
-        last_ab_to: None,
-        last_ab_wipe: false,
-        last_ab_mover_large: false,
-        q_nodes: 0,
-        q_nodes_at_root_start: 0,
-        q_nodes_last_root: 0,
-        q_depth_left: 0,
-        q_caps_at_node: 0,
-        q_cap_index: 0,
-        q_label: None,
-        q_stand_pat: 0,
-        q_prune_mode: mode,
-        q_caps_generated: 0,
-        q_caps_searched: 0,
-        q_kind_simple: 0,
-        q_kind_path: 0,
-        q_kind_multi: 0,
-        root_pvs_tried: 0,
-        root_fail_high: 0,
-        root_near_best: 0,
-        root_moves_scored: 0,
-        q_unique: HashSet::new(),
-        q_unique_saturated: false,
-        q_tt_hits: 0,
-        q_tt_probes: 0,
-        root_move_started: Instant::now(),
-        q_no_pathclear_reply: false,
-        q_no_pathclear: false,
-        q_loud_promo_simple_only: false,
-        track_q_unique: false,
-        sibling_mode: 0,
-        q_no_pathclear_after_wipe: false,
-        hang_q_dest_multileg: true,
-        hang_q_dest_pathclear: true,
-        q_open_large_mover: false,
-        q_open_any_capture: false,
-        q_recapture_only: false,
-        q_own_large_only: false,
-        sib_reduced: 0,
-        sib_researched: 0,
-        royal_extension_spent: false,
-        royal_extensions: 0,
-    };
+    let mut ctx = SearchContext::probe(root_ply, qdepth, mode, deadline);
     let mut pos = nnue_root.take().unwrap_or_else(|| state.clone());
     pos.ensure_eval_inc(weights);
     let score = if qdepth == 0 {
@@ -3114,7 +3082,7 @@ pub fn probe_quiescence(
             i32::MIN + 1,
             i32::MAX - 1,
             None,
-            !ctx.q_no_pathclear,
+            !ctx.config.q_no_pathclear,
             true,
             &mut ctx,
         )
@@ -3178,76 +3146,9 @@ fn with_quiesce_test_context<R>(
     run: impl FnOnce(&mut GameState, &mut SearchContext) -> R,
 ) -> R {
     let root_ply = state.get_move_history().len();
-    let now = Instant::now();
-    let mut ctx = SearchContext {
-        deadline: None,
-        cancel: None,
-        cpu_percent: 100,
-        last_throttle: now,
-        last_throttle_nodes: 0,
-        nodes: 0,
-        abort: false,
-        ply: root_ply,
-        quiescence_depth: qdepth,
-        quiesce_entry_depth: qdepth,
-        search_started: now,
-        last_progress_log: now,
-        search_depth: 0,
-        root_index: 0,
-        root_total: 0,
-        root_label: None,
-        best_score: i32::MIN + 1,
-        phase: "quiesce",
-        tt: TranspositionTable::new(1024),
-        q_tt: TranspositionTable::new(1 << 16),
-        killers: Vec::new(),
-        history: HashMap::new(),
-        experiments: ExperimentState::default(),
-        allow_null: true,
-        last_ab_capture_enemy: min_quiescence_enemy_material(),
-        last_ab_to: prev_to,
-        last_ab_wipe: false,
-        last_ab_mover_large: false,
-        q_nodes: 0,
-        q_nodes_at_root_start: 0,
-        q_nodes_last_root: 0,
-        q_depth_left: 0,
-        q_caps_at_node: 0,
-        q_cap_index: 0,
-        q_label: None,
-        q_stand_pat: 0,
-        q_prune_mode: QPruneMode::PathAware,
-        q_caps_generated: 0,
-        q_caps_searched: 0,
-        q_kind_simple: 0,
-        q_kind_path: 0,
-        q_kind_multi: 0,
-        root_pvs_tried: 0,
-        root_fail_high: 0,
-        root_near_best: 0,
-        root_moves_scored: 0,
-        q_unique: HashSet::new(),
-        q_unique_saturated: false,
-        q_tt_hits: 0,
-        q_tt_probes: 0,
-        root_move_started: Instant::now(),
-        q_no_pathclear_reply: false,
-        q_no_pathclear: false,
-        q_loud_promo_simple_only: false,
-        track_q_unique: false,
-        sibling_mode: 0,
-        q_no_pathclear_after_wipe: false,
-        hang_q_dest_multileg: true,
-        hang_q_dest_pathclear: true,
-        q_open_large_mover: false,
-        q_open_any_capture: false,
-        q_recapture_only: false,
-        q_own_large_only: false,
-        sib_reduced: 0,
-        sib_researched: 0,
-        royal_extension_spent: false,
-        royal_extensions: 0,
-    };
+    let mut ctx = SearchContext::probe(root_ply, qdepth, QPruneMode::PathAware, None);
+    ctx.last_ab_capture_enemy = min_quiescence_enemy_material();
+    ctx.last_ab_to = prev_to;
     let mut pos = state.clone();
     pos.ensure_eval_inc(weights);
     run(&mut pos, &mut ctx)
@@ -3282,76 +3183,10 @@ fn probe_quiet_parent_leaf_stats(
     hang: QHangOpts,
 ) -> (i32, u64, u64) {
     let root_ply = state.get_move_history().len();
-    let now = Instant::now();
-    let mut ctx = SearchContext {
-        deadline: None,
-        cancel: None,
-        cpu_percent: 100,
-        last_throttle: now,
-        last_throttle_nodes: 0,
-        nodes: 0,
-        abort: false,
-        ply: root_ply,
-        quiescence_depth: qdepth,
-        quiesce_entry_depth: qdepth,
-        search_started: now,
-        last_progress_log: now,
-        search_depth: 0,
-        root_index: 0,
-        root_total: 0,
-        root_label: None,
-        best_score: i32::MIN + 1,
-        phase: "leaf",
-        tt: TranspositionTable::new(1024),
-        q_tt: TranspositionTable::new(1 << 16),
-        killers: Vec::new(),
-        history: HashMap::new(),
-        experiments: ExperimentState::default(),
-        allow_null: true,
-        last_ab_capture_enemy: 0.0,
-        last_ab_to: None,
-        last_ab_wipe: false,
-        last_ab_mover_large: false,
-        q_nodes: 0,
-        q_nodes_at_root_start: 0,
-        q_nodes_last_root: 0,
-        q_depth_left: 0,
-        q_caps_at_node: 0,
-        q_cap_index: 0,
-        q_label: None,
-        q_stand_pat: 0,
-        q_prune_mode: QPruneMode::PathAware,
-        q_caps_generated: 0,
-        q_caps_searched: 0,
-        q_kind_simple: 0,
-        q_kind_path: 0,
-        q_kind_multi: 0,
-        root_pvs_tried: 0,
-        root_fail_high: 0,
-        root_near_best: 0,
-        root_moves_scored: 0,
-        q_unique: HashSet::new(),
-        q_unique_saturated: false,
-        q_tt_hits: 0,
-        q_tt_probes: 0,
-        root_move_started: Instant::now(),
-        q_no_pathclear_reply: false,
-        q_no_pathclear: false,
-        q_loud_promo_simple_only: false,
-        track_q_unique: false,
-        sibling_mode: 0,
-        q_no_pathclear_after_wipe: false,
-        hang_q_dest_multileg: hang.dest_multileg,
-        hang_q_dest_pathclear: hang.dest_pathclear,
-        q_open_large_mover: false,
-        q_open_any_capture: false,
-        q_recapture_only: false,
-        q_own_large_only: false,
-        sib_reduced: 0,
-        sib_researched: 0,
-        royal_extension_spent: false,
-        royal_extensions: 0,
-    };
+    let mut ctx = SearchContext::probe(root_ply, qdepth, QPruneMode::PathAware, None);
+    ctx.phase = "leaf";
+    ctx.config.hang_q_dest_multileg = hang.dest_multileg;
+    ctx.config.hang_q_dest_pathclear = hang.dest_pathclear;
     let mut pos = state.clone();
     pos.ensure_eval_inc(weights);
     let score = leaf_or_quiesce(
@@ -3367,105 +3202,6 @@ fn probe_quiet_parent_leaf_stats(
         "extension budget must be restored after leaf search"
     );
     (score, ctx.q_nodes, ctx.royal_extensions)
-}
-
-/// Capture-parent leaf with optional R/S1/S2 flags (`last_ab_capture_enemy` set).
-#[cfg(test)]
-#[allow(clippy::too_many_arguments)] // search recursion state; bundling it is a hot-path refactor
-fn probe_capture_parent_leaf_or_quiesce_rs(
-    state: &GameState,
-    weights: &EvalWeights,
-    qdepth: u32,
-    last_ab_capture_enemy: f32,
-    last_ab_to: Option<Position>,
-    last_ab_mover_large: bool,
-    q_open_large_mover: bool,
-    q_open_any_capture: bool,
-    q_recapture_only: bool,
-    q_own_large_only: bool,
-) -> (i32, u64) {
-    let root_ply = state.get_move_history().len();
-    let now = Instant::now();
-    let mut ctx = SearchContext {
-        deadline: None,
-        cancel: None,
-        cpu_percent: 100,
-        last_throttle: now,
-        last_throttle_nodes: 0,
-        nodes: 0,
-        abort: false,
-        ply: root_ply,
-        quiescence_depth: qdepth,
-        quiesce_entry_depth: qdepth,
-        search_started: now,
-        last_progress_log: now,
-        search_depth: 0,
-        root_index: 0,
-        root_total: 0,
-        root_label: None,
-        best_score: i32::MIN + 1,
-        phase: "leaf",
-        tt: TranspositionTable::new(1024),
-        q_tt: TranspositionTable::new(1 << 16),
-        killers: Vec::new(),
-        history: HashMap::new(),
-        experiments: ExperimentState::default(),
-        allow_null: true,
-        last_ab_capture_enemy,
-        last_ab_to,
-        last_ab_wipe: false,
-        last_ab_mover_large,
-        q_nodes: 0,
-        q_nodes_at_root_start: 0,
-        q_nodes_last_root: 0,
-        q_depth_left: 0,
-        q_caps_at_node: 0,
-        q_cap_index: 0,
-        q_label: None,
-        q_stand_pat: 0,
-        q_prune_mode: QPruneMode::PathAware,
-        q_caps_generated: 0,
-        q_caps_searched: 0,
-        q_kind_simple: 0,
-        q_kind_path: 0,
-        q_kind_multi: 0,
-        root_pvs_tried: 0,
-        root_fail_high: 0,
-        root_near_best: 0,
-        root_moves_scored: 0,
-        q_unique: HashSet::new(),
-        q_unique_saturated: false,
-        q_tt_hits: 0,
-        q_tt_probes: 0,
-        root_move_started: Instant::now(),
-        q_no_pathclear_reply: false,
-        q_no_pathclear: false,
-        q_loud_promo_simple_only: false,
-        track_q_unique: false,
-        sibling_mode: 0,
-        q_no_pathclear_after_wipe: false,
-        hang_q_dest_multileg: false,
-        hang_q_dest_pathclear: false,
-        q_open_large_mover,
-        q_open_any_capture,
-        q_recapture_only,
-        q_own_large_only,
-        sib_reduced: 0,
-        sib_researched: 0,
-        royal_extension_spent: false,
-        royal_extensions: 0,
-    };
-    let mut pos = state.clone();
-    pos.ensure_eval_inc(weights);
-    let score = leaf_or_quiesce(
-        &mut pos,
-        weights,
-        i32::MIN + 1,
-        i32::MAX - 1,
-        true,
-        &mut ctx,
-    );
-    (score, ctx.q_nodes)
 }
 
 /// Third-wave PR compares only completed exact lines from the same depth/attempt.
@@ -3946,7 +3682,7 @@ fn search_move_list(
         } else {
             0
         };
-        let wipe_key = if ctx.sibling_mode != 0 {
+        let wipe_key = if ctx.config.sibling_mode != 0 {
             capturing_wipe_group_key(state, mv)
         } else {
             None
@@ -3979,7 +3715,7 @@ fn search_move_list(
         ctx.last_ab_mover_large = mover_large;
         ctx.ply = parent_ply + 1;
 
-        let (e_i, landing_hit) = if ctx.sibling_mode != 0 {
+        let (e_i, landing_hit) = if ctx.config.sibling_mode != 0 {
             (
                 -evaluate_with_ply(state, weights, ctx.ply),
                 state
@@ -3990,7 +3726,7 @@ fn search_move_list(
             (0, false)
         };
         let sib = sibling_action(
-            ctx.sibling_mode,
+            ctx.config.sibling_mode,
             wipe_key,
             &sib_reps,
             e_i,
@@ -4125,7 +3861,7 @@ fn search_move_list(
 /// Quiescence ply budget for this leaf: full config on PV / fail-high research;
 /// null-window (non-PV) caps at 1 to keep deep ID (d3/d4) interactive.
 fn leaf_quiescence_depth(ctx: &SearchContext, is_pv: bool) -> u32 {
-    let cfg = ctx.quiescence_depth;
+    let cfg = ctx.config.quiescence_depth;
     if cfg == 0 || is_pv || ctx.experiments.policy == SearchExperiment::ScoutQ {
         cfg
     } else {
@@ -4220,9 +3956,9 @@ fn leaf_or_quiesce(
     // candidates. Promo discovery is needed here only for a promo-only entry.
     let capture_parent = ctx.last_ab_capture_enemy > 0.0;
     let include_caps = ctx.last_ab_capture_enemy >= min_quiescence_enemy_material()
-        || (ctx.q_open_large_mover && ctx.last_ab_mover_large && capture_parent)
-        || (ctx.q_open_any_capture && capture_parent)
-        || (ctx.q_own_large_only && stm_has_dest_take_of_prev_large(state, ctx.last_ab_to))
+        || (ctx.config.q_open_large_mover && ctx.last_ab_mover_large && capture_parent)
+        || (ctx.config.q_open_any_capture && capture_parent)
+        || (ctx.config.q_own_large_only && stm_has_dest_take_of_prev_large(state, ctx.last_ab_to))
         || gate_memo(state, 1, || {
             stm_has_large_hang_take(state, weights, QHangOpts::from_ctx(ctx))
         })
@@ -4240,7 +3976,7 @@ fn leaf_or_quiesce(
         let prev_to = ctx
             .last_ab_to
             .or_else(|| state.get_move_history().last().map(|m| m.to));
-        let after_wipe = ctx.q_no_pathclear_after_wipe && ctx.last_ab_wipe;
+        let after_wipe = ctx.config.q_no_pathclear_after_wipe && ctx.last_ab_wipe;
         // Quiet leaf with only promo tactics: don't open full capture q.
         // Hang-caps open capture q so free large SimpleTakes get resolved.
         quiesce_impl(
@@ -4250,7 +3986,7 @@ fn leaf_or_quiesce(
             alpha,
             beta,
             prev_to,
-            !ctx.q_no_pathclear && !after_wipe,
+            !ctx.config.q_no_pathclear && !after_wipe,
             include_caps,
             true, // last_royal_evasions above established safety
             ctx,
@@ -4287,7 +4023,7 @@ fn quiesce(
     let extend = ctx.experiments.policy.recapture_extension()
         && qdepth == 0
         && ctx.quiesce_entry_depth == 1
-        && ctx.quiescence_depth >= 2
+        && ctx.config.quiescence_depth >= 2
         && !ctx.experiments.recapture_spent
         && experiments::has_major_recapture(state, weights, prev_to);
     let saved = (ctx.experiments.recapture_spent, ctx.quiesce_entry_depth);
@@ -4352,7 +4088,7 @@ fn quiesce_impl(
     // Zero-budget q results are never stored, and the key includes the exact
     // remaining budget. Such a node cannot hit the score table; only diagnostics
     // need its key. Royal defenses above still run at zero budget.
-    let key = if qdepth > 0 || ctx.track_q_unique || cfg!(debug_assertions) {
+    let key = if qdepth > 0 || ctx.config.track_q_unique || cfg!(debug_assertions) {
         q_tt_key(
             state,
             prev_to,
@@ -4365,9 +4101,9 @@ fn quiesce_impl(
         0
     };
     // Unique-q tracking is diagnostic-only unless `track_q_unique`.
-    if (ctx.track_q_unique || cfg!(debug_assertions)) && !ctx.q_unique_saturated {
+    if (ctx.config.track_q_unique || cfg!(debug_assertions)) && !ctx.q_unique_saturated {
         if ctx.q_unique.len()
-            < if ctx.track_q_unique {
+            < if ctx.config.track_q_unique {
                 1 << 20
             } else {
                 Q_UNIQUE_CAP
@@ -4430,16 +4166,16 @@ fn quiesce_impl(
         alpha = stand_pat;
     }
 
-    let path_aware = ctx.q_prune_mode.uses_path_aware();
+    let path_aware = ctx.config.q_prune_mode.uses_path_aware();
     let deep_ply = qdepth < ctx.quiesce_entry_depth;
     // Deep PathAware plies only need recaptures onto prev_to — skip full-board gen.
     // Child plies always allow captures; promo-only is entry-only.
     // S1 recapture-only also generates dest hits on prev_to from the first ply.
     let victim_only = (path_aware && deep_ply && prev_to.is_some())
-        || (ctx.q_recapture_only && prev_to.is_some());
+        || (ctx.config.q_recapture_only && prev_to.is_some());
     let gen_captures = include_captures || deep_ply;
-    let loud_st =
-        ctx.q_loud_promo_simple_only || (ctx.q_no_pathclear_after_wipe && ctx.last_ab_wipe);
+    let loud_st = ctx.config.q_loud_promo_simple_only
+        || (ctx.config.q_no_pathclear_after_wipe && ctx.last_ab_wipe);
     let raw_moves = generate_quiescence_captures_with_hang(
         state,
         weights,
@@ -4514,21 +4250,21 @@ fn quiesce_impl(
         .collect();
 
     // Recapture-only after the first q-ply.
-    if ctx.q_prune_mode.uses_recapture_only() && prev_to.is_some() {
+    if ctx.config.q_prune_mode.uses_recapture_only() && prev_to.is_some() {
         cands.retain(|c| c.is_recapture || c.is_loud_promo || c.is_royal_take);
         if cands.is_empty() {
             return stand_pat;
         }
     }
     // S1: dest recapture onto prev_to only (plus royals / loud promos).
-    if ctx.q_recapture_only && prev_to.is_some() {
+    if ctx.config.q_recapture_only && prev_to.is_some() {
         cands.retain(|c| c.is_dest_recapture || c.is_loud_promo || c.is_royal_take);
         if cands.is_empty() {
             return stand_pat;
         }
     }
     // S2: only dest takes of large enemies (plus royals / loud promos).
-    if ctx.q_own_large_only {
+    if ctx.config.q_own_large_only {
         cands.retain(|c| c.is_loud_promo || c.is_royal_take || dest_victim_is_big(state, &c.mv));
         if cands.is_empty() {
             return stand_pat;
@@ -4544,10 +4280,10 @@ fn quiesce_impl(
         }
     }
 
-    let use_net = ctx.q_prune_mode.uses_net_gain();
+    let use_net = ctx.config.q_prune_mode.uses_net_gain();
 
     // Stale hang prune (pre-move landing attack).
-    if ctx.q_prune_mode.uses_stale_hang() {
+    if ctx.config.q_prune_mode.uses_stale_hang() {
         let opponent = state.get_current_turn().opposite();
         let mut attack_cache = LandingAttackCache::new();
         cands.retain(|c| {
@@ -4636,7 +4372,7 @@ fn quiesce_impl(
 
     ctx.q_caps_generated = ctx.q_caps_generated.saturating_add(cands.len() as u64);
 
-    let top_n_cap = if ctx.q_prune_mode.uses_top_n() {
+    let top_n_cap = if ctx.config.q_prune_mode.uses_top_n() {
         if path_aware {
             if deep_ply {
                 QUIESCE_TOP_N_DEEP
@@ -4831,13 +4567,13 @@ fn quiesce_impl(
             continue;
         }
 
-        let next_prev_to = if ctx.q_prune_mode.uses_recapture_only() || path_aware {
+        let next_prev_to = if ctx.config.q_prune_mode.uses_recapture_only() || path_aware {
             Some(landing)
         } else {
             None
         };
         let next_allow_pathclear = allow_pathclear
-            && !(ctx.q_no_pathclear_reply
+            && !(ctx.config.q_no_pathclear_reply
                 && matches!(kind, CaptureKind::PathClear | CaptureKind::MultiLeg));
 
         ctx.experiments.previous_move = incoming_move;
@@ -5132,7 +4868,7 @@ impl SearchContext {
             self.nodes,
             nps,
             self.search_depth,
-            self.quiescence_depth,
+            self.config.quiescence_depth,
             self.phase,
             root,
             best,
@@ -5147,6 +4883,7 @@ impl SearchContext {
             self.maybe_log_progress();
         }
         if self
+            .config
             .cancel
             .as_ref()
             .is_some_and(|cancel| cancel.load(AtomicOrdering::Relaxed))
@@ -5157,12 +4894,13 @@ impl SearchContext {
         if self.abort {
             return true;
         }
-        if self.cpu_percent < 100
+        if self.config.cpu_percent < 100
             && self.nodes & 0xff == 0
             && self.nodes != self.last_throttle_nodes
         {
             let work = self.last_throttle.elapsed();
-            let ratio = f64::from(100 - self.cpu_percent) / f64::from(self.cpu_percent);
+            let ratio =
+                f64::from(100 - self.config.cpu_percent) / f64::from(self.config.cpu_percent);
             let rest = work.mul_f64(ratio).min(Duration::from_millis(50));
             if !rest.is_zero() {
                 std::thread::sleep(rest);
@@ -7690,50 +7428,42 @@ mod tests {
         assert!(!stm_has_large_hang_take(&state, &weights, QHangOpts::OFF));
         assert!(!stm_has_royal_capture(&state));
 
-        let (_, q0) = probe_capture_parent_leaf_or_quiesce_rs(
-            &state,
-            &weights,
-            2,
-            gold,
-            Some(hook_sq),
-            true,
-            false,
-            false,
-            false,
-            false,
-        );
-        assert_eq!(q0, 0, "sub-loud capture must not open q without R");
-
-        let (_, q_r) = probe_capture_parent_leaf_or_quiesce_rs(
-            &state,
-            &weights,
-            2,
-            gold,
-            Some(hook_sq),
-            true,
-            true,
-            false,
-            false,
-            false,
+        let q_nodes = |large_mover, open_large, open_any| {
+            let mut ctx = SearchContext::probe(0, 2, QPruneMode::PathAware, None);
+            ctx.phase = "leaf";
+            ctx.last_ab_capture_enemy = gold;
+            ctx.last_ab_to = Some(hook_sq);
+            ctx.last_ab_mover_large = large_mover;
+            ctx.config.hang_q_dest_multileg = false;
+            ctx.config.hang_q_dest_pathclear = false;
+            ctx.config.q_open_large_mover = open_large;
+            ctx.config.q_open_any_capture = open_any;
+            ctx.config.q_recapture_only = open_any;
+            let mut pos = state.clone();
+            pos.ensure_eval_inc(&weights);
+            leaf_or_quiesce(
+                &mut pos,
+                &weights,
+                i32::MIN + 1,
+                i32::MAX - 1,
+                true,
+                &mut ctx,
+            );
+            ctx.q_nodes
+        };
+        assert_eq!(
+            q_nodes(true, false, false),
+            0,
+            "sub-loud capture must not open q without R"
         );
         assert!(
-            q_r > 0,
+            q_nodes(true, true, false) > 0,
             "R must open q after a large-mover sub-loud capture"
         );
-
-        let (_, q_s1) = probe_capture_parent_leaf_or_quiesce_rs(
-            &state,
-            &weights,
-            2,
-            gold,
-            Some(hook_sq),
-            false,
-            false,
-            true,
-            true,
-            false,
+        assert!(
+            q_nodes(false, false, true) > 0,
+            "S1 must open q after any capture"
         );
-        assert!(q_s1 > 0, "S1 must open q after any capture");
     }
 
     #[test]
@@ -9188,7 +8918,7 @@ mod tests {
     fn zero_budget_q_keeps_diagnostics_without_probing_the_score_table() {
         let (state, weights, _) = hung_gg_by_gold();
         with_quiesce_test_context(&state, &weights, 0, None, |pos, ctx| {
-            ctx.track_q_unique = true;
+            ctx.config.track_q_unique = true;
             let expected = evaluate_with_ply(pos, &weights, ctx.ply);
             let probes = ctx.q_tt_probes;
             let actual = quiesce(
@@ -9394,7 +9124,7 @@ mod tests {
             "child must be mate"
         );
         with_quiesce_test_context(&state, &weights, 1, None, |pos, ctx| {
-            ctx.q_prune_mode = QPruneMode::Baseline;
+            ctx.config.q_prune_mode = QPruneMode::Baseline;
             let hash = pos.hash();
             let score = quiesce(
                 pos,
@@ -9422,7 +9152,7 @@ mod tests {
         let state = last_royal_check_no_evasion();
         let weights = EvalWeights::seed();
         with_quiesce_test_context(&state, &weights, 1, None, |pos, ctx| {
-            ctx.cancel = Some(Arc::new(AtomicBool::new(true)));
+            ctx.config.cancel = Some(Arc::new(AtomicBool::new(true)));
             let key = q_tt_key(pos, None, 1, true, true, ctx);
             quiesce(
                 pos,

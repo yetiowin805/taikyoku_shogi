@@ -955,7 +955,7 @@ mod tests {
             ctx.experiments.policy = SearchExperiment::ScoutQ;
             assert_eq!(leaf_quiescence_depth(ctx, false), 2);
             assert_eq!(leaf_quiescence_depth(ctx, true), 2);
-            ctx.quiescence_depth = 0;
+            ctx.config.quiescence_depth = 0;
             assert_eq!(leaf_quiescence_depth(ctx, false), 0);
         });
     }
