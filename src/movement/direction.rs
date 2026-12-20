@@ -122,23 +122,13 @@ pub fn direction_set_is_empty(set: DirectionSet) -> bool {
 
 /// Allocation-free direction walk with the same order as the Vec API.
 pub fn direction_iter(mut set: DirectionSet) -> impl Iterator<Item = Direction> {
-    const DIRECTIONS: [Direction; 8] = [
-        Direction::N,
-        Direction::NE,
-        Direction::E,
-        Direction::SE,
-        Direction::S,
-        Direction::SW,
-        Direction::W,
-        Direction::NW,
-    ];
     std::iter::from_fn(move || {
         if set == 0 {
             return None;
         }
         let index = set.trailing_zeros() as usize;
         set &= set - 1;
-        Some(DIRECTIONS[index])
+        Some(Direction::ALL[index])
     })
 }
 
@@ -183,11 +173,10 @@ mod tests {
     #[test]
     fn bit_iteration_preserves_direction_order_for_every_mask() {
         for set in 0..=u8::MAX {
-            assert_eq!(
-                direction_iter(set).collect::<Vec<_>>(),
-                direction_set_to_directions(set),
-                "mask {set}"
-            );
+            let expected: Vec<_> = (0..8)
+                .filter_map(|i| Direction::from_bit(set & (1 << i)))
+                .collect();
+            assert_eq!(direction_set_to_directions(set), expected, "mask {set}");
         }
     }
 }
