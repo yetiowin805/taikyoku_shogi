@@ -8,10 +8,10 @@ use crate::game_state::GameState;
 use crate::piece::{Color, PieceType};
 use crate::position::Position;
 use crate::search::{search, SearchConfig};
-use crate::training::featurize::move_was_capture;
+use crate::training::featurize::{move_was_capture, piece_balance};
 use crate::training::paths::{self, ensure_data_dirs};
-use crate::training::record::{AgentSpec, GameRecordV2, GameStart};
-use crate::training::worker::replay_to_ply;
+use crate::training::record::{AgentSpec, GameRecordV2};
+use crate::training::worker::replay_moves;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -183,17 +183,6 @@ pub struct SummaryRow {
     pub trace_path: String,
 }
 
-fn initial_state(start: &GameStart) -> Result<GameState, String> {
-    match start {
-        GameStart::Opening => {
-            let mut state = GameState::new();
-            state.setup_initial_position();
-            Ok(state)
-        }
-        GameStart::Position { position } => position.to_state(),
-    }
-}
-
 fn result_str(r: &Option<GameResult>) -> String {
     match r {
         Some(GameResult::BlackWins) => "black_wins".into(),
@@ -215,43 +204,16 @@ fn clip(v: f32, cap: f32) -> f32 {
     v.clamp(-cap, cap)
 }
 
-fn count_royals(state: &GameState, color: Color) -> usize {
-    state
-        .get_board()
-        .get_pieces_by_color(color)
-        .iter()
-        .filter(|p| p.piece_type.is_royal())
-        .count()
-}
-
 fn material_only_black(state: &GameState, weights: &EvalWeights) -> f32 {
     let board = state.get_board();
     let mut s = 0.0f32;
-    for p in board.get_pieces_by_color(Color::Black) {
-        s += crate::eval::material_piece_value(&p, weights);
+    for p in board.pieces_by_color(Color::Black) {
+        s += crate::eval::material_piece_value(p, weights);
     }
-    for p in board.get_pieces_by_color(Color::White) {
-        s -= crate::eval::material_piece_value(&p, weights);
+    for p in board.pieces_by_color(Color::White) {
+        s -= crate::eval::material_piece_value(p, weights);
     }
     s
-}
-
-fn piece_counts(state: &GameState) -> Vec<i32> {
-    let board = state.get_board();
-    let mut c = vec![0i32; ALL_PIECE_TYPES.len()];
-    for (i, &pt) in ALL_PIECE_TYPES.iter().enumerate() {
-        for p in board.get_pieces_by_color(Color::Black) {
-            if p.piece_type == pt {
-                c[i] += 1;
-            }
-        }
-        for p in board.get_pieces_by_color(Color::White) {
-            if p.piece_type == pt {
-                c[i] -= 1;
-            }
-        }
-    }
-    c
 }
 
 /// How the move into a traced ply is classified.
@@ -294,10 +256,10 @@ fn snapshot_point(
         eval,
         eval_clipped: clip(eval, clip_cap),
         material_only: material_only_black(state, weights),
-        black_royals: count_royals(state, Color::Black),
-        white_royals: count_royals(state, Color::White),
-        black_pieces: state.get_board().get_pieces_by_color(Color::Black).len(),
-        white_pieces: state.get_board().get_pieces_by_color(Color::White).len(),
+        black_royals: usize::from(state.get_board().royal_count(Color::Black)),
+        white_royals: usize::from(state.get_board().royal_count(Color::White)),
+        black_pieces: state.get_board().pieces_by_color(Color::Black).len(),
+        white_pieces: state.get_board().pieces_by_color(Color::White).len(),
     }
 }
 
@@ -342,6 +304,32 @@ pub fn recorded_eval_for_ply(moves: &[MoveRecord], ply: usize) -> Option<i32> {
     None
 }
 
+struct QuietSampler {
+    end: usize,
+    stride: usize,
+    last: usize,
+}
+
+impl QuietSampler {
+    fn new(len: usize, stride: usize, exclude_tail: usize) -> Self {
+        Self {
+            end: len.saturating_sub(exclude_tail),
+            stride: stride.max(1),
+            last: 0,
+        }
+    }
+
+    fn keep(&mut self, ply: usize, capture: bool, event: bool) -> bool {
+        let quiet = !capture && ply - self.last >= self.stride;
+        if ply < self.end && (ply == 0 || event || quiet) {
+            self.last = ply;
+            true
+        } else {
+            false
+        }
+    }
+}
+
 /// Select sample plies: quiet stride + forced events (royals, loud promos).
 /// Captures are not primary samples (unless also a forced event).
 /// Trailing `exclude_tail_plies` are omitted (mate lead-in).
@@ -352,33 +340,16 @@ pub fn select_quiet_plies(
     quiet_stride: usize,
     exclude_tail_plies: usize,
 ) -> Vec<usize> {
-    let n = capture_into.len();
-    if n == 0 {
-        return Vec::new();
-    }
-    let end = n.saturating_sub(exclude_tail_plies);
-    if end == 0 {
-        return Vec::new();
-    }
-    let stride = quiet_stride.max(1);
-    let mut out = Vec::new();
-    let mut last_quiet = 0usize;
-    for ply in 0..end {
-        let is_capture = capture_into[ply];
-        let is_event = royal_change[ply] || loud_promotion.get(ply).copied().unwrap_or(false);
-        let quiet_ok = !is_capture && (ply == 0 || ply - last_quiet >= stride);
-        // Do not force-sample the absolute last kept ply just for being last;
-        // tail exclusion already drops the mate lead-in.
-        if ply == 0 || is_event || quiet_ok {
-            out.push(ply);
-            if !is_capture || is_event {
-                last_quiet = ply;
-            }
-        }
-    }
-    out.sort_unstable();
-    out.dedup();
-    out
+    let mut sampler = QuietSampler::new(capture_into.len(), quiet_stride, exclude_tail_plies);
+    capture_into
+        .iter()
+        .enumerate()
+        .filter_map(|(ply, &capture)| {
+            let event =
+                royal_change.get(ply) == Some(&true) || loud_promotion.get(ply) == Some(&true);
+            sampler.keep(ply, capture, event).then_some(ply)
+        })
+        .collect()
 }
 
 pub fn compute_metrics(
@@ -550,22 +521,15 @@ fn top_piece_deltas(before: &[i32], after: &[i32], k: usize) -> Vec<(String, i32
 }
 
 fn attribute_jumps(
-    quiet_idx: &[usize],
-    points_by_ply: &[Option<TracePoint>],
+    points: &[TracePoint],
+    counts: &[Vec<i32>],
     capture_into: &[bool],
     loud_promotion: &[bool],
-    counts_by_ply: &[Vec<i32>],
 ) -> Vec<JumpAttribution> {
     let mut jumps = Vec::new();
-    for w in quiet_idx.windows(2) {
-        let a = w[0];
-        let b = w[1];
-        let Some(pa) = points_by_ply[a].as_ref() else {
-            continue;
-        };
-        let Some(pb) = points_by_ply[b].as_ref() else {
-            continue;
-        };
+    for (pair, balances) in points.windows(2).zip(counts.windows(2)) {
+        let (pa, pb) = (&pair[0], &pair[1]);
+        let (a, b) = (pa.ply, pb.ply);
         let delta = pb.eval_clipped - pa.eval_clipped;
         let delta_mat = pb.material_only - pa.material_only;
         let mut caps = Vec::new();
@@ -586,7 +550,7 @@ fn attribute_jumps(
             residual: delta - delta_mat,
             black_royals: (pa.black_royals, pb.black_royals),
             white_royals: (pa.white_royals, pb.white_royals),
-            top_piece_deltas: top_piece_deltas(&counts_by_ply[a], &counts_by_ply[b], 5),
+            top_piece_deltas: top_piece_deltas(&balances[0], &balances[1], 5),
             capture_plies_between: caps,
             loud_promo_plies_between: promos,
         });
@@ -600,7 +564,7 @@ fn attribute_jumps(
     jumps
 }
 
-/// Trace a single game. Returns None if replay fails or game has no moves.
+/// Trace a single game. Empty games return None. Replay failures are errors.
 pub fn trace_game(
     record: &GameRecordV2,
     game_path: &Path,
@@ -613,103 +577,62 @@ pub fn trace_game(
         return Ok(None);
     }
 
+    let mut state = record.start.to_state()?;
+    let mut sampler = QuietSampler::new(n_plies, cfg.quiet_stride, cfg.exclude_tail_plies);
     let mut capture_into = vec![false; n_plies];
-    let mut royal_change = vec![false; n_plies];
     let mut loud_promotion = vec![false; n_plies];
-    let mut loud_promo_to: Vec<Option<String>> = vec![None; n_plies];
-    let mut counts_by_ply = vec![Vec::new(); n_plies];
-    let mut points_by_ply: Vec<Option<TracePoint>> = vec![None; n_plies];
+    let mut points = Vec::new();
+    let mut counts = Vec::new();
+    let royals = |s: &GameState| [Color::Black, Color::White].map(|c| s.get_board().royal_count(c));
 
-    let mut state = initial_state(&record.start)?;
-    let mut prev_br = count_royals(&state, Color::Black);
-    let mut prev_wr = count_royals(&state, Color::White);
-    counts_by_ply[0] = piece_counts(&state);
-    points_by_ply[0] = Some(snapshot_point(
-        &state,
-        0,
-        weights,
-        cfg.eval_clip,
-        PlyTags {
+    // Validate every move, including the excluded tail. Only retained points
+    // need a static evaluation, material breakdown and piece histogram.
+    for ply in 0..n_plies {
+        let mut tags = PlyTags {
             quiet: true,
             ..Default::default()
-        },
-        recorded_eval_for_ply(&record.moves, 0),
-    ));
-
-    for (i, mr) in record.moves.iter().enumerate() {
-        let mv = crate::game_history::GameHistory::record_to_move(mr)?;
-        let cap = move_was_capture(&state, &mv);
-        let loud_to = move_is_loud_promotion(&state, mr);
-        let turn_before = state.get_current_turn();
-        let _ = state.make_move(mv);
-        if state.get_current_turn() == turn_before {
-            return Err(format!(
-                "eval-trace replay failed at move {} in {}",
-                mr.move_number, record.game_id
+        };
+        if ply > 0 {
+            let mr = &record.moves[ply - 1];
+            let mv = crate::game_history::GameHistory::record_to_move(mr)?;
+            let before = royals(&state);
+            tags.capture_into = move_was_capture(&state, &mv);
+            if let Some(kind) = move_is_loud_promotion(&state, mr) {
+                tags.loud_promotion = true;
+                tags.loud_promotion_to = Some(format!("{kind:?}"));
+            }
+            let turn = state.get_current_turn();
+            state.make_move(mv);
+            if state.get_current_turn() == turn {
+                return Err(format!(
+                    "eval-trace replay failed at move {} in {}",
+                    mr.move_number, record.game_id
+                ));
+            }
+            tags.royal_change = before != royals(&state);
+            capture_into[ply] = tags.capture_into;
+            loud_promotion[ply] = tags.loud_promotion;
+        }
+        if sampler.keep(
+            ply,
+            tags.capture_into,
+            tags.royal_change || tags.loud_promotion,
+        ) {
+            counts.push(piece_balance(&state).collect());
+            points.push(snapshot_point(
+                &state,
+                ply,
+                weights,
+                cfg.eval_clip,
+                tags,
+                recorded_eval_for_ply(&record.moves, ply),
             ));
         }
-        let ply = i + 1;
-        capture_into[ply] = cap;
-        if let Some(pt) = loud_to {
-            loud_promotion[ply] = true;
-            loud_promo_to[ply] = Some(format!("{:?}", pt));
-        }
-        let br = count_royals(&state, Color::Black);
-        let wr = count_royals(&state, Color::White);
-        royal_change[ply] = br != prev_br || wr != prev_wr;
-        prev_br = br;
-        prev_wr = wr;
-        counts_by_ply[ply] = piece_counts(&state);
-        // Prefer AB annotations from the game record (search, then stand-pat).
-        points_by_ply[ply] = Some(snapshot_point(
-            &state,
-            ply,
-            weights,
-            cfg.eval_clip,
-            PlyTags {
-                quiet: false,
-                capture_into: cap,
-                royal_change: royal_change[ply],
-                loud_promotion: loud_promotion[ply],
-                loud_promotion_to: loud_promo_to[ply].clone(),
-            },
-            recorded_eval_for_ply(&record.moves, ply),
-        ));
     }
 
-    let quiet_plies = select_quiet_plies(
-        &capture_into,
-        &royal_change,
-        &loud_promotion,
-        cfg.quiet_stride,
-        cfg.exclude_tail_plies,
-    );
-    for &ply in &quiet_plies {
-        if let Some(p) = points_by_ply[ply].as_mut() {
-            p.quiet = true;
-        }
-    }
-
-    let quiet_series: Vec<(usize, f32)> = quiet_plies
-        .iter()
-        .filter_map(|&ply| points_by_ply[ply].as_ref().map(|p| (ply, p.eval_clipped)))
-        .collect();
-
+    let quiet_series: Vec<_> = points.iter().map(|p| (p.ply, p.eval_clipped)).collect();
     let (mut metrics, _, _) = compute_metrics(&quiet_series, &record.result);
-    let jumps = attribute_jumps(
-        &quiet_plies,
-        &points_by_ply,
-        &capture_into,
-        &loud_promotion,
-        &counts_by_ply,
-    );
-
-    // Keep only quiet (+ markers already in select) points in output series
-    let points: Vec<TracePoint> = quiet_plies
-        .iter()
-        .filter_map(|&ply| points_by_ply[ply].clone())
-        .collect();
-
+    let jumps = attribute_jumps(&points, &counts, &capture_into, &loud_promotion);
     metrics.n_quiet = points.len();
 
     Ok(Some(GameTrace {
@@ -797,8 +720,12 @@ fn enrich_with_search(
 
     let plies = search_probe_plies(n_plies, cfg.search_stride, cfg.exclude_tail_plies);
     let mut probes = Vec::with_capacity(plies.len());
+    // Probe plies are strictly increasing. Keep one replay and its history.
+    let mut state = record.start.to_state()?;
+    let mut previous = 0;
     for &ply in &plies {
-        let state = replay_to_ply(record, ply)?;
+        replay_moves(&mut state, &record.game_id, &record.moves[previous..ply])?;
+        previous = ply;
         if state.get_winner().is_some() {
             continue;
         }
@@ -1075,65 +1002,47 @@ mod tests {
     }
 
     #[test]
-    fn select_quiet_skips_capture_mid_burst() {
-        // plies 0..8; captures into 2,3 then quiet
-        let cap = vec![false, false, true, true, false, false, false, false, false];
-        let royal = vec![false; 9];
-        let loud = vec![false; 9];
-        let plies = select_quiet_plies(&cap, &royal, &loud, 3, 0);
-        assert!(plies.contains(&0));
-        assert!(!plies.contains(&2));
-        assert!(!plies.contains(&3));
-        // With exclude_tail=0, stride keeps later quiets (not forced terminal).
-        assert!(plies.iter().any(|&p| p >= 4));
+    fn quiet_sampling_skips_capture_bursts_but_keeps_forced_events_before_the_tail() {
+        let mut captures = [false; 12];
+        captures[2..=3].fill(true);
+        captures[6] = true;
+        let mut royals = [false; 12];
+        royals[6] = true;
+        let mut loud = [false; 12];
+        loud[7] = true;
+        assert_eq!(
+            select_quiet_plies(&captures, &royals, &loud, 3, 0),
+            [0, 4, 6, 7, 10]
+        );
+        assert_eq!(
+            select_quiet_plies(&captures, &royals, &loud, 3, 5),
+            [0, 4, 6]
+        );
+        assert!(select_quiet_plies(&captures, &royals, &loud, 3, 12).is_empty());
     }
 
     #[test]
-    fn select_quiet_excludes_tail_plies() {
-        let n = 20;
-        let cap = vec![false; n];
-        let royal = vec![false; n];
-        let loud = vec![false; n];
-        let plies = select_quiet_plies(&cap, &royal, &loud, 3, 8);
-        assert!(plies.iter().all(|&p| p < n - 8));
-        assert!(!plies.contains(&(n - 1)));
-        assert!(!plies.contains(&(n - 8)));
-    }
-
-    #[test]
-    fn select_quiet_keeps_loud_promotion() {
-        let cap = vec![false; 10];
-        let royal = vec![false; 10];
-        let mut loud = vec![false; 10];
-        loud[4] = true;
-        let plies = select_quiet_plies(&cap, &royal, &loud, 16, 0);
-        assert!(plies.contains(&4));
-    }
-
-    #[test]
-    fn recorded_eval_prefers_search_then_static() {
-        use crate::game_history::{MoveRecord, MoveRecordData};
-        use crate::piece::Color;
-        let mk = |eval: Option<i32>, static_eval: Option<i32>| MoveRecord {
-            move_number: 1,
-            color: Color::Black,
-            from_file: 0,
-            from_rank: 0,
-            to_file: 1,
-            to_rank: 1,
-            promoted: false,
-            data: MoveRecordData::Standard,
-            eval,
-            static_eval,
-            nodes: None,
-            completed_depth: None,
-            selected_depth: None,
-            iteration_timings: Vec::new(),
+    fn trace_uses_recorded_scores_and_validates_unsampled_moves() {
+        let mut game = crate::training::record::load_game_json(include_str!(
+            "../../tests/fixtures/progress_draw_free_tiger.json"
+        ))
+        .unwrap();
+        game.moves[0].static_eval = Some(50);
+        game.moves[0].eval = Some(100);
+        game.moves[1].eval = None;
+        game.moves[1].static_eval = Some(200);
+        let cfg = EvalTraceConfig {
+            quiet_stride: 1,
+            exclude_tail_plies: 98,
+            ..Default::default()
         };
-        let moves = vec![mk(Some(100), Some(50)), mk(None, Some(200))];
-        assert_eq!(recorded_eval_for_ply(&moves, 0), Some(50)); // start: static
-        assert_eq!(recorded_eval_for_ply(&moves, 1), Some(100)); // after m0: search
-        assert_eq!(recorded_eval_for_ply(&moves, 2), Some(200)); // after m1: static fallback
+        let weights = EvalWeights::seed();
+        let trace = |game: &GameRecordV2| trace_game(game, Path::new("fixture"), &weights, &cfg);
+        let result = trace(&game).unwrap().unwrap();
+        let scores: Vec<_> = result.points.iter().map(|p| (p.ply, p.eval)).collect();
+        assert_eq!(scores, [(0, 50.0), (1, 100.0), (2, 200.0)]);
+        game.moves.last_mut().unwrap().from_rank = 36;
+        assert!(trace(&game).is_err());
     }
 
     #[test]
@@ -1188,38 +1097,6 @@ mod tests {
                 "missing loud promo {from:?}→{to:?} in {loud:?}"
             );
         }
-    }
-
-    #[test]
-    fn snapshot_prefers_recorded_search_eval() {
-        let weights = EvalWeights::seed();
-        let mut state = GameState::new();
-        state.setup_initial_position();
-        let recorded = 12_345;
-        let pt = snapshot_point(
-            &state,
-            1,
-            &weights,
-            50_000.0,
-            PlyTags {
-                quiet: true,
-                ..Default::default()
-            },
-            Some(recorded),
-        );
-        assert_eq!(pt.eval as i32, recorded);
-        let pt_board = snapshot_point(
-            &state,
-            1,
-            &weights,
-            50_000.0,
-            PlyTags {
-                quiet: true,
-                ..Default::default()
-            },
-            None,
-        );
-        assert_ne!(pt_board.eval as i32, recorded);
     }
 
     #[test]

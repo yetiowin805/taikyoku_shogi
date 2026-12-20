@@ -8,7 +8,7 @@ use taikyoku_shogi::{
     notation::move_encode,
     piece::Color,
     search::royal_probe_evasions,
-    training::record::{GameRecordV2, GameStart},
+    training::record::GameRecordV2,
 };
 
 fn choices(state: &mut GameState) -> Vec<Move> {
@@ -134,14 +134,7 @@ fn run() -> Result<(), String> {
         if ply == 0 || ply > rec.moves.len() {
             return Err("ply out of range".into());
         }
-        let mut state = match &rec.start {
-            GameStart::Position { position } => position.to_state()?,
-            GameStart::Opening => {
-                let mut s = GameState::new();
-                s.setup_initial_position();
-                s
-            }
-        };
+        let mut state = rec.start.to_state()?;
         for record in &rec.moves[..ply - 1] {
             if state.get_current_turn() != record.color {
                 return Err("replay color mismatch".into());
