@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import { updateRecord } from '../src/lib/review.js';
 
 // Execute the real component handlers with API stubs. Rendering and effects are
 // deliberately excluded; these tests cover gesture state and request routing.
@@ -14,7 +15,7 @@ function app() {
   const api = Object.fromEntries(['newGame', 'loadGame', 'back', 'forward', 'gotoPly', 'playAgent']
     .map(name => [name, async () => result]));
   api.applyMove = async body => { sent.push(body); return result; };
-  const context = vm.createContext({ api, $state: x => x,
+  const context = vm.createContext({ api, updateRecord, $state: Object.assign(x => x, { raw: x => x }),
     $derived: Object.assign(x => x, { by: () => undefined }), $effect: () => {} });
   vm.runInContext(source, context);
   const run = code => vm.runInContext(code, context);
@@ -88,4 +89,27 @@ test('decline square avoids pieces and edges, including crowded positions', () =
   assert.ok(square.file + square.rank > 3);
   a.run('boardPieces = Array.from({length: 1296}, (_, i) => ({file: i % 36 + 1, rank: Math.floor(i / 36) + 1}))');
   assert.equal(a.get('declineSquare(1, 1, [])'), null);
+});
+
+test('loading and stepping back pause controllers before they can overwrite the record', async () => {
+  for (const action of ['onLoad()', 'stepBack()']) {
+    const a = app();
+    a.run("selectedGame = 'test'; autoPlay = true; runActive = true; analysisSearch = { score: 20 };");
+    await a.run(action);
+    assert.deepEqual(a.get('[autoPlay, runActive, analysisSearch]'), [false, false, null]);
+  }
+});
+
+test('navigation sends one request at a time and recovers from a failed jump', async () => {
+  const a = app();
+  a.run('let calls = 0; let finish; api.gotoPly = () => { calls++; return new Promise(resolve => finish = resolve); }');
+  const first = a.run('doGoto(3)');
+  assert.equal(await a.run('doGoto(4)'), false);
+  assert.equal(a.get('calls'), 1);
+  a.run("finish({ok:true, message:'ok', snapshot:{cursor:3}})");
+  assert.equal(await first, true);
+  a.run("api.gotoPly = async () => { throw Error('offline'); }");
+  assert.equal(await a.run('doGoto(4)'), false);
+  assert.equal(a.get('navigating'), false);
+  assert.equal(await a.run('stepBack()'), true);
 });

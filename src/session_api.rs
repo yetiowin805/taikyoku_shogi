@@ -1,7 +1,9 @@
 //! JSON-friendly session views and commands for the HTTP / GUI layer.
 use crate::debug_tool::DebugTool;
 use crate::game_history::{GameHistory, MoveRecord};
+use crate::game_state::Move;
 use crate::piece::Color;
+use crate::position::Position;
 use crate::training::eval_trace::{GameTrace, DEFAULT_EVAL_CLIP, DEFAULT_OUT_DIR};
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -43,6 +45,14 @@ pub struct RecordedMoveEval {
     pub ply: usize,
     pub side: String,
     pub label: String,
+    /// All landings including the origin, in one-based shogi coordinates.
+    #[serde(default)]
+    pub path: Vec<(u8, u8)>,
+    #[serde(default)]
+    pub promoted: bool,
+    /// Pre-move type, resolved while building the complete game record.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub piece_type: Option<String>,
     pub eval: Option<i32>,
     pub static_eval: Option<i32>,
     pub nodes: Option<u64>,
@@ -166,6 +176,10 @@ pub struct CommandResult {
     pub message: String,
     pub snapshot: SessionSnapshot,
     pub moves: Option<Vec<MoveDto>>,
+    /// Hydrate the whole record on state/load only. Navigation includes the
+    /// adjacent moves in snapshot.recorded and live play supplies the new tip.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub move_record: Option<Vec<RecordedMoveEval>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub search: Option<crate::search::SearchInfo>,
     /// Always serialized (including `null`) so the GUI can clear a prior chart on load/new.
@@ -230,35 +244,86 @@ impl DebugTool {
         }
     }
 
-    fn recorded_from_move(&self, record: &MoveRecord, ply: usize) -> RecordedMoveEval {
-        let label = GameHistory::record_to_move(record)
-            .map(|mv| Self::format_move_public(&mv))
-            .unwrap_or_else(|_| {
-                format!(
-                    "{},{} -> {},{}",
-                    record.from_file, record.from_rank, record.to_file, record.to_rank
-                )
-            });
+    fn recorded_from_move(record: &MoveRecord, ply: usize, mv: Option<&Move>) -> RecordedMoveEval {
+        let square = |pos: Position| {
+            (
+                Self::to_shogi_file(pos.file()),
+                Self::to_shogi_rank(pos.rank()),
+            )
+        };
+        let mut path = Vec::new();
+        let label = if let Some(mv) = mv {
+            if let Some(route) = mv.free_eagle_path() {
+                path.extend(route.iter().copied().map(square));
+            } else {
+                path.push(square(mv.from));
+                path.extend(mv.intermediate().map(square));
+                path.push(square(mv.to));
+            }
+            Self::format_move_public(mv)
+        } else {
+            format!(
+                "{},{} -> {},{}",
+                record.from_file, record.from_rank, record.to_file, record.to_rank
+            )
+        };
         RecordedMoveEval {
             ply,
             side: color_name(record.color),
             label,
+            path,
+            promoted: record.promoted,
+            piece_type: None,
             eval: record.eval,
             static_eval: record.static_eval,
             nodes: record.nodes,
         }
     }
 
+    fn move_record(&self) -> Vec<RecordedMoveEval> {
+        // Identify movers on an independent board, including setup games and
+        // promoted pieces. An invalid historical move must not break loading
+        // the playable prefix or attach guessed names to later moves.
+        if self.timeline_length() == 0 {
+            return Vec::new();
+        }
+        let mut replay = Some(self.initial_state());
+        let mut rows = Vec::with_capacity(self.timeline_length());
+        for index in 0..self.timeline_length() {
+            let Some(record) = self.effective_move_at(index) else {
+                break;
+            };
+            let mv = GameHistory::record_to_move(record).ok();
+            let mut row = Self::recorded_from_move(record, index + 1, mv.as_ref());
+            if let (Some(state), Some(mv)) = (&mut replay, mv) {
+                row.piece_type = state
+                    .get_board()
+                    .get_piece(mv.from)
+                    .map(|piece| format!("{:?}", piece.piece_type));
+                state.set_current_turn(record.color);
+                state.make_move(mv);
+                if state.get_current_turn() == record.color {
+                    replay = None;
+                }
+            } else {
+                replay = None;
+            }
+            rows.push(row);
+        }
+        rows
+    }
+
     pub fn recorded_evals(&self) -> RecordedEvals {
         let cursor = self.cursor_ply();
-        let last = cursor.checked_sub(1).and_then(|i| {
-            self.effective_move_at(i)
-                .map(|m| self.recorded_from_move(m, cursor))
-        });
-        let next = self
-            .effective_move_at(cursor)
-            .map(|m| self.recorded_from_move(m, cursor + 1));
-        RecordedEvals { last, next }
+        let row = |index| {
+            let record = self.effective_move_at(index)?;
+            let mv = GameHistory::record_to_move(record).ok();
+            Some(Self::recorded_from_move(record, index + 1, mv.as_ref()))
+        };
+        RecordedEvals {
+            last: cursor.checked_sub(1).and_then(row),
+            next: row(cursor),
+        }
     }
 
     pub fn legal_moves_dto(&self, from: Option<(u8, u8)>) -> Result<Vec<MoveDto>, String> {
@@ -422,6 +487,13 @@ impl DebugTool {
         }
     }
 
+    pub fn ok_result_with_record(&self, message: impl Into<String>) -> CommandResult {
+        CommandResult {
+            move_record: Some(self.move_record()),
+            ..self.ok_result(message)
+        }
+    }
+
     pub fn ok_result(&self, message: impl Into<String>) -> CommandResult {
         CommandResult {
             ok: true,
@@ -429,6 +501,7 @@ impl DebugTool {
             snapshot: self.snapshot(),
             moves: None,
             search: None,
+            move_record: None,
             eval_series: self.eval_series(),
         }
     }
@@ -444,6 +517,7 @@ impl DebugTool {
             snapshot: self.snapshot(),
             moves: None,
             search: Some(search),
+            move_record: None,
             eval_series: self.eval_series(),
         }
     }
@@ -459,6 +533,7 @@ impl DebugTool {
             snapshot: self.snapshot(),
             moves: Some(moves),
             search: None,
+            move_record: None,
             eval_series: self.eval_series(),
         }
     }
@@ -470,6 +545,7 @@ impl DebugTool {
             snapshot: self.snapshot(),
             moves: None,
             search: None,
+            move_record: None,
             eval_series: self.eval_series(),
         }
     }
@@ -546,6 +622,61 @@ mod tests {
         assert_eq!(series.source, "recorded");
         assert_eq!(series.points.len(), 1);
         assert_eq!(series.points[0].eval, 42.0);
+    }
+
+    #[test]
+    fn complete_record_uses_setup_and_effective_line_without_moving_cursor() {
+        let mut game = crate::training::record::load_game_json(include_str!(
+            "../tests/fixtures/progress_draw_free_tiger.json"
+        ))
+        .unwrap();
+        for (n, record) in game.moves.iter_mut().enumerate() {
+            record.eval = Some(n as i32);
+        }
+        let mut tool = DebugTool::new();
+        tool.load_game_record_v2(game).unwrap();
+        tool.goto_move(3).unwrap();
+        let result = tool.ok_result_with_record("ok");
+        let rows = result.move_record.unwrap();
+        assert_eq!(tool.cursor_ply(), 3);
+        assert_eq!(rows.len(), 100);
+        assert_eq!(rows[0].ply, 1);
+        assert_eq!(rows[0].side, "White");
+        assert_eq!(rows[0].path, [(2, 13), (17, 28)]);
+        assert!(rows.iter().all(|row| row.piece_type.is_some()));
+        assert_eq!(rows[2].label, result.snapshot.recorded.last.unwrap().label);
+        assert_eq!(rows[3].label, result.snapshot.recorded.next.unwrap().label);
+        assert!(serde_json::to_value(tool.ok_result("step"))
+            .unwrap()
+            .get("move_record")
+            .is_none());
+
+        let mv = tool.game_state_ref().generate_legal_moves()[0].clone();
+        tool.apply_live_move_pub(mv).unwrap();
+        let branched = tool.ok_result_with_record("ok");
+        let record = branched.move_record.unwrap();
+        assert_eq!(record.len(), 4);
+        assert_eq!(record[2].eval, Some(2));
+        assert_eq!(record[3].eval, None);
+        assert_eq!(branched.eval_series.unwrap().points.len(), 3);
+    }
+
+    #[test]
+    fn record_keeps_all_landings_and_promotion_in_one_ply() {
+        let start = Position::new(4, 5).unwrap();
+        let via = Position::new(6, 7).unwrap();
+        let end = Position::new(8, 9).unwrap();
+        let two = Move::new_two_step_with_promotion(start, via, end, true);
+        let eagle = Move::new_free_eagle(start, start, vec![start, via, end, start]);
+        for mv in [two, eagle] {
+            let record = GameHistory::move_to_record(&mv, Color::White, 1);
+            let row = DebugTool::recorded_from_move(&record, 1, Some(&mv));
+            assert_eq!(row.promoted, mv.promoted);
+            assert_eq!(row.path[..3], [(32, 31), (30, 29), (28, 27)]);
+            if mv.is_free_eagle() {
+                assert_eq!(row.path[3], (32, 31));
+            }
+        }
     }
 
     #[test]

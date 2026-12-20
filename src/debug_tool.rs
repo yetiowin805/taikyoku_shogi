@@ -103,19 +103,22 @@ impl DebugTool {
         }
     }
 
+    pub(crate) fn initial_state(&self) -> GameState {
+        let mut state = GameState::new();
+        if let Some(setup) = &self.setup {
+            state.restore_position(setup.board.clone(), setup.turn, setup.draw_counter);
+        } else {
+            state.setup_initial_position();
+        }
+        state
+    }
+
     /// Rebuild live state to the given ply by replaying MoveRecords.
     pub fn rebuild_to(&mut self, cursor: usize) -> Result<(), String> {
         let moves = self.effective_moves();
         let cursor = cursor.min(moves.len());
 
-        if let Some(setup) = &self.setup {
-            self.game_state = GameState::new();
-            self.game_state
-                .restore_position(setup.board.clone(), setup.turn, setup.draw_counter);
-        } else {
-            self.game_state = GameState::new();
-            self.game_state.setup_initial_position();
-        }
+        self.game_state = self.initial_state();
 
         for (i, record) in moves[..cursor].iter().enumerate() {
             let mv = GameHistory::record_to_move(record)?;
@@ -140,6 +143,15 @@ impl DebugTool {
     /// Prepare the timeline so the next applied move appends at `cursor`.
     /// Does not wipe prior branch moves when already at the tip of the line.
     fn ensure_branch_point(&mut self) {
+        // Scores on the discarded continuation no longer describe this line.
+        if let Some(series) = &mut self.eval_series {
+            series.points.retain(|point| point.ply <= self.cursor);
+            series.focus_plies.retain(|&ply| ply <= self.cursor);
+            if series.points.is_empty() {
+                self.eval_series = None;
+            }
+        }
+
         if self.setup.is_some() {
             // Setup-based timeline is just `branch`; drop moves after cursor.
             if self.cursor < self.branch.len() {
