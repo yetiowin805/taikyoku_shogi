@@ -6,7 +6,7 @@
 
 use crate::eval::{EvalWeights, ALL_PIECE_TYPES};
 use crate::game_history::{GameHistory, GameResult};
-use crate::game_state::{GameState, Move};
+use crate::game_state::GameState;
 use crate::piece::Color;
 use crate::training::paths;
 use crate::training::record::GameRecordV2;
@@ -122,50 +122,9 @@ fn army_counts(state: &GameState) -> (i32, i32) {
     )
 }
 
-/// True if `mv` removed any enemy material (dest or path clear).
-pub fn move_was_capture(state_before: &GameState, mv: &Move) -> bool {
-    let board = state_before.get_board();
-    let Some(mover) = board.get_piece(mv.from) else {
-        return false;
-    };
-    if board
-        .get_piece(mv.to)
-        .map(|p| p.color != mover.color)
-        .unwrap_or(false)
-    {
-        return true;
-    }
-    for pos in crate::path_utils::get_path_positions(mv.from, mv.to) {
-        if pos == mv.from || pos == mv.to {
-            continue;
-        }
-        if board.get_piece(pos).is_some() {
-            return true;
-        }
-    }
-    if let Some(path) = mv.free_eagle_path() {
-        for w in path.windows(2) {
-            for pos in crate::path_utils::get_path_positions(w[0], w[1]) {
-                if pos == w[0] {
-                    continue;
-                }
-                if let Some(p) = board.get_piece(pos) {
-                    if p.color != mover.color {
-                        return true;
-                    }
-                }
-            }
-            if board
-                .get_piece(w[1])
-                .map(|p| p.color != mover.color)
-                .unwrap_or(false)
-            {
-                return true;
-            }
-        }
-    }
-    false
-}
+/// Label the same victim squares the engine searches, including intermediate
+/// landings. Jumped pieces and friendly path losses are not enemy captures.
+pub use crate::search::move_captures_enemy as move_was_capture;
 
 fn lead(b: i32, w: i32) -> (f32, i32, Color) {
     if b >= w {
