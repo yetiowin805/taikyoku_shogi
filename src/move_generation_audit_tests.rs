@@ -391,6 +391,23 @@ fn generated_moves_apply_simulate_and_unmake_consistently_for_every_piece() {
                             expected,
                             "{piece:?} {mv:?}"
                         );
+                        let mut searched = state.clone();
+                        let undo = searched.make_move_for_search(mv.clone()).unwrap();
+                        assert_eq!(
+                            board_pieces(searched.get_board()),
+                            expected,
+                            "{piece:?} {mv:?}"
+                        );
+                        assert_eq!(
+                            searched.hash,
+                            crate::zobrist::compute(&searched),
+                            "{piece:?} {mv:?}"
+                        );
+                        assert_eq!(searched.hash, manual.hash, "{piece:?} {mv:?}");
+                        assert_eq!(
+                            searched.get_turns_without_capture_or_promotion(),
+                            manual.get_turns_without_capture_or_promotion()
+                        );
                         // Derive losses from actual play, including friendly path clears.
                         let mut enemy = 0.0;
                         let mut own = 0.0;
@@ -411,23 +428,6 @@ fn generated_moves_apply_simulate_and_unmake_consistently_for_every_piece() {
                             crate::search::capture_material_exchange(&state, &weights, mv),
                             (enemy, own),
                             "{piece:?} {mv:?}"
-                        );
-                        let mut searched = state.clone();
-                        let undo = searched.make_move_for_search(mv.clone()).unwrap();
-                        assert_eq!(
-                            board_pieces(searched.get_board()),
-                            expected,
-                            "{piece:?} {mv:?}"
-                        );
-                        assert_eq!(
-                            searched.hash,
-                            crate::zobrist::compute(&searched),
-                            "{piece:?} {mv:?}"
-                        );
-                        assert_eq!(searched.hash, manual.hash, "{piece:?} {mv:?}");
-                        assert_eq!(
-                            searched.get_turns_without_capture_or_promotion(),
-                            manual.get_turns_without_capture_or_promotion()
                         );
                         searched.unmake_move_for_search(undo);
                         assert_eq!(
