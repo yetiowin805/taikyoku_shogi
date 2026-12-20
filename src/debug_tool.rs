@@ -59,48 +59,35 @@ impl DebugTool {
         self.eval_series.clone()
     }
 
-    /// Effective timeline: trunk prefix + branch, or only branch when a setup exists.
-    pub(crate) fn effective_moves(&self) -> Vec<MoveRecord> {
-        if self.setup.is_some() {
-            return self.branch.clone();
+    /// Edits replace the starting position, leaving only the branch playable.
+    fn trunk_prefix(&self) -> &[MoveRecord] {
+        match &self.trunk {
+            Some(trunk) if self.setup.is_none() => {
+                &trunk.moves[..self.branch_index.min(trunk.moves.len())]
+            }
+            _ => &[],
         }
-
-        let mut moves = Vec::new();
-        if let Some(trunk) = &self.trunk {
-            let end = self.branch_index.min(trunk.moves.len());
-            moves.extend_from_slice(&trunk.moves[..end]);
-        }
-        moves.extend(self.branch.iter().cloned());
-        moves
     }
 
-    /// Borrow one record without cloning the rest of the effective timeline.
+    fn timeline(&self) -> impl Iterator<Item = &MoveRecord> {
+        self.trunk_prefix().iter().chain(&self.branch)
+    }
+
+    pub(crate) fn effective_moves(&self) -> Vec<MoveRecord> {
+        self.timeline().cloned().collect()
+    }
+
     pub(crate) fn effective_move_at(&self, index: usize) -> Option<&MoveRecord> {
-        let prefix_len = if self.setup.is_some() {
-            0
+        let prefix = self.trunk_prefix();
+        if index < prefix.len() {
+            prefix.get(index)
         } else {
-            self.trunk
-                .as_ref()
-                .map_or(0, |trunk| self.branch_index.min(trunk.moves.len()))
-        };
-        if index < prefix_len {
-            self.trunk.as_ref()?.moves.get(index)
-        } else {
-            self.branch.get(index - prefix_len)
+            self.branch.get(index - prefix.len())
         }
     }
 
     fn timeline_len(&self) -> usize {
-        if self.setup.is_some() {
-            self.branch.len()
-        } else {
-            let trunk_prefix = self
-                .trunk
-                .as_ref()
-                .map(|t| self.branch_index.min(t.moves.len()))
-                .unwrap_or(0);
-            trunk_prefix + self.branch.len()
-        }
+        self.trunk_prefix().len() + self.branch.len()
     }
 
     pub(crate) fn initial_state(&self) -> GameState {
@@ -115,27 +102,20 @@ impl DebugTool {
 
     /// Rebuild live state to the given ply by replaying MoveRecords.
     pub fn rebuild_to(&mut self, cursor: usize) -> Result<(), String> {
-        let moves = self.effective_moves();
-        let cursor = cursor.min(moves.len());
-
-        self.game_state = self.initial_state();
-
-        for (i, record) in moves[..cursor].iter().enumerate() {
-            let mv = GameHistory::record_to_move(record)?;
-            self.game_state.set_current_turn(record.color);
-            let turn_before = self.game_state.get_current_turn();
-            let result = self.game_state.make_move(mv);
-            let turn_after = self.game_state.get_current_turn();
-            let ok = result.is_some() || turn_before != turn_after;
-            if !ok {
-                return Err(format!(
-                    "Failed to replay move record {} at ply {}",
-                    i + 1,
-                    i + 1
-                ));
+        let cursor = cursor.min(self.timeline_len());
+        // Keep the displayed board and cursor together if any move fails.
+        let mut state = self.initial_state();
+        for (i, record) in self.timeline().take(cursor).enumerate() {
+            let mv = GameHistory::record_to_move(record)
+                .map_err(|error| format!("Invalid move at ply {}: {error}", i + 1))?;
+            state.set_current_turn(record.color);
+            state.make_move(mv);
+            if state.get_current_turn() == record.color {
+                return Err(format!("Failed to replay move at ply {}", i + 1));
             }
         }
 
+        self.game_state = state;
         self.cursor = cursor;
         Ok(())
     }
@@ -185,6 +165,7 @@ impl DebugTool {
         });
         // Trunk becomes reference-only; timeline is setup + branch.
         self.branch.clear();
+        self.eval_series = None;
         self.branch_index = self.cursor; // remember where we left the trunk
         self.cursor = 0;
     }
@@ -200,7 +181,7 @@ impl DebugTool {
         let game_id = v2.game_id.clone();
         let moves = v2.moves;
         let len = moves.len();
-        self.eval_series = EvalSeriesDto::resolve_for_game(&moves, &game_id);
+        let series = EvalSeriesDto::resolve_for_game(&moves, &game_id);
         match v2.start {
             GameStart::Opening => {
                 self.trunk = Some(GameRecord {
@@ -224,12 +205,12 @@ impl DebugTool {
                 self.branch = moves;
             }
         }
-        self.rebuild_to(0)?;
-        Ok(())
+        self.eval_series = series;
+        self.rebuild_to(0)
     }
 
     pub fn forward(&mut self, n: usize) -> Result<(), String> {
-        let target = (self.cursor + n).min(self.timeline_len());
+        let target = self.cursor.saturating_add(n).min(self.timeline_len());
         self.rebuild_to(target)
     }
 
@@ -398,8 +379,6 @@ impl DebugTool {
 
     /// Apply a live move onto the branch at the current cursor.
     fn apply_live_move(&mut self, mv: Move) -> Result<String, String> {
-        self.ensure_branch_point();
-
         let color = self.game_state.get_current_turn();
         let move_number = self.cursor + 1;
         let turn_before = color;
@@ -410,7 +389,8 @@ impl DebugTool {
         }
 
         let record = GameHistory::move_to_record(&mv, color, move_number);
-        // ensure_branch_point left us at the tip of the branch segment.
+        // An illegal move must not erase the continuation or its evaluations.
+        self.ensure_branch_point();
         self.branch.push(record);
         self.cursor += 1;
 
@@ -1156,6 +1136,41 @@ mod tests {
                 serde_json::to_value(owned.get(i)).unwrap()
             );
         }
+    }
+
+    #[test]
+    fn replay_failure_leaves_the_previous_position_and_cursor_together() {
+        let mut tool = DebugTool::new();
+        tool.play_agent("mi").unwrap();
+        tool.play_agent("mi").unwrap();
+        tool.goto_move(0).unwrap();
+        let initial = BoardPosition::from_state(&tool.game_state);
+        let valid = tool.branch[1].clone();
+        tool.branch[1].from_rank = 36;
+        assert!(tool.forward(2).unwrap_err().contains("ply 2"));
+        assert_eq!(tool.cursor, 0);
+        assert_eq!(initial, BoardPosition::from_state(&tool.game_state));
+        tool.branch[1] = valid;
+        tool.forward(1).unwrap();
+        tool.forward(usize::MAX).unwrap();
+        assert_eq!(tool.cursor, 2);
+    }
+
+    #[test]
+    fn rejected_live_move_preserves_continuation_and_scores() {
+        let mut tool = DebugTool::new();
+        tool.play_agent("mi").unwrap();
+        tool.branch[0].eval = Some(12);
+        tool.eval_series = EvalSeriesDto::from_recorded_moves(&tool.branch, "example");
+        tool.back(1).unwrap();
+        let empty = Position::new(15, 15).unwrap();
+        assert!(tool.apply_live_move(Move::new(empty, empty)).is_err());
+        assert_eq!(tool.timeline_len(), 1);
+        assert_eq!(tool.eval_series().unwrap().points.len(), 1);
+        tool.forward(1).unwrap();
+        tool.diverge_via_edit();
+        assert_eq!(tool.timeline_len(), 0);
+        assert!(tool.eval_series().is_none());
     }
 
     #[test]
