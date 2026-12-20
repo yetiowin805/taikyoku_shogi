@@ -60,6 +60,50 @@ pub enum GameResult {
     Draw,
 }
 
+/// Rank labels shared by self-play and the text game viewer.
+pub fn to_japanese_numeral(rank: u8) -> &'static str {
+    const LABELS: [&str; 37] = [
+        "零",
+        "一",
+        "二",
+        "三",
+        "四",
+        "五",
+        "六",
+        "七",
+        "八",
+        "九",
+        "十",
+        "十一",
+        "十二",
+        "十三",
+        "十四",
+        "十五",
+        "十六",
+        "十七",
+        "十八",
+        "十九",
+        "二十",
+        "二十一",
+        "二十二",
+        "二十三",
+        "二十四",
+        "二十五",
+        "二十六",
+        "二十七",
+        "二十八",
+        "二十九",
+        "三十",
+        "三十一",
+        "三十二",
+        "三十三",
+        "三十四",
+        "三十五",
+        "三十六",
+    ];
+    LABELS.get(usize::from(rank)).copied().unwrap_or("?")
+}
+
 pub struct GameHistory {
     current_game: Option<GameRecord>,
     games_dir: String,
@@ -442,7 +486,7 @@ impl GameHistory {
                 }
             }
             // Right side rank number with Japanese numeral
-            let rank_jp = self.to_japanese_numeral(rank_display);
+            let rank_jp = to_japanese_numeral(rank_display);
             result.push_str(&format!("  {}\n", rank_jp));
         }
 
@@ -465,61 +509,6 @@ impl GameHistory {
         result.push('\n');
 
         result
-    }
-
-    /// Convert a piece to a 3-character symbol (2 chars + promoted indicator)
-    /// For promoted pieces, shows the base piece type (e.g., "P+" for promoted pawn, not "G+")
-    /// Convert a number to Japanese/Chinese numerals
-    fn to_japanese_numeral(&self, n: u8) -> String {
-        if n == 0 {
-            return "零".to_string();
-        }
-
-        let digits = ["", "一", "二", "三", "四", "五", "六", "七", "八", "九"];
-
-        let mut result = String::new();
-        let n = n as usize;
-
-        if n >= 30 {
-            let tens = n / 10;
-            let ones = n % 10;
-            result.push_str(digits[tens]);
-            result.push('十');
-            if ones > 0 {
-                result.push_str(digits[ones]);
-            }
-        } else if n >= 20 {
-            result.push('二');
-            result.push('十');
-            let ones = n % 10;
-            if ones > 0 {
-                result.push_str(digits[ones]);
-            }
-        } else if n >= 10 {
-            result.push('十');
-            let ones = n % 10;
-            if ones > 0 {
-                result.push_str(digits[ones]);
-            }
-        } else {
-            result.push_str(digits[n]);
-        }
-
-        result
-    }
-
-    /// Flip file number for shogi notation (rightmost is 1, leftmost is 36)
-    /// Takes 0-indexed file (0-35) and returns 1-indexed flipped file (1-36)
-    /// File 0 (leftmost) becomes 36, file 35 (rightmost) becomes 1
-    fn flip_file(&self, file: u8) -> u8 {
-        36 - file // This already gives 1-indexed: file 0 -> 36, file 35 -> 1
-    }
-
-    /// Flip rank number for shogi notation (top is 1, bottom is 36)
-    /// Takes 0-indexed rank (0-35) and returns 1-indexed flipped rank (1-36)
-    /// Rank 0 (bottom) becomes 36, rank 35 (top) becomes 1
-    fn flip_rank(&self, rank: u8) -> u8 {
-        36 - rank // This already gives 1-indexed: rank 0 -> 36, rank 35 -> 1
     }
 
     fn piece_to_symbol(&self, piece: &Piece) -> String {
@@ -546,70 +535,76 @@ impl GameHistory {
         }
     }
 
-    /// Analyze a Free Eagle path to determine if it should be displayed as multiple moves
-    /// Returns: (should_display_as_multiple, capture_positions, direction_change_indices)
-    fn analyze_free_eagle_path(
-        &self,
-        path: &[Position],
+    /// Return the last printed move number. Multi-leg moves have one record
+    /// but can occupy several consecutive lines in the text viewer.
+    fn write_move_lines(
+        out: &mut String,
         board: &crate::board::Board,
-    ) -> (bool, Vec<Position>, Vec<usize>) {
-        if path.len() < 2 {
-            return (false, Vec::new(), Vec::new());
-        }
+        mv: &Move,
+        number: usize,
+        color: Color,
+    ) -> usize {
+        use std::fmt::Write;
+        let piece = board.get_piece(mv.from);
+        let symbol = piece.as_ref().map_or("?", Piece::base_symbol);
+        let prefix = if piece.is_some_and(|p| p.is_promoted) {
+            "+"
+        } else {
+            ""
+        };
+        let mut line = |step: usize, from: Position, to: Position, promote: bool| {
+            let n = number.saturating_add(step);
+            let suffix = if promote { "成" } else { "" };
+            writeln!(
+                out,
+                "{n}. {color:?}: {}{}{prefix}{symbol}{}{}{suffix}",
+                36 - to.file(),
+                to_japanese_numeral(36 - to.rank()),
+                36 - from.file(),
+                to_japanese_numeral(36 - from.rank())
+            )
+            .unwrap();
+            n
+        };
 
-        let mut capture_positions = Vec::new();
-        let mut direction_change_indices = Vec::new();
-        let mut prev_direction: Option<(i8, i8)> = None;
-        let returns_to_origin = path[0] == path[path.len() - 1];
-
-        // Check each step in the path
-        for i in 1..path.len() {
-            // Check for capture at this position (before the move)
-            if board.get_piece(path[i]).is_some() {
-                capture_positions.push(path[i]);
-            }
-
-            // Calculate direction for this step
-            let file_delta = path[i].file() as i16 - path[i - 1].file() as i16;
-            let rank_delta = path[i].rank() as i16 - path[i - 1].rank() as i16;
-
-            // Normalize direction to sign only
-            let direction = (
-                if file_delta == 0 {
-                    0
-                } else if file_delta > 0 {
-                    1
-                } else {
-                    -1
-                },
-                if rank_delta == 0 {
-                    0
-                } else if rank_delta > 0 {
-                    1
-                } else {
-                    -1
-                },
-            );
-
-            // Check if direction changed
-            if let Some(prev_dir) = prev_direction {
-                if prev_dir != direction {
-                    direction_change_indices.push(i);
+        if let Some(p) = piece {
+            if let Some(via) = mv.intermediate() {
+                let config = crate::movement::MovementConfig::for_piece(&p);
+                if config.capabilities.iter().any(|cap| {
+                    matches!(
+                        cap,
+                        crate::movement::types::MovementCapability::TwoStep { .. }
+                    )
+                }) {
+                    line(0, mv.from, via, false);
+                    return line(1, via, mv.to, mv.promoted);
+                }
+            } else if let Some(path) = mv.free_eagle_path() {
+                // Preserve repeated visits to the same capture or turning square.
+                let mut stops = std::collections::HashSet::new();
+                let mut previous = None;
+                for step in path.windows(2) {
+                    let (a, b) = (step[0], step[1]);
+                    let direction = (b.file().cmp(&a.file()), b.rank().cmp(&a.rank()));
+                    if board.get_piece(b).is_some() || previous.is_some_and(|d| d != direction) {
+                        stops.insert(b);
+                    }
+                    previous = Some(direction);
+                }
+                if !stops.is_empty() || path.first() == path.last() {
+                    stops.insert(mv.to);
+                    let steps = path.windows(2).filter(|pair| stops.contains(&pair[1]));
+                    let mut last = None;
+                    for (i, pair) in steps.enumerate() {
+                        last = Some(line(i, pair[0], pair[1], mv.promoted && pair[1] == mv.to));
+                    }
+                    if let Some(n) = last {
+                        return n;
+                    }
                 }
             }
-            prev_direction = Some(direction);
         }
-
-        // Should display as multiple if: returns to origin, has captures, or has direction changes
-        let should_display_as_multiple = returns_to_origin
-            || !capture_positions.is_empty()
-            || !direction_change_indices.is_empty();
-
-        (
-            should_display_as_multiple,
-            capture_positions,
-            direction_change_indices,
-        )
+        line(0, mv.from, mv.to, mv.promoted)
     }
 
     /// Get a formatted string representation of a game
@@ -623,26 +618,15 @@ impl GameHistory {
 
         // Show initial board
         result.push_str("\n=== Initial Position ===\n");
-        let mut initial_state = GameState::new();
-        initial_state.setup_initial_position();
-        result.push_str(&self.format_board(&initial_state));
+        let mut current_state = GameState::new();
+        current_state.setup_initial_position();
+        result.push_str(&self.format_board(&current_state));
 
         // Show board after each move (or every N moves for long games)
         let show_every = if game.moves.len() > 50 { 2 } else { 1 };
 
         result.push_str("\n=== Move list ===\n");
-        let mut current_state = GameState::new();
-        current_state.setup_initial_position();
-
-        let mut idx = 0;
-        while idx < game.moves.len() {
-            let mv = &game.moves[idx];
-            let color_str = match mv.color {
-                Color::Black => "Black",
-                Color::White => "White",
-            };
-
-            // Get piece type before applying the move (for shogi-style notation)
+        for (idx, mv) in game.moves.iter().enumerate() {
             let move_obj = match Self::record_to_move(mv) {
                 Ok(mv) => mv,
                 Err(error) => {
@@ -653,262 +637,13 @@ impl GameHistory {
                     return result;
                 }
             };
-            let from = move_obj.from;
-            let to = move_obj.to;
-            let piece = current_state.get_board().get_piece(from);
-
-            // Track how many moves will be displayed for this MoveRecord
-            let mut moves_displayed_this_record = 0;
-
-            // Analyze Free Eagle path before applying move (if applicable)
-            let free_eagle_analysis = if let MoveRecordData::FreeEagle { path } = &mv.data {
-                Some(self.analyze_free_eagle_path(path, current_state.get_board()))
-            } else {
-                None
-            };
-
-            if let Some(p) = piece {
-                // Check if this piece type has two-step movement capability
-                let config = crate::movement::MovementConfig::for_piece(&p);
-                let has_two_step = config.capabilities.iter().any(|cap| {
-                    matches!(
-                        cap,
-                        crate::movement::types::MovementCapability::TwoStep { .. }
-                    )
-                });
-
-                if has_two_step {
-                    // Check if this is a two-step move by checking stored intermediate position
-                    if let MoveRecordData::TwoStep { .. } = &mv.data {
-                        // This is a two-step move - format as two lines showing the two steps
-                        let intermediate =
-                            move_obj.intermediate().expect("checked two-step record");
-                        let piece_symbol = {
-                            let symbol = p.base_symbol();
-                            if p.is_promoted {
-                                format!("+{}", symbol)
-                            } else {
-                                symbol.to_string()
-                            }
-                        };
-
-                        // Format first step: from -> intermediate
-                        let inter_file_flipped = self.flip_file(intermediate.file());
-                        let inter_rank_flipped = self.flip_rank(intermediate.rank());
-                        let from_file_flipped = self.flip_file(mv.from_file);
-                        let from_rank_flipped = self.flip_rank(mv.from_rank);
-                        let inter_rank_jp = self.to_japanese_numeral(inter_rank_flipped);
-                        let from_rank_jp = self.to_japanese_numeral(from_rank_flipped);
-
-                        result.push_str(&format!(
-                            "{}. {}: {}{}{}{}{}{}\n",
-                            mv.move_number,
-                            color_str,
-                            inter_file_flipped,
-                            inter_rank_jp,        // Destination (intermediate)
-                            piece_symbol.clone(), // Piece type
-                            from_file_flipped,
-                            from_rank_jp, // Source
-                            ""            // No promotion on first step
-                        ));
-                        moves_displayed_this_record += 1;
-
-                        // Format second step: intermediate -> to (with next move number)
-                        let to_file_flipped = self.flip_file(mv.to_file);
-                        let to_rank_flipped = self.flip_rank(mv.to_rank);
-                        let to_rank_jp = self.to_japanese_numeral(to_rank_flipped);
-
-                        result.push_str(&format!(
-                            "{}. {}: {}{}{}{}{}{}\n",
-                            mv.move_number + 1,
-                            color_str, // Next move number for second step
-                            to_file_flipped,
-                            to_rank_jp,   // Destination (final)
-                            piece_symbol, // Piece type
-                            inter_file_flipped,
-                            inter_rank_jp, // Source (intermediate)
-                            if mv.promoted { "成" } else { "" }  // Promotion indicator
-                        ));
-                        moves_displayed_this_record += 1;
-                    } else {
-                        // Single-step move - format normally
-                        let piece_symbol = {
-                            let symbol = p.base_symbol();
-                            if p.is_promoted {
-                                format!("+{}", symbol)
-                            } else {
-                                symbol.to_string()
-                            }
-                        };
-                        let to_file_flipped = self.flip_file(mv.to_file);
-                        let from_file_flipped = self.flip_file(mv.from_file);
-                        let to_rank_flipped = self.flip_rank(mv.to_rank);
-                        let from_rank_flipped = self.flip_rank(mv.from_rank);
-                        let to_rank_jp = self.to_japanese_numeral(to_rank_flipped);
-                        let from_rank_jp = self.to_japanese_numeral(from_rank_flipped);
-
-                        result.push_str(&format!(
-                            "{}. {}: {}{}{}{}{}{}\n",
-                            mv.move_number,
-                            color_str,
-                            to_file_flipped,
-                            to_rank_jp,
-                            piece_symbol,
-                            from_file_flipped,
-                            from_rank_jp,
-                            if mv.promoted { "成" } else { "" }
-                        ));
-                        moves_displayed_this_record += 1;
-                    }
-                } else {
-                    // Check if this is a Free Eagle move with a path
-                    if let MoveRecordData::FreeEagle { path } = &mv.data {
-                        if let Some((
-                            should_display_as_multiple,
-                            ref capture_positions,
-                            ref direction_change_indices,
-                        )) = free_eagle_analysis
-                        {
-                            let piece_symbol = {
-                                let symbol = p.base_symbol();
-                                if p.is_promoted {
-                                    format!("+{}", symbol)
-                                } else {
-                                    symbol.to_string()
-                                }
-                            };
-
-                            if should_display_as_multiple {
-                                // Display as multiple moves - show each step with capture or direction change
-                                let mut current_move_number = mv.move_number;
-
-                                // Create a set of positions that should be displayed
-                                let mut positions_to_display = std::collections::HashSet::new();
-                                for capture_pos in capture_positions {
-                                    positions_to_display.insert(*capture_pos);
-                                }
-                                for idx in direction_change_indices {
-                                    if *idx < path.len() {
-                                        positions_to_display.insert(path[*idx]);
-                                    }
-                                }
-                                // Always show final position
-                                positions_to_display.insert(to);
-
-                                // Display each step
-                                for i in 1..path.len() {
-                                    let step_to = path[i];
-
-                                    // Display this step if it's a capture, direction change, or final position
-                                    if positions_to_display.contains(&step_to) {
-                                        let step_from = if i > 0 { path[i - 1] } else { from };
-
-                                        let to_file_flipped = self.flip_file(step_to.file());
-                                        let to_rank_flipped = self.flip_rank(step_to.rank());
-                                        let from_file_flipped = self.flip_file(step_from.file());
-                                        let from_rank_flipped = self.flip_rank(step_from.rank());
-                                        let to_rank_jp = self.to_japanese_numeral(to_rank_flipped);
-                                        let from_rank_jp =
-                                            self.to_japanese_numeral(from_rank_flipped);
-
-                                        // Only show promotion on final step
-                                        let promotion_str = if step_to == to && mv.promoted {
-                                            "成"
-                                        } else {
-                                            ""
-                                        };
-
-                                        result.push_str(&format!(
-                                            "{}. {}: {}{}{}{}{}{}\n",
-                                            current_move_number,
-                                            color_str,
-                                            to_file_flipped,
-                                            to_rank_jp,
-                                            piece_symbol.clone(),
-                                            from_file_flipped,
-                                            from_rank_jp,
-                                            promotion_str
-                                        ));
-
-                                        current_move_number += 1;
-                                        moves_displayed_this_record += 1;
-                                    }
-                                }
-                            } else {
-                                // Display as single move
-                                let to_file_flipped = self.flip_file(mv.to_file);
-                                let from_file_flipped = self.flip_file(mv.from_file);
-                                let to_rank_flipped = self.flip_rank(mv.to_rank);
-                                let from_rank_flipped = self.flip_rank(mv.from_rank);
-                                let to_rank_jp = self.to_japanese_numeral(to_rank_flipped);
-                                let from_rank_jp = self.to_japanese_numeral(from_rank_flipped);
-
-                                result.push_str(&format!(
-                                    "{}. {}: {}{}{}{}{}{}\n",
-                                    mv.move_number,
-                                    color_str,
-                                    to_file_flipped,
-                                    to_rank_jp,
-                                    piece_symbol,
-                                    from_file_flipped,
-                                    from_rank_jp,
-                                    if mv.promoted { "成" } else { "" }
-                                ));
-                                moves_displayed_this_record += 1;
-                            }
-                        }
-                    } else {
-                        // Regular move (not Tengu, not Free Eagle with path)
-                        let piece_symbol = {
-                            let symbol = p.base_symbol();
-                            if p.is_promoted {
-                                format!("+{}", symbol)
-                            } else {
-                                symbol.to_string()
-                            }
-                        };
-
-                        let to_file_flipped = self.flip_file(mv.to_file);
-                        let from_file_flipped = self.flip_file(mv.from_file);
-                        let to_rank_flipped = self.flip_rank(mv.to_rank);
-                        let from_rank_flipped = self.flip_rank(mv.from_rank);
-                        let to_rank_jp = self.to_japanese_numeral(to_rank_flipped);
-                        let from_rank_jp = self.to_japanese_numeral(from_rank_flipped);
-
-                        result.push_str(&format!(
-                            "{}. {}: {}{}{}{}{}{}\n",
-                            mv.move_number,
-                            color_str,
-                            to_file_flipped,
-                            to_rank_jp,
-                            piece_symbol,
-                            from_file_flipped,
-                            from_rank_jp,
-                            if mv.promoted { "成" } else { "" }
-                        ));
-                        moves_displayed_this_record += 1;
-                    }
-                }
-            } else {
-                // Fallback: piece not found
-                let to_file_flipped = self.flip_file(mv.to_file);
-                let from_file_flipped = self.flip_file(mv.from_file);
-                let to_rank_flipped = self.flip_rank(mv.to_rank);
-                let from_rank_flipped = self.flip_rank(mv.from_rank);
-                let to_rank_jp = self.to_japanese_numeral(to_rank_flipped);
-                let from_rank_jp = self.to_japanese_numeral(from_rank_flipped);
-
-                result.push_str(&format!(
-                    "{}. {}: {}{}?{}{}{}\n",
-                    mv.move_number,
-                    color_str,
-                    to_file_flipped,
-                    to_rank_jp,
-                    from_file_flipped,
-                    from_rank_jp,
-                    if mv.promoted { "成" } else { "" }
-                ));
-            }
+            let display_move_number = Self::write_move_lines(
+                &mut result,
+                current_state.get_board(),
+                &move_obj,
+                mv.move_number,
+                mv.color,
+            );
 
             // Apply move to current state
             let turn_before = current_state.get_current_turn();
@@ -929,29 +664,49 @@ impl GameHistory {
                 ));
             }
 
-            // Show board periodically
-            // For two-step moves, show after the second step (move_number + 1)
-            // For Free Eagle multi-moves, show after the last displayed step
-            let display_move_number = if matches!(mv.data, MoveRecordData::TwoStep { .. }) {
-                mv.move_number + 1
-            } else if let Some((should_display_as_multiple, _, _)) = free_eagle_analysis {
-                if should_display_as_multiple {
-                    mv.move_number + moves_displayed_this_record - 1
-                } else {
-                    mv.move_number
-                }
-            } else {
-                mv.move_number
-            };
             if (idx + 1) % show_every == 0 || idx == game.moves.len() - 1 {
                 result.push_str(&format!("\n=== After move {} ===\n", display_move_number));
                 result.push_str(&self.format_board(&current_state));
             }
-
-            idx += 1;
         }
 
         result
+    }
+}
+
+#[cfg(test)]
+mod notation_tests {
+    use super::*;
+
+    #[test]
+    fn text_notation_numbers_steps_and_marks_only_the_final_promotion() {
+        use crate::piece::PieceType;
+        let mut state = GameState::new();
+        let at = |n| Position::new(n, n).unwrap();
+        let (from, via, to) = (at(0), at(16), at(26));
+        let piece = Piece::new(PieceType::Tengu, Color::Black, from);
+        state.place_piece(piece);
+        let symbol = piece.base_symbol();
+        let mut out = String::new();
+        let mv = Move::new_two_step_with_promotion(from, via, to, true);
+        assert_eq!(
+            GameHistory::write_move_lines(&mut out, state.get_board(), &mv, 4, Color::Black),
+            5
+        );
+        assert_eq!(
+            out,
+            format!("4. Black: 20二十{symbol}36三十六\n5. Black: 10十{symbol}20二十成\n")
+        );
+
+        out.clear();
+        state.place_piece(Piece::new(PieceType::FreeEagle, Color::Black, from));
+        state.place_piece(Piece::new(PieceType::Pawn, Color::White, via));
+        let eagle = Move::new_free_eagle(from, from, vec![from, via, from]);
+        assert_eq!(
+            GameHistory::write_move_lines(&mut out, state.get_board(), &eagle, 6, Color::Black),
+            7
+        );
+        assert_eq!(out.lines().count(), 2);
     }
 }
 
