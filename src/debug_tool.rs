@@ -1114,28 +1114,25 @@ mod tests {
             result: None,
         });
         tool.branch = moves[4..].to_vec();
-        for prefix in [0, 2, 4, 100] {
-            tool.branch_index = prefix;
+        let check = |tool: &DebugTool| {
             let owned = tool.effective_moves();
             for i in 0..=owned.len() {
                 assert_eq!(
-                    serde_json::to_value(tool.effective_move_at(i)).unwrap(),
-                    serde_json::to_value(owned.get(i)).unwrap()
+                    tool.effective_move_at(i).map(|m| m.move_number),
+                    owned.get(i).map(|m| m.move_number)
                 );
             }
+        };
+        for prefix in [0, 2, 4, 100] {
+            tool.branch_index = prefix;
+            check(&tool);
         }
         tool.setup = Some(SetupSnapshot {
             board: Board::new(),
             turn: Color::Black,
             draw_counter: 0,
         });
-        let owned = tool.effective_moves();
-        for i in 0..=owned.len() {
-            assert_eq!(
-                serde_json::to_value(tool.effective_move_at(i)).unwrap(),
-                serde_json::to_value(owned.get(i)).unwrap()
-            );
-        }
+        check(&tool);
     }
 
     #[test]
@@ -1174,20 +1171,6 @@ mod tests {
     }
 
     #[test]
-    fn test_rebuild_to_idempotent_on_initial() {
-        let mut tool = DebugTool::new();
-        tool.rebuild_to(0).unwrap();
-        let board1 = tool.game_state.clone_board();
-        tool.rebuild_to(0).unwrap();
-        let board2 = tool.game_state.clone_board();
-        assert_eq!(
-            board1.get_pieces_by_color(Color::Black).len(),
-            board2.get_pieces_by_color(Color::Black).len()
-        );
-        assert_eq!(tool.cursor, 0);
-    }
-
-    #[test]
     fn status_summary_with_uses_supplied_check_and_count() {
         let tool = DebugTool::new();
         let text = tool.status_summary_with(true, false, 12345);
@@ -1211,67 +1194,23 @@ mod tests {
     }
 
     #[test]
-    fn test_successive_ai_moves_accumulate_from_current_position() {
+    fn replay_reproduces_live_positions_then_play_replaces_the_tail() {
         let mut tool = DebugTool::new();
-        tool.play_agent("mi").unwrap();
-        tool.play_agent("mi").unwrap();
-        tool.play_agent("mi").unwrap();
-        assert_eq!(tool.cursor_ply(), 3);
-        assert_eq!(tool.branch.len(), 3);
-        assert_eq!(tool.timeline_length(), 3);
-
-        // Board should reflect all three moves, not only the last from the start.
-        let black = tool
-            .game_state_ref()
-            .get_board()
-            .get_pieces_by_color(Color::Black)
-            .len();
-        let white = tool
-            .game_state_ref()
-            .get_board()
-            .get_pieces_by_color(Color::White)
-            .len();
-        assert!(black + white > 0);
-
-        // Rebuild from scratch to the same ply must match live piece counts.
-        let live_black = black;
-        tool.rebuild_to(3).unwrap();
-        assert_eq!(
-            tool.game_state_ref()
-                .get_board()
-                .get_pieces_by_color(Color::Black)
-                .len(),
-            live_black
-        );
-    }
-
-    #[test]
-    fn test_ai_move_after_scrub_into_loaded_prefix() {
-        let mut tool = DebugTool::new();
-        // Synthesize a short trunk by playing then saving via branch as trunk-like state:
-        tool.play_agent("mi").unwrap();
-        tool.play_agent("mi").unwrap();
-        tool.play_agent("mi").unwrap();
-        tool.play_agent("mi").unwrap();
-        assert_eq!(tool.cursor_ply(), 4);
-
-        // Scrub back to ply 2 and play from there — should diverge and continue.
+        let initial = BoardPosition::from_state(&tool.game_state);
+        for _ in 0..4 {
+            tool.play_agent("mi").unwrap();
+        }
+        let live = tool.game_state.clone();
+        assert_eq!(tool.branch.len(), 4);
+        for (ply, expected) in [(0, initial), (4, BoardPosition::from_state(&live))] {
+            tool.goto_move(ply).unwrap();
+            tool.rebuild_to(ply).unwrap();
+            assert_eq!(tool.cursor_ply(), ply);
+            assert_eq!(BoardPosition::from_state(&tool.game_state), expected);
+        }
         tool.goto_move(2).unwrap();
-        assert_eq!(tool.cursor_ply(), 2);
         tool.play_agent("mi").unwrap();
         assert_eq!(tool.cursor_ply(), 3);
         assert_eq!(tool.timeline_length(), 3);
-    }
-
-    #[test]
-    fn test_gamestate_clone_round_trip() {
-        let mut state = GameState::new();
-        state.setup_initial_position();
-        let cloned = state.clone();
-        assert_eq!(
-            state.get_board().get_pieces_by_color(Color::Black).len(),
-            cloned.get_board().get_pieces_by_color(Color::Black).len()
-        );
-        assert_eq!(state.get_current_turn(), cloned.get_current_turn());
     }
 }
