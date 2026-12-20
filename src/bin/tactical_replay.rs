@@ -7,10 +7,9 @@ use taikyoku_shogi::{
     board_position::BoardPosition,
     eval::{material_piece_value, EvalWeights},
     game_history::GameHistory,
-    game_state::GameState,
     notation::{move_encode, tsfen_encode},
     piece::Color,
-    training::record::{GameRecordV2, GameStart},
+    training::record::GameRecordV2,
 };
 
 fn run() -> Result<(), String> {
@@ -27,14 +26,7 @@ fn run() -> Result<(), String> {
     if wanted.iter().any(|&p| p == 0 || p > rec.moves.len()) {
         return Err("position ply out of range".into());
     }
-    let mut state = match &rec.start {
-        GameStart::Position { position } => position.to_state()?,
-        GameStart::Opening => {
-            let mut s = GameState::new();
-            s.setup_initial_position();
-            s
-        }
-    };
+    let mut state = rec.start.to_state()?;
     let weights = EvalWeights::seed();
     let mut output = io::BufWriter::new(io::stdout().lock());
     for (i, record) in rec.moves.iter().enumerate() {

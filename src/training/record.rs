@@ -2,7 +2,7 @@
 
 use crate::board_position::BoardPosition;
 use crate::game_history::{GameRecord, GameResult, MoveRecord};
-use crate::game_state::Move;
+use crate::game_state::{GameState, Move};
 use crate::piece::Color;
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -65,6 +65,19 @@ impl AgentSpec {
 pub enum GameStart {
     Opening,
     Position { position: BoardPosition },
+}
+
+impl GameStart {
+    pub fn to_state(&self) -> Result<GameState, String> {
+        match self {
+            Self::Opening => {
+                let mut state = GameState::new();
+                state.setup_initial_position();
+                Ok(state)
+            }
+            Self::Position { position } => position.to_state(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
