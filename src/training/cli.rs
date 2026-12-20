@@ -149,7 +149,7 @@ pub fn print_training_usage() {
     println!("  Daemon status: {}", paths::RUN_STATUS);
 }
 
-fn parse_agent_flag(args: &[String], i: &mut usize, flag: &str) -> Result<Option<String>, String> {
+fn take_flag_value(args: &[String], i: &mut usize, flag: &str) -> Result<Option<String>, String> {
     if args.get(*i).map(|s| s.as_str()) != Some(flag) {
         return Ok(None);
     }
@@ -160,10 +160,6 @@ fn parse_agent_flag(args: &[String], i: &mut usize, flag: &str) -> Result<Option
         .clone();
     *i += 1;
     Ok(Some(v))
-}
-
-fn take_flag_value(args: &[String], i: &mut usize, flag: &str) -> Result<Option<String>, String> {
-    parse_agent_flag(args, i, flag)
 }
 
 fn take_u64(args: &[String], i: &mut usize, flag: &str) -> Result<Option<u64>, String> {
@@ -1003,20 +999,25 @@ pub fn cmd_scale_sample(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-pub fn cmd_loud_grid(args: &[String]) -> Result<(), String> {
-    let mut cfg = LoudGridConfig::default();
+fn grid_paths(args: &[String], seed: &mut PathBuf, out: &mut PathBuf) -> Result<(), String> {
     let mut i = 2;
     while i < args.len() {
         if let Some(v) = take_flag_value(args, &mut i, "--seed")? {
-            cfg.seed_model = PathBuf::from(v);
+            *seed = PathBuf::from(v);
             continue;
         }
         if let Some(v) = take_flag_value(args, &mut i, "--out")? {
-            cfg.out_dir = PathBuf::from(v);
+            *out = PathBuf::from(v);
             continue;
         }
         return Err(format!("Unknown flag {}", args[i]));
     }
+    Ok(())
+}
+
+pub fn cmd_loud_grid(args: &[String]) -> Result<(), String> {
+    let mut cfg = LoudGridConfig::default();
+    grid_paths(args, &mut cfg.seed_model, &mut cfg.out_dir)?;
     let (man, grid) = run_loud_grid(&cfg)?;
     println!(
         "Wrote {} entrants under {} (hook={:?}, capricorn={:?}, other={:?})",
@@ -1031,18 +1032,7 @@ pub fn cmd_loud_grid(args: &[String]) -> Result<(), String> {
 
 pub fn cmd_pst_grid(args: &[String]) -> Result<(), String> {
     let mut cfg = PstGridConfig::default();
-    let mut i = 2;
-    while i < args.len() {
-        if let Some(v) = take_flag_value(args, &mut i, "--seed")? {
-            cfg.seed_model = PathBuf::from(v);
-            continue;
-        }
-        if let Some(v) = take_flag_value(args, &mut i, "--out")? {
-            cfg.out_dir = PathBuf::from(v);
-            continue;
-        }
-        return Err(format!("Unknown flag {}", args[i]));
-    }
+    grid_paths(args, &mut cfg.seed_model, &mut cfg.out_dir)?;
     let (man, grid) = run_pst_grid(&cfg)?;
     println!(
         "Wrote {} entrants under {} (27 cells; sample opp_half={:.4})",
@@ -1059,18 +1049,7 @@ pub fn cmd_pst_grid(args: &[String]) -> Result<(), String> {
 
 pub fn cmd_file_pst_grid(args: &[String]) -> Result<(), String> {
     let mut cfg = FilePstGridConfig::default();
-    let mut i = 2;
-    while i < args.len() {
-        if let Some(v) = take_flag_value(args, &mut i, "--seed")? {
-            cfg.seed_model = PathBuf::from(v);
-            continue;
-        }
-        if let Some(v) = take_flag_value(args, &mut i, "--out")? {
-            cfg.out_dir = PathBuf::from(v);
-            continue;
-        }
-        return Err(format!("Unknown flag {}", args[i]));
-    }
+    grid_paths(args, &mut cfg.seed_model, &mut cfg.out_dir)?;
     let (man, _grid) = run_file_pst_grid(&cfg)?;
     println!(
         "Wrote {} entrants under {} (seed cell F100C100B60T15)",
@@ -1082,18 +1061,7 @@ pub fn cmd_file_pst_grid(args: &[String]) -> Result<(), String> {
 
 pub fn cmd_two_mob_grid(args: &[String]) -> Result<(), String> {
     let mut cfg = TwoMobGridConfig::default();
-    let mut i = 2;
-    while i < args.len() {
-        if let Some(v) = take_flag_value(args, &mut i, "--seed")? {
-            cfg.seed_model = PathBuf::from(v);
-            continue;
-        }
-        if let Some(v) = take_flag_value(args, &mut i, "--out")? {
-            cfg.out_dir = PathBuf::from(v);
-            continue;
-        }
-        return Err(format!("Unknown flag {}", args[i]));
-    }
+    grid_paths(args, &mut cfg.seed_model, &mut cfg.out_dir)?;
     let (man, _grid) = run_two_mob_grid(&cfg)?;
     println!(
         "Wrote {} entrants under {} (18 cells + SEED + history)",
@@ -1105,18 +1073,7 @@ pub fn cmd_two_mob_grid(args: &[String]) -> Result<(), String> {
 
 pub fn cmd_two_mob_q_grid(args: &[String]) -> Result<(), String> {
     let mut cfg = TwoMobQGridConfig::default();
-    let mut i = 2;
-    while i < args.len() {
-        if let Some(v) = take_flag_value(args, &mut i, "--seed")? {
-            cfg.seed_model = PathBuf::from(v);
-            continue;
-        }
-        if let Some(v) = take_flag_value(args, &mut i, "--out")? {
-            cfg.out_dir = PathBuf::from(v);
-            continue;
-        }
-        return Err(format!("Unknown flag {}", args[i]));
-    }
+    grid_paths(args, &mut cfg.seed_model, &mut cfg.out_dir)?;
     let (man, _grid) = run_two_mob_q_grid(&cfg)?;
     println!(
         "Wrote {} entrants under {} (4 cells × current/q-blowup + SEED + history)",
@@ -1128,18 +1085,7 @@ pub fn cmd_two_mob_q_grid(args: &[String]) -> Result<(), String> {
 
 pub fn cmd_top4_mix_grid(args: &[String]) -> Result<(), String> {
     let mut cfg = Top4MixGridConfig::default();
-    let mut i = 2;
-    while i < args.len() {
-        if let Some(v) = take_flag_value(args, &mut i, "--seed")? {
-            cfg.seed_model = PathBuf::from(v);
-            continue;
-        }
-        if let Some(v) = take_flag_value(args, &mut i, "--out")? {
-            cfg.out_dir = PathBuf::from(v);
-            continue;
-        }
-        return Err(format!("Unknown flag {}", args[i]));
-    }
+    grid_paths(args, &mut cfg.seed_model, &mut cfg.out_dir)?;
     let (man, _grid) = run_top4_mix_grid(&cfg)?;
     println!(
         "Wrote {} entrants under {} (18 mix + 6 avgs + 4 two-mob extras + leftover history)",
@@ -1151,18 +1097,7 @@ pub fn cmd_top4_mix_grid(args: &[String]) -> Result<(), String> {
 
 pub fn cmd_hang_q_ab_grid(args: &[String]) -> Result<(), String> {
     let mut cfg = HangQAbGridConfig::default();
-    let mut i = 2;
-    while i < args.len() {
-        if let Some(v) = take_flag_value(args, &mut i, "--seed")? {
-            cfg.seed_model = PathBuf::from(v);
-            continue;
-        }
-        if let Some(v) = take_flag_value(args, &mut i, "--out")? {
-            cfg.out_dir = PathBuf::from(v);
-            continue;
-        }
-        return Err(format!("Unknown flag {}", args[i]));
-    }
+    grid_paths(args, &mut cfg.seed_model, &mut cfg.out_dir)?;
     let (man, _grid) = run_hang_q_ab_grid(&cfg)?;
     println!(
         "Wrote {} entrants under {} (4 weights × current/A/B/AB)",
@@ -1174,18 +1109,7 @@ pub fn cmd_hang_q_ab_grid(args: &[String]) -> Result<(), String> {
 
 pub fn cmd_top11_c2_grid(args: &[String]) -> Result<(), String> {
     let mut cfg = Top11C2GridConfig::default();
-    let mut i = 2;
-    while i < args.len() {
-        if let Some(v) = take_flag_value(args, &mut i, "--seed")? {
-            cfg.seed_model = PathBuf::from(v);
-            continue;
-        }
-        if let Some(v) = take_flag_value(args, &mut i, "--out")? {
-            cfg.out_dir = PathBuf::from(v);
-            continue;
-        }
-        return Err(format!("Unknown flag {}", args[i]));
-    }
+    grid_paths(args, &mut cfg.seed_model, &mut cfg.out_dir)?;
     let (man, _grid) = run_top11_c2_grid(&cfg)?;
     println!(
         "Wrote {} entrants under {} (11 top + 14 C2 twins + leftover history)",
@@ -1197,18 +1121,7 @@ pub fn cmd_top11_c2_grid(args: &[String]) -> Result<(), String> {
 
 pub fn cmd_q_rs_grid(args: &[String]) -> Result<(), String> {
     let mut cfg = QRsGridConfig::default();
-    let mut i = 2;
-    while i < args.len() {
-        if let Some(v) = take_flag_value(args, &mut i, "--seed")? {
-            cfg.seed_model = PathBuf::from(v);
-            continue;
-        }
-        if let Some(v) = take_flag_value(args, &mut i, "--out")? {
-            cfg.out_dir = PathBuf::from(v);
-            continue;
-        }
-        return Err(format!("Unknown flag {}", args[i]));
-    }
+    grid_paths(args, &mut cfg.seed_model, &mut cfg.out_dir)?;
     let (man, _grid) = run_q_rs_grid(&cfg)?;
     println!(
         "Wrote {} entrants under {} (7 chassis × current/R/S1/S2 + 5 baselines)",
@@ -1220,18 +1133,7 @@ pub fn cmd_q_rs_grid(args: &[String]) -> Result<(), String> {
 
 pub fn cmd_royal_s2_grid(args: &[String]) -> Result<(), String> {
     let mut cfg = RoyalS2GridConfig::default();
-    let mut i = 2;
-    while i < args.len() {
-        if let Some(v) = take_flag_value(args, &mut i, "--seed")? {
-            cfg.seed_model = PathBuf::from(v);
-            continue;
-        }
-        if let Some(v) = take_flag_value(args, &mut i, "--out")? {
-            cfg.out_dir = PathBuf::from(v);
-            continue;
-        }
-        return Err(format!("Unknown flag {}", args[i]));
-    }
+    grid_paths(args, &mut cfg.seed_model, &mut cfg.out_dir)?;
     let (man, _grid) = run_royal_s2_grid(&cfg)?;
     println!(
         "Wrote {} entrants under {} (2 chassis × 8 + 6 leftover history)",
@@ -1246,18 +1148,7 @@ pub fn cmd_royal_s2_champs_grid(args: &[String]) -> Result<(), String> {
         out_dir: PathBuf::from(DEFAULT_CHAMPS_OUT_DIR),
         ..Default::default()
     };
-    let mut i = 2;
-    while i < args.len() {
-        if let Some(v) = take_flag_value(args, &mut i, "--seed")? {
-            cfg.seed_model = PathBuf::from(v);
-            continue;
-        }
-        if let Some(v) = take_flag_value(args, &mut i, "--out")? {
-            cfg.out_dir = PathBuf::from(v);
-            continue;
-        }
-        return Err(format!("Unknown flag {}", args[i]));
-    }
+    grid_paths(args, &mut cfg.seed_model, &mut cfg.out_dir)?;
     let (man, _grid) = run_royal_s2_champs_grid(&cfg)?;
     println!(
         "Wrote {} title-winner entrants under {}",
@@ -1272,18 +1163,7 @@ pub fn cmd_royal_s2_twins_grid(args: &[String]) -> Result<(), String> {
         out_dir: PathBuf::from(DEFAULT_TWINS_OUT_DIR),
         ..Default::default()
     };
-    let mut i = 2;
-    while i < args.len() {
-        if let Some(v) = take_flag_value(args, &mut i, "--seed")? {
-            cfg.seed_model = PathBuf::from(v);
-            continue;
-        }
-        if let Some(v) = take_flag_value(args, &mut i, "--out")? {
-            cfg.out_dir = PathBuf::from(v);
-            continue;
-        }
-        return Err(format!("Unknown flag {}", args[i]));
-    }
+    grid_paths(args, &mut cfg.seed_model, &mut cfg.out_dir)?;
     let (man, _grid) = run_royal_s2_twins_grid(&cfg)?;
     println!(
         "Wrote {} experimental twins under {} (2 chassis × 8)",

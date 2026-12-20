@@ -6,13 +6,12 @@
 //!   (e.g. P130 H25 → opp plateau 107.5%)
 //! - Back B ∈ {25, 50, 75}% (linear to 100% at pawn start)
 //!
-//! Seed cell is a byte-copy only when promo/H/B match the baked seed (currently
-//! P120H75B65, which is not a vertex of this 25/50/75 back grid).
+//! Every cell changes the baked back factor. There is no seed-copy cell.
 
-use crate::eval::{seed_rank_factors_fast_params, EvalCheckpoint, EvalWeights};
-use crate::training::tournament::{TourneyEntrant, TourneyManifest};
+use crate::eval::{seed_rank_factors_fast_params, EvalWeights};
+use crate::training::grid_output::SeedGrid;
+use crate::training::tournament::TourneyManifest;
 use serde::{Deserialize, Serialize};
-use std::fs;
 use std::path::PathBuf;
 
 pub const DEFAULT_OUT_DIR: &str = "models/pst-grid";
@@ -84,57 +83,24 @@ pub fn apply_fast_pst_params(
 
 /// Write 27 checkpoints + manifest.json + grid.json under `out_dir`.
 pub fn run_pst_grid(cfg: &PstGridConfig) -> Result<(TourneyManifest, GridFile), String> {
-    if !cfg.seed_model.is_file() {
-        return Err(format!(
-            "missing seed model {} (export-seed or copy checkpoint first)",
-            cfg.seed_model.display()
-        ));
-    }
-    let base_cp = EvalCheckpoint::load_path(&cfg.seed_model)?;
-    let base = &base_cp.weights;
-
-    fs::create_dir_all(&cfg.out_dir)
-        .map_err(|e| format!("create {}: {e}", cfg.out_dir.display()))?;
-
+    let mut output = SeedGrid::open(&cfg.seed_model, &cfg.out_dir)?;
     let mut cells = Vec::with_capacity(27);
-    let mut entrants = Vec::with_capacity(27);
     for &promo in &PROMO_FACTORS {
         for &h_frac in &OPP_HALF_FRACS {
             for &back in &BACK_FACTORS {
                 let id = cell_id(pct(promo), pct(h_frac), pct(back));
-                let model_path = cfg.out_dir.join(format!("{id}.json"));
-                let is_center = (promo - 1.2).abs() < 1e-6
-                    && (h_frac - 0.75).abs() < 1e-6
-                    && (back - 0.60).abs() < 1e-6;
-                if is_center {
-                    fs::copy(&cfg.seed_model, &model_path).map_err(|e| {
-                        format!(
-                            "copy {} → {}: {e}",
-                            cfg.seed_model.display(),
-                            model_path.display()
-                        )
-                    })?;
-                } else {
-                    let mut cp = base_cp.clone();
-                    cp.name = id.clone();
-                    cp.weights = apply_fast_pst_params(base, back, h_frac, promo);
-                    cp.save_path(&model_path)
-                        .map_err(|e| format!("save {}: {e}", model_path.display()))?;
-                }
-                let model = model_path.display().to_string();
+                let model = output.variant(
+                    &id,
+                    apply_fast_pst_params(&output.seed.weights, back, h_frac, promo),
+                    None,
+                )?;
                 cells.push(GridCell {
-                    id: id.clone(),
-                    model: model.clone(),
+                    id,
+                    model,
                     promo_factor: promo,
                     opp_half_frac: h_frac,
                     back_factor: back,
                     opp_half_factor: opp_half_factor(promo, h_frac),
-                });
-                entrants.push(TourneyEntrant {
-                    id,
-                    model,
-                    engine: None,
-                    generation: None,
                 });
             }
         }
@@ -144,9 +110,7 @@ pub fn run_pst_grid(cfg: &PstGridConfig) -> Result<(TourneyManifest, GridFile), 
         seed_model: cfg.seed_model.display().to_string(),
         cells,
     };
-    let manifest = TourneyManifest { entrants };
-    super::grid_output::write(&cfg.out_dir, &grid, &manifest)?;
-    Ok((manifest, grid))
+    output.finish(grid, None)
 }
 
 #[cfg(test)]

@@ -7,10 +7,10 @@
 //!
 //! Seed cell `F100C100B60T15` is a byte-copy of the seed.
 
-use crate::eval::{seed_file_factors, seed_rank_factors_fast_params, EvalCheckpoint, EvalWeights};
-use crate::training::tournament::{TourneyEntrant, TourneyManifest};
+use crate::eval::{seed_file_factors, seed_rank_factors_fast_params, EvalWeights};
+use crate::training::grid_output::SeedGrid;
+use crate::training::tournament::TourneyManifest;
 use serde::{Deserialize, Serialize};
-use std::fs;
 use std::path::PathBuf;
 
 pub const DEFAULT_OUT_DIR: &str = "models/file-pst-grid";
@@ -92,58 +92,32 @@ pub fn apply_file_pst_cell(
 
 /// Write 45 checkpoints + manifest.json + grid.json under `out_dir`.
 pub fn run_file_pst_grid(cfg: &FilePstGridConfig) -> Result<(TourneyManifest, GridFile), String> {
-    if !cfg.seed_model.is_file() {
-        return Err(format!(
-            "missing seed model {} (export-seed or copy checkpoint first)",
-            cfg.seed_model.display()
-        ));
-    }
-    let base_cp = EvalCheckpoint::load_path(&cfg.seed_model)?;
-    let base = &base_cp.weights;
-
-    fs::create_dir_all(&cfg.out_dir)
-        .map_err(|e| format!("create {}: {e}", cfg.out_dir.display()))?;
-
+    let mut output = SeedGrid::open(&cfg.seed_model, &cfg.out_dir)?;
     let mut cells = Vec::with_capacity(45);
-    let mut entrants = Vec::with_capacity(45);
     for &(edge, center) in &FILE_REGIMES {
         for &back in &BACK_FACTORS {
             for &trop in &TROPISM_SCALES {
                 let id = cell_id(edge, center, back, trop);
-                let model_path = cfg.out_dir.join(format!("{id}.json"));
                 let is_seed_cell = (edge - 1.0).abs() < 1e-6
                     && (center - 1.0).abs() < 1e-6
                     && (back - 0.60).abs() < 1e-6
                     && (trop - 1.5).abs() < 1e-6;
-                if is_seed_cell {
-                    fs::copy(&cfg.seed_model, &model_path).map_err(|e| {
-                        format!(
-                            "copy {} → {}: {e}",
-                            cfg.seed_model.display(),
-                            model_path.display()
-                        )
-                    })?;
+                let model = if is_seed_cell {
+                    output.copy_seed(&id)?
                 } else {
-                    let mut cp = base_cp.clone();
-                    cp.name = id.clone();
-                    cp.weights = apply_file_pst_cell(base, edge, center, back, trop);
-                    cp.save_path(&model_path)
-                        .map_err(|e| format!("save {}: {e}", model_path.display()))?;
-                }
-                let model = model_path.display().to_string();
+                    output.variant(
+                        &id,
+                        apply_file_pst_cell(&output.seed.weights, edge, center, back, trop),
+                        None,
+                    )?
+                };
                 cells.push(GridCell {
-                    id: id.clone(),
-                    model: model.clone(),
+                    id,
+                    model,
                     file_edge: edge,
                     file_center: center,
                     back_factor: back,
                     eg_tropism_scale: trop,
-                });
-                entrants.push(TourneyEntrant {
-                    id,
-                    model,
-                    engine: None,
-                    generation: None,
                 });
             }
         }
@@ -153,9 +127,7 @@ pub fn run_file_pst_grid(cfg: &FilePstGridConfig) -> Result<(TourneyManifest, Gr
         seed_model: cfg.seed_model.display().to_string(),
         cells,
     };
-    let manifest = TourneyManifest { entrants };
-    super::grid_output::write(&cfg.out_dir, &grid, &manifest)?;
-    Ok((manifest, grid))
+    output.finish(grid, None)
 }
 
 #[cfg(test)]

@@ -7,11 +7,11 @@
 //!
 //! Capturers stay at seed. Center `H100C100O100` is a byte-copy of the seed.
 
-use crate::eval::{is_range_two_mover, EvalCheckpoint, EvalWeights, ALL_PIECE_TYPES};
+use crate::eval::{is_range_two_mover, EvalWeights, ALL_PIECE_TYPES};
 use crate::piece::PieceType;
-use crate::training::tournament::{TourneyEntrant, TourneyManifest};
+use crate::training::grid_output::SeedGrid;
+use crate::training::tournament::TourneyManifest;
 use serde::{Deserialize, Serialize};
-use std::fs;
 use std::path::PathBuf;
 
 pub const DEFAULT_OUT_DIR: &str = "models/loud-grid";
@@ -108,14 +108,6 @@ pub fn apply_hco_mults(
 
 /// Write 27 checkpoints + manifest.json + grid.json under `out_dir`.
 pub fn run_loud_grid(cfg: &LoudGridConfig) -> Result<(TourneyManifest, GridFile), String> {
-    if !cfg.seed_model.is_file() {
-        return Err(format!(
-            "missing seed model {} (copy existing checkpoint; do not regenerate)",
-            cfg.seed_model.display()
-        ));
-    }
-    let base_cp = EvalCheckpoint::load_path(&cfg.seed_model)?;
-    let base = &base_cp.weights;
     let hooks = hook_mover_types();
     let caps = capricorn_types();
     let others = other_range_two_mover_types();
@@ -135,46 +127,25 @@ pub fn run_loud_grid(cfg: &LoudGridConfig) -> Result<(TourneyManifest, GridFile)
         return Err("HookMover/Capricorn must not be in the other two-mover class".into());
     }
 
-    fs::create_dir_all(&cfg.out_dir)
-        .map_err(|e| format!("create {}: {e}", cfg.out_dir.display()))?;
-
+    let mut output = SeedGrid::open(&cfg.seed_model, &cfg.out_dir)?;
     let mut cells = Vec::with_capacity(27);
-    let mut entrants = Vec::with_capacity(27);
     for &hm in &HOOK_MOVER_MULTS {
         for &cm in &CAPRICORN_MULTS {
             for &om in &OTHER_TWO_MOVER_MULTS {
                 let id = cell_id(pct(hm), pct(cm), pct(om));
-                let model_path = cfg.out_dir.join(format!("{id}.json"));
                 let is_center =
                     (hm - 1.0).abs() < 1e-6 && (cm - 1.0).abs() < 1e-6 && (om - 1.0).abs() < 1e-6;
-                if is_center {
-                    fs::copy(&cfg.seed_model, &model_path).map_err(|e| {
-                        format!(
-                            "copy {} → {}: {e}",
-                            cfg.seed_model.display(),
-                            model_path.display()
-                        )
-                    })?;
+                let model = if is_center {
+                    output.copy_seed(&id)?
                 } else {
-                    let mut cp = base_cp.clone();
-                    cp.name = id.clone();
-                    cp.weights = apply_hco_mults(base, hm, cm, om);
-                    cp.save_path(&model_path)
-                        .map_err(|e| format!("save {}: {e}", model_path.display()))?;
-                }
-                let model = model_path.display().to_string();
+                    output.variant(&id, apply_hco_mults(&output.seed.weights, hm, cm, om), None)?
+                };
                 cells.push(GridCell {
-                    id: id.clone(),
-                    model: model.clone(),
+                    id,
+                    model,
                     hook_mover_mult: hm,
                     capricorn_mult: cm,
                     other_two_mover_mult: om,
-                });
-                entrants.push(TourneyEntrant {
-                    id,
-                    model,
-                    engine: None,
-                    generation: None,
                 });
             }
         }
@@ -187,9 +158,7 @@ pub fn run_loud_grid(cfg: &LoudGridConfig) -> Result<(TourneyManifest, GridFile)
         other_two_mover_pieces: others.iter().map(|pt| format!("{pt:?}")).collect(),
         cells,
     };
-    let manifest = TourneyManifest { entrants };
-    super::grid_output::write(&cfg.out_dir, &grid, &manifest)?;
-    Ok((manifest, grid))
+    output.finish(grid, None)
 }
 
 #[cfg(test)]
