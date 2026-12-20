@@ -98,14 +98,10 @@ button {
   background: #f7f4ec;
   border: 1px solid #c9c2b0;
   padding: 0.5rem;
-  overflow: auto;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: stretch;
-}
-
-.board-wrap > :first-child {
-  align-self: center;
 }
 
 .side {
