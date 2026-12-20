@@ -129,17 +129,8 @@ pub fn generate(out: &Path) -> Result<TourneyManifest, String> {
         frozen_reference: BASE,
         frozen_engine: OLD_ENGINE,
     };
-    fs::write(
-        out.join("grid.json"),
-        serde_json::to_vec_pretty(&description).map_err(|e| e.to_string())?,
-    )
-    .map_err(|e| format!("write grid description: {e}"))?;
     let manifest = TourneyManifest { entrants };
-    fs::write(
-        out.join("manifest.json"),
-        serde_json::to_vec_pretty(&manifest).map_err(|e| e.to_string())?,
-    )
-    .map_err(|e| format!("write grid manifest: {e}"))?;
+    super::grid_output::write(out, &description, &manifest)?;
     Ok(manifest)
 }
 

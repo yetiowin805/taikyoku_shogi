@@ -218,6 +218,13 @@ fn push_baseline(
 
 /// Write 16 experimental twins + 6 leftover-history baselines.
 pub fn run_royal_s2_grid(cfg: &RoyalS2GridConfig) -> Result<(TourneyManifest, GridFile), String> {
+    let (manifest, grid) = build_grid(cfg)?;
+    super::grid_output::write(&cfg.out_dir, &grid, &manifest)?;
+    Ok((manifest, grid))
+}
+
+// Filtered variants must not publish the full entrant list while preparing it.
+fn build_grid(cfg: &RoyalS2GridConfig) -> Result<(TourneyManifest, GridFile), String> {
     if !cfg.seed_model.is_file() {
         return Err(format!(
             "missing seed model {} (export-seed or copy checkpoint first)",
@@ -281,21 +288,7 @@ pub fn run_royal_s2_grid(cfg: &RoyalS2GridConfig) -> Result<(TourneyManifest, Gr
         seed_model: cfg.seed_model.display().to_string(),
         cells,
     };
-    let grid_path = cfg.out_dir.join("grid.json");
-    fs::write(
-        &grid_path,
-        serde_json::to_string_pretty(&grid).map_err(|e| e.to_string())?,
-    )
-    .map_err(|e| format!("write {}: {e}", grid_path.display()))?;
-
     let manifest = TourneyManifest { entrants };
-    let man_path = cfg.out_dir.join("manifest.json");
-    fs::write(
-        &man_path,
-        serde_json::to_string_pretty(&manifest).map_err(|e| e.to_string())?,
-    )
-    .map_err(|e| format!("write {}: {e}", man_path.display()))?;
-
     Ok((manifest, grid))
 }
 
@@ -303,7 +296,7 @@ pub fn run_royal_s2_grid(cfg: &RoyalS2GridConfig) -> Result<(TourneyManifest, Gr
 pub fn run_royal_s2_champs_grid(
     cfg: &RoyalS2GridConfig,
 ) -> Result<(TourneyManifest, GridFile), String> {
-    let (mut man, mut grid) = run_royal_s2_grid(cfg)?;
+    let (mut man, mut grid) = build_grid(cfg)?;
     let keep: HashSet<&str> = TITLE_WINNERS.iter().copied().collect();
     man.entrants.retain(|e| keep.contains(e.id.as_str()));
     grid.cells.retain(|c| keep.contains(c.id.as_str()));
@@ -320,18 +313,7 @@ pub fn run_royal_s2_champs_grid(
         }
     }
 
-    let grid_path = cfg.out_dir.join("grid.json");
-    fs::write(
-        &grid_path,
-        serde_json::to_string_pretty(&grid).map_err(|e| e.to_string())?,
-    )
-    .map_err(|e| format!("write {}: {e}", grid_path.display()))?;
-    let man_path = cfg.out_dir.join("manifest.json");
-    fs::write(
-        &man_path,
-        serde_json::to_string_pretty(&man).map_err(|e| e.to_string())?,
-    )
-    .map_err(|e| format!("write {}: {e}", man_path.display()))?;
+    super::grid_output::write(&cfg.out_dir, &grid, &man)?;
     Ok((man, grid))
 }
 
@@ -340,7 +322,7 @@ pub fn run_royal_s2_champs_grid(
 pub fn run_royal_s2_twins_grid(
     cfg: &RoyalS2GridConfig,
 ) -> Result<(TourneyManifest, GridFile), String> {
-    let (mut man, mut grid) = run_royal_s2_grid(cfg)?;
+    let (mut man, mut grid) = build_grid(cfg)?;
     let keep: HashSet<String> = CHASSIS
         .iter()
         .flat_map(|base| {
@@ -364,18 +346,7 @@ pub fn run_royal_s2_twins_grid(
         }
     }
 
-    let grid_path = cfg.out_dir.join("grid.json");
-    fs::write(
-        &grid_path,
-        serde_json::to_string_pretty(&grid).map_err(|e| e.to_string())?,
-    )
-    .map_err(|e| format!("write {}: {e}", grid_path.display()))?;
-    let man_path = cfg.out_dir.join("manifest.json");
-    fs::write(
-        &man_path,
-        serde_json::to_string_pretty(&man).map_err(|e| e.to_string())?,
-    )
-    .map_err(|e| format!("write {}: {e}", man_path.display()))?;
+    super::grid_output::write(&cfg.out_dir, &grid, &man)?;
     Ok((man, grid))
 }
 
