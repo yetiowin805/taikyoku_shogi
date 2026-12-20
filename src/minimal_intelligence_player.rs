@@ -188,23 +188,11 @@ impl MinimalIntelligencePlayer {
     ) -> Vec<Piece> {
         let board = game_state.get_board();
         let attacker_color = defender_color.opposite();
-        let all_attacker_pieces = board.get_pieces_by_color(attacker_color);
-
-        // Use the same filtering and attack detection logic as is_position_attacked_by_color_for_check
-        use crate::attack_utils;
-
-        // Filter pieces based on proximity and movement capabilities
-        let filtered_pieces: Vec<Piece> = all_attacker_pieces
-            .into_iter()
-            .filter(|piece| {
-                attack_utils::should_check_piece_for_target_position(piece, position, true)
-            })
-            .collect();
-
-        // Get pieces that can actually attack the position
         let mut attacking = Vec::new();
-
-        for piece in &filtered_pieces {
+        for piece in board.pieces_by_color(attacker_color) {
+            if !attack_utils::should_check_piece_for_target_position(piece, position, true) {
+                continue;
+            }
             // Check specialized pieces with optimized functions
             if attack_utils::is_tengu_or_promoted_peacock(piece) {
                 if tengu_attack::can_tengu_attack_target(piece, position, board) {
@@ -244,9 +232,10 @@ impl MinimalIntelligencePlayer {
     fn get_royal_pieces(game_state: &GameState, color: Color) -> Vec<Piece> {
         let board = game_state.get_board();
         board
-            .get_pieces_by_color(color)
-            .into_iter()
+            .pieces_by_color(color)
+            .iter()
             .filter(|piece| piece.piece_type.is_royal())
+            .copied()
             .collect()
     }
 
@@ -267,7 +256,7 @@ impl MinimalIntelligencePlayer {
 
     /// Check if a player has only one royal piece remaining
     fn is_final_royal_piece(game_state: &GameState, color: Color) -> bool {
-        Self::get_royal_pieces(game_state, color).len() == 1
+        game_state.get_board().royal_count(color) == 1
     }
 
     /// Simulate a move and check if a royal piece is still under attack
@@ -277,27 +266,7 @@ impl MinimalIntelligencePlayer {
         royal_piece_pos: Position,
         defender_color: Color,
     ) -> bool {
-        // Create a temporary game state by cloning the board
-        let mut temp_state = GameState::new();
-        // Copy all pieces from the current board
         let board = game_state.get_board();
-        let all_pieces = board.get_pieces_by_color(Color::Black);
-        for piece in &all_pieces {
-            temp_state.place_piece(*piece);
-        }
-        let all_pieces = board.get_pieces_by_color(Color::White);
-        for piece in &all_pieces {
-            temp_state.place_piece(*piece);
-        }
-
-        // Set the current turn
-        // We need to manually set the turn - but GameState doesn't expose this
-        // Instead, we'll use a different approach: create a temporary board and manually apply the move
-
-        // Actually, let's use a simpler approach: manually check if the move would resolve the check
-        // by checking if after the move, the royal piece would still be under attack
-
-        // Get the piece making the move
         let Some(moving_piece) = board.get_piece(mv.from) else {
             return false;
         };
@@ -305,17 +274,11 @@ impl MinimalIntelligencePlayer {
         use crate::move_simulation::BoardLike;
         let virtual_board = crate::move_simulation::simulate_move(board, mv, &moving_piece);
 
-        // Check if the royal piece is still under attack
-        // Note: We need to find where the royal piece is now (it might have moved)
         let royal_piece_final_pos = if mv.from == royal_piece_pos {
-            // The royal piece itself moved
             mv.to
         } else {
-            // The royal piece didn't move
             royal_piece_pos
         };
-
-        // Check if attacked by opponent (defender_color.opposite()), not by defender's own color
         !BoardLike::is_position_attacked_by_color_for_check(
             &virtual_board,
             royal_piece_final_pos,
@@ -606,64 +569,48 @@ impl MinimalIntelligencePlayer {
 mod tests {
     use super::*;
 
-    /// White Lion Hawk on a diagonal toward Black's king, blocked by a Black pawn.
-    /// Moving the pawn off the diagonal discovers check — mi must reject that move.
     #[test]
-    fn rejects_move_that_opens_lion_hawk_discovered_check() {
-        let mut state = GameState::new();
-        let king_pos = Position::new(10, 10).unwrap();
-        let blocker_pos = Position::new(7, 7).unwrap();
-        let li_pos = Position::new(5, 5).unwrap();
-        let off_diagonal = Position::new(7, 8).unwrap();
+    fn discovered_checks_reject_the_blocker_move_but_allow_an_unrelated_pawn() {
+        use MinimalIntelligencePlayer as Mi;
+        let at = |x, y| Position::new(x, y).unwrap();
+        let king = at(10, 10);
+        let free = at(20, 10);
+        for (attacker, origin, blocker, from, to) in [
+            (
+                PieceType::LionHawk,
+                at(5, 5),
+                PieceType::Pawn,
+                at(7, 7),
+                at(7, 8),
+            ),
+            (
+                PieceType::Lance,
+                at(10, 20),
+                PieceType::GoldGeneral,
+                at(10, 15),
+                at(11, 15),
+            ),
+        ] {
+            let mut state = GameState::new();
+            state.place_piece(Piece::new(PieceType::King, Color::Black, king));
+            state.place_piece(Piece::new(blocker, Color::Black, from));
+            state.place_piece(Piece::new(attacker, Color::White, origin));
+            state.place_piece(Piece::new(PieceType::Pawn, Color::Black, free));
+            state.set_current_turn(Color::Black);
+            assert!(Mi::is_final_royal_piece(&state, Color::Black));
+            assert!(!Mi::is_under_attack(&state, king, Color::Black));
 
-        state.place_piece(Piece::new(PieceType::King, Color::Black, king_pos));
-        state.place_piece(Piece::new(PieceType::Pawn, Color::Black, blocker_pos));
-        state.place_piece(Piece::new(PieceType::LionHawk, Color::White, li_pos));
-        // Unrelated piece whose move does not open check
-        let free_pos = Position::new(20, 10).unwrap();
-        state.place_piece(Piece::new(PieceType::Pawn, Color::Black, free_pos));
-        state.set_current_turn(Color::Black);
-
-        assert!(
-            !state
-                .get_board()
-                .is_position_attacked_by_color_for_check(king_pos, Color::White),
-            "king should not be in check while the diagonal is blocked"
-        );
-
-        let opens_check = Move::new(blocker_pos, off_diagonal);
-        assert!(
-            !MinimalIntelligencePlayer::is_move_safe(&state, &opens_check),
-            "moving the blocker off the LI diagonal must be unsafe"
-        );
-
-        let safe = Move::new(free_pos, Position::new(20, 11).unwrap());
-        assert!(
-            MinimalIntelligencePlayer::is_move_safe(&state, &safe),
-            "an unrelated forward pawn move should remain safe"
-        );
-    }
-
-    #[test]
-    fn rejects_move_that_opens_lance_discovered_check() {
-        let mut state = GameState::new();
-        let king_pos = Position::new(10, 10).unwrap();
-        let blocker_pos = Position::new(10, 15).unwrap();
-        let lance_pos = Position::new(10, 20).unwrap();
-
-        state.place_piece(Piece::new(PieceType::King, Color::Black, king_pos));
-        state.place_piece(Piece::new(
-            PieceType::GoldGeneral,
-            Color::Black,
-            blocker_pos,
-        ));
-        state.place_piece(Piece::new(PieceType::Lance, Color::White, lance_pos));
-        state.set_current_turn(Color::Black);
-
-        let opens_check = Move::new(blocker_pos, Position::new(11, 15).unwrap());
-        assert!(!MinimalIntelligencePlayer::is_move_safe(
-            &state,
-            &opens_check
-        ));
+            for (mv, safe) in [
+                (Move::new(from, to), false),
+                (Move::new(free, at(20, 11)), true),
+            ] {
+                assert_eq!(Mi::is_move_safe(&state, &mv), safe, "{attacker:?}");
+                assert_eq!(
+                    Mi::simulate_move_and_check(&state, &mv, king, Color::Black),
+                    safe,
+                    "{attacker:?}"
+                );
+            }
+        }
     }
 }

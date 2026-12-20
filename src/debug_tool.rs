@@ -306,31 +306,25 @@ impl DebugTool {
 
     fn is_in_check(&self, color: Color) -> bool {
         let board = self.game_state.get_board();
-        for piece in board.get_pieces_by_color(color) {
-            if piece.piece_type.is_royal()
-                && board.is_position_attacked_by_color_for_check(piece.position, color.opposite())
-            {
-                return true;
-            }
-        }
-        false
+        board
+            .royal_squares(color)
+            .iter()
+            .any(|&square| board.is_position_attacked_by_color_for_check(square, color.opposite()))
+    }
+
+    fn pieces(&self, color: Option<Color>) -> impl Iterator<Item = &Piece> {
+        let board = self.game_state.get_board();
+        [Color::Black, Color::White]
+            .into_iter()
+            .filter(move |&side| color.is_none_or(|c| c == side))
+            .flat_map(move |side| board.pieces_by_color(side))
     }
 
     fn get_attackers(&self, position: Position, by_color: Option<Color>) -> Vec<Piece> {
-        let board = self.game_state.get_board();
-        let mut attackers = Vec::new();
-        let colors: Vec<Color> = match by_color {
-            Some(c) => vec![c],
-            None => vec![Color::Black, Color::White],
-        };
-        for color in colors {
-            for piece in board.get_pieces_by_color(color) {
-                if piece.can_reach_boardlike(position, board) {
-                    attackers.push(piece);
-                }
-            }
-        }
-        attackers
+        self.pieces(by_color)
+            .filter(|piece| piece.can_reach_boardlike(position, self.game_state.get_board()))
+            .copied()
+            .collect()
     }
 
     fn status_text(&self) -> String {
@@ -740,17 +734,8 @@ impl DebugTool {
                 } else {
                     None
                 };
-                let board = self.game_state.get_board();
-                let pieces = match color {
-                    Some(c) => board.get_pieces_by_color(c),
-                    None => {
-                        let mut all = board.get_pieces_by_color(Color::Black);
-                        all.extend(board.get_pieces_by_color(Color::White));
-                        all
-                    }
-                };
                 let mut output = String::new();
-                for piece in pieces {
+                for piece in self.pieces(color) {
                     let f = Self::internal_to_shogi_file(piece.position.file());
                     let r = Self::internal_to_shogi_rank(piece.position.rank());
                     output.push_str(&format!(
