@@ -274,17 +274,17 @@ impl GameHistory {
     /// and `data/raw/tourney/` (`slot*.json` only).
     pub fn list_games_all(&self) -> Result<Vec<String>, String> {
         let mut games = Vec::new();
-        for rel in Self::list_game_rel_paths(&self.games_dir, false)? {
-            games.push(format!("{}/{}", self.games_dir.trim_end_matches('/'), rel));
+        for (dir, slots_only) in [
+            (self.games_dir.as_str(), false),
+            ("data/raw/games", false),
+            ("data/raw/tourney", true),
+        ] {
+            let root = Path::new(dir);
+            if root.is_dir() {
+                Self::walk_game_json(None, root, slots_only, &mut games)?;
+            }
         }
-        for rel in Self::list_game_rel_paths("data/raw/games", false)? {
-            games.push(format!("data/raw/games/{rel}"));
-        }
-        for rel in Self::list_game_rel_paths("data/raw/tourney", true)? {
-            games.push(format!("data/raw/tourney/{rel}"));
-        }
-        games.sort();
-        games.reverse();
+        games.sort_unstable_by(|a, b| b.cmp(a));
         Ok(games)
     }
 
@@ -297,14 +297,13 @@ impl GameHistory {
             return Ok(Vec::new());
         }
         let mut out = Vec::new();
-        Self::walk_game_json(root, root, tourney_slots_only, &mut out)?;
-        out.sort();
-        out.reverse();
+        Self::walk_game_json(Some(root), root, tourney_slots_only, &mut out)?;
+        out.sort_unstable_by(|a, b| b.cmp(a));
         Ok(out)
     }
 
     fn walk_game_json(
-        root: &Path,
+        relative_to: Option<&Path>,
         dir: &Path,
         tourney_slots_only: bool,
         out: &mut Vec<String>,
@@ -314,15 +313,22 @@ impl GameHistory {
         for entry in entries {
             let entry = entry.map_err(|e| format!("Failed to read directory entry: {}", e))?;
             let path = entry.path();
-            if path.is_dir() {
-                Self::walk_game_json(root, &path, tourney_slots_only, out)?;
+            let kind = entry
+                .file_type()
+                .map_err(|e| format!("Failed to inspect {}: {e}", path.display()))?;
+            if kind.is_dir() {
+                Self::walk_game_json(relative_to, &path, tourney_slots_only, out)?;
                 continue;
             }
-            if !Self::is_listable_game_json(&path, tourney_slots_only) {
+            // Allow links to individual game files, but never recurse through
+            // a directory symlink (which can point back to an ancestor).
+            if !Self::is_listable_game_json(&path, tourney_slots_only)
+                || !(kind.is_file() || (kind.is_symlink() && path.is_file()))
+            {
                 continue;
             }
-            let rel = path
-                .strip_prefix(root)
+            let rel = relative_to
+                .and_then(|root| path.strip_prefix(root).ok())
                 .unwrap_or(&path)
                 .to_string_lossy()
                 .replace('\\', "/");
@@ -357,23 +363,25 @@ impl GameHistory {
         true
     }
 
-    /// Resolve a game path: absolute/relative with `/`, else under `games_dir`.
+    /// Resolve library paths and bare names under the configured games root.
+    /// Other explicit paths (including tournament slots) are relative to the
+    /// working directory or absolute as supplied.
     pub fn resolve_game_path(&self, filename: &str) -> std::path::PathBuf {
-        let filename = filename.strip_prefix("games/").unwrap_or(filename);
-        let p = Path::new(filename);
-        if p.is_absolute() || filename.contains('/') {
-            p.to_path_buf()
+        let root = Path::new(&self.games_dir);
+        if let Some(relative) = filename.strip_prefix("games/") {
+            return root.join(relative.trim_start_matches('/'));
+        }
+        let path = Path::new(filename);
+        if path.is_absolute() || filename.contains('/') {
+            path.to_path_buf()
         } else {
-            Path::new(&self.games_dir).join(filename)
+            root.join(path)
         }
     }
 
     /// Load a legacy v1 game by filename (extra JSON fields ignored by serde).
     pub fn load_game(&self, filename: &str) -> Result<GameRecord, String> {
-        let path = self.resolve_game_path(filename);
-        let contents = fs::read_to_string(&path)
-            .map_err(|e| format!("Failed to read game file {}: {}", path.display(), e))?;
-
+        let (_, contents) = self.read_game_file(filename)?;
         let game: GameRecord = serde_json::from_str(&contents)
             .map_err(|e| format!("Failed to parse game file: {}", e))?;
         for (index, record) in game.moves.iter().enumerate() {
@@ -958,23 +966,44 @@ impl GameHistory {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_support::TempDir;
     use std::fs;
-    use std::time::{SystemTime, UNIX_EPOCH};
 
-    fn tmp_root(label: &str) -> std::path::PathBuf {
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|d| d.as_nanos())
-            .unwrap_or(0);
-        let p = std::env::temp_dir().join(format!("taikyoku-games-{label}-{nanos}"));
-        let _ = fs::remove_dir_all(&p);
-        fs::create_dir_all(&p).unwrap();
-        p
+    #[test]
+    fn nested_library_paths_round_trip_through_both_loaders() {
+        let temp = TempDir::new();
+        let root = temp.path();
+        let history = GameHistory::new(root.to_str().unwrap());
+        fs::create_dir_all(root.join("folder/sub")).unwrap();
+        let game = GameRecord {
+            timestamp: 42,
+            moves: vec![],
+            result: None,
+        };
+        let name = "games/folder/sub/example.json";
+        history.save_game(&game, Some(name)).unwrap();
+        let mut listed = Vec::new();
+        GameHistory::walk_game_json(None, &root, false, &mut listed).unwrap();
+        let (path, _) = history.read_game_file(name).unwrap();
+        assert_eq!(listed, [path.display().to_string()]);
+        assert_eq!(path, root.join("folder/sub/example.json"));
+        assert_eq!(history.load_game(name).unwrap().timestamp, 42);
+        for bare in ["file.json", "games/file.json"] {
+            assert_eq!(history.resolve_game_path(bare), root.join("file.json"));
+        }
+        assert_eq!(history.resolve_game_path(path.to_str().unwrap()), path);
+        for explicit in [
+            "data/raw/tourney/slot1.json",
+            "data/raw/games/nested/game.json",
+            "./other/game.json",
+        ] {
+            assert_eq!(history.resolve_game_path(explicit), Path::new(explicit));
+        }
     }
 
     #[test]
     fn malformed_legacy_coordinates_are_rejected_and_format_without_panicking() {
-        let temp = crate::test_support::TempDir::new();
+        let temp = TempDir::new();
         let history = GameHistory::new(temp.path().to_str().unwrap());
         let from = Position::new(0, 10).unwrap();
         let to = Position::new(0, 11).unwrap();
@@ -1021,34 +1050,37 @@ mod tests {
     }
 
     #[test]
-    fn list_game_rel_paths_recurses_and_skips_metadata() {
-        let root = tmp_root("recurse");
+    fn game_listing_orders_nested_paths_and_filters_metadata_and_tournament_slots() {
+        let dir = TempDir::new();
+        let root = dir.path();
         fs::create_dir_all(root.join("nested/deep")).unwrap();
-        fs::write(root.join("top.json"), "{}").unwrap();
-        fs::write(root.join("nested/deep/leaf.json"), "{}").unwrap();
-        fs::write(root.join("nested/state.json"), "{}").unwrap();
-        fs::write(root.join("nested/elo.json"), "{}").unwrap();
-
-        let paths = GameHistory::list_game_rel_paths(root.to_str().unwrap(), false).unwrap();
-        assert!(paths.iter().any(|p| p == "top.json"));
-        assert!(paths.iter().any(|p| p == "nested/deep/leaf.json"));
-        assert!(!paths.iter().any(|p| p.contains("state.json")));
-        assert!(!paths.iter().any(|p| p.contains("elo.json")));
-        let _ = fs::remove_dir_all(&root);
+        for rel in [
+            "top.json",
+            "nested/deep/slot1.json",
+            "nested/state.json",
+            "nested/elo.json",
+            "nested/ratings.json",
+            "nested/other.txt",
+        ] {
+            fs::write(root.join(rel), "{}").unwrap();
+        }
+        let list = |slots| GameHistory::list_game_rel_paths(root.to_str().unwrap(), slots).unwrap();
+        assert_eq!(list(false), ["top.json", "nested/deep/slot1.json"]);
+        assert_eq!(list(true), ["nested/deep/slot1.json"]);
     }
 
+    #[cfg(unix)]
     #[test]
-    fn list_tourney_paths_only_slot_json() {
-        let root = tmp_root("tourney");
-        fs::create_dir_all(root.join("run-a")).unwrap();
-        fs::write(root.join("run-a/slot0001-a-vs-b-a-black.json"), "{}").unwrap();
-        fs::write(root.join("run-a/state.json"), "{}").unwrap();
-        fs::write(root.join("run-a/ratings.json"), "{}").unwrap();
-        fs::write(root.join("run-a/other.json"), "{}").unwrap();
-
-        let paths = GameHistory::list_game_rel_paths(root.to_str().unwrap(), true).unwrap();
-        assert_eq!(paths.len(), 1);
-        assert!(paths[0].ends_with("slot0001-a-vs-b-a-black.json"));
-        let _ = fs::remove_dir_all(&root);
+    fn game_walk_skips_directory_cycles_and_broken_links() {
+        use std::os::unix::fs::symlink;
+        let dir = TempDir::new();
+        let root = dir.path();
+        fs::create_dir(root.join("sub")).unwrap();
+        fs::write(root.join("game.json"), "{}").unwrap();
+        symlink(&root, root.join("sub/back")).unwrap();
+        symlink("missing", root.join("broken.json")).unwrap();
+        symlink("game.json", root.join("alias.json")).unwrap();
+        let paths = GameHistory::list_game_rel_paths(root.to_str().unwrap(), false).unwrap();
+        assert_eq!(paths, ["game.json", "alias.json"]);
     }
 }
