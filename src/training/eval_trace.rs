@@ -142,6 +142,37 @@ pub struct GameTrace {
     pub focus_plies: Vec<usize>,
 }
 
+impl GameTrace {
+    fn path(dir: &Path, game_id: &str) -> Result<PathBuf, String> {
+        if game_id.is_empty() || game_id.contains(['/', '\\', '\0']) || game_id.contains(':') {
+            return Err(format!("Invalid trace game ID {game_id:?}"));
+        }
+        Ok(dir.join(format!("{game_id}.json")))
+    }
+
+    pub(crate) fn load(dir: &Path, game_id: &str) -> Result<Self, String> {
+        let path = Self::path(dir, game_id)?;
+        let bytes = fs::read(&path).map_err(|e| format!("read {}: {e}", path.display()))?;
+        let trace: Self =
+            serde_json::from_slice(&bytes).map_err(|e| format!("parse {}: {e}", path.display()))?;
+        if trace.game_id != game_id || trace.format_version != TRACE_FORMAT_VERSION {
+            return Err(format!(
+                "Unexpected game ID or format in {}",
+                path.display()
+            ));
+        }
+        Ok(trace)
+    }
+
+    fn save(&self, dir: &Path) -> Result<PathBuf, String> {
+        let path = Self::path(dir, &self.game_id)?;
+        let bytes = serde_json::to_vec_pretty(self)
+            .map_err(|e| format!("serialize {}: {e}", path.display()))?;
+        super::durable::write(&path, &bytes, false)?;
+        Ok(path)
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SummaryRow {
     pub game_id: String,
@@ -845,12 +876,16 @@ fn list_game_files(dir: &Path) -> Result<Vec<PathBuf>, String> {
     Ok(files)
 }
 
-fn write_interesting_md(path: &Path, rows: &[SummaryRow], top_n: usize) -> Result<(), String> {
+fn write_interesting_md(
+    path: &Path,
+    rows: &[SummaryRow],
+    focus: &[Vec<usize>],
+) -> Result<(), String> {
     let mut out = String::new();
     out.push_str("# Interesting eval trajectories\n\n");
     out.push_str("| Rank | Game | Result | I | MaxDD/RU | LateRev | Disagree | Vol | Top jump |\n");
     out.push_str("|---:|---|---|---:|---:|---|---:|---:|---|\n");
-    for (i, r) in rows.iter().take(top_n).enumerate() {
+    for (i, r) in rows.iter().take(focus.len()).enumerate() {
         let jump = r
             .top_jump
             .as_ref()
@@ -891,22 +926,16 @@ fn write_interesting_md(path: &Path, rows: &[SummaryRow], top_n: usize) -> Resul
     out.push('\n');
     out.push_str("Open each game's JSON for quiet series + `search_probes` (depth-N every 5 plies) and `focus_plies`.\n");
     out.push_str("Scrub the GUI to those plies first.\n");
-    for (i, r) in rows.iter().take(top_n).enumerate() {
-        let p = Path::new(&r.trace_path);
-        if let Ok(s) = fs::read_to_string(p) {
-            if let Ok(t) = serde_json::from_str::<GameTrace>(&s) {
-                if !t.focus_plies.is_empty() {
-                    out.push_str(&format!(
-                        "- #{} `{}` focus_plies: {:?}\n",
-                        i + 1,
-                        r.game_id,
-                        t.focus_plies
-                    ));
-                }
-            }
+    for (i, (row, plies)) in rows.iter().zip(focus).enumerate() {
+        if !plies.is_empty() {
+            out.push_str(&format!(
+                "- #{} `{}` focus_plies: {plies:?}\n",
+                i + 1,
+                row.game_id
+            ));
         }
     }
-    fs::write(path, out).map_err(|e| format!("write {}: {e}", path.display()))
+    super::durable::write(path, out.as_bytes(), false)
 }
 
 /// Scan a games directory, write traces + summary + interesting.md.
@@ -919,7 +948,7 @@ pub fn run_eval_trace(cfg: &EvalTraceConfig) -> Result<(usize, PathBuf), String>
     let limit = cfg.max_games.unwrap_or(usize::MAX);
 
     let mut summaries = Vec::new();
-    let mut n_ok = 0usize;
+    let mut seen = std::collections::HashSet::new();
     for path in files.into_iter().take(limit) {
         let record = match GameRecordV2::load_path(&path) {
             Ok(r) => r,
@@ -932,28 +961,23 @@ pub fn run_eval_trace(cfg: &EvalTraceConfig) -> Result<(usize, PathBuf), String>
             continue;
         }
         match trace_game(&record, &path, &weights, cfg) {
-            Ok(Some(mut trace)) => {
-                let trace_path = cfg.out_dir.join(format!("{}.json", record.game_id));
-                // interestingness filled later
-                let top_jump = trace.jumps.first().cloned();
-                let row = SummaryRow {
-                    game_id: record.game_id.clone(),
-                    game_path: path.display().to_string(),
-                    result: trace.result.clone(),
-                    metrics: trace.metrics.clone(),
-                    top_jump,
+            Ok(Some(trace)) => {
+                if !seen.insert(record.game_id.clone()) {
+                    return Err(format!(
+                        "Duplicate trace game ID {:?} in {}",
+                        record.game_id,
+                        path.display()
+                    ));
+                }
+                let trace_path = trace.save(&cfg.out_dir)?;
+                summaries.push(SummaryRow {
+                    game_id: trace.game_id,
+                    game_path: trace.game_path,
+                    result: trace.result,
+                    metrics: trace.metrics,
+                    top_jump: trace.jumps.into_iter().next(),
                     trace_path: trace_path.display().to_string(),
-                };
-                summaries.push(row);
-                // write after metrics finalized
-                let _ = &mut trace;
-                n_ok += 1;
-                // stash trace for rewrite — keep in memory only metrics path; write after I assigned
-                fs::write(
-                    &trace_path,
-                    serde_json::to_string_pretty(&trace).map_err(|e| e.to_string())?,
-                )
-                .map_err(|e| format!("write {}: {e}", trace_path.display()))?;
+                });
             }
             Ok(None) => {}
             Err(e) => eprintln!("eval-trace fail {}: {e}", path.display()),
@@ -962,15 +986,10 @@ pub fn run_eval_trace(cfg: &EvalTraceConfig) -> Result<(usize, PathBuf), String>
 
     assign_interestingness(&mut summaries);
 
-    // Rewrite metrics.interestingness; depth-search enrich top-N.
+    // Keep only the focus plies for the report as each ranked trace is finalized.
+    let mut focus = Vec::new();
     for (rank, r) in summaries.iter().enumerate() {
-        let p = Path::new(&r.trace_path);
-        let Ok(s) = fs::read_to_string(p) else {
-            continue;
-        };
-        let Ok(mut t) = serde_json::from_str::<GameTrace>(&s) else {
-            continue;
-        };
+        let mut t = GameTrace::load(&cfg.out_dir, &r.game_id)?;
         t.metrics = r.metrics.clone();
         if !cfg.skip_search && rank < cfg.top_n {
             match GameRecordV2::load_path(Path::new(&r.game_path)) {
@@ -989,28 +1008,60 @@ pub fn run_eval_trace(cfg: &EvalTraceConfig) -> Result<(usize, PathBuf), String>
                 Err(e) => eprintln!("eval-trace reload {}: {e}", r.game_path),
             }
         }
-        let _ = fs::write(p, serde_json::to_string_pretty(&t).unwrap_or(s));
+        t.save(&cfg.out_dir)?;
+        if rank < cfg.top_n {
+            focus.push(t.focus_plies);
+        }
     }
 
     let summary_path = cfg.out_dir.join("summary.jsonl");
-    let mut lines = String::new();
+    let mut lines = Vec::new();
     for r in &summaries {
-        lines.push_str(&serde_json::to_string(r).map_err(|e| e.to_string())?);
-        lines.push('\n');
+        serde_json::to_writer(&mut lines, r).map_err(|e| e.to_string())?;
+        lines.push(b'\n');
     }
-    fs::write(&summary_path, lines)
-        .map_err(|e| format!("write {}: {e}", summary_path.display()))?;
+    super::durable::write(&summary_path, &lines, false)?;
 
     let md_path = cfg.out_dir.join("interesting.md");
-    write_interesting_md(&md_path, &summaries, cfg.top_n)?;
+    write_interesting_md(&md_path, &summaries, &focus)?;
 
-    Ok((n_ok, md_path))
+    Ok((summaries.len(), md_path))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::game_history::GameResult;
+
+    #[test]
+    fn trace_files_belong_to_one_game_and_report_replacement_errors() {
+        let dir = crate::test_support::TempDir::new();
+        let root = dir.path();
+        for id in ["", "../other", "sub/file", "sub\\file"] {
+            assert!(GameTrace::path(&root, id).is_err());
+        }
+        let game = crate::training::record::load_game_json(include_str!(
+            "../../tests/fixtures/progress_draw_free_tiger.json"
+        ))
+        .unwrap();
+        let trace = trace_game(
+            &game,
+            Path::new("fixture"),
+            &EvalWeights::seed(),
+            &EvalTraceConfig::default(),
+        )
+        .unwrap()
+        .unwrap();
+        let path = trace.save(&root).unwrap();
+        assert_eq!(
+            GameTrace::load(&root, &game.game_id).unwrap().game_id,
+            game.game_id
+        );
+        fs::rename(&path, root.join("other.json")).unwrap();
+        assert!(GameTrace::load(&root, "other").is_err());
+        fs::create_dir(&path).unwrap();
+        assert!(trace.save(&root).unwrap_err().contains(&game.game_id));
+    }
 
     fn synth_quiet_series_collapse() -> Vec<(usize, f32)> {
         // Black ahead then collapses
