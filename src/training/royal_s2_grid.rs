@@ -218,6 +218,13 @@ fn push_baseline(
 
 /// Write 16 experimental twins + 6 leftover-history baselines.
 pub fn run_royal_s2_grid(cfg: &RoyalS2GridConfig) -> Result<(TourneyManifest, GridFile), String> {
+    let (manifest, grid) = build_grid(cfg)?;
+    super::grid_output::write(&cfg.out_dir, &grid, &manifest)?;
+    Ok((manifest, grid))
+}
+
+// Filtered variants must not publish the full entrant list while preparing it.
+fn build_grid(cfg: &RoyalS2GridConfig) -> Result<(TourneyManifest, GridFile), String> {
     if !cfg.seed_model.is_file() {
         return Err(format!(
             "missing seed model {} (export-seed or copy checkpoint first)",
@@ -281,21 +288,7 @@ pub fn run_royal_s2_grid(cfg: &RoyalS2GridConfig) -> Result<(TourneyManifest, Gr
         seed_model: cfg.seed_model.display().to_string(),
         cells,
     };
-    let grid_path = cfg.out_dir.join("grid.json");
-    fs::write(
-        &grid_path,
-        serde_json::to_string_pretty(&grid).map_err(|e| e.to_string())?,
-    )
-    .map_err(|e| format!("write {}: {e}", grid_path.display()))?;
-
     let manifest = TourneyManifest { entrants };
-    let man_path = cfg.out_dir.join("manifest.json");
-    fs::write(
-        &man_path,
-        serde_json::to_string_pretty(&manifest).map_err(|e| e.to_string())?,
-    )
-    .map_err(|e| format!("write {}: {e}", man_path.display()))?;
-
     Ok((manifest, grid))
 }
 
@@ -303,36 +296,8 @@ pub fn run_royal_s2_grid(cfg: &RoyalS2GridConfig) -> Result<(TourneyManifest, Gr
 pub fn run_royal_s2_champs_grid(
     cfg: &RoyalS2GridConfig,
 ) -> Result<(TourneyManifest, GridFile), String> {
-    let (mut man, mut grid) = run_royal_s2_grid(cfg)?;
-    let keep: HashSet<&str> = TITLE_WINNERS.iter().copied().collect();
-    man.entrants.retain(|e| keep.contains(e.id.as_str()));
-    grid.cells.retain(|c| keep.contains(c.id.as_str()));
-    if man.entrants.len() != TITLE_WINNERS.len() {
-        return Err(format!(
-            "champs filter: wrote {} entrants, want {}",
-            man.entrants.len(),
-            TITLE_WINNERS.len()
-        ));
-    }
-    for e in &man.entrants {
-        if e.engine.is_some() {
-            return Err(format!("{} should not pin a logic engine", e.id));
-        }
-    }
-
-    let grid_path = cfg.out_dir.join("grid.json");
-    fs::write(
-        &grid_path,
-        serde_json::to_string_pretty(&grid).map_err(|e| e.to_string())?,
-    )
-    .map_err(|e| format!("write {}: {e}", grid_path.display()))?;
-    let man_path = cfg.out_dir.join("manifest.json");
-    fs::write(
-        &man_path,
-        serde_json::to_string_pretty(&man).map_err(|e| e.to_string())?,
-    )
-    .map_err(|e| format!("write {}: {e}", man_path.display()))?;
-    Ok((man, grid))
+    let keep = TITLE_WINNERS.into_iter().map(str::to_owned).collect();
+    write_filtered_grid(cfg, "champs", keep)
 }
 
 /// `AVG_P120_SEED_C2` and `BASE_P120H50B75_C2` × the S2/L/A factorial (16).
@@ -340,8 +305,7 @@ pub fn run_royal_s2_champs_grid(
 pub fn run_royal_s2_twins_grid(
     cfg: &RoyalS2GridConfig,
 ) -> Result<(TourneyManifest, GridFile), String> {
-    let (mut man, mut grid) = run_royal_s2_grid(cfg)?;
-    let keep: HashSet<String> = CHASSIS
+    let keep = CHASSIS
         .iter()
         .flat_map(|base| {
             FACTORIAL
@@ -349,12 +313,21 @@ pub fn run_royal_s2_twins_grid(
                 .map(|(suffix, ..)| variant_id(base, suffix))
         })
         .collect();
+    write_filtered_grid(cfg, "twins", keep)
+}
+
+fn write_filtered_grid(
+    cfg: &RoyalS2GridConfig,
+    label: &str,
+    keep: HashSet<String>,
+) -> Result<(TourneyManifest, GridFile), String> {
+    let (mut man, mut grid) = build_grid(cfg)?;
     let want = keep.len();
     man.entrants.retain(|e| keep.contains(&e.id));
     grid.cells.retain(|c| keep.contains(&c.id));
     if man.entrants.len() != want {
         return Err(format!(
-            "twins filter: wrote {} entrants, want {want}",
+            "{label} filter: wrote {} entrants, want {want}",
             man.entrants.len()
         ));
     }
@@ -364,18 +337,7 @@ pub fn run_royal_s2_twins_grid(
         }
     }
 
-    let grid_path = cfg.out_dir.join("grid.json");
-    fs::write(
-        &grid_path,
-        serde_json::to_string_pretty(&grid).map_err(|e| e.to_string())?,
-    )
-    .map_err(|e| format!("write {}: {e}", grid_path.display()))?;
-    let man_path = cfg.out_dir.join("manifest.json");
-    fs::write(
-        &man_path,
-        serde_json::to_string_pretty(&man).map_err(|e| e.to_string())?,
-    )
-    .map_err(|e| format!("write {}: {e}", man_path.display()))?;
+    super::grid_output::write(&cfg.out_dir, &grid, &man)?;
     Ok((man, grid))
 }
 
@@ -396,43 +358,43 @@ mod tests {
         );
     }
 
+    fn config(fixture: &crate::test_support::TempDir) -> RoyalS2GridConfig {
+        RoyalS2GridConfig {
+            seed_model: fixture.seed(),
+            out_dir: fixture.path(),
+            ..RoyalS2GridConfig::default()
+        }
+    }
+
+    fn experimental_ids() -> HashSet<String> {
+        CHASSIS
+            .iter()
+            .flat_map(|base| {
+                FACTORIAL
+                    .iter()
+                    .map(move |(suffix, ..)| format!("{base}{suffix}"))
+            })
+            .collect()
+    }
+
+    fn assert_roster(man: &TourneyManifest, grid: &GridFile, expected: HashSet<String>) {
+        let entrants: HashSet<_> = man.entrants.iter().map(|e| e.id.clone()).collect();
+        let cells: HashSet<_> = grid.cells.iter().map(|c| c.id.clone()).collect();
+        assert_eq!(entrants.len(), man.entrants.len());
+        assert_eq!(cells.len(), grid.cells.len());
+        assert_eq!(entrants, expected);
+        assert_eq!(cells, expected);
+    }
+
     #[test]
     fn grid_writes_22_unique_entrants() {
         let fixture = crate::test_support::TempDir::new();
         let tmp = fixture.path();
-        let seed_path = fixture.seed();
-        let cfg = RoyalS2GridConfig {
-            seed_model: seed_path,
-            out_dir: tmp.clone(),
-            history_manifest: PathBuf::from(DEFAULT_MANIFEST),
-        };
-        let (man, grid) = run_royal_s2_grid(&cfg).expect("grid");
-        assert_eq!(grid.cells.len(), 22);
-        assert_eq!(man.entrants.len(), 22);
-        let ids: Vec<_> = man.entrants.iter().map(|e| e.id.as_str()).collect();
-        let uniq: HashSet<_> = ids.iter().copied().collect();
-        assert_eq!(uniq.len(), ids.len(), "duplicate ids: {ids:?}");
-
-        for &base_id in &CHASSIS {
-            for &(suffix, ..) in &FACTORIAL {
-                let id = variant_id(base_id, suffix);
-                assert!(ids.contains(&id.as_str()), "missing {id}");
-            }
-        }
-        for id in BASELINES {
-            assert!(ids.contains(&id), "missing leftover {id}");
-        }
-        for id in [
-            "SEED",
-            "H120_P120_T15",
-            "H120_P120_T15_C2",
-            "C2K50A1",
-            "BASE_T150C120_C2",
-            "BASE_PRELOUD",
-            "LOGIC_H105",
-        ] {
-            assert!(!ids.contains(&id), "unexpected {id}");
-        }
+        let (man, grid) = run_royal_s2_grid(&config(&fixture)).unwrap();
+        let mut expected = experimental_ids();
+        expected.extend(BASELINES.map(str::to_owned));
+        assert_eq!(expected.len(), 22);
+        assert_roster(&man, &grid, expected);
 
         let plain = EvalCheckpoint::load_path(tmp.join("AVG_P120_SEED_C2.json")).unwrap();
         assert!(!plain.search_defaults.q_own_large_only);
@@ -454,74 +416,33 @@ mod tests {
         let hist = EvalCheckpoint::load_path(tmp.join("BASE_T150C120.json")).unwrap();
         assert!((hist.weights.two_mover_mob_k - 0.0).abs() < 1e-6);
 
-        let hangq = man
-            .entrants
-            .iter()
-            .find(|e| e.id == "LOGIC_HANGQ_ANY")
-            .expect("LOGIC_HANGQ_ANY");
-        assert!(hangq.engine.as_ref().unwrap().contains("LOGIC_HANGQ_ANY"));
-        let pre = man
-            .entrants
-            .iter()
-            .find(|e| e.id == "LOGIC_PRE_LRCHECK")
-            .expect("LOGIC_PRE_LRCHECK");
-        assert!(pre.engine.as_ref().unwrap().contains("LOGIC_PRE_LRCHECK"));
+        for id in ["LOGIC_HANGQ_ANY", "LOGIC_PRE_LRCHECK"] {
+            let entrant = man.entrants.iter().find(|e| e.id == id).unwrap();
+            assert!(entrant.engine.as_ref().unwrap().contains(id));
+        }
     }
 
     #[test]
-    fn champs_grid_writes_title_winners_only() {
+    fn filtered_grids_publish_only_their_selected_entrants() {
         let fixture = crate::test_support::TempDir::new();
-        let tmp = fixture.path();
-        let seed_path = fixture.seed();
-        let cfg = RoyalS2GridConfig {
-            seed_model: seed_path,
-            out_dir: tmp.clone(),
-            history_manifest: PathBuf::from(DEFAULT_MANIFEST),
-        };
-        let (man, grid) = run_royal_s2_champs_grid(&cfg).expect("champs");
-        assert_eq!(man.entrants.len(), 11);
-        assert_eq!(grid.cells.len(), 11);
-        let ids: HashSet<_> = man.entrants.iter().map(|e| e.id.as_str()).collect();
-        for id in TITLE_WINNERS {
-            assert!(ids.contains(id), "missing {id}");
+        let cfg = config(&fixture);
+        for champions in [true, false] {
+            let (man, grid, expected) = if champions {
+                let (man, grid) = run_royal_s2_champs_grid(&cfg).unwrap();
+                (
+                    man,
+                    grid,
+                    TITLE_WINNERS.map(str::to_owned).into_iter().collect(),
+                )
+            } else {
+                let (man, grid) = run_royal_s2_twins_grid(&cfg).unwrap();
+                assert!(grid.cells.iter().all(|c| c.kind == "experimental"));
+                (man, grid, experimental_ids())
+            };
+            assert!(man.entrants.iter().all(|e| e.engine.is_none()));
+            assert_roster(&man, &grid, expected);
+            let bytes = fs::read(cfg.out_dir.join("manifest.json")).unwrap();
+            assert_eq!(bytes, serde_json::to_vec_pretty(&man).unwrap());
         }
-        assert!(!ids.contains("LOGIC_HANGQ_ANY"));
-        assert!(!ids.contains("LOGIC_PRE_LRCHECK"));
-        assert!(!ids.contains("BASE_P120H50B75_C2L"));
-        assert!(man.entrants.iter().all(|e| e.engine.is_none()));
-    }
-
-    #[test]
-    fn twins_grid_writes_16_experimental_only() {
-        let fixture = crate::test_support::TempDir::new();
-        let tmp = fixture.path();
-        let seed_path = fixture.seed();
-        let cfg = RoyalS2GridConfig {
-            seed_model: seed_path,
-            out_dir: tmp.clone(),
-            history_manifest: PathBuf::from(DEFAULT_MANIFEST),
-        };
-        let (man, grid) = run_royal_s2_twins_grid(&cfg).expect("twins");
-        assert_eq!(man.entrants.len(), 16);
-        assert_eq!(grid.cells.len(), 16);
-        let ids: HashSet<_> = man.entrants.iter().map(|e| e.id.as_str()).collect();
-        for &base_id in &CHASSIS {
-            for &(suffix, ..) in &FACTORIAL {
-                let id = variant_id(base_id, suffix);
-                assert!(ids.contains(id.as_str()), "missing {id}");
-            }
-        }
-        for id in [
-            "BASE_T150C120",
-            "BASE_P120H75B60",
-            "LOGIC_HANGQ_ANY",
-            "LOGIC_PRE_LRCHECK",
-            "BASE_T150C50",
-            "BASE_H105O105",
-        ] {
-            assert!(!ids.contains(id), "leftover {id}");
-        }
-        assert!(man.entrants.iter().all(|e| e.engine.is_none()));
-        assert!(grid.cells.iter().all(|c| c.kind == "experimental"));
     }
 }
