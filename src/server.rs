@@ -278,7 +278,8 @@ async fn compact_move_selection_preserves_moves_and_default_error_contract() {
     let full = request(&state, &params).await;
     let small = request(&state, &format!("{params}&compact=true")).await;
     assert!(full["snapshot"]["pieces"].is_array());
-    assert!(full.get("eval_series").is_some());
+    assert_eq!(full.get("eval_series"), Some(&serde_json::Value::Null));
+    assert!(full.get("move_record").is_none() && full.get("search").is_none());
     assert!(!full["moves"].as_array().unwrap().is_empty());
     for key in ["ok", "message", "moves"] {
         assert_eq!(small[key], full[key]);
@@ -287,6 +288,8 @@ async fn compact_move_selection_preserves_moves_and_default_error_contract() {
     assert!(small.get("eval_series").is_none());
     let invalid = request(&state, "file=1&compact=true").await;
     assert_eq!(invalid["ok"], false);
+    assert_eq!(invalid["snapshot"], full["snapshot"]);
+    assert_eq!(invalid.get("moves"), Some(&serde_json::Value::Null));
     assert_eq!(invalid, request(&state, "file=1").await);
 }
 
