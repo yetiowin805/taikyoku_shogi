@@ -2,8 +2,11 @@
 use std::io::{self, Write};
 use std::time::Instant;
 use taikyoku_shogi::{
-    alphabeta_player::AlphaBetaPlayer, game_history::GameHistory, notation::move_encode,
-    piece::Color, player::AgentOptions, training::record::GameRecordV2,
+    alphabeta_player::AlphaBetaPlayer,
+    notation::move_encode,
+    piece::Color,
+    player::AgentOptions,
+    training::{record::GameRecordV2, replay::before_move},
 };
 
 fn run() -> Result<(), String> {
@@ -22,24 +25,8 @@ fn run() -> Result<(), String> {
         serde_json::from_slice(&std::fs::read(&a[1]).map_err(|e| e.to_string())?)
             .map_err(|e| e.to_string())?;
     let ply: usize = a[2].parse().map_err(|_| "invalid ply")?;
-    if ply == 0 || ply > rec.moves.len() {
-        return Err("ply out of bounds".into());
-    }
-    let mut state = rec.start.to_state()?;
-    for mv in &rec.moves[..ply - 1] {
-        if state.get_current_turn() != mv.color {
-            return Err("replay color mismatch".into());
-        }
-        let turn = state.get_current_turn();
-        state.make_move(GameHistory::record_to_move(mv)?);
-        if state.get_current_turn() == turn {
-            return Err("replay failed".into());
-        }
-    }
+    let state = before_move(&rec, ply)?;
     let color = state.get_current_turn();
-    if color != rec.moves[ply - 1].color {
-        return Err("target color mismatch".into());
-    }
     let agent = if color == Color::Black {
         &rec.black
     } else {
