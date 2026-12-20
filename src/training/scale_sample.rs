@@ -299,14 +299,9 @@ mod tests {
 
     #[test]
     fn sample_rejects_seed_and_dupes() {
-        let dir =
-            std::env::temp_dir().join(format!("taikyoku-scale-sample-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).unwrap();
-        let seed_path = dir.join("ab-seed.json");
-        EvalCheckpoint::seed("ab-seed")
-            .save_path(&seed_path)
-            .unwrap();
+        let fixture = crate::test_support::TempDir::new();
+        let dir = fixture.path();
+        let seed_path = fixture.seed();
 
         let out = dir.join("out");
         let cfg = ScaleSampleConfig {
@@ -348,7 +343,5 @@ mod tests {
         let a = fs::read(&seed_path).unwrap();
         let b = fs::read(out.join("seed.json")).unwrap();
         assert_eq!(a, b);
-
-        let _ = fs::remove_dir_all(&dir);
     }
 }
