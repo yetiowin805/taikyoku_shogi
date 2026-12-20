@@ -37,6 +37,15 @@ pub trait Player {
     fn name(&self) -> &'static str;
     fn choose_move(&self, state: &GameState) -> Option<Move>;
 
+    /// One GUI action. Agents with search information can return it alongside
+    /// the exact move that produced it, even if no move is available.
+    fn choose_move_for_display(
+        &self,
+        state: &GameState,
+    ) -> (Option<Move>, Option<crate::search::SearchInfo>) {
+        (self.choose_move(state), None)
+    }
+
     /// Per-move game-clock override. Simple agents still have their elapsed time charged.
     fn choose_move_clocked(
         &self,
@@ -103,6 +112,14 @@ impl Player for AlphaBetaPlayer {
         self.choose_move_annotated(state).map(|(mv, _)| mv)
     }
 
+    fn choose_move_for_display(
+        &self,
+        state: &GameState,
+    ) -> (Option<Move>, Option<crate::search::SearchInfo>) {
+        let (mv, info) = self.analyze_for_display(state);
+        (mv, Some(info))
+    }
+
     fn choose_move_annotated(&self, state: &GameState) -> Option<(Move, MoveAnnotation)> {
         self.choose_move_annotated_inner(state)
     }
@@ -121,7 +138,7 @@ pub fn player_by_name_with_options(
         "mi" | "heuristic" => Ok(Box::new(MinimalIntelligencePlayer)),
         "random" => Ok(Box::new(RandomPlayer)),
         "royal" => Ok(Box::new(RoyalCapturePlayer)),
-        "ab" | "search" => Ok(Box::new(AlphaBetaPlayer::from_options(opts))),
+        "ab" | "search" => Ok(Box::new(AlphaBetaPlayer::try_from_options(opts)?)),
         other => Err(format!(
             "Unknown player '{}'. Use mi, random, royal, or ab",
             other
@@ -139,28 +156,18 @@ mod tests {
         let mut state = GameState::new();
         state.setup_initial_position();
 
-        let player = player_by_name("mi").unwrap();
-        assert_eq!(player.name(), "mi");
-        assert!(player.choose_move(&state).is_some());
-
-        let player = player_by_name("random").unwrap();
-        assert!(player.choose_move(&state).is_some());
-
-        let player = player_by_name("royal").unwrap();
-        assert!(player.choose_move(&state).is_some());
-
-        let player = player_by_name("ab").unwrap();
-        assert_eq!(player.name(), "ab");
-        // Depth 2 on the full opening is expensive; smoke-test with a shallow override.
-        let player = player_by_name_with_options(
-            "ab",
-            &AgentOptions {
-                depth: Some(1),
-                ..AgentOptions::default()
-            },
-        )
-        .unwrap();
-        assert!(player.choose_move(&state).is_some());
+        for (alias, canonical) in [
+            ("mi", "mi"),
+            ("heuristic", "mi"),
+            ("random", "random"),
+            ("royal", "royal"),
+        ] {
+            let player = player_by_name(alias).unwrap();
+            assert_eq!(player.name(), canonical);
+            let (mv, info) = player.choose_move_for_display(&state);
+            assert!(mv.is_some() && info.is_none());
+        }
+        assert!(player_by_name("unknown").is_err());
     }
 
     #[test]

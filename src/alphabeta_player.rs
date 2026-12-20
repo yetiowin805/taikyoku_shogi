@@ -186,6 +186,18 @@ impl AlphaBetaPlayer {
         Self::from_checkpoint(checkpoint)
     }
 
+    /// Respect an explicit model selection. An unavailable or malformed
+    /// checkpoint must not silently run a different player under its name.
+    /// Unspecified models retain the environment and built-in defaults.
+    pub fn try_from_options(opts: &AgentOptions) -> Result<Self, String> {
+        let Some(path) = opts.model.as_ref() else {
+            return Ok(Self::from_options(opts));
+        };
+        let checkpoint = EvalCheckpoint::load_path(path)
+            .map_err(|e| format!("Cannot load model {path}: {e}"))?;
+        Ok(Self::from_checkpoint_with_overrides(checkpoint, opts))
+    }
+
     pub fn make_move(game_state: &GameState) -> Option<Move> {
         Self::from_env_or_default().choose_move_inner(game_state)
     }
@@ -262,12 +274,20 @@ impl AlphaBetaPlayer {
     }
 
     pub fn search_info(&self, game_state: &GameState) -> crate::search::SearchInfo {
+        self.analyze_for_display(game_state).1
+    }
+
+    pub(crate) fn analyze_for_display(
+        &self,
+        game_state: &GameState,
+    ) -> (Option<Move>, crate::search::SearchInfo) {
         let side = match game_state.get_current_turn() {
             crate::piece::Color::Black => "Black",
             crate::piece::Color::White => "White",
         };
         let result = self.analyze(game_state);
-        search_info_for_display("ab", side, game_state, self.config.depth, &result)
+        let info = search_info_for_display("ab", side, game_state, self.config.depth, &result);
+        (result.best_move, info)
     }
 
     pub fn weights(&self) -> &EvalWeights {
