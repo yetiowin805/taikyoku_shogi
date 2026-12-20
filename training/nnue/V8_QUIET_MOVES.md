@@ -119,6 +119,16 @@ A particularly interesting quiet first Capricorn move is **(16,5)→(6,17)**, fl
 2. **Test the wing-pawn and Fox choices by intervention.** Use the same original position, side to move, history and budget. Force each branch, then play paired continuations with the continuation agents swapped across colors. Use networks from several families. Keep decisions from the same starting board together and compare score, actual deployment of the released piece and survival of high-value pieces. Separate the immediate tactical cases before estimating a strategic effect.
 3. **Use disagreement to choose examples.** In particular, keep 14440/128, 14705/31 and 13860/12 as tests for blocking a ray, protecting a major piece with a quiet move and avoiding a sweep. Also keep positions where changing the quiet move leaves both attacks and outcomes nearly unchanged. Training on only the spectacular exceptions risks teaching a new bias.
 
+## Follow-up · Which opening are we trying to understand?
+
+Review Japanese strategy writing and annotated games for Chu and Tenjiku Shogi. Start with [Okazaki’s Chu guide](https://www.chushogi-renmei.com/kouza/Okazaki.htm) and [the 2000 final with diagrams](https://www.chushogi-renmei.com/kouza/KIFU/kifu-a.htm). Look for how players build a protected front, advance minor pieces and keep powerful pieces in reserve. Check the rules and level of play behind each example.
+
+The key uncertainty is whether the first roughly 20 plies of range captures targeting range two-movers would survive better evaluation. We priced those targets when they could continue after capturing and double back. Under the corrected rules a second leg requires a quiet first leg and a perpendicular turn. The inherited prices may exaggerate the payoff. Yet a sweep can also remove other enemies, clear friendly congestion and prevent early development, particularly of a Capricorn.
+
+From identical starts, vary the four two-mover prices in evaluation and search ordering separately. Compare the early sweep with a quieter development move and, where possible, a sweep that opens the same lane without taking the target. Swap continuation agents across sides. Track friendly and enemy losses, safe development routes and open lines around each camp at ply 20, then eventual score. A change in opening preference alone cannot tell us which line is stronger.
+
+If sniping holds up, our effective starting positions may already be more open than either analogue. Compare those boards with later positions of similar density and mobility. If quieter openings hold up, study the original opening formations directly. Keep both possibilities in the training sample while the question remains open.
+
 ## Reproduction notes
 
 The [frozen split and model provenance](V8_EVIDENCE.md#8-replay-and-audit-trail) apply. The route study used the [v7 engine](https://github.com/yetiowin805/taikyoku_shogi/tree/46aff1ff5cd4b735b387c623a5473741690908b1) to replay 2,459 v7 vs older NNUE games through at most 600 plies. A 450-ply survivor filter applies only where stated. The route discovery group had 1,962 games and the later groups had 181 fast and 316 slow games. Fourteen contrasts yielded 2,283 later decisions with both moves available. Some later games were already used for earlier formation studies, so treat the findings as exploratory.
