@@ -172,8 +172,8 @@ mod tests {
     }
     #[test]
     fn grid_preserves_references_and_refuses_overwrite() {
-        let dir = std::env::temp_dir().join(format!("royal-al-grid-test-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
+        let fixture = crate::test_support::TempDir::new();
+        let dir = fixture.path().join("grid");
         let manifest = generate(&dir).unwrap();
         assert_eq!(manifest.entrants.len(), 32);
         assert_eq!(
@@ -190,6 +190,5 @@ mod tests {
         assert_eq!(cp.weights.lr_flight_k, 0.);
         assert_eq!(cp.weights.two_mover_align_k, 0.);
         assert!(generate(&dir).is_err());
-        fs::remove_dir_all(dir).unwrap();
     }
 }

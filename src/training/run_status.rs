@@ -46,11 +46,8 @@ impl RunStatus {
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent).map_err(|e| format!("status parent: {}", e))?;
         }
-        let tmp = path.with_extension("json.tmp");
-        let json = serde_json::to_string_pretty(self).map_err(|e| format!("status json: {}", e))?;
-        fs::write(&tmp, json).map_err(|e| format!("write {}: {}", tmp.display(), e))?;
-        fs::rename(&tmp, path).map_err(|e| format!("rename status: {}", e))?;
-        Ok(())
+        let json = serde_json::to_vec_pretty(self).map_err(|e| format!("status json: {e}"))?;
+        super::durable::write(path, &json, false)
     }
 
     pub fn load_path(path: &Path) -> Result<Self, String> {
@@ -133,10 +130,8 @@ mod tests {
 
     #[test]
     fn status_roundtrip_json() {
-        let dir = std::env::temp_dir().join(format!("taikyoku-status-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("status.json");
+        let dir = crate::test_support::TempDir::new();
+        let path = dir.path().join("nested/status.json");
         let status = RunStatus {
             running: true,
             games_completed: 3,
@@ -169,6 +164,19 @@ mod tests {
         assert_eq!(loaded.games_completed, 3);
         assert_eq!(loaded.last_game_id.as_deref(), Some("g1"));
         assert!(loaded.running);
-        let _ = fs::remove_dir_all(&dir);
+
+        // A previous writer may still own this file. Replacing the status
+        // must not truncate or rename anything staged by another writer.
+        let other = path.with_extension("json.tmp");
+        fs::write(&other, "in progress").unwrap();
+        let mut updated = loaded;
+        updated.games_completed += 1;
+        updated.write_path(&path).unwrap();
+        assert_eq!(
+            fs::read(&path).unwrap(),
+            serde_json::to_vec_pretty(&updated).unwrap()
+        );
+        assert_eq!(fs::read_to_string(other).unwrap(), "in progress");
+        assert_eq!(fs::read_dir(path.parent().unwrap()).unwrap().count(), 2);
     }
 }
