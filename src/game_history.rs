@@ -274,17 +274,17 @@ impl GameHistory {
     /// and `data/raw/tourney/` (`slot*.json` only).
     pub fn list_games_all(&self) -> Result<Vec<String>, String> {
         let mut games = Vec::new();
-        for rel in Self::list_game_rel_paths(&self.games_dir, false)? {
-            games.push(format!("{}/{}", self.games_dir.trim_end_matches('/'), rel));
+        for (dir, slots_only) in [
+            (self.games_dir.as_str(), false),
+            ("data/raw/games", false),
+            ("data/raw/tourney", true),
+        ] {
+            let root = Path::new(dir);
+            if root.is_dir() {
+                Self::walk_game_json(None, root, slots_only, &mut games)?;
+            }
         }
-        for rel in Self::list_game_rel_paths("data/raw/games", false)? {
-            games.push(format!("data/raw/games/{rel}"));
-        }
-        for rel in Self::list_game_rel_paths("data/raw/tourney", true)? {
-            games.push(format!("data/raw/tourney/{rel}"));
-        }
-        games.sort();
-        games.reverse();
+        games.sort_unstable_by(|a, b| b.cmp(a));
         Ok(games)
     }
 
@@ -297,14 +297,13 @@ impl GameHistory {
             return Ok(Vec::new());
         }
         let mut out = Vec::new();
-        Self::walk_game_json(root, root, tourney_slots_only, &mut out)?;
-        out.sort();
-        out.reverse();
+        Self::walk_game_json(Some(root), root, tourney_slots_only, &mut out)?;
+        out.sort_unstable_by(|a, b| b.cmp(a));
         Ok(out)
     }
 
     fn walk_game_json(
-        root: &Path,
+        relative_to: Option<&Path>,
         dir: &Path,
         tourney_slots_only: bool,
         out: &mut Vec<String>,
@@ -314,15 +313,22 @@ impl GameHistory {
         for entry in entries {
             let entry = entry.map_err(|e| format!("Failed to read directory entry: {}", e))?;
             let path = entry.path();
-            if path.is_dir() {
-                Self::walk_game_json(root, &path, tourney_slots_only, out)?;
+            let kind = entry
+                .file_type()
+                .map_err(|e| format!("Failed to inspect {}: {e}", path.display()))?;
+            if kind.is_dir() {
+                Self::walk_game_json(relative_to, &path, tourney_slots_only, out)?;
                 continue;
             }
-            if !Self::is_listable_game_json(&path, tourney_slots_only) {
+            // Allow links to individual game files, but never recurse through
+            // a directory symlink (which can point back to an ancestor).
+            if !Self::is_listable_game_json(&path, tourney_slots_only)
+                || !(kind.is_file() || (kind.is_symlink() && path.is_file()))
+            {
                 continue;
             }
-            let rel = path
-                .strip_prefix(root)
+            let rel = relative_to
+                .and_then(|root| path.strip_prefix(root).ok())
                 .unwrap_or(&path)
                 .to_string_lossy()
                 .replace('\\', "/");
@@ -1030,11 +1036,33 @@ mod tests {
         fs::write(root.join("nested/elo.json"), "{}").unwrap();
 
         let paths = GameHistory::list_game_rel_paths(root.to_str().unwrap(), false).unwrap();
-        assert!(paths.iter().any(|p| p == "top.json"));
-        assert!(paths.iter().any(|p| p == "nested/deep/leaf.json"));
-        assert!(!paths.iter().any(|p| p.contains("state.json")));
-        assert!(!paths.iter().any(|p| p.contains("elo.json")));
+        assert_eq!(paths, ["top.json", "nested/deep/leaf.json"]);
+        let mut full = Vec::new();
+        GameHistory::walk_game_json(None, &root, false, &mut full).unwrap();
+        full.sort_unstable_by(|a, b| b.cmp(a));
+        assert_eq!(
+            full,
+            paths
+                .iter()
+                .map(|rel| root.join(rel).display().to_string())
+                .collect::<Vec<_>>()
+        );
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn game_walk_skips_directory_cycles_and_broken_links() {
+        use std::os::unix::fs::symlink;
+        let dir = crate::test_support::TempDir::new();
+        let root = dir.path();
+        fs::create_dir(root.join("sub")).unwrap();
+        fs::write(root.join("game.json"), "{}").unwrap();
+        symlink(&root, root.join("sub/back")).unwrap();
+        symlink("missing", root.join("broken.json")).unwrap();
+        symlink("game.json", root.join("alias.json")).unwrap();
+        let paths = GameHistory::list_game_rel_paths(root.to_str().unwrap(), false).unwrap();
+        assert_eq!(paths, ["game.json", "alias.json"]);
     }
 
     #[test]
