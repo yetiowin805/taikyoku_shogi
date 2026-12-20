@@ -378,6 +378,25 @@ fn generated_moves_apply_simulate_and_unmake_consistently_for_every_piece() {
                     for mv in moves.iter().step_by(stride).chain(moves.last()) {
                         let simulated = simulate_move(state.get_board(), mv, &piece);
                         let expected = board_pieces(&simulated);
+                        for target in [mv.from, mv.to, p(17, 17)] {
+                            for side in [color, color.opposite()] {
+                                for check in [false, true] {
+                                    let actual = if check {
+                                        simulated
+                                            .is_position_attacked_by_color_for_check(target, side)
+                                    } else {
+                                        simulated.is_position_attacked_by_color(target, side)
+                                    };
+                                    assert_eq!(
+                                        actual,
+                                        crate::board::is_position_attacked_by_color_impl(
+                                            &simulated, target, side, check,
+                                        ),
+                                        "virtual attack for {piece:?} {mv:?} vs {target:?} {side:?}"
+                                    );
+                                }
+                            }
+                        }
                         let mut manual = state.clone();
                         manual.make_move(mv.clone());
                         assert_eq!(
