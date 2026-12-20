@@ -357,23 +357,25 @@ impl GameHistory {
         true
     }
 
-    /// Resolve a game path: absolute/relative with `/`, else under `games_dir`.
+    /// Resolve library paths and bare names under the configured games root.
+    /// Other explicit paths (including tournament slots) are relative to the
+    /// working directory or absolute as supplied.
     pub fn resolve_game_path(&self, filename: &str) -> std::path::PathBuf {
-        let filename = filename.strip_prefix("games/").unwrap_or(filename);
-        let p = Path::new(filename);
-        if p.is_absolute() || filename.contains('/') {
-            p.to_path_buf()
+        let root = Path::new(&self.games_dir);
+        if let Some(relative) = filename.strip_prefix("games/") {
+            return root.join(relative.trim_start_matches('/'));
+        }
+        let path = Path::new(filename);
+        if path.is_absolute() || filename.contains('/') {
+            path.to_path_buf()
         } else {
-            Path::new(&self.games_dir).join(filename)
+            root.join(path)
         }
     }
 
     /// Load a legacy v1 game by filename (extra JSON fields ignored by serde).
     pub fn load_game(&self, filename: &str) -> Result<GameRecord, String> {
-        let path = self.resolve_game_path(filename);
-        let contents = fs::read_to_string(&path)
-            .map_err(|e| format!("Failed to read game file {}: {}", path.display(), e))?;
-
+        let (_, contents) = self.read_game_file(filename)?;
         let game: GameRecord = serde_json::from_str(&contents)
             .map_err(|e| format!("Failed to parse game file: {}", e))?;
         for (index, record) in game.moves.iter().enumerate() {
@@ -970,6 +972,40 @@ mod tests {
         let _ = fs::remove_dir_all(&p);
         fs::create_dir_all(&p).unwrap();
         p
+    }
+
+    #[test]
+    fn nested_library_paths_round_trip_through_both_loaders() {
+        let temp = crate::test_support::TempDir::new();
+        let root = temp.path();
+        let history = GameHistory::new(root.to_str().unwrap());
+        fs::create_dir_all(root.join("folder/sub")).unwrap();
+        let game = GameRecord {
+            timestamp: 42,
+            moves: vec![],
+            result: None,
+        };
+        let name = "games/folder/sub/example.json";
+        history.save_game(&game, Some(name)).unwrap();
+        let (path, _) = history.read_game_file(name).unwrap();
+        assert_eq!(path, root.join("folder/sub/example.json"));
+        assert_eq!(history.load_game(name).unwrap().timestamp, 42);
+        assert_eq!(
+            history.resolve_game_path("file.json"),
+            root.join("file.json")
+        );
+        assert_eq!(
+            history.resolve_game_path("games/file.json"),
+            root.join("file.json")
+        );
+        assert_eq!(history.resolve_game_path(path.to_str().unwrap()), path);
+        for explicit in [
+            "data/raw/tourney/slot1.json",
+            "data/raw/games/nested/game.json",
+            "./other/game.json",
+        ] {
+            assert_eq!(history.resolve_game_path(explicit), Path::new(explicit));
+        }
     }
 
     #[test]

@@ -579,15 +579,10 @@ impl DebugTool {
                 abort_reason: None,
             };
             let path = match filename {
-                Some(name) => {
-                    let name = name.strip_prefix("games/").unwrap_or(name);
-                    if name.contains('/') {
-                        std::path::PathBuf::from(name)
-                    } else {
-                        std::path::PathBuf::from("games").join(name)
-                    }
-                }
-                None => std::path::PathBuf::from("games").join(format!("game_{}.json", timestamp)),
+                Some(name) => self.game_history.resolve_game_path(name),
+                None => self
+                    .game_history
+                    .resolve_game_path(&format!("game_{timestamp}.json")),
             };
             v2.save_path(&path)?;
             Ok(format!(
