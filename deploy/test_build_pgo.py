@@ -90,7 +90,15 @@ class BuildPGOTests(WorkloadFixture):
             FAKE_CARGO_CALLS=str(self.calls),
             RUSTFLAGS="-C opt-level=3",
         )
-        for name in ("CARGO_ENCODED_RUSTFLAGS", "CARGO_BUILD_TARGET", "RUSTC", "FAKE_MODE", "FAKE_FAIL", "FAKE_MUTATE"):
+        for name in (
+            "CARGO_ENCODED_RUSTFLAGS",
+            "CARGO_BUILD_TARGET",
+            "CARGO_BUILD_JOBS",
+            "RUSTC",
+            "FAKE_MODE",
+            "FAKE_FAIL",
+            "FAKE_MUTATE",
+        ):
             self.env.pop(name, None)
 
     def write_tool(self, path, text):
@@ -148,6 +156,12 @@ class BuildPGOTests(WorkloadFixture):
         command = next(command for command in meta["commands"] if command["stage"] == "profile workload")
         self.assertEqual(command["argv"][1], str(ROOT / "benchmarks/nnue_followup/profile_workload.py"))
         self.assert_reaped()
+
+    def test_explicit_cargo_jobs_override_the_single_job_default(self):
+        result = self.build(env=dict(self.env, CARGO_BUILD_JOBS="3"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calls = [json.loads(line) for line in self.calls.read_text().splitlines()]
+        self.assertEqual([call["jobs"] for call in calls], ["3", "3"])
 
     def test_path_fallback_and_explicit_tool_still_require_exact_llvm(self):
         self.write_tool(self.llvm, PROFDATA.replace("VERSION", "22.1.5"))
