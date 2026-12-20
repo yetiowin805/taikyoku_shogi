@@ -101,56 +101,34 @@ impl GameHistory {
         promoted: bool,
         intermediate: Option<Position>,
     ) {
-        if let Some(ref mut game) = self.current_game {
-            // Convert MoveData to MoveRecordData
-            let data = match &mv.data {
-                MoveData::Standard => {
-                    // Use intermediate parameter if provided (for backwards compatibility)
-                    if let Some(inter) = intermediate {
-                        MoveRecordData::TwoStep {
-                            intermediate_file: inter.file(),
-                            intermediate_rank: inter.rank(),
-                        }
-                    } else {
-                        MoveRecordData::Standard
-                    }
-                }
-                MoveData::TwoStep { intermediate } => MoveRecordData::TwoStep {
-                    intermediate_file: intermediate.file(),
-                    intermediate_rank: intermediate.rank(),
-                },
-                MoveData::FreeEagle { path } => MoveRecordData::FreeEagle {
-                    path: path.to_vec(),
-                },
+        let Some(game) = &mut self.current_game else {
+            return;
+        };
+        let mut record = Self::move_to_record(mv, color, move_number);
+        // Older callers provide promotion and the intermediate square separately.
+        // A path already encoded on the move takes precedence.
+        record.promoted = promoted;
+        if let (MoveData::Standard, Some(via)) = (&mv.data, intermediate) {
+            record.data = MoveRecordData::TwoStep {
+                intermediate_file: via.file(),
+                intermediate_rank: via.rank(),
             };
-
-            game.moves.push(MoveRecord {
-                move_number,
-                color,
-                from_file: mv.from.file(),
-                from_rank: mv.from.rank(),
-                to_file: mv.to.file(),
-                to_rank: mv.to.rank(),
-                promoted,
-                data,
-                eval: None,
-                static_eval: None,
-                nodes: None,
-                completed_depth: None,
-                selected_depth: None,
-                iteration_timings: Vec::new(),
-            });
         }
+        game.moves.push(record);
     }
 
-    /// End the game and save it
+    /// End the game on a successful save. Keep the recording for a retry on error.
     pub fn end_game(&mut self, result: GameResult) -> Result<String, String> {
         let mut game = self
             .current_game
             .take()
             .ok_or_else(|| "No game in progress".to_string())?;
         game.result = Some(result);
-        self.save_game(&game, None)
+        let saved = self.save_game(&game, None);
+        if saved.is_err() {
+            self.current_game = Some(game);
+        }
+        saved
     }
 
     /// Save an arbitrary game record (e.g. a branched debug session).
@@ -174,10 +152,10 @@ impl GameHistory {
             }
         };
 
-        let json = serde_json::to_string_pretty(game)
+        let json = serde_json::to_vec_pretty(game)
             .map_err(|e| format!("Failed to serialize game: {}", e))?;
 
-        fs::write(&path, json).map_err(|e| format!("Failed to write game file: {}", e))?;
+        crate::training::durable::write(Path::new(&path), &json, false)?;
 
         Ok(path)
     }

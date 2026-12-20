@@ -191,6 +191,7 @@ pub(crate) fn load_game_json_if_game(contents: &str) -> Result<Option<GameRecord
 }
 
 pub fn legacy_to_v2(legacy: GameRecord) -> GameRecordV2 {
+    let move_count = legacy.moves.len();
     GameRecordV2 {
         format_version: FORMAT_VERSION,
         game_id: format!("legacy-{}", legacy.timestamp),
@@ -201,9 +202,8 @@ pub fn legacy_to_v2(legacy: GameRecord) -> GameRecordV2 {
         moves: legacy.moves,
         result: legacy.result,
         stats: GameStats {
-            clock: None,
-            move_count: 0,
-            elapsed_ms: None,
+            move_count,
+            ..GameStats::default()
         },
         timestamp: legacy.timestamp,
         abort_reason: None,
@@ -262,6 +262,7 @@ mod tests {
         let legacy = r#"{"timestamp":123,"moves":[],"result":"Draw"}"#;
         let detected = load_game_json_if_game(legacy).unwrap().unwrap();
         assert_eq!(detected.game_id, "legacy-123");
+        assert_eq!(detected.stats.move_count, 0);
         assert_eq!(
             detected.timestamp,
             load_game_json(legacy).unwrap().timestamp
@@ -273,6 +274,46 @@ mod tests {
             .unwrap()
             .is_none());
         assert_eq!(load_game_json(r#"[123,[],"Draw"]"#).unwrap().timestamp, 123);
+    }
+
+    #[test]
+    fn failed_live_save_retries_with_paths_and_legacy_move_count_intact() {
+        use crate::game_history::GameHistory;
+        use crate::position::Position;
+        let dir = crate::test_support::TempDir::new();
+        let root = dir.path().join("games");
+        let mut history = GameHistory::new(root.to_str().unwrap());
+        let square = |file, rank| Position::new(file, rank).unwrap();
+        let (from, via, to, fallback) = (
+            square(10, 10),
+            square(11, 10),
+            square(12, 10),
+            square(11, 11),
+        );
+        let two = Move::new_two_step(from, via, to);
+        let eagle = Move::new_free_eagle(from, to, vec![from, via, to]);
+        history.start_game();
+        history.record_move(&Move::new(from, to), Color::Black, 1, true, Some(fallback));
+        history.record_move(&two, Color::White, 3, false, Some(fallback));
+        history.record_move(&eagle, Color::Black, 5, false, Some(fallback));
+
+        fs::remove_dir(&root).unwrap();
+        fs::write(&root, "blocked").unwrap();
+        assert!(history.end_game(GameResult::Draw).is_err());
+        fs::remove_file(&root).unwrap();
+        fs::create_dir(&root).unwrap();
+        let saved = history.end_game(GameResult::Draw).unwrap();
+        let game = GameRecordV2::load_path(Path::new(&saved)).unwrap();
+        assert_eq!(game.stats.move_count, 3);
+        assert_eq!(game.moves[2].move_number, 5);
+        assert_eq!(game.moves[1].color, Color::White);
+        assert!(matches!(game.result, Some(GameResult::Draw)));
+        let mut promoted = Move::new_two_step(from, fallback, to);
+        promoted.promoted = true;
+        for (record, expected) in game.moves.iter().zip([promoted, two, eagle]) {
+            assert_eq!(GameHistory::record_to_move(record).unwrap(), expected);
+        }
+        assert!(history.end_game(GameResult::Draw).is_err());
     }
 
     #[test]

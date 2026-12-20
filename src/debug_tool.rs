@@ -518,29 +518,15 @@ impl DebugTool {
     }
 
     pub fn save_current(&self, filename: Option<&str>) -> Result<String, String> {
-        if let Some(setup) = &self.setup {
-            let mut state = GameState::new();
-            state.restore_position(setup.board.clone(), setup.turn, setup.draw_counter);
-            let position = BoardPosition::from_state(&state);
-            let mut moves = self.effective_moves();
-            for (i, mv) in moves.iter_mut().enumerate() {
-                mv.move_number = i + 1;
-            }
-            let result = match self.game_state.get_winner() {
-                Some(Color::Black) => Some(GameResult::BlackWins),
-                Some(Color::White) => Some(GameResult::WhiteWins),
-                None if self.game_state.is_draw_by_progress_rule()
-                    || self.game_state.is_draw_by_fivefold_repetition()
-                    || self.game_state.is_draw_by_insufficient_material() =>
-                {
-                    Some(GameResult::Draw)
-                }
-                None => None,
-            };
-            let timestamp = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_secs();
+        let record = self.build_save_record();
+        if self.setup.is_some() {
+            let position = BoardPosition::from_state(&self.initial_state());
+            let GameRecord {
+                timestamp,
+                moves,
+                result,
+            } = record;
+            let move_count = moves.len();
             let v2 = GameRecordV2 {
                 format_version: FORMAT_VERSION,
                 game_id: GameRecordV2::new_id(timestamp),
@@ -552,7 +538,7 @@ impl DebugTool {
                 result,
                 stats: GameStats {
                     clock: None,
-                    move_count: 0,
+                    move_count,
                     elapsed_ms: None,
                 },
                 timestamp,
@@ -570,9 +556,7 @@ impl DebugTool {
                 path.display()
             ))
         } else {
-            let record = self.build_save_record();
-            let path = self.game_history.save_game(&record, filename)?;
-            Ok(path)
+            self.game_history.save_game(&record, filename)
         }
     }
 
@@ -1021,16 +1005,8 @@ impl DebugTool {
 
             "save" => {
                 let filename = parts.get(1).copied();
-                // If setup exists, saved game is only the branch moves from an edited
-                // position — note that load expects full-game-from-initial. For MVP we
-                // still save the effective move list; if setup-only, warn the user.
-                let mut warning = String::new();
-                if self.setup.is_some() {
-                    warning = "\nNote: session has an edited setup; saved file contains branch moves only and may not replay from the standard initial position.".to_string();
-                }
-                let record = self.build_save_record();
-                let path = self.game_history.save_game(&record, filename)?;
-                Ok(Some(format!("Saved to {}{}", path, warning)))
+                let path = self.save_current(filename)?;
+                Ok(Some(format!("Saved to {path}")))
             }
 
             _ => Err(format!(
@@ -1172,6 +1148,29 @@ mod tests {
         assert!(text.contains("Black in check: true"));
         assert!(text.contains("White in check: false"));
         assert!(text.lines().any(|line| line == "Legal moves: 12345"));
+    }
+
+    #[test]
+    fn debug_save_keeps_edited_setup_and_replayable_branch() {
+        let temp = crate::test_support::TempDir::new();
+        let path = temp.path().join("edited.json");
+        let mut tool = DebugTool::new();
+        tool.process_command("turn white").unwrap();
+        let start = BoardPosition::from_state(tool.game_state_ref());
+        tool.play_agent("mi").unwrap();
+        let after = BoardPosition::from_state(tool.game_state_ref());
+        tool.process_command(&format!("save {}", path.display()))
+            .unwrap();
+
+        let saved = GameRecordV2::load_path(&path).unwrap();
+        assert_eq!(saved.stats.move_count, 1);
+        assert_eq!(saved.moves[0].color, Color::White);
+        assert_eq!(saved.moves[0].move_number, 1);
+        let mut loaded = DebugTool::new();
+        loaded.load_game_record_v2(saved).unwrap();
+        assert_eq!(BoardPosition::from_state(loaded.game_state_ref()), start);
+        loaded.forward(1).unwrap();
+        assert_eq!(BoardPosition::from_state(loaded.game_state_ref()), after);
     }
 
     #[test]
