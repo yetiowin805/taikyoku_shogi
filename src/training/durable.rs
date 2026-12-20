@@ -1,11 +1,46 @@
 //! Publish complete files without truncating the last successful save.
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 static SERIAL: AtomicU64 = AtomicU64::new(0);
+
+fn nonce() -> String {
+    format!(
+        "{}-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos(),
+        SERIAL.fetch_add(1, Ordering::Relaxed)
+    )
+}
+
+/// A private sibling directory. Only take responsibility for cleanup after
+/// create_dir succeeds, so an existing path never belongs to this guard.
+pub(crate) struct StagingDirectory(PathBuf);
+
+impl StagingDirectory {
+    pub(crate) fn new(parent: &Path, prefix: &str) -> Result<Self, String> {
+        fs::create_dir_all(parent).map_err(|e| format!("create {}: {e}", parent.display()))?;
+        let path = parent.join(format!(".{prefix}-{}.staging", nonce()));
+        fs::create_dir(&path).map_err(|e| format!("create {}: {e}", path.display()))?;
+        Ok(Self(path))
+    }
+
+    pub(crate) fn path(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for StagingDirectory {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
 
 pub fn write(path: &Path, bytes: &[u8], backup: bool) -> Result<(), String> {
     publish(path, backup, |f| f.write_all(bytes))
@@ -25,15 +60,7 @@ fn publish(
         .file_name()
         .ok_or_else(|| io::Error::other("missing filename"))?
         .to_string_lossy();
-    let nonce = format!(
-        "{}-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_nanos(),
-        SERIAL.fetch_add(1, Ordering::Relaxed)
-    );
+    let nonce = nonce();
     let temporary = parent.join(format!(".{name}.{nonce}.tmp"));
     let result = (|| {
         let mut file = OpenOptions::new()

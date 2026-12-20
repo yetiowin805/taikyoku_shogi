@@ -8,13 +8,13 @@ use crate::eval::{EvalWeights, ALL_PIECE_TYPES};
 use crate::game_history::{GameHistory, GameResult};
 use crate::game_state::{GameState, Move};
 use crate::piece::Color;
+use crate::training::durable::StagingDirectory;
 use crate::training::paths;
 use crate::training::record::GameRecordV2;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io::Write;
 use std::path::{Component, Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const FEATURE_FORMAT_VERSION: u32 = 1;
 
@@ -362,14 +362,6 @@ pub fn featurize_game(
 }
 
 /// Owned scratch directory; failed extraction never publishes partial rows.
-struct FeatureStage(PathBuf);
-
-impl Drop for FeatureStage {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
-
 fn publish_features(staging: &Path, output: &Path) -> Result<(), String> {
     let previous = staging.with_extension("previous");
     let had_previous = output.exists();
@@ -445,14 +437,7 @@ pub fn featurize_dir(cfg: &FeaturizeConfig) -> Result<usize, String> {
         ));
     }
     let parent = output.parent().ok_or("output directory has no parent")?;
-    fs::create_dir_all(parent).map_err(|e| format!("create output parent: {e}"))?;
-    let nonce = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_err(|e| e.to_string())?
-        .as_nanos();
-    let staging =
-        FeatureStage(parent.join(format!(".features-{}-{nonce}.staging", std::process::id())));
-    fs::create_dir(&staging.0).map_err(|e| format!("create feature staging directory: {e}"))?;
+    let staging = StagingDirectory::new(parent, "features")?;
     if output.exists() {
         // Preserve non-feature marker/configuration files (including .gitkeep).
         // Refuse nested directories/symlinks instead of discarding unknown data.
@@ -465,7 +450,7 @@ pub fn featurize_dir(cfg: &FeaturizeConfig) -> Result<usize, String> {
                 ));
             }
             if entry.path().extension().and_then(|e| e.to_str()) != Some("json") {
-                fs::copy(entry.path(), staging.0.join(entry.file_name()))
+                fs::copy(entry.path(), staging.path().join(entry.file_name()))
                     .map_err(|e| format!("preserve output file: {e}"))?;
             }
         }
@@ -494,7 +479,9 @@ pub fn featurize_dir(cfg: &FeaturizeConfig) -> Result<usize, String> {
         }
         let rows = featurize_game(&record, cfg, &weights)?;
         for (j, row) in rows.iter().enumerate() {
-            let out_path = staging.0.join(format!("{}-{:04}.json", record.game_id, j));
+            let out_path = staging
+                .path()
+                .join(format!("{}-{:04}.json", record.game_id, j));
             let json = serde_json::to_vec(row).map_err(|e| format!("serialize feature: {e}"))?;
             let mut file = fs::OpenOptions::new()
                 .write(true)
@@ -506,7 +493,7 @@ pub fn featurize_dir(cfg: &FeaturizeConfig) -> Result<usize, String> {
             total += 1;
         }
     }
-    publish_features(&staging.0, &output)?;
+    publish_features(staging.path(), &output)?;
     if skipped > 0 {
         eprintln!("featurize skipped {skipped} non-game JSON files");
     }
