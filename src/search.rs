@@ -89,14 +89,6 @@ pub fn min_quiescence_deep_enemy() -> f32 {
     seed_loud_capture_floor()
 }
 
-/// PathAware quiescence: expand PathClear/MultiLeg only as a destination
-/// recapture onto the previous landing (`mv.to == prev_to`).
-///
-/// Q finishes the contested square; capturing-range corridor wipes belong to AB.
-fn pathclear_allowed_in_pathaware_q(is_dest_recapture: bool) -> bool {
-    is_dest_recapture
-}
-
 /// Enemy on `prev_to` is a major piece that just landed. Dest recaptures must
 /// run before a stand-pat β cutoff (and stay outside TopN / live delta).
 fn prev_to_is_major_enemy(
@@ -4144,13 +4136,14 @@ fn quiesce_impl(
     let victim_only = (path_aware && deep_ply && prev_to.is_some())
         || (ctx.config.q_recapture_only && prev_to.is_some());
     let gen_captures = include_captures || deep_ply;
+    let loud_st = ctx.config.q_loud_promo_simple_only;
     let raw_moves = generate_quiescence_captures_with_hang(
         state,
         weights,
         prev_to,
         victim_only,
         gen_captures,
-        ctx.config.q_loud_promo_simple_only,
+        loud_st,
         QHangOpts::from_ctx(ctx),
     );
     if raw_moves.is_empty() {
@@ -4189,8 +4182,7 @@ fn quiesce_impl(
             let is_dest_recapture = prev_to == Some(mv.to);
             let (enemy, own, kind) = capture_exchange_kind(state, weights, &mv);
             let is_loud_promo = is_loud_promotion_move(state, &mv)
-                && !(ctx.config.q_loud_promo_simple_only
-                    && matches!(kind, CaptureKind::PathClear | CaptureKind::MultiLeg));
+                && !(loud_st && matches!(kind, CaptureKind::PathClear | CaptureKind::MultiLeg));
             let promo_gain = if is_loud_promo {
                 loud_promotion_material_gain(state, weights, &mv)
             } else {
@@ -4374,37 +4366,28 @@ fn quiesce_impl(
     // Deep plies also restrict SimpleTakes to recaptures onto the previous landing.
     // Loud promotions are always kept (outside the top-N budget).
     if path_aware {
-        let mut kept = Vec::with_capacity(top_n_cap.min(cands.len()) + 4);
-        let mut path_kept = 0usize;
-        let mut non_promo = 0usize;
-        for c in cands.drain(..) {
+        let mut ordinary = 0;
+        let mut paths = 0;
+        cands.retain(|c| {
             if c.is_loud_promo || c.is_royal_take || (resolve_major && c.is_dest_recapture) {
-                kept.push(c);
-                continue;
+                return true;
             }
-            if non_promo >= inspect_cap {
-                continue;
+            if ordinary >= inspect_cap {
+                return false;
             }
             match c.kind {
-                CaptureKind::SimpleTake => {
-                    if deep_ply && !c.is_recapture {
-                        continue;
-                    }
-                }
+                CaptureKind::SimpleTake if deep_ply && !c.is_recapture => return false,
+                CaptureKind::SimpleTake => {}
                 CaptureKind::PathClear | CaptureKind::MultiLeg => {
-                    if path_kept >= inspect_path_cap {
-                        continue;
+                    if paths >= inspect_path_cap || !(c.is_dest_recapture || c.is_hang_dest) {
+                        return false;
                     }
-                    if !pathclear_allowed_in_pathaware_q(c.is_dest_recapture) && !c.is_hang_dest {
-                        continue;
-                    }
-                    path_kept += 1;
+                    paths += 1;
                 }
             }
-            non_promo += 1;
-            kept.push(c);
-        }
-        cands = kept;
+            ordinary += 1;
+            true
+        });
     } else if top_n_cap != usize::MAX && cands.len() > top_n_cap {
         // Keep all loud promos, truncate the rest.
         let mut promos = Vec::new();
@@ -6292,12 +6275,6 @@ mod tests {
     }
 
     #[test]
-    fn pathclear_q_allows_dest_recapture_only() {
-        assert!(!pathclear_allowed_in_pathaware_q(false));
-        assert!(pathclear_allowed_in_pathaware_q(true));
-    }
-
-    #[test]
     fn pathclear_mop_and_loud_landing_need_dest_recapture() {
         let mut weights = EvalWeights::seed();
         weights.noise_scale = 0.0;
@@ -6352,12 +6329,6 @@ mod tests {
         // Empty path to the gold is a SimpleTake (not PathClear) — still OK.
         let (_, _, land_kind) = capture_exchange_kind(&state, &weights, &loud_land);
         assert_eq!(land_kind, CaptureKind::SimpleTake);
-        // Neither mop nor non-dest PathClear policy admits without dest recapture.
-        assert!(!pathclear_allowed_in_pathaware_q(false));
-        assert!(pathclear_allowed_in_pathaware_q(prev_to_is_dest(
-            Some(loud_land.to),
-            &loud_land
-        )));
         // Generate-time filter: mop PathClear absent without dest prev_to.
         let gen_none = generate_quiescence_captures(&state, &weights, None, false, true, false);
         assert!(!gen_none.iter().any(|m| same_root_move(m, &mop)));
@@ -6367,10 +6338,6 @@ mod tests {
             generate_quiescence_captures(&state, &weights, Some(loud_land.to), false, true, false);
         assert!(gen_dest.iter().any(|m| same_root_move(m, &loud_land)));
         assert!(!gen_dest.iter().any(|m| same_root_move(m, &mop)));
-    }
-
-    fn prev_to_is_dest(prev_to: Option<Position>, mv: &Move) -> bool {
-        prev_to == Some(mv.to)
     }
 
     /// Advance from the opening with deterministic quiet pawn pushes to get
