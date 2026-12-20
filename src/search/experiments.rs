@@ -5,78 +5,6 @@ use super::*;
 const HISTORY_LIMIT: i32 = 16_384;
 const HISTORY_ENTRIES: usize = 65_536;
 
-impl SearchExperiment {
-    pub(super) fn history(self) -> bool {
-        matches!(self, Self::History | Self::HistoryTacticalLmr) || self.second_wave_hl()
-    }
-    pub(super) fn tactical_lmr(self) -> bool {
-        matches!(
-            self,
-            Self::TacticalLmr | Self::TacticalLmrQFix | Self::HistoryTacticalLmr
-        ) || self.second_wave_hl()
-    }
-    pub(super) fn guarded_null(self) -> bool {
-        matches!(
-            self,
-            Self::GuardedNull
-                | Self::QFixNull
-                | Self::HistoryTacticalLmrQFixNull
-                | Self::HistoryTacticalLmrQFixNullVerify
-        )
-    }
-    pub(super) fn sacrifice(self) -> bool {
-        matches!(
-            self,
-            Self::Sacrifice | Self::SacrificeThreatQ | Self::HistoryTacticalLmrQFixSacrifice
-        )
-    }
-    pub(super) fn threat_q(self) -> bool {
-        matches!(self, Self::ThreatQ | Self::SacrificeThreatQ)
-    }
-    fn second_wave_hl(self) -> bool {
-        matches!(
-            self,
-            Self::HistoryTacticalLmrQFix
-                | Self::HistoryTacticalLmrQFixNull
-                | Self::HistoryTacticalLmrQFixContinuation
-                | Self::HistoryTacticalLmrQFixHistoryReduction
-                | Self::HistoryTacticalLmrQFixRecapture
-                | Self::HistoryTacticalLmrQFixSacrifice
-                | Self::HistoryTacticalLmrQFixNullVerify
-        )
-    }
-    pub(super) fn continuation(self) -> bool {
-        self == Self::HistoryTacticalLmrQFixContinuation
-    }
-    pub(super) fn history_reduction(self) -> bool {
-        self == Self::HistoryTacticalLmrQFixHistoryReduction
-    }
-    pub(super) fn recapture_extension(self) -> bool {
-        self == Self::HistoryTacticalLmrQFixRecapture
-    }
-    pub(super) fn verify_null(self) -> bool {
-        self == Self::HistoryTacticalLmrQFixNullVerify
-    }
-}
-
-impl SearchTrial {
-    pub(super) fn active(self) -> bool {
-        self != Self::None
-    }
-    pub(super) fn q_refill(self) -> bool {
-        matches!(self, Self::QRefill | Self::QRefillHistory)
-    }
-    pub(super) fn q_history(self) -> bool {
-        matches!(self, Self::QHistory | Self::QRefillHistory)
-    }
-    pub(super) fn internal_pvs(self) -> bool {
-        matches!(self, Self::InternalPvs | Self::PvsPromote)
-    }
-    pub(super) fn promote_pv(self) -> bool {
-        matches!(self, Self::PromotePv | Self::PvsPromote)
-    }
-}
-
 /// Candidate incoming leaf policy. Descendant AB searches overwrite these fields;
 /// third-wave trials restore them at the recursive boundary before a retry.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -523,47 +451,40 @@ mod tests {
     }
 
     #[test]
-    fn checkpoint_policies_reach_players_and_reject_unknown_names() {
-        let old: crate::eval::SearchDefaults =
-            serde_json::from_str(r#"{"depth":2,"max_time_ms":null}"#).unwrap();
-        assert_eq!(old.experiment, SearchExperiment::Baseline);
-        for policy in SearchExperiment::ALL {
-            let mut cp = crate::eval::EvalCheckpoint::seed("search-test");
-            cp.search_defaults.experiment = policy;
-            let cp = serde_json::from_str(&serde_json::to_string(&cp).unwrap()).unwrap();
-            let player = crate::alphabeta_player::AlphaBetaPlayer::from_checkpoint(cp);
-            assert_eq!(player.config().experiment, policy);
-        }
-        assert!(serde_json::from_str::<crate::eval::SearchDefaults>(
-            r#"{"depth":2,"max_time_ms":null,"experiment":"typo"}"#
-        )
-        .is_err());
-    }
+    fn advertised_options_survive_checkpoint_loading() {
+        use crate::alphabeta_player::AlphaBetaPlayer;
+        use crate::eval::{EvalCheckpoint, SearchDefaults};
 
-    #[test]
-    fn third_wave_trials_round_trip_without_replacing_hlf_or_hlfs() {
-        let old: crate::eval::SearchDefaults =
-            serde_json::from_str(r#"{"depth":2,"max_time_ms":null}"#).unwrap();
-        assert_eq!(old.trial, SearchTrial::None);
-        for foundation in [
-            SearchExperiment::HistoryTacticalLmrQFix,
-            SearchExperiment::HistoryTacticalLmrQFixSacrifice,
-        ] {
+        let legacy = r#"{"depth":2,"max_time_ms":null}"#;
+        let old: SearchDefaults = serde_json::from_str(legacy).unwrap();
+        assert_eq!(
+            (old.experiment, old.trial),
+            (SearchExperiment::Baseline, SearchTrial::None)
+        );
+        for key in ["experiment", "trial"] {
+            let mut invalid: serde_json::Value = serde_json::from_str(legacy).unwrap();
+            invalid[key] = "typo".into();
+            assert!(serde_json::from_value::<SearchDefaults>(invalid).is_err());
+        }
+
+        // Only the defaults vary. Keep the large weight payload out of this loop.
+        let mut cp = EvalCheckpoint::seed("search-test");
+        for experiment in SearchExperiment::ALL {
             for trial in SearchTrial::ALL {
-                let mut checkpoint = crate::eval::EvalCheckpoint::seed("third-wave-test");
-                checkpoint.search_defaults.experiment = foundation;
-                checkpoint.search_defaults.trial = trial;
-                let checkpoint =
-                    serde_json::from_str(&serde_json::to_string(&checkpoint).unwrap()).unwrap();
-                let player = crate::alphabeta_player::AlphaBetaPlayer::from_checkpoint(checkpoint);
-                assert_eq!(player.config().experiment, foundation);
-                assert_eq!(player.config().trial, trial);
+                let defaults = SearchDefaults {
+                    experiment,
+                    trial,
+                    ..Default::default()
+                };
+                cp.search_defaults =
+                    serde_json::from_value(serde_json::to_value(defaults).unwrap()).unwrap();
+                let player = AlphaBetaPlayer::from_checkpoint(cp.clone());
+                assert_eq!(
+                    (player.config().experiment, player.config().trial),
+                    (experiment, trial)
+                );
             }
         }
-        assert!(serde_json::from_str::<crate::eval::SearchDefaults>(
-            r#"{"depth":2,"max_time_ms":null,"trial":"typo"}"#
-        )
-        .is_err());
     }
 
     #[test]

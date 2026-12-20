@@ -2,6 +2,8 @@
 //!
 //! Pipeline, PathAware q, and what each prune can miss: `src/README.md`.
 
+pub mod policy;
+
 use crate::eval::{
     evaluate_with_ply, is_big_piece, is_range_two_mover, material_piece_value,
     promotes_into_big_piece, seed_loud_capture_floor, EvalWeights,

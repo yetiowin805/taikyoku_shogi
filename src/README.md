@@ -98,6 +98,14 @@ Type `help` inside the REPL. Coordinates are shogi-style (file 1 = rightmost, ra
 
 Implementation: [`search.rs`](search.rs). Ultimate Shogi has a huge branching factor (~hundreds of legal moves from the opening, many capturing-range “corridor” wipes). The search is **selective**: it tries to look deep enough on contested lines while refusing to expand most quiet / mop-up capture trees. Several of the wins below are **approximate** — they can skip moves that would be considered in a full-width search.
 
+### Adding a search experiment
+
+1. Add a documented variant in [policy.rs](search/policy.rs). Use `SearchExperiment` for a named base policy or `SearchTrial` for a trial applied on top of a policy. The declaration also supplies the engine admission list. Preserve existing checkpoint spellings, order and defaults.
+2. Define its selection rules next to the variant predicates. Put per-search state and implementation helpers in [experiments.rs](search/experiments.rs). Allocate optional tables only for policies that need them.
+3. Exercise the new behavior and its disabled control on the same position. Include retries, cancellation or make/unmake if the experiment maintains mutable state. Check the intended checkpoint round trip with `cargo test search::experiments`.
+4. Check the names reported by `cargo run -- tournament-search-experiments` and `cargo run -- tournament-search-trials`. Compare the control at fixed depth before timing, then run the strength experiment separately.
+5. Retire the losing behavior after adjudication. Check deployed checkpoints and historical engines before removing a serialized name. Follow the repository history instructions for changes to the production search.
+
 ### Pipeline overview
 
 1. **Last royal in check** (exactly one King/CP, attacked): search **only** moves that resolve it (including quiets). Empty list is mate. Hang-skip and null-move do not apply. Depth-0 leaves do not stand-pat.
