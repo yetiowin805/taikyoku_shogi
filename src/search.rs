@@ -258,10 +258,6 @@ pub struct SearchConfig {
     /// Other widths can reduce table capacity: the set count rounds down to
     /// a power of two so every allocated set is reachable by the key mask.
     pub tt_clusters: u8,
-    /// After a PathClear/MultiLeg in q, children may not PathClear (D1).
-    pub q_no_pathclear_reply: bool,
-    /// Never expand PathClear/MultiLeg in q (SimpleTake dest recaptures remain).
-    pub q_no_pathclear: bool,
     /// Loud-promo exemption applies only to SimpleTakes (not PathClear/MultiLeg).
     pub q_loud_promo_simple_only: bool,
     /// Count unique q hashes in release (capped). Off in production.
@@ -269,8 +265,6 @@ pub struct SearchConfig {
     /// Same-wipe PathClear sibling search: 0 off, 1 LMR R=1, 2 LMR R=2,
     /// 3 rel-window R=1, 4 static `S_rep+δ` (no probe).
     pub sibling_mode: u8,
-    /// After an AB PathClear/MultiLeg, q may not expand PathClear (incl. loud RO+).
-    pub q_no_pathclear_after_wipe: bool,
     /// Dest MultiLeg takes of hanging range two-movers open q (default on).
     pub hang_q_dest_multileg: bool,
     /// Dest PathClear takes of hanging range two-movers open q (default on).
@@ -334,10 +328,7 @@ impl From<SearchDefaults> for SearchConfig {
             collect_trace: false,
             q_prune_mode: QPruneMode::PathAware,
             tt_clusters: 1,
-            q_no_pathclear_reply: false,
-            q_no_pathclear: false,
             track_q_unique: false,
-            q_no_pathclear_after_wipe: false,
         }
     }
 }
@@ -773,13 +764,13 @@ fn q_tt_key(
     state: &GameState,
     prev_to: Option<Position>,
     qdepth: u32,
-    allow_pathclear: bool,
     include_captures: bool,
     ctx: &SearchContext,
 ) -> u64 {
     let mut key = state.hash() ^ royal_extension_key(ctx) ^ experiments::verification_key(ctx);
     let landing = prev_to.map_or(0, |p| 1 + p.to_index() as u64);
-    let flags = u64::from(allow_pathclear)
+    // Bit 0 was always set in production. Keep table indexing stable.
+    let flags = 1_u64
         | (u64::from(include_captures) << 1)
         | (u64::from(ctx.last_ab_wipe) << 2)
         | (u64::from(ctx.experiments.recapture_spent) << 3);
@@ -1804,7 +1795,6 @@ fn generate_quiescence_captures(
     prev_to: Option<Position>,
     victim_square_only: bool,
     captures: bool,
-    allow_pathclear: bool,
     loud_promo_simple_only: bool,
 ) -> Vec<Move> {
     generate_quiescence_captures_with_hang(
@@ -1813,20 +1803,17 @@ fn generate_quiescence_captures(
         prev_to,
         victim_square_only,
         captures,
-        allow_pathclear,
         loud_promo_simple_only,
         QHangOpts::default(),
     )
 }
 
-#[allow(clippy::too_many_arguments)] // search recursion state; bundling it is a hot-path refactor
 fn generate_quiescence_captures_with_hang(
     state: &GameState,
     weights: &EvalWeights,
     prev_to: Option<Position>,
     victim_square_only: bool,
     captures: bool,
-    allow_pathclear: bool,
     loud_promo_simple_only: bool,
     hang: QHangOpts,
 ) -> Vec<Move> {
@@ -1878,9 +1865,7 @@ fn generate_quiescence_captures_with_hang(
                 return false;
             }
             // Same policy as PathAware keep: PathClear/MultiLeg only as dest recapture.
-            if quiesce_move_looks_path_or_multileg(state, mv)
-                && (!allow_pathclear || prev_to != Some(mv.to))
-            {
+            if quiesce_move_looks_path_or_multileg(state, mv) && prev_to != Some(mv.to) {
                 return false;
             }
             true
@@ -3082,7 +3067,6 @@ pub fn probe_quiescence(
             i32::MIN + 1,
             i32::MAX - 1,
             None,
-            !ctx.config.q_no_pathclear,
             true,
             &mut ctx,
         )
@@ -3132,7 +3116,7 @@ fn probe_quiesce_window(
     prev_to: Option<Position>,
 ) -> (i32, u64) {
     with_quiesce_test_context(state, weights, qdepth, prev_to, |pos, ctx| {
-        let score = quiesce(pos, weights, qdepth, alpha, beta, prev_to, true, true, ctx);
+        let score = quiesce(pos, weights, qdepth, alpha, beta, prev_to, true, ctx);
         (score, ctx.q_nodes)
     })
 }
@@ -3976,7 +3960,6 @@ fn leaf_or_quiesce(
         let prev_to = ctx
             .last_ab_to
             .or_else(|| state.get_move_history().last().map(|m| m.to));
-        let after_wipe = ctx.config.q_no_pathclear_after_wipe && ctx.last_ab_wipe;
         // Quiet leaf with only promo tactics: don't open full capture q.
         // Hang-caps open capture q so free large SimpleTakes get resolved.
         quiesce_impl(
@@ -3986,7 +3969,6 @@ fn leaf_or_quiesce(
             alpha,
             beta,
             prev_to,
-            !ctx.config.q_no_pathclear && !after_wipe,
             include_caps,
             true, // last_royal_evasions above established safety
             ctx,
@@ -4004,8 +3986,6 @@ fn leaf_or_quiesce(
 /// top-N / delta / hang cuts.
 ///
 /// `prev_to`: prior move landing (PathAware recapture / RecaptureOnly).
-/// `allow_pathclear`: dest-recapture PathClear/MultiLeg are eligible. D1 clears
-/// this after a corridor wipe so the reply cannot be another file rewrite.
 /// `include_captures`: false = promo-only entry after a quiet AB leaf without
 /// hanging large SimpleTakes; true for loud parents or hang-cap quiet leaves.
 #[allow(clippy::too_many_arguments)] // search recursion state; bundling it is a hot-path refactor
@@ -4016,7 +3996,6 @@ fn quiesce(
     alpha: i32,
     beta: i32,
     prev_to: Option<Position>,
-    allow_pathclear: bool,
     include_captures: bool,
     ctx: &mut SearchContext,
 ) -> i32 {
@@ -4039,7 +4018,6 @@ fn quiesce(
         alpha,
         beta,
         prev_to,
-        allow_pathclear,
         include_captures,
         false,
         ctx,
@@ -4058,7 +4036,6 @@ fn quiesce_impl(
     mut alpha: i32,
     beta: i32,
     prev_to: Option<Position>,
-    allow_pathclear: bool,
     include_captures: bool,
     known_not_in_check: bool,
     ctx: &mut SearchContext,
@@ -4089,14 +4066,7 @@ fn quiesce_impl(
     // remaining budget. Such a node cannot hit the score table; only diagnostics
     // need its key. Royal defenses above still run at zero budget.
     let key = if qdepth > 0 || ctx.config.track_q_unique || cfg!(debug_assertions) {
-        q_tt_key(
-            state,
-            prev_to,
-            qdepth,
-            allow_pathclear,
-            include_captures,
-            ctx,
-        )
+        q_tt_key(state, prev_to, qdepth, include_captures, ctx)
     } else {
         0
     };
@@ -4174,16 +4144,13 @@ fn quiesce_impl(
     let victim_only = (path_aware && deep_ply && prev_to.is_some())
         || (ctx.config.q_recapture_only && prev_to.is_some());
     let gen_captures = include_captures || deep_ply;
-    let loud_st = ctx.config.q_loud_promo_simple_only
-        || (ctx.config.q_no_pathclear_after_wipe && ctx.last_ab_wipe);
     let raw_moves = generate_quiescence_captures_with_hang(
         state,
         weights,
         prev_to,
         victim_only,
         gen_captures,
-        allow_pathclear,
-        loud_st,
+        ctx.config.q_loud_promo_simple_only,
         QHangOpts::from_ctx(ctx),
     );
     if raw_moves.is_empty() {
@@ -4222,7 +4189,8 @@ fn quiesce_impl(
             let is_dest_recapture = prev_to == Some(mv.to);
             let (enemy, own, kind) = capture_exchange_kind(state, weights, &mv);
             let is_loud_promo = is_loud_promotion_move(state, &mv)
-                && !(loud_st && matches!(kind, CaptureKind::PathClear | CaptureKind::MultiLeg));
+                && !(ctx.config.q_loud_promo_simple_only
+                    && matches!(kind, CaptureKind::PathClear | CaptureKind::MultiLeg));
             let promo_gain = if is_loud_promo {
                 loud_promotion_material_gain(state, weights, &mv)
             } else {
@@ -4424,9 +4392,6 @@ fn quiesce_impl(
                     }
                 }
                 CaptureKind::PathClear | CaptureKind::MultiLeg => {
-                    if !allow_pathclear {
-                        continue;
-                    }
                     if path_kept >= inspect_path_cap {
                         continue;
                     }
@@ -4572,10 +4537,6 @@ fn quiesce_impl(
         } else {
             None
         };
-        let next_allow_pathclear = allow_pathclear
-            && !(ctx.config.q_no_pathclear_reply
-                && matches!(kind, CaptureKind::PathClear | CaptureKind::MultiLeg));
-
         ctx.experiments.previous_move = incoming_move;
         if !quota_exempt {
             ordinary_searched += 1;
@@ -4595,7 +4556,6 @@ fn quiesce_impl(
             -beta,
             -alpha,
             next_prev_to,
-            next_allow_pathclear,
             true,
             ctx,
         );
@@ -6399,20 +6359,12 @@ mod tests {
             &loud_land
         )));
         // Generate-time filter: mop PathClear absent without dest prev_to.
-        let gen_none =
-            generate_quiescence_captures(&state, &weights, None, false, true, true, false);
+        let gen_none = generate_quiescence_captures(&state, &weights, None, false, true, false);
         assert!(!gen_none.iter().any(|m| same_root_move(m, &mop)));
         // Loud SimpleTake clears the floor and is kept even without prev_to.
         assert!(gen_none.iter().any(|m| same_root_move(m, &loud_land)));
-        let gen_dest = generate_quiescence_captures(
-            &state,
-            &weights,
-            Some(loud_land.to),
-            false,
-            true,
-            true,
-            false,
-        );
+        let gen_dest =
+            generate_quiescence_captures(&state, &weights, Some(loud_land.to), false, true, false);
         assert!(gen_dest.iter().any(|m| same_root_move(m, &loud_land)));
         assert!(!gen_dest.iter().any(|m| same_root_move(m, &mop)));
     }
@@ -6767,8 +6719,7 @@ mod tests {
         assert!(!is_quiescence_capture_candidate(
             &state, &weights, &mv, None
         ));
-        let gen =
-            generate_quiescence_captures(&state, &weights, Some(landing), false, true, true, false);
+        let gen = generate_quiescence_captures(&state, &weights, Some(landing), false, true, false);
         assert!(gen.iter().any(|m| same_root_move(m, &mv)));
     }
 
@@ -7049,7 +7000,7 @@ mod tests {
         let (state, weights, mv) = hung_gg_by_gold();
         assert!(is_large_hang_simple_take(&state, &weights, &mv));
         assert!(stm_has_large_hang_simple_take(&state, &weights));
-        let gen = generate_quiescence_captures(&state, &weights, None, false, true, true, false);
+        let gen = generate_quiescence_captures(&state, &weights, None, false, true, false);
         assert!(
             gen.iter().any(|m| m.from == mv.from && m.to == mv.to),
             "q gen must include Gold×GG hang take: {gen:?}"
@@ -7340,7 +7291,7 @@ mod tests {
         let (state, weights, mv) = peacock_dest_hangs_hook();
         assert!(!is_large_hang_simple_take(&state, &weights, &mv));
         assert!(!stm_has_large_hang_simple_take(&state, &weights));
-        let gen = generate_quiescence_captures(&state, &weights, None, false, true, true, false);
+        let gen = generate_quiescence_captures(&state, &weights, None, false, true, false);
         assert!(
             gen.iter()
                 .any(|m| m.from == mv.from && m.to == mv.to && m.is_two_step()),
@@ -7365,9 +7316,8 @@ mod tests {
             Some(CaptureKind::MultiLeg)
         );
         assert!(stm_has_large_hang_take(&state, &weights, a));
-        let gen = generate_quiescence_captures_with_hang(
-            &state, &weights, None, false, true, true, false, a,
-        );
+        let gen =
+            generate_quiescence_captures_with_hang(&state, &weights, None, false, true, false, a);
         assert!(
             gen.iter()
                 .any(|m| m.from == mv.from && m.to == mv.to && m.is_two_step()),
@@ -7401,7 +7351,7 @@ mod tests {
             Some(CaptureKind::MultiLeg)
         );
         assert!(stm_has_large_hang_take(&state, &weights, QHangOpts::AB));
-        let gen = generate_quiescence_captures(&state, &weights, None, false, true, true, false);
+        let gen = generate_quiescence_captures(&state, &weights, None, false, true, false);
         assert!(
             gen.iter()
                 .any(|m| m.from == mv.from && m.to == mv.to && m.is_two_step()),
@@ -7490,7 +7440,6 @@ mod tests {
             None,
             false,
             true,
-            true,
             false,
             QHangOpts::OFF,
         );
@@ -7498,9 +7447,8 @@ mod tests {
             !gen_off.iter().any(|m| m.from == mv.from && m.to == mv.to),
             "flags-off q gen must drop PathClear dest-hang"
         );
-        let gen = generate_quiescence_captures_with_hang(
-            &state, &weights, None, false, true, true, false, b,
-        );
+        let gen =
+            generate_quiescence_captures_with_hang(&state, &weights, None, false, true, false, b);
         assert!(
             gen.iter().any(|m| m.from == mv.from && m.to == mv.to),
             "B must inject GG dest×Hook"
@@ -7522,9 +7470,8 @@ mod tests {
             dest_pathclear: true,
         };
         assert!(dest_hang_kind(&state, &weights, &mv, b).is_none());
-        let gen = generate_quiescence_captures_with_hang(
-            &state, &weights, None, false, true, true, false, b,
-        );
+        let gen =
+            generate_quiescence_captures_with_hang(&state, &weights, None, false, true, false, b);
         assert!(
             !gen.iter().any(|m| m.from == mv.from && m.to == mv.to),
             "B must not inject dest-empty / dest-beyond corridor wipes"
@@ -7541,7 +7488,7 @@ mod tests {
             .iter()
             .filter(|m| quiesce_move_looks_path_or_multileg(&state, m))
             .count();
-        let gen = generate_quiescence_captures(&state, &weights, None, false, true, true, false);
+        let gen = generate_quiescence_captures(&state, &weights, None, false, true, false);
         let gen_pathish = gen
             .iter()
             .filter(|m| quiesce_move_looks_path_or_multileg(&state, m))
@@ -7575,8 +7522,7 @@ mod tests {
             .iter()
             .filter(|m| move_captures_enemy(&state, m))
             .count();
-        let worth =
-            generate_quiescence_captures(&state, &weights, None, false, true, true, false).len();
+        let worth = generate_quiescence_captures(&state, &weights, None, false, true, false).len();
         let caps_only = state
             .generate_legal_moves_mode(LegalMoveGen::CapturesOnly)
             .len();
@@ -7622,7 +7568,7 @@ mod tests {
             gain < min_quiescence_enemy_material(),
             "fixture must exercise a loud promotion below the capture floor: {gain}"
         );
-        let gen = generate_quiescence_captures(&state, &weights, None, false, false, true, false);
+        let gen = generate_quiescence_captures(&state, &weights, None, false, false, false);
         assert!(
             gen.iter()
                 .any(|candidate| same_root_move(candidate, &promo)),
@@ -7915,8 +7861,7 @@ mod tests {
         assert!(stm_has_royal_capture(&state));
         // Quiet parent landed somewhere else (slot0240 Peacock 21,32).
         let prev = Position::new(21, 32).unwrap();
-        let gen =
-            generate_quiescence_captures(&state, &weights, Some(prev), false, true, true, false);
+        let gen = generate_quiescence_captures(&state, &weights, Some(prev), false, true, false);
         assert!(
             gen.iter()
                 .any(|m| { m.from == take.from && m.to == take.to && m.is_two_step() }),
@@ -8929,7 +8874,6 @@ mod tests {
                 i32::MAX - 1,
                 None,
                 true,
-                true,
                 ctx,
             );
             assert_eq!(actual, expected);
@@ -8950,7 +8894,6 @@ mod tests {
                 i32::MIN + 1,
                 i32::MAX - 1,
                 None,
-                true,
                 captures,
                 ctx,
             )
@@ -8987,16 +8930,10 @@ mod tests {
                     ctx.quiesce_entry_depth = entry;
                     for depth in 0..=entry {
                         for flags in 0..16 {
+                            ctx.experiments.recapture_spent = flags & 1 != 0;
                             ctx.last_ab_wipe = flags & 4 != 0;
                             ctx.royal_extension_spent = flags & 8 != 0;
-                            assert!(keys.insert(q_tt_key(
-                                pos,
-                                prev,
-                                depth,
-                                flags & 1 != 0,
-                                flags & 2 != 0,
-                                ctx
-                            )));
+                            assert!(keys.insert(q_tt_key(pos, prev, depth, flags & 2 != 0, ctx)));
                         }
                     }
                 }
@@ -9058,7 +8995,6 @@ mod tests {
                     weights.mate_score,
                     None,
                     false,
-                    false,
                     ctx,
                 );
                 assert_eq!(score, expected);
@@ -9110,7 +9046,7 @@ mod tests {
         );
         let checking = Move::new(Position::new(33, 16).unwrap(), landing);
         assert!(
-            generate_quiescence_captures(&state, &weights, None, false, true, true, false)
+            generate_quiescence_captures(&state, &weights, None, false, true, false)
                 .iter()
                 .any(|m| m.from == checking.from && m.to == checking.to && !m.promoted),
             "checking capture must be eligible"
@@ -9134,7 +9070,6 @@ mod tests {
                 weights.mate_score,
                 None,
                 true,
-                true,
                 ctx,
             );
             assert_eq!(
@@ -9153,7 +9088,7 @@ mod tests {
         let weights = EvalWeights::seed();
         with_quiesce_test_context(&state, &weights, 1, None, |pos, ctx| {
             ctx.config.cancel = Some(Arc::new(AtomicBool::new(true)));
-            let key = q_tt_key(pos, None, 1, true, true, ctx);
+            let key = q_tt_key(pos, None, 1, true, ctx);
             quiesce(
                 pos,
                 &weights,
@@ -9161,7 +9096,6 @@ mod tests {
                 -weights.mate_score,
                 weights.mate_score,
                 None,
-                true,
                 true,
                 ctx,
             );

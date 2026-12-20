@@ -23,7 +23,6 @@ use taikyoku_shogi::training::worker::replay_to_ply;
 struct Variant {
     name: &'static str,
     sibling_mode: u8,
-    q_no_pathclear_after_wipe: bool,
     q_loud_promo_simple_only: bool,
 }
 
@@ -31,19 +30,16 @@ const VARIANTS: &[Variant] = &[
     Variant {
         name: "baseline",
         sibling_mode: 0,
-        q_no_pathclear_after_wipe: false,
         q_loud_promo_simple_only: false,
     },
     Variant {
         name: "loud-st",
         sibling_mode: 0,
-        q_no_pathclear_after_wipe: false,
         q_loud_promo_simple_only: true,
     },
     Variant {
         name: "lmr2+st",
         sibling_mode: 2,
-        q_no_pathclear_after_wipe: false,
         q_loud_promo_simple_only: true,
     },
 ];
@@ -109,7 +105,6 @@ fn cfg(v: &Variant, depth: u32, time_ms: u64) -> SearchConfig {
         q_prune_mode: QPruneMode::PathAware,
         track_q_unique: true,
         sibling_mode: v.sibling_mode,
-        q_no_pathclear_after_wipe: v.q_no_pathclear_after_wipe,
         q_loud_promo_simple_only: v.q_loud_promo_simple_only,
         ..Default::default()
     }
