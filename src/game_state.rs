@@ -1985,13 +1985,12 @@ impl GameState {
             // Checked/recorded destination-only callers retain legacy route
             // normalization. Trusted generated Standard ranges can apply
             // directly: any equivalent multi-leg prefix has empty squares.
-            let free_eagle_moves = self.generate_free_eagle_moves(&piece);
-            if let Some(matching_move) = free_eagle_moves.iter().find(|m| m.to == mv.to) {
-                if let Some(path) = matching_move.free_eagle_path() {
-                    mv.data = MoveData::FreeEagle { path: path.into() };
-                }
-            } else {
-                return None;
+            let generated = self
+                .generate_free_eagle_moves(&piece)
+                .into_iter()
+                .find(|m| m.to == mv.to)?;
+            if generated.is_free_eagle() {
+                mv.data = generated.data;
             }
         } else if validate
             // Multi-leg moves are validated per leg below; direct from→to is often unreachable.
