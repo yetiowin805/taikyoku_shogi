@@ -128,6 +128,12 @@ nohup ./deploy/run_overnight_tourney.sh --resume --run-id tourney-YYYYMMDDTHHMMS
   >data/run/tourney.log 2>&1 & disown
 ```
 
+For ordinary 1+1 coverage, first maximize the number of coverage shortfalls improved. Sample among tied opponents with weight `[p(1-p)]² / (max(1, |Elo gap|) × (previous games + 2))`. Here `p` is the color-neutral Elo expectation, and the game count includes reserved 1+1 games between the two agents in the coverage component.
+
+Adaptive pairs use the standard opening on first meeting. A matchup also gets a standard 15+5 pair if it has no completed or reserved standard 15+5 game, even if earlier 15+5 games used light starts. Both colors share the same start. This rule only affects newly scheduled pairs.
+
+Fischer starts shuffle each eligible rank independently with 20% probability. Light starts skip entire ranks with powerful pieces or royals. Left/right pieces stay in their original half of their rank, and White mirrors Black. A light start can still yield the standard board. When upgrading the generator, finish any partially played shuffled pairs first because the same seed can produce a different board across versions.
+
 Starts: `light` = shuffle-only ranks without powerful/royals (no ablations). Standings live under `data/raw/tourney/<run_id>/standings.md`.
 
 ```bash

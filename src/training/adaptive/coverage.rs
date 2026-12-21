@@ -139,6 +139,14 @@ fn expected_gap(rec: &Record, a: f64, b: f64) -> f64 {
     let win = 1. / (1. + 10f64.powf((b - a) / 400.));
     ((rec.points + 2. * win) / (rec.games + 2) as f64 - 0.5).abs()
 }
+/// Among equally useful 1+1 coverage opponents, favor informative pairs.
+/// Use the underdog's probability to avoid rounding a large favorite to 1.
+fn fast_opponent_weight(a: f64, b: f64, previous_games: usize) -> f64 {
+    let gap = (a - b).abs();
+    let p = model::sigmoid(-gap / SCALE);
+    (p * (1. - p)).powi(2) / (gap.max(1.) * (previous_games as f64 + 2.))
+}
+
 fn deficit(
     order: &[usize],
     counts: impl Fn(usize) -> usize,
@@ -298,9 +306,8 @@ pub(super) fn select(
                         best = gain;
                         sum = 0.;
                     }
-                    let w = 1.
-                        / ((elo(a) - elo(b)).abs().max(1.)
-                            * (*v.opponents.get(&b).unwrap_or(&0) + 2) as f64);
+                    let previous_games = v.opponents.get(&b).copied().unwrap_or(0);
+                    let w = fast_opponent_weight(elo(a), elo(b), previous_games);
                     sum += w;
                     if rng.gen::<f64>() * sum < w {
                         selected = Some(b)
@@ -348,6 +355,17 @@ pub(super) fn select(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn fast_weight_uses_squared_information_gap_and_game_count() {
+        let even = fast_opponent_weight(1500., 1500., 0);
+        assert!((even - 1. / 32.).abs() < 1e-12);
+        let gap = fast_opponent_weight(1900., 1500., 0);
+        // At 400 Elo the underdog scores 1/11, so p(1-p) = 10/121.
+        let expected = (10_f64 / 121.).powi(2) / 800.;
+        assert!((gap - expected).abs() < 1e-12);
+        assert!((fast_opponent_weight(1500., 1900., 2) - gap / 2.).abs() < 1e-12);
+    }
+
     #[test]
     fn uses_weakest_leader_component_member_against_best_outsider() {
         let g = Graph {
