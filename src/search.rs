@@ -1919,8 +1919,7 @@ fn generate_loud_simple_takes(state: &GameState, weights: &EvalWeights) -> Vec<M
 
 /// Large enemy piece eligible for hanging-take quiescence (big type or ≥ loud floor).
 fn is_large_hang_victim(piece: &crate::piece::Piece, weights: &EvalWeights) -> bool {
-    is_big_piece(piece.piece_type)
-        || material_piece_value(piece, weights) >= capture_floor(weights)
+    is_big_piece(piece.piece_type) || material_piece_value(piece, weights) >= capture_floor(weights)
 }
 
 /// True when `mv` is a SimpleTake of a large enemy by a strictly cheaper mover.
