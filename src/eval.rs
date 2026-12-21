@@ -1299,6 +1299,9 @@ fn default_eg_tropism_tail_scale() -> f32 {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct EvalWeights {
+    /// V8 material experiment: override the quiescence capture floor only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub q_capture_floor: Option<std::num::NonZeroU16>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub nnue: Option<crate::nnue::Descriptor>,
     #[serde(skip)]
@@ -1600,6 +1603,7 @@ impl EvalWeights {
         let mut w = Self {
             nnue: None,
             nnue_runtime: None,
+            q_capture_floor: None,
             piece,
             royal_alive: 0,
             sole_royal_factor: 0,
