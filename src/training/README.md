@@ -369,10 +369,11 @@ comparisons, respecting the existing limit on simultaneous coverage pairs.
   required credit for that purpose. Pick the strongest unplayed higher-rated
   opponent first, then the longest unfinished series, then the higher rating.
   Second place needs only the leader, even in a rating tie.
-* Everyone needs ten games against rivals within 100 Elo, including four each
-  against two rivals. If short of rivals, add the neighbor on the missing side,
-  or walk inward at the ends of the ranking. Finish partial four-game series
-  first, then prefer fewer meetings. Break ties by rating distance.
+* Everyone needs at least ten completed 1+1 games in total against at least
+  two distinct rivals within 100 Elo. A single completed game counts toward
+  both totals, so a 9–1 split qualifies. If short of rivals, add the neighbor
+  on the missing side or walk inward at the ends of the ranking. Prefer fewer
+  meetings, breaking ties by rating distance.
 * The leader must play four games against each other generation representative.
   An opponent scoring at least 75% against the leader gets priority until the
   score falls below that mark or the series reaches 24 games. Prefer the highest
