@@ -77,7 +77,9 @@ not need a previously settled rating list.
 Only within-SCC results identify finite strength differences and color advantage.
 One-way edges retain the existing provisional 100-Elo component embedding. After
 embedding, each weakly connected group shifts uniformly so the pooled mean of
-handcrafted and v2_v3 entrants is 600. Each reference entrant counts once,
+the historical entrants in `rating_reference.txt` is 800. The list freezes the
+341 entrants on 2026-12-22 outside v3_search, v7.5, v8 and v8_experiments.
+Future additions do not join the reference. Each reference entrant counts once,
 including retirees. Groups with no references retain their 1500 mean. Historical
 results against retired agents remain evidence. Rating JSON additionally exposes
 `black_advantage_elo`, `color_fit_status`, and `color_fit_games`.
