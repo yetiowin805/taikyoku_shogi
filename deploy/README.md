@@ -953,3 +953,13 @@ rollback until an off-site verified backup and live read checks have passed.
 For rollback, stop collectors, preserve the current database and WAL, restore the
 rollback database and matching older reader scripts, then verify SQLite integrity.
 The live game engine and tournament state do not change during this migration.
+
+### v8_experiments
+
+`v8_experiments.batch(parents)` takes the six original checkpoint dictionaries keyed by entrant ID. Each parent gets the same 16 suffixes. Use the original v8 parent as the baseline. The IDs use `v8x_` and require the explicit generation `v8_experiments`. Check both binaries support the optional search gates before admission. Old binaries may silently ignore them.
+
+- HANG lowers the mover threshold for pruning hanging captures. CAT instead checks range two-movers and the range-capturer class (including unpromoted Free King). Royal movers keep the legacy rule. Both use the actual learned values for the exchange.
+- CF isolates retry-context restoration, which is also active in QH, RFQH and the attack trials. QH enables capture history in quiescence. RFQH combines it with refilling the search quota.
+- ATK protects quiet moves creating a new major threat from reductions. ATKHI adds a calibrated victim floor, ATKN raises it, and ATKHIPR combines the ATKHI floor with guarded use of partial root results.
+- NOHR removes history-based reductions. Compare S to NOHR because the sacrifice policy replaces those reductions.
+- QD1 and QD3 change quiescence depth from two to one or three. BROAD disables the large-destination-only option, which also removes its specific previous-landing entry condition. BROAD1 does that at depth one. RECAP narrows candidates to destination recaptures when a previous landing exists, with the engine's royal and promotion exceptions.

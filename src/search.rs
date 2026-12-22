@@ -924,6 +924,24 @@ fn capture_floor(weights: &EvalWeights) -> f32 {
         .map_or_else(seed_loud_capture_floor, |floor| f32::from(floor.get()))
 }
 
+/// V8: change only eligibility, never the price used to judge an exchange.
+/// Preserve the ordinary check for royal movers even at a lowered floor.
+fn check_hanging_mover(mover: &Piece, value: f32, weights: &EvalWeights) -> bool {
+    use crate::eval::V8Hang;
+    match weights.v8_hang {
+        None => value >= HIGH_VALUE_HANGER,
+        Some(_) if mover.piece_type.is_royal() => value >= HIGH_VALUE_HANGER,
+        Some(V8Hang::Floor(floor)) => value >= f32::from(floor.get()),
+        Some(V8Hang::RangeMajors) => {
+            // The evaluation's range-capturer class includes Free King, which
+            // can promote to Great General. Its already-promoted form cannot.
+            let pt = mover.piece_type;
+            !(mover.is_promoted && pt == crate::piece::PieceType::FreeKing)
+                && (is_range_two_mover(pt) || crate::eval::is_range_capturer(pt))
+        }
+    }
+}
+
 /// True when net exchange is too small vs mover value to risk a hanging landing.
 fn net_below_hang_frac(enemy: f32, own: f32, mover_value: f32) -> bool {
     (enemy - own) < mover_value * HANG_NET_FRAC
@@ -1094,7 +1112,7 @@ fn captured_enemy_royal_count_full_walk(state: &GameState, mv: &Move) -> usize {
 /// Not applied when STM's last royal is in check — those nodes only search
 /// evasions, including a hanging recapture that is the only king-save.
 ///
-/// Conditions: mover value ≥ [`HIGH_VALUE_HANGER`], net below [`HANG_NET_FRAC`] of
+/// Conditions: eligible mover (default ≥ [`HIGH_VALUE_HANGER`]), net below [`HANG_NET_FRAC`] of
 /// mover, and landing attacked.
 ///
 /// `SimpleTake`: cheap pre-move landing attack.
@@ -1117,7 +1135,7 @@ fn capture_hangs_high_value_piece(
         return false;
     };
     let mover_value = material_piece_value(&mover, weights);
-    if mover_value < HIGH_VALUE_HANGER {
+    if !check_hanging_mover(&mover, mover_value, weights) {
         return false;
     }
     if capture_takes_enemy_royal(state, mv) {
