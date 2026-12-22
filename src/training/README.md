@@ -372,8 +372,10 @@ size. Any member can count, even outside the rating window.
 
 The `fast_generation` stage selects idle players with basic fast coverage.
 First match the higher of the two minimum-rated agents and the lower of the
-two maximum-rated agents against their opposite generation if they have no
-such game. Equal endpoints impose no obligation and ID breaks ties within a
+two maximum-rated agents against the closest-rated player in the opposite
+generation if they have no game against that generation. If the closest
+opponent is busy, defer that matchup. Use the formula to rank the available
+endpoint matchups. Equal endpoints impose no obligation and ID breaks ties within a
 generation. Recheck both ends on every selection, even outside the 800-point
 window or after all quotas are met. Any prior game against that generation
 satisfies the requirement for the current agent.

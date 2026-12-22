@@ -92,6 +92,16 @@ impl Demand {
     }
 }
 
+fn closest(agent: usize, opponents: &[usize], elo: &[f64]) -> usize {
+    // Choose from the full roster before checking availability. A busy
+    // closest opponent defers this obligation until the next selection.
+    let gap = |i: usize| (elo[i] - elo[agent]).abs();
+    *opponents
+        .iter()
+        .min_by(|&&i, &&j| gap(i).total_cmp(&gap(j)))
+        .unwrap()
+}
+
 pub(super) fn select(
     state: &TourneyState,
     names: &[String],
@@ -156,6 +166,16 @@ pub(super) fn select(
             if due.is_empty() && missing == [0; 4] {
                 continue;
             }
+            let endpoint_pairs: BTreeSet<_> = due
+                .iter()
+                .map(|&k| {
+                    if labels[k] == Some(g) {
+                        (k, closest(k, right, elo))
+                    } else {
+                        (closest(k, left, elo), k)
+                    }
+                })
+                .collect();
             for &i in left {
                 if !available[i] {
                     continue;
@@ -164,8 +184,10 @@ pub(super) fn select(
                     if !available[j] {
                         continue;
                     }
-                    let best = if due.contains(&i) || due.contains(&j) {
+                    let best = if endpoint_pairs.contains(&(i, j)) {
                         &mut extremes
+                    } else if due.contains(&i) || due.contains(&j) {
+                        continue;
                     } else if Demand::adds_participant(seen, missing, i, j) {
                         &mut participants
                     } else if missing[0] > 0 {
@@ -193,6 +215,7 @@ mod tests {
     fn new_participants_come_before_closer_repeats() {
         use crate::training::adaptive::tests::{fixture, result};
         let mut state = fixture(3);
+        assert_eq!(closest(0, &[1, 2, 3], &[1500., 1300., 1500.8, 1500.1]), 3);
         let mut seen = Evidence::default();
         let due = |seen: &Evidence, r: [f64; 4]| seen.missing_extremes(&[0, 1], &[2, 3], &r);
         assert_eq!(due(&seen, [0., 300., 100., 200.]), BTreeSet::from([2, 3]));
