@@ -114,6 +114,8 @@ pub struct Scheduler {
     #[serde(skip)]
     selection_ratings: BTreeMap<String, f64>,
     #[serde(skip)]
+    coverage_deviations: Vec<f64>,
+    #[serde(skip)]
     coverage_components: Vec<usize>,
     #[serde(skip)]
     coverage_records: Vec<[coverage::Record; 2]>,
@@ -152,6 +154,7 @@ impl Default for Scheduler {
             archived_slots: vec![],
             error: None,
             selection_ratings: Default::default(),
+            coverage_deviations: vec![],
             coverage_components: vec![],
             coverage_records: vec![],
             cache: None,
@@ -448,10 +451,14 @@ pub fn refresh(state: &mut TourneyState) -> Result<(), String> {
     }
     let fast_graph = Graph::clock(state, &p.names, false, Some(false));
     let mut counts = vec![0; p.names.len()];
+    let mut deviations = vec![0.; p.names.len()];
     for group in &groups {
         if group.len() <= TOP_K {
             for &i in group {
                 counts[i] = DRAWS;
+                // Tiny components skip the top-five fit. Use the regularized
+                // scheduling posterior until enough agents are connected.
+                deviations[i] = p.covariance[i][i].sqrt() * SCALE;
             }
             continue;
         }
@@ -464,6 +471,15 @@ pub fn refresh(state: &mut TourneyState) -> Result<(), String> {
                 && members.contains(&g.model_b)
         });
         let posterior = model::retirement_uncertainty::fit(&local, &published)?;
+        // The paired fit adds a common offset with variance 1/n purely for
+        // invertibility. Use uncertainty relative to the component mean.
+        for (j, &i) in group.iter().enumerate() {
+            debug_assert_eq!(posterior.names[j], p.names[i]);
+            deviations[i] = (posterior.covariance[j][j] - 1. / group.len() as f64)
+                .max(0.)
+                .sqrt()
+                * SCALE;
+        }
         let mut rank: Vec<_> = (0..group.len()).collect();
         for draw in posterior.draws(DRAWS, state.seed_base ^ evidence_key(&local)) {
             rank.sort_unstable_by(|&i, &j| draw[j].total_cmp(&draw[i]).then(i.cmp(&j)));
@@ -517,6 +533,7 @@ pub fn refresh(state: &mut TourneyState) -> Result<(), String> {
     a.retirement_threshold = None;
     a.error = None;
     a.selection_ratings = published.ratings;
+    a.coverage_deviations = deviations;
     a.coverage_records = records;
     a.coverage_components = graph.component;
     a.cache = Some((key, p));
