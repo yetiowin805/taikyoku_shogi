@@ -75,8 +75,12 @@ Draws contribute half a point. The fit updates from completed results; it does
 not need a previously settled rating list.
 
 Only within-SCC results identify finite strength differences and color advantage.
-One-way edges retain the existing provisional 100-Elo component embedding. Active
-agents still define each connected group's displayed mean of 1500. Historical
+One-way edges retain the existing provisional 100-Elo component embedding. After
+embedding, each weakly connected group shifts uniformly so the pooled mean of
+the historical entrants in `rating_reference.txt` is 800. The list freezes the
+341 entrants on 2026-12-22 outside v3_search, v7.5, v8 and v8_experiments.
+Future additions do not join the reference. Each reference entrant counts once,
+including retirees. Groups with no references retain their 1500 mean. Historical
 results against retired agents remain evidence. Rating JSON additionally exposes
 `black_advantage_elo`, `color_fit_status`, and `color_fit_games`.
 
@@ -118,7 +122,7 @@ in `standings.md`. It fits the shared-color Bradley–Terry model described abov
 with equal game weights; draws contribute
 half a win in each direction. It does not model a separate draw probability,
 import prior ratings, weight recent results more, or change bracket seeding.
-Ratings use the conventional 400-point logistic scale, centered at mean 1500.
+Ratings use the conventional 400-point logistic scale with the historical reference above.
 Different engine revisions under one entrant name are deliberately pooled.
 
 Before fitting, wins create winner-to-loser edges and draws create both edges.
@@ -281,8 +285,8 @@ Entrants in SCCs smaller than nine remain eligible for connectivity repair.
 Rival comparisons are restricted to the candidate's own SCC. The report exposes
 `minimum_scc_agents` and `eligible_components`; its legacy `core` field identifies
 the largest nontrivial SCC for older consumers. All historical results are
-retained; ordinary standings still count completed games against all opponents. The active entrants define rating centering, so reactivation may
-translate displayed ratings without changing relative strengths. No old retirement
+retained; ordinary standings still count completed games against all opponents. Reactivation alone
+does not change the reference group. No old retirement
 is grandfathered past the new evidence requirements. `tournament_ratings STATE`
 includes the policy ID, coverage and rival counts, and inactive set for inspection.
 
@@ -308,10 +312,10 @@ version or experiment suffix will be recognized. Old manifests and state files
 need no rewrite. The report's `generations` includes sorted membership and the
 representative; `retained_by_generation` identifies ordinary retirement candidates
 rescued by the rule. Leaders are recomputed on every fit, with lexicographically
-smaller IDs winning exact ties. Selection uses the fit before eligibility-based
-centering to avoid circular retirement decisions. Ratings across disconnected
+smaller IDs winning exact ties. Selection uses the same historical reference
+regardless of retirement status. Ratings across disconnected
 groups remain provisional and are not directly comparable; once connected, cohort
-ranking is invariant to the active-pool centering shift. All historical games
+ranking is invariant to the common rating shift. All historical games
 still enter the same equal-weight fit.
 
 The canonical `training_admission.py --search-variants` path explicitly pins
