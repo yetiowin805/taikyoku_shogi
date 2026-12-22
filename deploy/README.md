@@ -958,6 +958,8 @@ The live game engine and tournament state do not change during this migration.
 
 `v8_experiments.batch(parents)` takes the six original checkpoint dictionaries keyed by entrant ID. Each parent gets the same 16 suffixes. Use the original v8 parent as the baseline. The IDs use `v8x_` and require the explicit generation `v8_experiments`. Check both binaries support the optional search gates before admission. Old binaries may silently ignore them.
 
+The dashboard shortens `v8x_wide_balanced_Q240_v6Cm_P01_ATKHI` to `v8x Bal240 6Cm P01 ATKHI`. The four material families are Bal (wide balanced), IDs, Sett (wide settled) and Late (IDs late). The number after the family is the capture floor. A missing number means the inherited default. P01 keeps 1% of the named network's positional correction. Mat uses material alone. The final tag names the search variant. Use the full ID for saved games and tournament operations.
+
 - HANG lowers the mover threshold for pruning hanging captures. CAT instead checks range two-movers and the range-capturer class (including unpromoted Free King). Royal movers keep the legacy rule. Both use the actual learned values for the exchange.
 - CF isolates retry-context restoration, which is also active in QH, RFQH and the attack trials. QH enables capture history in quiescence. RFQH combines it with refilling the search quota.
 - ATK protects quiet moves creating a new major threat from reductions. ATKHI adds a calibrated victim floor, ATKN raises it, and ATKHIPR combines the ATKHI floor with guarded use of partial root results.
