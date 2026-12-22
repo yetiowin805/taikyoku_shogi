@@ -702,7 +702,7 @@ mod tests {
         s
     }
 
-    fn result(s: &mut TourneyState, a: usize, b: usize, score: f64, seed: u64) {
+    pub(super) fn result(s: &mut TourneyState, a: usize, b: usize, score: f64, seed: u64) {
         s.slots.push(TourneySlot {
             time_control: None,
             id: next_slot_id(s),
@@ -770,9 +770,17 @@ mod tests {
                 }
             }
         }
+        assert_eq!(pick(&mut s).2, "fast_generation");
+        for a in 0..8 {
+            for b in a + 1..8 {
+                for k in 6..10 {
+                    result(&mut s, a, b, 0.5, k);
+                }
+            }
+        }
         let (a, b, why, slow) = pick(&mut s);
         assert_eq!((a, b, why, slow), (1, 0, "fast_records", false));
-        for k in 6..24 {
+        for k in 10..24 {
             result(&mut s, 0, 1, 0.5, k);
         }
         assert_eq!(pick(&mut s).2, "slow_connectivity");
