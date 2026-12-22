@@ -385,14 +385,7 @@ pub(super) fn select(
                 .map(|i| actual[i][0].fast_ready() && !busy.contains(&p.names[i]))
                 .collect();
             let ratings: Vec<_> = (0..p.names.len()).map(elo).collect();
-            if let Some((a, b)) = generation::select(
-                s,
-                &p.names,
-                &labels,
-                &ready,
-                &ratings,
-                &sch.coverage_deviations,
-            ) {
+            if let Some((a, b)) = generation::select(s, &p.names, &labels, &ready, &ratings) {
                 return Ok(Some((a, b, "fast_generation", false)));
             }
             // Claims for an existing pair are served before select. Only

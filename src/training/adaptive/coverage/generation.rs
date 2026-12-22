@@ -61,33 +61,11 @@ impl Demand {
             total.saturating_sub(x + y),
         ]
     }
-    fn progress(&self, seen: &Evidence, missing: [usize; 4], i: usize, j: usize) -> usize {
-        let left = usize::from(!seen.participants[0].contains(&i));
-        let right = usize::from(!seen.participants[1].contains(&j));
-        // Each new participant counts once even when it helps both the
-        // per-generation minimum and the combined participation target.
-        usize::from(missing[0] > 0)
-            + (left.min(missing[1]) + right.min(missing[2])).max((left + right).min(missing[3]))
-    }
-}
-
-#[derive(Clone, Copy)]
-struct Choice {
-    progress: usize,
-    priority: f64,
-    weight: f64,
-    players: (usize, usize),
-}
-
-impl Choice {
-    fn better_than(&self, other: &Self) -> bool {
-        self.progress
-            .cmp(&other.progress)
-            .then_with(|| self.priority.total_cmp(&other.priority))
-            .then_with(|| other.players.0.cmp(&self.players.0))
-            .then_with(|| self.weight.total_cmp(&other.weight))
-            .then_with(|| other.players.1.cmp(&self.players.1))
-            .is_gt()
+    fn advances(seen: &Evidence, missing: [usize; 4], i: usize, j: usize) -> bool {
+        let [games, left, right, total] = missing;
+        games > 0
+            || ((left > 0 || total > 0) && !seen.participants[0].contains(&i))
+            || ((right > 0 || total > 0) && !seen.participants[1].contains(&j))
     }
 }
 
@@ -97,7 +75,6 @@ pub(super) fn select(
     labels: &[Option<&str>],
     available: &[bool],
     elo: &[f64],
-    deviations: &[f64],
 ) -> Option<(usize, usize)> {
     let mut groups = BTreeMap::<&str, Vec<usize>>::new();
     for (i, label) in labels.iter().enumerate() {
@@ -139,7 +116,7 @@ pub(super) fn select(
             .add(x, y);
         *meetings.entry((x, y)).or_insert(0usize) += 1;
     }
-    let mut best: Option<Choice> = None;
+    let mut best: Option<(f64, (usize, usize))> = None;
     for (&g, left) in &groups {
         for (&h, right) in &groups {
             if g >= h {
@@ -162,36 +139,39 @@ pub(super) fn select(
                     if !available[j] {
                         continue;
                     }
-                    let progress = target.progress(seen, missing, i, j);
-                    if progress == 0 {
+                    if !Demand::advances(seen, missing, i, j) {
                         continue;
                     }
-                    let score = |k: usize| elo[k] + deviations[k];
-                    let players = if score(i) > score(j) || (score(i) == score(j) && i < j) {
-                        (i, j)
-                    } else {
-                        (j, i)
-                    };
                     let prior = meetings.get(&(i, j)).copied().unwrap_or(0);
-                    let choice = Choice {
-                        progress,
-                        priority: score(players.0),
-                        weight: fast_opponent_weight(elo[i], elo[j], prior),
-                        players,
-                    };
-                    if best.as_ref().is_none_or(|prev| choice.better_than(prev)) {
-                        best = Some(choice);
+                    let weight = fast_opponent_weight(elo[i], elo[j], prior);
+                    let pair = (i.min(j), i.max(j));
+                    if best.is_none_or(|(w, ids)| weight > w || (weight == w && pair < ids)) {
+                        best = Some((weight, pair));
                     }
                 }
             }
         }
     }
-    best.map(|c| c.players)
+    best.map(|(_, pair)| pair)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn highest_weight_across_relevant_generations_only() {
+        let state = crate::training::adaptive::tests::fixture(5);
+        let names: Vec<_> = state.entrants.iter().map(|e| e.id.clone()).collect();
+        let labels = [Some("a"), Some("a"), Some("b"), Some("c"), Some("d")];
+        let elo = [2400., 2400., 2360., 1100., 1102.];
+        let pick = |free: &[bool]| select(&state, &names, &labels, free, &elo);
+        // Same-generation perfect matches cannot compete. A lower-rated
+        // two-point gap outranks the forty-point gap in a different group.
+        assert_eq!(pick(&[true; 5]), Some((3, 4)));
+        assert_eq!(pick(&[true, true, true, false, true]), Some((0, 2)));
+        assert_eq!(pick(&[true, true, false, false, true]), None);
+    }
+
     #[test]
     fn dynamic_window_and_cap_count_distinct_cross_pairs() {
         let mut elo = [0.; 14];
@@ -210,8 +190,8 @@ mod tests {
         }
         let missing = target.missing(&seen);
         assert_eq!(missing, [0, 4, 4, 8]);
-        assert_eq!(target.progress(&seen, missing, 0, 7), 0);
-        assert_eq!(target.progress(&seen, missing, 1, 8), 2);
+        assert!(!Demand::advances(&seen, missing, 0, 7));
+        assert!(Demand::advances(&seen, missing, 1, 8));
         for i in 1..5 {
             seen.add(i, i + 7);
         }

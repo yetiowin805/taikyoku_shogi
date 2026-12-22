@@ -371,10 +371,10 @@ agents, require ten participants in total, capped by the two rosters' combined
 size. Any member can count, even outside the rating window.
 
 The `fast_generation` stage selects idle players with basic fast coverage.
-Prefer pairs that advance the game count and add missing participants, with
-one point for the count and one per useful new participant. Break ties as in
-basic coverage, using rating plus deviation and then the opponent formula
-with prior meetings from both clocks.
+Only consider generation pairs with outstanding demand. Among all matchups
+that advance a missing game count or participation target, maximize the
+basic coverage opponent formula directly, counting prior meetings at both
+clocks. Break exact ties by the sorted pair of agent IDs.
 
 ### Extra 1+1 comparisons
 
