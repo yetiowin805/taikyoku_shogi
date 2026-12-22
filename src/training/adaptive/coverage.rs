@@ -168,6 +168,89 @@ fn fast_opponent_weight(a: f64, b: f64, previous_games: usize) -> f64 {
     (p * (1. - p)).powi(2) / (gap.max(1.) * (previous_games as f64 + 2.))
 }
 
+/// Cache the expensive counts once per available agent. A pair may advance
+/// up to three basic criteria per side. A covered participant contributes zero.
+struct FastCandidate<'a> {
+    id: usize,
+    record: &'a Record,
+    label: Option<&'a str>,
+    elo: f64,
+    priority: f64,
+    missing: [usize; 3],
+    largest: usize,
+}
+
+impl<'a> FastCandidate<'a> {
+    fn new(
+        id: usize,
+        record: &'a Record,
+        label: Option<&'a str>,
+        elo: f64,
+        deviation: f64,
+    ) -> Self {
+        Self {
+            id,
+            record,
+            label,
+            elo,
+            priority: elo + deviation,
+            missing: record.shortfalls(),
+            largest: record.gens.values().copied().max().unwrap_or(0),
+        }
+    }
+
+    fn gain(&self, other: &Self) -> usize {
+        let [games, opponents, outside] = self.missing;
+        let first_pair = self.record.opponents.get(&other.id).copied().unwrap_or(0) < 2;
+        // Adding two games increases the outside count iff this generation
+        // is strictly below the maximum, including when it overtakes it.
+        let adds_diversity = other
+            .label
+            .is_some_and(|g| self.record.gens.get(g).copied().unwrap_or(0) < self.largest);
+        usize::from(games > 0)
+            + usize::from(opponents > 0 && first_pair)
+            + usize::from(outside > 0 && adds_diversity)
+    }
+}
+
+/// Enumerate each unordered pair once, with the higher-priority end first.
+/// Among pairs with maximum combined progress, the first source encountered
+/// wins. Only its equally useful opponents enter the weighted draw.
+fn fast_pair(pool: &mut [FastCandidate<'_>], rng: &mut StdRng) -> Option<(usize, usize)> {
+    if pool.iter().all(|a| a.missing == [0; 3]) {
+        return None;
+    }
+    pool.sort_by(|a, b| b.priority.total_cmp(&a.priority));
+    let mut best = 0;
+    let mut source = None;
+    let mut choices = Vec::new();
+    for (pos, a) in pool.iter().enumerate() {
+        for b in &pool[pos + 1..] {
+            let gain = a.gain(b) + b.gain(a);
+            if gain > best {
+                best = gain;
+                source = Some(a);
+                choices.clear();
+            }
+            if gain == best && source.is_some_and(|first| first.id == a.id) {
+                choices.push(b);
+            }
+        }
+    }
+    let a = source?;
+    let mut sum = 0.;
+    let mut selected = None;
+    for b in choices {
+        let previous = a.record.opponents.get(&b.id).copied().unwrap_or(0);
+        let weight = fast_opponent_weight(a.elo, b.elo, previous);
+        sum += weight;
+        if selected.is_none() || rng.gen::<f64>() * sum < weight {
+            selected = Some((a.id, b.id));
+        }
+    }
+    selected
+}
+
 fn deficit(
     order: &[usize],
     counts: impl Fn(usize) -> usize,
@@ -245,72 +328,59 @@ pub(super) fn select(
                 c == 1,
             )));
         }
+        let priority = |i: usize| elo(i) + sch.coverage_deviations[i];
+        if c == 0 {
+            let mut pool: Vec<_> = rank
+                .iter()
+                .copied()
+                .filter(|&i| free[i])
+                .map(|i| {
+                    FastCandidate::new(i, &rec[i][0], labels[i], elo(i), sch.coverage_deviations[i])
+                })
+                .collect();
+            if let Some((a, b)) = fast_pair(&mut pool, &mut rng) {
+                return Ok(Some((a, b, "fast_coverage", false)));
+            }
+        }
+        // A positive score cannot be guaranteed by reserving a pair. Keep the
+        // score-target rule for agents missing only a positive fast score.
         let mut need: Vec<_> = rank
             .iter()
             .copied()
             .filter(|&i| {
                 free[i]
                     && if c == 0 {
-                        !actual[i][0].fast_ready()
+                        actual[i][0].points == 0. && rec[i][0].shortfalls() == [0; 3]
                     } else {
                         !actual[i][1].slow_ready()
                     }
             })
             .collect();
         need.shuffle(&mut rng);
+        if c == 0 {
+            need.sort_by(|&i, &j| priority(j).total_cmp(&priority(i)));
+        }
         for a in need {
             let v = &rec[a][c];
-            let before = v.shortfalls();
             let mut opts: Vec<_> = rank
                 .iter()
                 .copied()
                 .filter(|&b| a != b && free[b] && (c == 0 || !v.opponents.contains_key(&b)))
                 .collect();
             opts.shuffle(&mut rng);
-            if c == 1 || before == [0; 3] {
-                if let Some(b) = opts.into_iter().min_by(|&x, &y| {
-                    expected_gap(v, elo(a), elo(x)).total_cmp(&expected_gap(v, elo(a), elo(y)))
-                }) {
-                    return Ok(Some((
-                        a,
-                        b,
-                        if c == 1 {
-                            "slow_coverage"
-                        } else {
-                            "fast_zero_score"
-                        },
-                        c == 1,
-                    )));
-                }
-            } else {
-                let mut best = 0;
-                let mut selected = None;
-                let mut sum = 0.;
-                for b in opts {
-                    let mut next = v.clone();
-                    next.add(b, labels[b], 2, 0.);
-                    let gain = before
-                        .iter()
-                        .zip(next.shortfalls())
-                        .filter(|(x, y)| **x > *y)
-                        .count();
-                    if gain < best || gain == 0 {
-                        continue;
-                    }
-                    if gain > best {
-                        best = gain;
-                        sum = 0.;
-                    }
-                    let previous_games = v.opponents.get(&b).copied().unwrap_or(0);
-                    let w = fast_opponent_weight(elo(a), elo(b), previous_games);
-                    sum += w;
-                    if rng.gen::<f64>() * sum < w {
-                        selected = Some(b)
-                    }
-                }
-                if let Some(b) = selected {
-                    return Ok(Some((a, b, "fast_coverage", false)));
-                }
+            if let Some(b) = opts.into_iter().min_by(|&x, &y| {
+                expected_gap(v, elo(a), elo(x)).total_cmp(&expected_gap(v, elo(a), elo(y)))
+            }) {
+                return Ok(Some((
+                    a,
+                    b,
+                    if c == 1 {
+                        "slow_coverage"
+                    } else {
+                        "fast_zero_score"
+                    },
+                    c == 1,
+                )));
             }
         }
         if c == 0 {
@@ -371,6 +441,66 @@ pub(super) fn select(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn joint_progress_precedes_priority_and_only_the_opponent_is_weighted() {
+        let mut covered = Record::default();
+        for i in 10..16 {
+            covered.add(i, Some(if i < 13 { "x" } else { "y" }), 7, 1.);
+        }
+        let mut fresh = Record::default();
+        fresh.add(10, Some("x"), 2, 1.);
+        let mut pool = [
+            FastCandidate::new(0, &covered, Some("y"), 2600., 20.),
+            FastCandidate::new(1, &fresh, Some("y"), 1500., 250.),
+            FastCandidate::new(2, &fresh, Some("y"), 1500., 10.),
+            FastCandidate::new(3, &fresh, Some("y"), 1510., 10.),
+        ];
+        let mut rng = StdRng::seed_from_u64(15);
+        let mut near = 0;
+        for _ in 0..256 {
+            // Only 1, 2 and 3 can advance six criteria together. 1 wins
+            // on uncertainty. Both qualifying partners can be selected.
+            match fast_pair(&mut pool, &mut rng) {
+                Some((1, 2)) => near += 1,
+                Some((1, 3)) => (),
+                pair => panic!("unexpected coverage pair {pair:?}"),
+            }
+        }
+        assert!((200..256).contains(&near));
+        // An already-covered agent can be the first endpoint if it can
+        // achieve the maximum. No count progress falls through to later rules.
+        assert_eq!(fast_pair(&mut pool[..2], &mut rng), Some((0, 1)));
+        let mut done = [
+            FastCandidate::new(0, &covered, Some("x"), 1500., 10.),
+            FastCandidate::new(1, &covered, Some("y"), 1600., 10.),
+        ];
+        assert_eq!(fast_pair(&mut done, &mut rng), None);
+    }
+
+    #[test]
+    fn fast_gain_matches_reserving_two_games() {
+        for prior in [0, 1, 2, 10, 19, 20, 21] {
+            let mut r = Record::default();
+            r.add(1, Some("x"), 20, 1.);
+            if prior > 0 {
+                r.add(2, Some("y"), prior, 0.);
+            }
+            for (id, label) in [(1, Some("x")), (2, Some("y")), (3, Some("z")), (4, None)] {
+                let mut next = r.clone();
+                next.add(id, label, 2, 0.);
+                let expected = r
+                    .shortfalls()
+                    .into_iter()
+                    .zip(next.shortfalls())
+                    .filter(|(before, after)| before > after)
+                    .count();
+                let a = FastCandidate::new(0, &r, None, 1300., 20.);
+                let b = FastCandidate::new(id, &r, label, 1400., 50.);
+                assert_eq!(a.gain(&b), expected);
+            }
+        }
+    }
+
     #[test]
     fn fast_weight_uses_squared_information_gap_and_game_count() {
         let even = fast_opponent_weight(1500., 1500., 0);
