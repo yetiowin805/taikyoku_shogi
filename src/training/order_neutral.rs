@@ -55,7 +55,8 @@ pub fn from_state(state: &TourneyState) -> Fit {
             return result;
         }
     }
-    result.method = "Bradley-Terry + shared Black advantage; 15+5 weight=30; within SCCs; minimum squared shifts, edge gap >=100; all-member mean=1500";
+    anchor_ratings(state, &mut result);
+    result.method = "Bradley-Terry + shared Black advantage; 15+5 weight=30; within SCCs; minimum squared shifts, edge gap >=100; handcrafted + v2_v3 mean=600 per connected group, otherwise mean=1500";
     if state.order_neutral_only {
         match super::retirement::evaluate(state, &result) {
             Ok(report) => result.retirement = Some(report),
@@ -66,9 +67,39 @@ pub fn from_state(state: &TourneyState) -> Fit {
             }
         }
     }
-    // The color fit already centers every SCC using all its members. The
-    // embedding preserves the all-member mean of each connected group.
     result
+}
+
+// Translate only after embedding. This preserves fitted differences and
+// provisional gaps, even when reference agents span several SCCs.
+fn anchor_ratings(state: &TourneyState, result: &mut Fit) {
+    let anchors: BTreeSet<_> = state
+        .entrants
+        .iter()
+        .filter(|e| {
+            matches!(
+                super::generations::label(e),
+                Ok(Some("handcrafted" | "v2_v3"))
+            )
+        })
+        .map(|e| &e.id)
+        .collect();
+    for group in &result.weak_components {
+        let mut sum = 0.0;
+        let mut count = 0;
+        for id in group {
+            if anchors.contains(id) {
+                sum += result.ratings[id];
+                count += 1;
+            }
+        }
+        if count > 0 {
+            let shift = 600.0 - sum / f64::from(count);
+            for id in group {
+                *result.ratings.get_mut(id).unwrap() += shift;
+            }
+        }
+    }
 }
 
 fn fit_color(state: &TourneyState, result: &mut Fit) -> Result<(), String> {
@@ -465,6 +496,50 @@ mod tests {
         assert!(before.ratings["agent00"] > 1500.);
         state.retired.insert("agent01".into());
         assert_eq!(before.ratings, from_state(&state).ratings);
+    }
+    #[test]
+    fn historical_anchor_counts_each_agent_once_and_preserves_gaps() {
+        use crate::training::tournament::*;
+        let mut state = build_schedule(&TourneyConfig {
+            format: TourneyFormat::RoundRobin,
+            entrants: ["SEEDS2", "NNUE_W384_v3", "other", "new", "isolated"]
+                .iter()
+                .map(|id| TourneyEntrant {
+                    id: id.to_string(),
+                    model: format!("{id}.json"),
+                    engine: None,
+                    generation: (*id == "other").then(|| "v2".into()),
+                })
+                .collect(),
+            ..Default::default()
+        });
+        state.order_neutral_only = false;
+        for slot in &mut state.slots {
+            if slot.model_a != "isolated" && slot.model_b != "isolated" {
+                slot.status = SlotStatus::Done;
+                slot.score_a = Some(if slot.model_a == "SEEDS2" {
+                    1.0
+                } else if slot.model_b == "SEEDS2" {
+                    0.0
+                } else {
+                    0.5
+                });
+            }
+        }
+        let anchored = from_state(&state).ratings;
+        let sum = anchored["SEEDS2"] + anchored["NNUE_W384_v3"] + anchored["other"];
+        assert!((sum - 1800.0).abs() < 1e-7);
+        assert_eq!(anchored["isolated"], 1500.0);
+        state.retired.insert("SEEDS2".into());
+        assert_eq!(anchored, from_state(&state).ratings);
+        for entrant in &mut state.entrants {
+            entrant.generation = Some("future".into());
+        }
+        let original = from_state(&state).ratings;
+        for id in ["SEEDS2", "NNUE_W384_v3", "other"] {
+            let gap = original[id] - original["new"];
+            assert!((anchored[id] - anchored["new"] - gap).abs() < 1e-7);
+        }
     }
     use super::*;
     fn run(g: &[(&str, &str, f64)], names: &[&str]) -> Fit {
