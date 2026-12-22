@@ -10,13 +10,13 @@ use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
 mod coverage;
+pub use coverage::Comparisons;
 pub mod generation_matchups;
 
 const DRAWS: usize = 8192;
 const TOP_K: usize = 5;
 
 pub(super) const MIN_OUTSIDE: usize = 20;
-const MIN_OPPONENTS: usize = 6;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Pair {
@@ -32,6 +32,8 @@ pub struct Pair {
 pub struct Exposure {
     #[serde(default)]
     pub long_opponents: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub comparisons: Option<Comparisons>,
     #[serde(default)]
     pub needs_long_games: bool,
     #[serde(default)]
@@ -61,23 +63,6 @@ pub struct RetirementThreshold {
     pub reactivation_probability: Option<f64>,
     /// Reuse the same denominator after a restart with unchanged evidence.
     pub evidence_key: u64,
-}
-
-impl RetirementThreshold {
-    pub fn from_state(state: &TourneyState) -> Self {
-        let active_agents = state
-            .entrants
-            .iter()
-            .filter(|e| !state.retired.contains(&e.id))
-            .count();
-        let probability = (5. / active_agents.max(1) as f64).clamp(0.0005, 0.01);
-        Self {
-            active_agents,
-            probability,
-            reactivation_probability: Some(probability),
-            evidence_key: evidence_key(state),
-        }
-    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -409,90 +394,6 @@ fn generation_champions(
     out
 }
 
-// Minimum-bottleneck monotone path, at most three edges / two bridge agents.
-fn bridge_path(p: &Posterior, registered: &[usize], a: usize, b: usize) -> Vec<usize> {
-    let (low, high) = if p.mean[a] <= p.mean[b] {
-        (a, b)
-    } else {
-        (b, a)
-    };
-    if p.mean[high] - p.mean[low] <= 9_f64.ln() {
-        return vec![a, b];
-    }
-    let mut middle: Vec<_> = registered
-        .iter()
-        .copied()
-        .filter(|&i| i != low && i != high && p.mean[i] > p.mean[low] && p.mean[i] < p.mean[high])
-        .collect();
-    middle.sort_by(|&i, &j| p.mean[i].total_cmp(&p.mean[j]).then(i.cmp(&j)));
-    let mut nodes = vec![low];
-    nodes.extend(middle);
-    nodes.push(high);
-    let n = nodes.len();
-    let mut cost = vec![vec![f64::INFINITY; n]; 4];
-    let mut prev = vec![vec![0; n]; 4];
-    cost[0][0] = 0.;
-    for steps in 1..=3 {
-        for j in 1..n {
-            for i in 0..j {
-                let next = cost[steps - 1][i].max(p.mean[nodes[j]] - p.mean[nodes[i]]);
-                if next < cost[steps][j] {
-                    cost[steps][j] = next;
-                    prev[steps][j] = i;
-                }
-            }
-        }
-    }
-    let mut steps = (1..=3)
-        .min_by(|&i, &j| cost[i][n - 1].total_cmp(&cost[j][n - 1]))
-        .unwrap();
-    let mut j = n - 1;
-    let mut path = vec![nodes[j]];
-    while steps > 0 {
-        j = prev[steps][j];
-        path.push(nodes[j]);
-        steps -= 1;
-    }
-    path.reverse();
-    path
-}
-
-fn anchors(
-    state: &TourneyState,
-    p: &Posterior,
-    ratings: &BTreeMap<String, f64>,
-) -> Vec<Vec<usize>> {
-    let champions = generation_champions(state, ratings);
-    let ids: Vec<_> = state
-        .adaptive
-        .as_ref()
-        .unwrap()
-        .generation_order
-        .iter()
-        .filter_map(|g| champions.get(g))
-        .map(|s| p.names.binary_search(s).unwrap())
-        .collect();
-    let registered = registered(state, p);
-    ids.windows(2)
-        .map(|w| bridge_path(p, &registered, w[0], w[1]))
-        .collect()
-}
-
-fn leader(state: &TourneyState, p: &Posterior, ratings: &BTreeMap<String, f64>) -> Option<usize> {
-    let graph = Graph::new(state, &p.names, false);
-    let group = graph.groups.iter().max_by_key(|g| g.len())?;
-    let ids: BTreeSet<_> = registered(state, p).into_iter().collect();
-    group
-        .iter()
-        .copied()
-        .filter(|i| ids.contains(i) && !state.retired.contains(&p.names[*i]))
-        .max_by(|&i, &j| {
-            ratings[&p.names[i]]
-                .total_cmp(&ratings[&p.names[j]])
-                .then(j.cmp(&i))
-        })
-}
-
 fn normal_cdf(x: f64) -> f64 {
     let t = 1. / (1. + 0.2316419 * x.abs());
     let density = (-0.5 * x * x).exp() / (2. * std::f64::consts::PI).sqrt();
@@ -507,80 +408,11 @@ fn normal_cdf(x: f64) -> f64 {
     }
 }
 
-fn residual(
-    state: &TourneyState,
-    p: &Posterior,
-    champion: usize,
-    opponent: usize,
-    only: Option<&BTreeSet<usize>>,
-) -> (f64, f64, usize) {
-    let mut games = vec![];
-    for s in &state.slots {
-        if s.status != SlotStatus::Done || only.is_some_and(|ids| !ids.contains(&s.id)) {
-            continue;
-        }
-        let (score, black) = if s.model_a == p.names[opponent] && s.model_b == p.names[champion] {
-            (s.score_a.unwrap(), s.a_is_black)
-        } else if s.model_b == p.names[opponent] && s.model_a == p.names[champion] {
-            (1. - s.score_a.unwrap(), !s.a_is_black)
-        } else {
-            continue;
-        };
-        games.push((
-            p.mean[opponent] - p.mean[champion]
-                + if black {
-                    p.mean[p.names.len()]
-                } else {
-                    -p.mean[p.names.len()]
-                },
-            score,
-        ));
-    }
-    let precision = (SCALE / 100.).powi(2);
-    let mut mu = 0.;
-    let mut h = precision;
-    for _ in 0..40 {
-        let mut g = mu * precision;
-        h = precision;
-        for &(offset, score) in &games {
-            let prob = model::sigmoid(offset + mu);
-            g += prob - score;
-            h += prob * (1. - prob);
-        }
-        let step = g / h;
-        mu -= step;
-        if step.abs() < 1e-9 {
-            break;
-        }
-    }
-    let v = (p.covariance[champion][champion] + p.covariance[opponent][opponent]
-        - 2. * p.covariance[champion][opponent])
-        .max(0.);
-    (mu, (1. / h + v).sqrt(), games.len())
-}
-
 fn wilson_upper(success: usize, total: usize) -> f64 {
     let n = total as f64;
     let z = 1.959963985;
     let p = success as f64 / n;
     (p + z * z / (2. * n) + z * (p * (1. - p) / n + z * z / (4. * n * n)).sqrt()) / (1. + z * z / n)
-}
-
-fn inactive_under_policy(
-    was_inactive: bool,
-    e: &Exposure,
-    eligible_scc: bool,
-    cutoff: f64,
-) -> bool {
-    if !e.protected_by.is_empty()
-        || e.top_five_probability > cutoff
-        || e.games < 40
-        || e.opponents < MIN_OPPONENTS
-        || !eligible_scc
-    {
-        return false;
-    }
-    was_inactive || e.probability_upper < cutoff
 }
 
 pub fn refresh(state: &mut TourneyState) -> Result<(), String> {
@@ -615,17 +447,6 @@ pub fn refresh(state: &mut TourneyState) -> Result<(), String> {
         groups[graph.component[i]].push(i);
     }
     let fast_graph = Graph::clock(state, &p.names, false, Some(false));
-    let slow_graph = Graph::clock(state, &p.names, false, Some(true));
-    let registered_sizes = |g: &Graph| {
-        let mut sizes = vec![0; g.groups.len()];
-        for &i in &registered {
-            sizes[g.component[i]] += 1;
-        }
-        sizes
-    };
-    let fast_sizes = registered_sizes(&fast_graph);
-    let slow_sizes = registered_sizes(&slow_graph);
-    let half = state.entrants.len() / 2;
     let mut counts = vec![0; p.names.len()];
     for group in &groups {
         if group.len() <= TOP_K {
@@ -651,124 +472,33 @@ pub fn refresh(state: &mut TourneyState) -> Result<(), String> {
             }
         }
     }
-    let mut records = coverage::records(state, &p, &graph.component, false)?;
-    let mut protected = BTreeMap::<String, Vec<String>>::new();
-    for (name, generation) in generation_matchups::refresh(state, &p, &published.ratings)? {
-        protected
-            .entry(name)
-            .or_default()
-            .push(format!("generation_matchup:{generation}"));
-    }
-    for (generation, name) in generation_champions(state, &published.ratings) {
-        protected
-            .entry(name)
-            .or_default()
-            .push(format!("generation:{generation}"));
-    }
-    for path in anchors(state, &p, &published.ratings) {
-        for &i in path.iter().skip(1).take(path.len().saturating_sub(2)) {
-            protected
-                .entry(p.names[i].clone())
-                .or_default()
-                .push("generation_bridge".into());
-        }
-    }
-    if let Some(champion) = leader(state, &p, &published.ratings) {
-        for confirmation in &state.adaptive.as_ref().unwrap().confirmations {
-            if confirmation.leader != p.names[champion] || confirmation.pair_slots.len() < 4 {
-                continue;
-            }
-            let ids: BTreeSet<_> = confirmation.pair_slots.iter().flatten().copied().collect();
-            let opponent = p
-                .names
-                .binary_search(&confirmation.opponent)
-                .map_err(|_| "unknown counter opponent")?;
-            let (mu, sd, n) = residual(state, &p, champion, opponent, Some(&ids));
-            if n == 8 && normal_cdf(mu / sd) >= 0.95 {
-                protected
-                    .entry(p.names[opponent].clone())
-                    .or_default()
-                    .push(format!("champion_counter:{}", p.names[champion]));
-            }
-        }
-    }
-    // Freeze the input pool for this whole pass. Lifecycle changes must not make
-    // later entrants face a different cutoff, or trigger a fixed-point cascade.
-    let mut threshold = state
-        .adaptive
-        .as_ref()
-        .unwrap()
-        .retirement_threshold
-        .filter(|t| t.evidence_key == key)
-        .unwrap_or_else(|| RetirementThreshold::from_state(state));
-    threshold.reactivation_probability = Some(threshold.probability);
-    // Old checkpoints used a fixed 1% cutoff. Recheck those decisions once;
-    // subsequent updates retain inactivity only within the Monte Carlo band.
-    let recheck_legacy = state
-        .adaptive
-        .as_ref()
-        .unwrap()
-        .retirement_threshold
-        .is_none();
+    let records = coverage::records(state, &p, &graph.component, false)?;
+    let mut comparisons = coverage::assess_all(state, &p, &published.ratings, &records)?;
+    // Keep matchup diagnostics for analysis, without excluding anyone from play.
+    generation_matchups::refresh(state, &p, &published.ratings)?;
     let mut report = BTreeMap::new();
-    let mut inactive = BTreeSet::new();
-    let labels = opponent_labels(state, &p)?;
     for i in registered {
-        let [fast, slow] = &mut records[i];
-        let games = fast.games;
-        let opponents = fast.opponents.values().filter(|&&n| n >= 2).count();
+        let [fast, slow] = &records[i];
         let outside = fast.outside();
-        let probability = counts[i] as f64 / DRAWS as f64;
-        let upper = wilson_upper(counts[i], DRAWS);
-        let mut reasons = protected.remove(&p.names[i]).unwrap_or_default();
-        if fast_sizes[fast_graph.component[i]] <= half {
-            reasons.push("outside_1+1_majority_scc".into());
-        }
-        if slow_sizes[slow_graph.component[i]] <= half {
-            reasons.push("outside_15+5_majority_scc".into());
-        }
-        let mut e = Exposure {
-            long_opponents: slow.opponents.len(),
-            fast_score_positive: fast.points > 0.,
-            slow_score_positive: slow.points > 0.,
-            needs_long_games: false,
-            games,
-            opponents,
-            covered_generations: None,
-            outside_largest: Some(outside),
-            needs_generation_opponents: false,
-            top_five_probability: probability,
-            probability_upper: upper,
-            protected_by: reasons,
-        };
-        let otherwise_eligible = inactive_under_policy(
-            !recheck_legacy
-                && state.adaptive.as_ref().unwrap().held_out_retirement
-                && state.retired.contains(&p.names[i]),
-            &e,
-            groups[graph.component[i]].len() >= 9,
-            threshold.probability,
+        report.insert(
+            p.names[i].clone(),
+            Exposure {
+                games: fast.games,
+                opponents: fast.opponents.values().filter(|&&n| n >= 2).count(),
+                fast_score_positive: fast.points > 0.,
+                long_opponents: slow.opponents.len(),
+                slow_score_positive: slow.points > 0.,
+                needs_long_games: slow.opponents.len() < 2 || slow.points == 0.,
+                outside_largest: Some(outside),
+                needs_generation_opponents: outside < MIN_OUTSIDE,
+                top_five_probability: counts[i] as f64 / DRAWS as f64,
+                probability_upper: wilson_upper(counts[i], DRAWS),
+                comparisons: comparisons.remove(&p.names[i]),
+                ..Default::default()
+            },
         );
-        e.needs_generation_opponents =
-            otherwise_eligible && upper < threshold.probability && outside < MIN_OUTSIDE;
-        let ready = otherwise_eligible && outside >= MIN_OUTSIDE;
-        e.needs_long_games = ready && (e.long_opponents < 2 || slow.points == 0.);
-        if ready && fast.points > 0. {
-            fast.needs_losses = fast.lacks_losses(labels[i], &labels);
-            slow.needs_losses = !e.needs_long_games && slow.lacks_losses(labels[i], &labels);
-            if fast.needs_losses {
-                e.protected_by.push("missing_1+1_losing_records".into());
-            }
-            if slow.needs_losses {
-                e.protected_by.push("missing_15+5_losing_records".into());
-            }
-            if !fast.needs_losses && !e.needs_long_games && !slow.needs_losses {
-                inactive.insert(p.names[i].clone());
-            }
-        }
-        report.insert(p.names[i].clone(), e);
     }
-    state.retired = inactive;
+    state.retired.clear();
     let assumed_components = Graph::clock(state, &p.names, true, Some(false))
         .groups
         .len();
@@ -777,14 +507,14 @@ pub fn refresh(state: &mut TourneyState) -> Result<(), String> {
     a.completed_games = p.games;
     a.actual_components = actual_components;
     a.assumed_components = assumed_components;
-    a.scc_local_retirement = true;
-    a.held_out_retirement = true;
-    a.long_game_retirement = true;
+    a.scc_local_retirement = false;
+    a.held_out_retirement = false;
+    a.long_game_retirement = false;
     a.clock_coverage_policy = true;
-    a.clock_majority_retirement = true;
-    a.losing_record_retirement = true;
+    a.clock_majority_retirement = false;
+    a.losing_record_retirement = false;
     a.exposure = report;
-    a.retirement_threshold = Some(threshold);
+    a.retirement_threshold = None;
     a.error = None;
     a.selection_ratings = published.ratings;
     a.coverage_records = records;
@@ -1023,6 +753,11 @@ mod tests {
                 }
             }
         }
+        let (a, b, why, slow) = pick(&mut s);
+        assert_eq!((a, b, why, slow), (1, 0, "fast_records", false));
+        for k in 6..24 {
+            result(&mut s, 0, 1, 0.5, k);
+        }
         assert_eq!(pick(&mut s).2, "slow_connectivity");
         for b in 1..8 {
             result(&mut s, 0, b, 0.5, 10);
@@ -1036,23 +771,6 @@ mod tests {
             s.slots.last_mut().unwrap().time_control = Some(Clock::FIFTEEN_PLUS_FIVE);
         }
         assert_eq!(pick(&mut s).2, "rank_target");
-        for clock in 0..2 {
-            let scheduler = s.adaptive.as_mut().unwrap();
-            scheduler.coverage_records[0][clock].needs_losses = true;
-            let (a, b, reason, slow) = pick(&mut s);
-            assert_eq!(a, 0);
-            assert_ne!(a, b);
-            assert_eq!(slow, clock == 1);
-            assert_eq!(
-                reason,
-                if slow {
-                    "slow_coverage"
-                } else {
-                    "fast_coverage"
-                }
-            );
-            s.adaptive.as_mut().unwrap().coverage_records[0][clock].needs_losses = false;
-        }
     }
     #[test]
     fn every_worker_repairs_connectivity_without_repeating_reserved_connections() {
@@ -1170,7 +888,7 @@ mod tests {
     }
 
     #[test]
-    fn weak_exposed_agent_retires_but_separated_or_generation_champion_does_not() {
+    fn retired_agents_rejoin_and_cross_scc_games_remain_outside_coverage() {
         let mut s = fixture(10);
         for a in 0..7 {
             for b in a + 1..7 {
@@ -1192,71 +910,19 @@ mod tests {
         let current = &s.adaptive.as_ref().unwrap().exposure["agent07"];
         assert_eq!(current.games, original.games);
         assert_eq!(current.top_five_probability, original.top_five_probability);
-        result(&mut s, 0, 8, 0.5, 101);
-        for entrant in &mut s.entrants[..7] {
-            entrant.generation = Some("v6".into());
-        }
-        refresh(&mut s).unwrap();
-        assert!(!s.retired.contains("agent07"));
-        assert_eq!(
-            s.adaptive.as_ref().unwrap().exposure["agent07"].outside_largest,
-            Some(0)
-        );
-        s.entrants[7].generation = Some("v6".into());
-        s.entrants[0].generation = Some("v7".into());
-        refresh(&mut s).unwrap();
-        assert!(!s.retired.contains("agent07"));
-        for a in 0..2 {
-            result(&mut s, a, 7, 1., 200 + a as u64);
-            s.slots.last_mut().unwrap().time_control =
-                Some(super::super::clock::FischerControl::FIFTEEN_PLUS_FIVE);
-        }
-        refresh(&mut s).unwrap();
-        assert!(!s.retired.contains("agent07")); // Still scoreless at 15+5.
-        result(&mut s, 0, 7, 0.5, 500);
-        s.slots.last_mut().unwrap().time_control =
-            Some(super::super::clock::FischerControl::FIFTEEN_PLUS_FIVE);
-        refresh(&mut s).unwrap();
-        assert!(!s.retired.contains("agent07"));
-        // Agent 7 and agents 0..3 are exactly half the field at the slow clock.
-        for a in 1..4 {
-            result(&mut s, 0, a, 0.5, 500 + a as u64);
-            s.slots.last_mut().unwrap().time_control =
-                Some(super::super::clock::FischerControl::FIFTEEN_PLUS_FIVE);
-        }
         s.retired.insert("agent07".into());
-        refresh(&mut s).unwrap();
-        assert!(!s.retired.contains("agent07"));
-        assert!(s.adaptive.as_ref().unwrap().exposure["agent07"]
-            .protected_by
-            .contains(&"outside_15+5_majority_scc".into()));
-        result(&mut s, 0, 4, 0.5, 504);
-        s.slots.last_mut().unwrap().time_control =
-            Some(super::super::clock::FischerControl::FIFTEEN_PLUS_FIVE);
-        refresh(&mut s).unwrap();
-        assert!(s.retired.contains("agent07"));
-        result(&mut s, 0, 7, 0., 505);
-        s.slots.last_mut().unwrap().time_control =
-            Some(super::super::clock::FischerControl::FIFTEEN_PLUS_FIVE);
-        refresh(&mut s).unwrap();
-        assert!(!s.retired.contains("agent07"));
-        assert!(s.adaptive.as_ref().unwrap().exposure["agent07"]
-            .protected_by
-            .contains(&"missing_15+5_losing_records".into()));
-        s.entrants[7].generation = Some("handcrafted".into());
-        refresh(&mut s).unwrap();
-        assert!(!s.retired.contains("agent07"));
-        assert!(!s.adaptive.as_ref().unwrap().exposure["agent07"]
-            .protected_by
-            .is_empty());
-        s.entrants[7].generation = None;
-        for g in &mut s.slots {
-            if g.model_b == "agent07" {
-                g.score_a = Some(1.);
-            }
-        }
-        refresh(&mut s).unwrap();
-        assert!(!s.retired.contains("agent07"));
+        let mut restored: TourneyState =
+            serde_json::from_value(serde_json::to_value(&s).unwrap()).unwrap();
+        refresh(&mut restored).unwrap();
+        assert!(restored.retired.is_empty());
+        let scheduler = restored.adaptive.as_ref().unwrap();
+        assert!(scheduler.retirement_threshold.is_none());
+        assert!(scheduler.exposure["agent07"].comparisons.is_some());
+        let report = super::super::order_neutral::from_state(&restored)
+            .retirement
+            .unwrap();
+        assert_eq!(report.policy, "adaptive-comparisons-v12");
+        assert!(report.inactive.is_empty());
     }
 
     #[test]
@@ -1265,238 +931,6 @@ mod tests {
         assert!(normal_cdf(1.96) > 0.974 && normal_cdf(1.96) < 0.976);
         assert!(wilson_upper(82, DRAWS) > 0.01);
         assert!(wilson_upper(0, DRAWS) < 0.01);
-    }
-
-    #[test]
-    fn retirement_cutoff_counts_only_active_registered_entrants() {
-        let mut s = fixture(192);
-        s.retired = s.entrants.iter().take(47).map(|e| e.id.clone()).collect();
-        // A historical, non-entrant identity must not change the denominator.
-        s.retired.insert("historical-only".into());
-        let threshold = RetirementThreshold::from_state(&s);
-        assert_eq!(threshold.active_agents, 145);
-        assert_eq!(threshold.probability, 0.01);
-        s.retired.clear();
-        assert_eq!(RetirementThreshold::from_state(&s).probability, 0.01);
-        assert_eq!(
-            RetirementThreshold::from_state(&fixture(500)).probability,
-            0.01
-        );
-        assert_eq!(
-            RetirementThreshold::from_state(&fixture(1000)).probability,
-            0.005
-        );
-        assert_eq!(
-            RetirementThreshold::from_state(&fixture(10000)).probability,
-            0.0005
-        );
-        assert_eq!(
-            RetirementThreshold::from_state(&fixture(20000)).probability,
-            0.0005
-        );
-        assert_eq!(threshold.active_agents, 145);
-        let empty = RetirementThreshold::from_state(&fixture(0));
-        assert_eq!(empty.active_agents, 0);
-        assert!(empty.probability.is_finite());
-    }
-
-    #[test]
-    fn scaled_cutoff_keeps_borderline_agents_and_retains_lifecycle_guards() {
-        let cutoff = RetirementThreshold::from_state(&fixture(1000)).probability;
-        let mut e = Exposure {
-            long_opponents: 2,
-            fast_score_positive: true,
-            slow_score_positive: true,
-            needs_long_games: false,
-            covered_generations: None,
-            outside_largest: Some(20),
-            needs_generation_opponents: false,
-            games: 40,
-            opponents: 6,
-            top_five_probability: 0.001,
-            probability_upper: 0.007,
-            protected_by: vec![],
-        };
-        assert!(inactive_under_policy(false, &e, true, 0.01));
-        assert!(!inactive_under_policy(false, &e, true, cutoff));
-        // Sampling uncertainty can retain inactivity even below the shared cutoff.
-        assert!(inactive_under_policy(true, &e, true, cutoff));
-        e.probability_upper = cutoff;
-        assert!(!inactive_under_policy(false, &e, true, cutoff));
-        e.top_five_probability = 0.;
-        e.probability_upper = wilson_upper(0, DRAWS);
-        assert!(inactive_under_policy(false, &e, true, cutoff));
-        assert!(!inactive_under_policy(true, &e, false, cutoff));
-        e.games = 39;
-        assert!(!inactive_under_policy(true, &e, true, cutoff));
-        e.games = 40;
-        e.opponents = 5;
-        assert!(!inactive_under_policy(true, &e, true, cutoff));
-        e.opponents = 6;
-        e.protected_by.push("generation:handcrafted".into());
-        assert!(!inactive_under_policy(true, &e, true, cutoff));
-        e.protected_by.clear();
-        e.top_five_probability = cutoff + 0.001;
-        e.probability_upper = cutoff + 0.002;
-        assert!(!inactive_under_policy(true, &e, true, cutoff));
-    }
-
-    #[test]
-    fn reactivation_uses_the_same_capped_cutoff_at_all_pool_sizes() {
-        for active_agents in [145, 1000, 20000] {
-            let threshold = RetirementThreshold::from_state(&fixture(active_agents));
-            let cutoff = threshold.probability;
-            assert_eq!(threshold.reactivation_probability, Some(cutoff));
-            let mut e = Exposure {
-                long_opponents: 2,
-                fast_score_positive: true,
-                slow_score_positive: true,
-                needs_long_games: false,
-                covered_generations: None,
-                outside_largest: Some(20),
-                needs_generation_opponents: false,
-                games: 40,
-                opponents: 6,
-                top_five_probability: cutoff * 1.1,
-                probability_upper: cutoff * 1.2,
-                protected_by: vec![],
-            };
-            // These probabilities are all far below the former 5% threshold.
-            assert!(e.top_five_probability < 0.05);
-            assert!(!inactive_under_policy(true, &e, true, cutoff));
-            e.top_five_probability = cutoff;
-            assert!(inactive_under_policy(true, &e, true, cutoff));
-            e.top_five_probability = cutoff * 0.5;
-            e.probability_upper = cutoff * 0.75;
-            assert!(inactive_under_policy(false, &e, true, cutoff));
-        }
-    }
-
-    #[test]
-    fn legacy_checkpoint_inactivity_is_rechecked_once_and_cutoff_is_persisted() {
-        let mut s = fixture(8);
-        for a in 0..8 {
-            for b in a + 1..8 {
-                for seed in 0..8 {
-                    result(&mut s, a, b, 0.5, seed);
-                }
-            }
-        }
-        s.retired.insert("agent07".into());
-        refresh(&mut s).unwrap();
-        assert!(s.retired.is_empty());
-        let threshold = s.adaptive.as_ref().unwrap().retirement_threshold.unwrap();
-        assert_eq!(threshold.active_agents, 7);
-        assert_eq!(threshold.probability, 0.01);
-        // Reusing unchanged evidence does not iterate the active-count dependency.
-        refresh(&mut s).unwrap();
-        assert_eq!(
-            s.adaptive
-                .as_ref()
-                .unwrap()
-                .retirement_threshold
-                .unwrap()
-                .active_agents,
-            7
-        );
-        let saved = serde_json::to_value(&s).unwrap();
-        let mut restored: TourneyState = serde_json::from_value(saved).unwrap();
-        refresh(&mut restored).unwrap();
-        assert_eq!(
-            restored
-                .adaptive
-                .as_ref()
-                .unwrap()
-                .retirement_threshold
-                .unwrap()
-                .active_agents,
-            7
-        );
-        result(&mut restored, 0, 1, 0.5, 100);
-        refresh(&mut restored).unwrap();
-        assert_eq!(
-            restored
-                .adaptive
-                .unwrap()
-                .retirement_threshold
-                .unwrap()
-                .active_agents,
-            8
-        );
-        let fit = super::super::order_neutral::from_state(&s);
-        assert_eq!(
-            fit.retirement
-                .unwrap()
-                .adaptive_retirement_threshold
-                .unwrap()
-                .active_agents,
-            7
-        );
-        // A v2 snapshot keeps its original denominator but gets the shared
-        // reactivation rule on resume, even without new completed evidence.
-        let mut v2 = serde_json::to_value(&s).unwrap();
-        v2["adaptive"]
-            .as_object_mut()
-            .unwrap()
-            .remove("held_out_retirement");
-        v2["adaptive"]
-            .as_object_mut()
-            .unwrap()
-            .remove("long_game_retirement");
-        v2["adaptive"]
-            .as_object_mut()
-            .unwrap()
-            .remove("clock_majority_retirement");
-        v2["adaptive"]
-            .as_object_mut()
-            .unwrap()
-            .remove("losing_record_retirement");
-        v2["adaptive"]
-            .as_object_mut()
-            .unwrap()
-            .remove("clock_coverage_policy");
-        v2["adaptive"]
-            .as_object_mut()
-            .unwrap()
-            .remove("scc_local_retirement");
-        v2["adaptive"]["retirement_threshold"]
-            .as_object_mut()
-            .unwrap()
-            .remove("reactivation_probability");
-        v2["retired"] = serde_json::json!(["agent07"]);
-        let mut restored: TourneyState = serde_json::from_value(v2).unwrap();
-        assert_eq!(
-            super::super::order_neutral::from_state(&restored)
-                .retirement
-                .unwrap()
-                .policy,
-            "adaptive-top5-p5overactive-clamped-p05-g40-o6-v2"
-        );
-        refresh(&mut restored).unwrap();
-        assert!(restored.retired.is_empty());
-        let applied = restored
-            .adaptive
-            .as_ref()
-            .unwrap()
-            .retirement_threshold
-            .unwrap();
-        assert_eq!(applied.active_agents, 7);
-        assert_eq!(applied.reactivation_probability, Some(applied.probability));
-        assert_eq!(
-            super::super::order_neutral::from_state(&restored)
-                .retirement
-                .unwrap()
-                .policy,
-            "adaptive-losing-records-v11"
-        );
-        // Check compatibility with pre-threshold scheduler JSON.
-        let mut old = serde_json::to_value(&s).unwrap();
-        old["adaptive"]
-            .as_object_mut()
-            .unwrap()
-            .remove("retirement_threshold");
-        let restored: TourneyState = serde_json::from_value(old).unwrap();
-        assert!(restored.adaptive.unwrap().retirement_threshold.is_none());
     }
 
     #[test]
