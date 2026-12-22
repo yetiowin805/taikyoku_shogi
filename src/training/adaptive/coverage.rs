@@ -1,5 +1,6 @@
 //! Paired clock-specific coverage and dyadic exposure targets.
 mod comparisons;
+mod generation;
 use super::*;
 use crate::training::clock::FischerControl as Clock;
 pub use comparisons::Comparisons;
@@ -380,6 +381,20 @@ pub(super) fn select(
             }
         }
         if c == 0 {
+            let ready: Vec<_> = (0..p.names.len())
+                .map(|i| actual[i][0].fast_ready() && !busy.contains(&p.names[i]))
+                .collect();
+            let ratings: Vec<_> = (0..p.names.len()).map(elo).collect();
+            if let Some((a, b)) = generation::select(
+                s,
+                &p.names,
+                &labels,
+                &ready,
+                &ratings,
+                &sch.coverage_deviations,
+            ) {
+                return Ok(Some((a, b, "fast_generation", false)));
+            }
             // Claims for an existing pair are served before select. Only
             // completed results establish a record or discharge an obligation.
             let mut sources: Vec<_> = rank

@@ -344,16 +344,37 @@ The allocator tries the following stages in order. Allocation uses completed-gam
 
 1. Repair 1+1 connectivity. Connect the leaders of the two smallest nonempty weak groups by eligible population. Within a weak group, pair the lowest eligible member of the leader’s SCC with the highest eligible outsider. Historical agents can lie on connecting paths.
 2. For basic 1+1 coverage, require 40 games, six opponents played twice and 20 games outside the largest opponent generation. Give each possible pair one point for each unmet count it advances on each side (up to six). Among participants in the highest-scoring pairs, choose the agent with the largest combined rating plus one standard deviation. The deviation comes from the same paired uncertainty fit used for top-five probabilities, relative to the component mean. Components with at most five members use the regularized scheduling estimate. Among partners that achieve the maximum with this agent, choose the one maximizing [p(1−p)]² / (max(1, absolute Elo difference) × (previous games + 2)). Break exact priority and weight ties by agent ID in ascending order. When no count can advance, a scoreless agent with complete counts targets an expected cumulative score closest to half.
-3. Complete 1+1 comparisons as described below.
-4. Repair 15+5 connectivity using the same rule, among active agents with completed fast coverage and positive fast score.
-5. Sample a slow-eligible agent short of two distinct slow opponents or without a positive slow score. Choose a previously unplayed slow opponent minimizing the expected post-pair score’s distance from half.
-6. Allocate 15+5 using arithmetic target deficits. Rank weights are 1 for first, 1/2 for second and third, 1/4 for fourth through seventh, and so on. Count all slow games. For opponents, remove the selected agent, renormalize, and use its direct matchup counts only.
+3. Strengthen connections between generations with 1+1 games as described below.
+4. Complete 1+1 comparisons as described below.
+5. Repair 15+5 connectivity using the same rule, among active agents with completed fast coverage and positive fast score.
+6. Sample a slow-eligible agent short of two distinct slow opponents or without a positive slow score. Choose a previously unplayed slow opponent minimizing the expected post-pair score’s distance from half.
+7. Allocate 15+5 using arithmetic target deficits. Rank weights are 1 for first, 1/2 for second and third, 1/4 for fourth through seventh, and so on. Count all slow games. For opponents, remove the selected agent, renormalize, and use its direct matchup counts only.
 
-Coverage-needing players can have at most one unfinished pair, even as opponents. An unavailable stage yields to the next. Retirement uses only completed same-SCC games, requires at least nine registered SCC members and a positive score at each clock, and retains prior protections and uncertainty thresholds.
+Coverage-needing players can have at most one unfinished pair, even as opponents. An unavailable stage yields to the next.
 
 All registered agents participate. The first successful adaptive refresh also
 clears retirements saved by older versions. Top-five estimates remain available
 for analysis. They do not control eligibility.
+
+### Generation connections
+
+For each unordered pair of generations, count distinct cross-generation agent
+pairs within 800 combined Elo, including exactly 800. Each adds ten games to
+the target, capped at 100 games per generation pair. No qualifying pair means
+no requirement. Count every completed game at either clock once, regardless
+of rating gap. Pending and running legs reserve space until they finish or are
+cancelled. Recompute targets from current ratings.
+
+If N distinct agents on one side occur in qualifying pairs, that side needs
+at least min(N, 5) participants. If either side has five or more qualifying
+agents, require ten participants in total, capped by the two rosters' combined
+size. Any member can count, even outside the rating window.
+
+The `fast_generation` stage selects idle players with basic fast coverage.
+Prefer pairs that advance the game count and add missing participants, with
+one point for the count and one per useful new participant. Break ties as in
+basic coverage, using rating plus deviation and then the opponent formula
+with prior meetings from both clocks.
 
 ### Extra 1+1 comparisons
 

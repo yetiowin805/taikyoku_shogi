@@ -770,9 +770,29 @@ mod tests {
                 }
             }
         }
+        assert_eq!(pick(&mut s).2, "fast_generation");
+        for a in 0..8 {
+            for b in a + 1..8 {
+                for k in 6..10 {
+                    result(&mut s, a, b, 0.5, k);
+                }
+            }
+        }
         let (a, b, why, slow) = pick(&mut s);
         assert_eq!((a, b, why, slow), (1, 0, "fast_records", false));
-        for k in 6..24 {
+        // Two slow legs count twice in total, even with their rating weight.
+        let mut mixed = s.clone();
+        let n = mixed.slots.len();
+        for leg in &mut mixed.slots[n - 2..] {
+            leg.time_control = Some(Clock::FIFTEEN_PLUS_FIVE);
+        }
+        assert_eq!(pick(&mut mixed).2, "fast_records");
+        mixed.slots[n - 1].status = SlotStatus::Cancelled;
+        mixed.slots[n - 1].score_a = None;
+        assert_eq!(pick(&mut mixed).2, "fast_generation");
+        mixed.slots[n - 1].status = SlotStatus::Pending;
+        assert_ne!(pick(&mut mixed).2, "fast_generation");
+        for k in 10..24 {
             result(&mut s, 0, 1, 0.5, k);
         }
         assert_eq!(pick(&mut s).2, "slow_connectivity");
