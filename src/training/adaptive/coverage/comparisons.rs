@@ -8,6 +8,7 @@ use std::collections::BTreeSet;
 pub struct Comparisons {
     pub credits: usize,
     pub required: usize,
+    /// Always false on refresh. Older rolling coordinators require this field.
     pub external_missing: bool,
     pub nearby_games: usize,
     pub nearby_opponents: usize,
@@ -40,7 +41,6 @@ pub(super) struct Field<'a> {
     pub names: &'a [String],
     pub ratings: &'a [f64],
     pub rank: &'a [usize],
-    pub labels: &'a [Option<&'a str>],
     pub representatives: BTreeSet<usize>,
 }
 
@@ -82,13 +82,6 @@ impl Field<'_> {
         let a = self.rank[place];
         let games = |b: usize| record.opponents.get(&b).copied().unwrap_or(0);
         let margin = |b: usize| record.margins.get(&b).copied().unwrap_or(0);
-        let external = |b: usize| {
-            self.labels[a]
-                .zip(self.labels[b])
-                .is_some_and(|(x, y)| x != y)
-        };
-        // Rank is deterministic (ID breaks exact ties). A tied rating alone
-        // never creates the cross-generation obligation.
         let above = &self.rank[..place];
         let higher = |b: usize| self.ratings[b] > self.ratings[a];
         let credited = |b: usize| {
@@ -100,26 +93,16 @@ impl Field<'_> {
         };
         let mut next = None;
         if place > 0 {
-            let mut external_credit = false;
             for &b in self.rank {
                 if a != b && (place != 1 || b == self.rank[0]) && credited(b) {
                     report.credits += 1;
-                    external_credit |= external(b);
                 }
             }
-            report.external_missing =
-                !external_credit && above.iter().any(|&b| higher(b) && external(b));
-            if report.credits < report.required || report.external_missing {
-                let require_external =
-                    report.external_missing && report.credits + 1 >= report.required;
+            if report.credits < report.required {
                 let candidate = above
                     .iter()
                     .copied()
-                    .filter(|&b| {
-                        (higher(b) || place == 1)
-                            && !credited(b)
-                            && (!require_external || external(b))
-                    })
+                    .filter(|&b| (higher(b) || place == 1) && !credited(b))
                     // Stable min keeps the highest rating on ties. A fresh
                     // opponent precedes even a nearly completed series.
                     .min_by_key(|&b| (games(b) > 0, Reverse(games(b))));
@@ -191,14 +174,6 @@ mod tests {
             names: &names,
             ratings: &ratings,
             rank,
-            labels: &[
-                Some("a"),
-                Some("a"),
-                Some("b"),
-                Some("b"),
-                Some("b"),
-                Some("a"),
-            ],
             representatives: BTreeSet::from([0, 2]),
         }
         .assess(place, &r)
@@ -206,7 +181,7 @@ mod tests {
     const ORDER: &[usize] = &[0, 1, 2, 3, 4, 5];
 
     #[test]
-    fn records_recheck_rank_and_reserve_external_credit() {
+    fn records_recheck_rank_without_generation_restrictions() {
         let next =
             |place, scores: &[(usize, usize, i32)]| assess(ORDER, place, scores).next.unwrap().1;
         assert_eq!(next(4, &[(0, 22, 0), (1, 4, 0)]), "2");
@@ -215,11 +190,12 @@ mod tests {
             "1"
         );
         assert_eq!(next(4, &[(0, 24, 0)]), "1");
-        assert_eq!(next(5, &[(0, 24, 0)]), "2");
+        assert_eq!(next(5, &[(0, 24, 0)]), "1");
         let both = assess(ORDER, 5, &[(0, 24, -2), (1, 4, -2)]);
         assert_eq!(both.credits, 2);
-        assert!(both.external_missing);
-        assert_eq!(both.next.unwrap().1, "2");
+        assert!(!both.external_missing);
+        assert_eq!(both.next, None);
+        assert_eq!(assess(ORDER, 5, &[(0, 24, 0), (1, 24, 0)]).next, None);
         let mixed = assess(ORDER, 4, &[(0, 24, 0), (5, 2, -2)]);
         assert_eq!(mixed.credits, 2);
         assert!(!mixed.external_missing);
@@ -243,7 +219,6 @@ mod tests {
             names: &names,
             ratings: &[2000., 1800., 1700., 1400., 1100., 1090.],
             rank: ORDER,
-            labels: &[None; 6],
             representatives: BTreeSet::new(),
         };
         assert_eq!(f.nearby(0), [1, 2]);
