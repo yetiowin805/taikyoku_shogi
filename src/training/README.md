@@ -361,7 +361,7 @@ for analysis. They do not control eligibility.
 For each unordered pair of generations, count distinct cross-generation agent
 pairs within 800 combined Elo, including exactly 800. Each adds ten games to
 the target, capped at 100 games per generation pair. No qualifying pair means
-no requirement. Count every completed game at either clock once, regardless
+no volume or participant quota. Count every completed game at either clock once, regardless
 of rating gap. Pending and running legs reserve space until they finish or are
 cancelled. Recompute targets from current ratings.
 
@@ -371,8 +371,14 @@ agents, require ten participants in total, capped by the two rosters' combined
 size. Any member can count, even outside the rating window.
 
 The `fast_generation` stage selects idle players with basic fast coverage.
-Only consider generation pairs with outstanding demand. First consider
-matchups that add a needed participant on either side. Only when none are
+First match the higher of the two minimum-rated agents and the lower of the
+two maximum-rated agents against their opposite generation if they have no
+such game. Equal endpoints impose no obligation and ID breaks ties within a
+generation. Recheck both ends on every selection, even outside the 800-point
+window or after all quotas are met. Any prior game against that generation
+satisfies the requirement for the current agent.
+
+Next consider matchups that add a needed participant. Only when none are
 available, consider matchups that add games toward an unmet volume target.
 Within the selected tier maximize the basic coverage opponent formula,
 counting prior meetings at both clocks. Break exact ties by the sorted pair of agent IDs.

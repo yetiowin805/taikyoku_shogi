@@ -10,6 +10,30 @@ struct Evidence {
 }
 
 impl Evidence {
+    // The higher minimum and lower maximum each need a game against
+    // the other generation. Re-evaluate both even when volume is complete.
+    fn missing_extremes(&self, left: &[usize], right: &[usize], elo: &[f64]) -> BTreeSet<usize> {
+        let mut due = BTreeSet::new();
+        for high in [false, true] {
+            // Rosters are in ID order, so min_by breaks rating ties by ID.
+            let value = |i: usize| if high { -elo[i] } else { elo[i] };
+            let endpoint = |side: &[usize]| {
+                *side
+                    .iter()
+                    .min_by(|&&a, &&b| value(a).total_cmp(&value(b)))
+                    .unwrap()
+            };
+            let (i, j) = (endpoint(left), endpoint(right));
+            if value(i) > value(j) && !self.participants[0].contains(&i) {
+                due.insert(i);
+            }
+            if value(j) > value(i) && !self.participants[1].contains(&j) {
+                due.insert(j);
+            }
+        }
+        due
+    }
+
     fn add(&mut self, i: usize, j: usize) {
         self.games += 1;
         self.participants[0].insert(i);
@@ -117,6 +141,7 @@ pub(super) fn select(
     }
     // Keep the best volume-only fallback for times when all useful new
     // participants are busy. Within each tier the matchup formula decides.
+    let mut extremes = None;
     let mut participants = None;
     let mut volume = None;
     for (&g, left) in &groups {
@@ -125,12 +150,10 @@ pub(super) fn select(
                 continue;
             }
             let target = Demand::new(left, right, elo);
-            if target.games == 0 {
-                continue;
-            }
             let seen = evidence.entry((g, h)).or_default();
+            let due = seen.missing_extremes(left, right, elo);
             let missing = target.missing(seen);
-            if missing == [0; 4] {
+            if due.is_empty() && missing == [0; 4] {
                 continue;
             }
             for &i in left {
@@ -141,7 +164,9 @@ pub(super) fn select(
                     if !available[j] {
                         continue;
                     }
-                    let best = if Demand::adds_participant(seen, missing, i, j) {
+                    let best = if due.contains(&i) || due.contains(&j) {
+                        &mut extremes
+                    } else if Demand::adds_participant(seen, missing, i, j) {
                         &mut participants
                     } else if missing[0] > 0 {
                         &mut volume
@@ -158,7 +183,7 @@ pub(super) fn select(
             }
         }
     }
-    participants.or(volume).map(|(_, pair)| pair)
+    extremes.or(participants).or(volume).map(|(_, pair)| pair)
 }
 
 #[cfg(test)]
@@ -168,6 +193,12 @@ mod tests {
     fn new_participants_come_before_closer_repeats() {
         use crate::training::adaptive::tests::{fixture, result};
         let mut state = fixture(3);
+        let mut seen = Evidence::default();
+        let due = |seen: &Evidence, r: [f64; 4]| seen.missing_extremes(&[0, 1], &[2, 3], &r);
+        assert_eq!(due(&seen, [0., 300., 100., 200.]), BTreeSet::from([2, 3]));
+        seen.add(0, 2);
+        assert_eq!(due(&seen, [0., 300., 100., 200.]), BTreeSet::from([3]));
+        assert_eq!(due(&seen, [0., 150., 100., 200.]), BTreeSet::from([1]));
         result(&mut state, 0, 1, 0.5, 1);
         let names: Vec<_> = state.entrants.iter().map(|e| e.id.clone()).collect();
         let labels = [Some("a"), Some("b"), Some("b")];
