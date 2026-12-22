@@ -90,6 +90,11 @@ pub struct Confirmation {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Scheduler {
     pub version: u32,
+    /// The last external policy that successfully fitted this state.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub policy_build: Option<String>,
+    #[serde(skip)]
+    pub(super) publication: Option<Arc<super::rolling_policy::Publication>>,
     pub generation_order: Vec<String>,
     pub pairs: Vec<Pair>,
     pub allocation_credit: [i64; 3],
@@ -135,6 +140,8 @@ impl Default for Scheduler {
     fn default() -> Self {
         Self {
             version: 1,
+            policy_build: None,
+            publication: None,
             generation_order: ["handcrafted", "v2_v3", "v4_v5", "search", "v6", "v6_search"]
                 .map(String::from)
                 .to_vec(),
@@ -262,7 +269,7 @@ pub fn rollback(state: &mut TourneyState) -> Result<(), String> {
     Ok(())
 }
 
-fn evidence_key(state: &TourneyState) -> u64 {
+pub(super) fn evidence_key(state: &TourneyState) -> u64 {
     let mut h = std::collections::hash_map::DefaultHasher::new();
     for e in &state.entrants {
         e.id.hash(&mut h);
@@ -820,6 +827,12 @@ pub fn start_mode(
     }
 }
 
+fn pair_seed(state: &TourneyState, id: usize) -> u64 {
+    state
+        .seed_base
+        .wrapping_add((id as u64).wrapping_mul(0x9e3779b97f4a7c15))
+}
+
 pub fn claim(state: &mut TourneyState) -> Result<Option<usize>, String> {
     refresh(state)?;
     // The oldest committed leg wins regardless of lane, worker, or retirement.
@@ -839,25 +852,49 @@ pub fn claim(state: &mut TourneyState) -> Result<Option<usize>, String> {
         .1
         .clone();
     let id = next_slot_id(state);
-    let seed = state
-        .seed_base
-        .wrapping_add((id as u64).wrapping_mul(0x9e3779b97f4a7c15));
+    let seed = pair_seed(state, id);
     let Some((i, j, reason, slow)) = coverage::select(state, &p, seed)? else {
         return Ok(None);
     };
     let (a, b) = (p.names[i].clone(), p.names[j].clone());
-    let assumed = state
-        .slots
-        .iter()
-        .filter(|s| matches!(s.status, SlotStatus::Pending | SlotStatus::Running))
-        .map(|s| s.id)
-        .collect();
     let time_control = if slow {
         Some(super::clock::FischerControl::FIFTEEN_PLUS_FIVE)
     } else {
         state.time_control
     };
     let mode = start_mode(state, &a, &b, time_control);
+    commit_pair(
+        state,
+        [a.clone(), b.clone()],
+        reason.into(),
+        mode,
+        time_control,
+    );
+    let assumed_components = Graph::clock(state, &p.names, true, Some(false))
+        .groups
+        .len();
+    generation_matchups::record(state, &a, &b);
+    state.adaptive.as_mut().unwrap().assumed_components = assumed_components;
+    Ok(Some(id))
+}
+
+/// The coordinator owns IDs, seeds, colors, slot status and pair history even
+/// when a separate executable chooses the pairing.
+pub(super) fn commit_pair(
+    state: &mut TourneyState,
+    [a, b]: [String; 2],
+    reason: String,
+    mode: SlotStartMode,
+    time_control: Option<super::clock::FischerControl>,
+) -> usize {
+    let id = next_slot_id(state);
+    let seed = pair_seed(state, id);
+    let assumed = state
+        .slots
+        .iter()
+        .filter(|s| matches!(s.status, SlotStatus::Pending | SlotStatus::Running))
+        .map(|s| s.id)
+        .collect();
     let first_black = super::tournament::assign_a_is_black(state, &a, &b, id);
     for offset in 0..2 {
         state.slots.push(TourneySlot {
@@ -882,21 +919,16 @@ pub fn claim(state: &mut TourneyState) -> Result<Option<usize>, String> {
             start_mode: mode,
         });
     }
-    let assumed_components = Graph::clock(state, &p.names, true, Some(false))
-        .groups
-        .len();
-    generation_matchups::record(state, &a, &b);
     let scheduler = state.adaptive.as_mut().unwrap();
-    scheduler.assumed_components = assumed_components;
     scheduler.pairs.push(Pair {
         slot_ids: [id, id + 1],
         agents: [a, b],
-        reason: reason.into(),
+        reason,
         evidence_games: scheduler.completed_games,
         assumed_draw_slots: assumed,
         seed,
     });
-    Ok(Some(id))
+    id
 }
 
 #[cfg(test)]
