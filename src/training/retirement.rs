@@ -223,6 +223,13 @@ pub(super) fn evaluate(state: &TourneyState, fit: &Fit) -> Result<Report, String
                 "adaptive-top5-shared-p5overactive-clamped-g40-o6-v3"
             }
             Some(_) => "adaptive-top5-p5overactive-clamped-p05-g40-o6-v2",
+            None if state
+                .adaptive
+                .as_ref()
+                .is_some_and(|a| a.exposure.values().any(|e| e.comparisons.is_some())) =>
+            {
+                "adaptive-comparisons-v12"
+            }
             None => "adaptive-top5-p01-p05-g40-o6-v1",
         };
         report.minimum_games = 40;
