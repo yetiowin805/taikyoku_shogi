@@ -1297,8 +1297,26 @@ fn default_eg_tropism_tail_scale() -> f32 {
     0.25
 }
 
+/// V8 experiments: which movers trigger the hanging-capture safety check.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum V8Hang {
+    Floor(std::num::NonZeroU16),
+    RangeMajors,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct EvalWeights {
+    /// V8 experiments: opt-in search gates only, independent of evaluation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub v8_hang: Option<V8Hang>,
+    /// V8 experiments: minimum target for MajorThreatLmr, or add that
+    /// protection to PartialRoot. No effect on other trials.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub v8_threat_floor: Option<std::num::NonZeroU16>,
+    /// V8 material experiment: override the quiescence capture floor only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub q_capture_floor: Option<std::num::NonZeroU16>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub nnue: Option<crate::nnue::Descriptor>,
     #[serde(skip)]
@@ -1600,6 +1618,9 @@ impl EvalWeights {
         let mut w = Self {
             nnue: None,
             nnue_runtime: None,
+            v8_hang: None,
+            v8_threat_floor: None,
+            q_capture_floor: None,
             piece,
             royal_alive: 0,
             sole_royal_factor: 0,

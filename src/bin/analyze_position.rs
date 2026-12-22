@@ -2,13 +2,8 @@
 use std::io::{self, Write};
 use std::time::Instant;
 use taikyoku_shogi::{
-    alphabeta_player::AlphaBetaPlayer,
-    game_history::GameHistory,
-    game_state::GameState,
-    notation::move_encode,
-    piece::Color,
-    player::AgentOptions,
-    training::record::{GameRecordV2, GameStart},
+    alphabeta_player::AlphaBetaPlayer, game_history::GameHistory, notation::move_encode,
+    piece::Color, player::AgentOptions, training::record::GameRecordV2,
 };
 
 fn run() -> Result<(), String> {
@@ -30,14 +25,7 @@ fn run() -> Result<(), String> {
     if ply == 0 || ply > rec.moves.len() {
         return Err("ply out of bounds".into());
     }
-    let mut state = match &rec.start {
-        GameStart::Opening => {
-            let mut s = GameState::new();
-            s.setup_initial_position();
-            s
-        }
-        GameStart::Position { position } => position.to_state()?,
-    };
+    let mut state = rec.start.to_state()?;
     for mv in &rec.moves[..ply - 1] {
         if state.get_current_turn() != mv.color {
             return Err("replay color mismatch".into());

@@ -59,80 +59,63 @@ impl DebugTool {
         self.eval_series.clone()
     }
 
-    /// Effective timeline: trunk prefix + branch, or only branch when a setup exists.
-    pub(crate) fn effective_moves(&self) -> Vec<MoveRecord> {
-        if self.setup.is_some() {
-            return self.branch.clone();
+    /// Edits replace the starting position, leaving only the branch playable.
+    fn trunk_prefix(&self) -> &[MoveRecord] {
+        match &self.trunk {
+            Some(trunk) if self.setup.is_none() => {
+                &trunk.moves[..self.branch_index.min(trunk.moves.len())]
+            }
+            _ => &[],
         }
-
-        let mut moves = Vec::new();
-        if let Some(trunk) = &self.trunk {
-            let end = self.branch_index.min(trunk.moves.len());
-            moves.extend_from_slice(&trunk.moves[..end]);
-        }
-        moves.extend(self.branch.iter().cloned());
-        moves
     }
 
-    /// Borrow one record without cloning the rest of the effective timeline.
+    fn timeline(&self) -> impl Iterator<Item = &MoveRecord> {
+        self.trunk_prefix().iter().chain(&self.branch)
+    }
+
+    pub(crate) fn effective_moves(&self) -> Vec<MoveRecord> {
+        self.timeline().cloned().collect()
+    }
+
     pub(crate) fn effective_move_at(&self, index: usize) -> Option<&MoveRecord> {
-        let prefix_len = if self.setup.is_some() {
-            0
+        let prefix = self.trunk_prefix();
+        if index < prefix.len() {
+            prefix.get(index)
         } else {
-            self.trunk
-                .as_ref()
-                .map_or(0, |trunk| self.branch_index.min(trunk.moves.len()))
-        };
-        if index < prefix_len {
-            self.trunk.as_ref()?.moves.get(index)
-        } else {
-            self.branch.get(index - prefix_len)
+            self.branch.get(index - prefix.len())
         }
     }
 
     fn timeline_len(&self) -> usize {
-        if self.setup.is_some() {
-            self.branch.len()
+        self.trunk_prefix().len() + self.branch.len()
+    }
+
+    pub(crate) fn initial_state(&self) -> GameState {
+        let mut state = GameState::new();
+        if let Some(setup) = &self.setup {
+            state.restore_position(setup.board.clone(), setup.turn, setup.draw_counter);
         } else {
-            let trunk_prefix = self
-                .trunk
-                .as_ref()
-                .map(|t| self.branch_index.min(t.moves.len()))
-                .unwrap_or(0);
-            trunk_prefix + self.branch.len()
+            state.setup_initial_position();
         }
+        state
     }
 
     /// Rebuild live state to the given ply by replaying MoveRecords.
     pub fn rebuild_to(&mut self, cursor: usize) -> Result<(), String> {
-        let moves = self.effective_moves();
-        let cursor = cursor.min(moves.len());
-
-        if let Some(setup) = &self.setup {
-            self.game_state = GameState::new();
-            self.game_state
-                .restore_position(setup.board.clone(), setup.turn, setup.draw_counter);
-        } else {
-            self.game_state = GameState::new();
-            self.game_state.setup_initial_position();
-        }
-
-        for (i, record) in moves[..cursor].iter().enumerate() {
-            let mv = GameHistory::record_to_move(record)?;
-            self.game_state.set_current_turn(record.color);
-            let turn_before = self.game_state.get_current_turn();
-            let result = self.game_state.make_move(mv);
-            let turn_after = self.game_state.get_current_turn();
-            let ok = result.is_some() || turn_before != turn_after;
-            if !ok {
-                return Err(format!(
-                    "Failed to replay move record {} at ply {}",
-                    i + 1,
-                    i + 1
-                ));
+        let cursor = cursor.min(self.timeline_len());
+        // Keep the displayed board and cursor together if any move fails.
+        let mut state = self.initial_state();
+        for (i, record) in self.timeline().take(cursor).enumerate() {
+            let mv = GameHistory::record_to_move(record)
+                .map_err(|error| format!("Invalid move at ply {}: {error}", i + 1))?;
+            state.set_current_turn(record.color);
+            state.make_move(mv);
+            if state.get_current_turn() == record.color {
+                return Err(format!("Failed to replay move at ply {}", i + 1));
             }
         }
 
+        self.game_state = state;
         self.cursor = cursor;
         Ok(())
     }
@@ -140,6 +123,15 @@ impl DebugTool {
     /// Prepare the timeline so the next applied move appends at `cursor`.
     /// Does not wipe prior branch moves when already at the tip of the line.
     fn ensure_branch_point(&mut self) {
+        // Scores on the discarded continuation no longer describe this line.
+        if let Some(series) = &mut self.eval_series {
+            series.points.retain(|point| point.ply <= self.cursor);
+            series.focus_plies.retain(|&ply| ply <= self.cursor);
+            if series.points.is_empty() {
+                self.eval_series = None;
+            }
+        }
+
         if self.setup.is_some() {
             // Setup-based timeline is just `branch`; drop moves after cursor.
             if self.cursor < self.branch.len() {
@@ -173,6 +165,7 @@ impl DebugTool {
         });
         // Trunk becomes reference-only; timeline is setup + branch.
         self.branch.clear();
+        self.eval_series = None;
         self.branch_index = self.cursor; // remember where we left the trunk
         self.cursor = 0;
     }
@@ -188,7 +181,7 @@ impl DebugTool {
         let game_id = v2.game_id.clone();
         let moves = v2.moves;
         let len = moves.len();
-        self.eval_series = EvalSeriesDto::resolve_for_game(&moves, &game_id);
+        let series = EvalSeriesDto::resolve_for_game(&moves, &game_id);
         match v2.start {
             GameStart::Opening => {
                 self.trunk = Some(GameRecord {
@@ -212,12 +205,12 @@ impl DebugTool {
                 self.branch = moves;
             }
         }
-        self.rebuild_to(0)?;
-        Ok(())
+        self.eval_series = series;
+        self.rebuild_to(0)
     }
 
     pub fn forward(&mut self, n: usize) -> Result<(), String> {
-        let target = (self.cursor + n).min(self.timeline_len());
+        let target = self.cursor.saturating_add(n).min(self.timeline_len());
         self.rebuild_to(target)
     }
 
@@ -294,31 +287,25 @@ impl DebugTool {
 
     fn is_in_check(&self, color: Color) -> bool {
         let board = self.game_state.get_board();
-        for piece in board.get_pieces_by_color(color) {
-            if piece.piece_type.is_royal()
-                && board.is_position_attacked_by_color_for_check(piece.position, color.opposite())
-            {
-                return true;
-            }
-        }
-        false
+        board
+            .royal_squares(color)
+            .iter()
+            .any(|&square| board.is_position_attacked_by_color_for_check(square, color.opposite()))
+    }
+
+    fn pieces(&self, color: Option<Color>) -> impl Iterator<Item = &Piece> {
+        let board = self.game_state.get_board();
+        [Color::Black, Color::White]
+            .into_iter()
+            .filter(move |&side| color.is_none_or(|c| c == side))
+            .flat_map(move |side| board.pieces_by_color(side))
     }
 
     fn get_attackers(&self, position: Position, by_color: Option<Color>) -> Vec<Piece> {
-        let board = self.game_state.get_board();
-        let mut attackers = Vec::new();
-        let colors: Vec<Color> = match by_color {
-            Some(c) => vec![c],
-            None => vec![Color::Black, Color::White],
-        };
-        for color in colors {
-            for piece in board.get_pieces_by_color(color) {
-                if piece.can_reach_boardlike(position, board) {
-                    attackers.push(piece);
-                }
-            }
-        }
-        attackers
+        self.pieces(by_color)
+            .filter(|piece| piece.can_reach_boardlike(position, self.game_state.get_board()))
+            .copied()
+            .collect()
     }
 
     fn status_text(&self) -> String {
@@ -386,8 +373,6 @@ impl DebugTool {
 
     /// Apply a live move onto the branch at the current cursor.
     fn apply_live_move(&mut self, mv: Move) -> Result<String, String> {
-        self.ensure_branch_point();
-
         let color = self.game_state.get_current_turn();
         let move_number = self.cursor + 1;
         let turn_before = color;
@@ -398,7 +383,8 @@ impl DebugTool {
         }
 
         let record = GameHistory::move_to_record(&mv, color, move_number);
-        // ensure_branch_point left us at the tip of the branch segment.
+        // An illegal move must not erase the continuation or its evaluations.
+        self.ensure_branch_point();
         self.branch.push(record);
         self.cursor += 1;
 
@@ -526,29 +512,15 @@ impl DebugTool {
     }
 
     pub fn save_current(&self, filename: Option<&str>) -> Result<String, String> {
-        if let Some(setup) = &self.setup {
-            let mut state = GameState::new();
-            state.restore_position(setup.board.clone(), setup.turn, setup.draw_counter);
-            let position = BoardPosition::from_state(&state);
-            let mut moves = self.effective_moves();
-            for (i, mv) in moves.iter_mut().enumerate() {
-                mv.move_number = i + 1;
-            }
-            let result = match self.game_state.get_winner() {
-                Some(Color::Black) => Some(GameResult::BlackWins),
-                Some(Color::White) => Some(GameResult::WhiteWins),
-                None if self.game_state.is_draw_by_progress_rule()
-                    || self.game_state.is_draw_by_fivefold_repetition()
-                    || self.game_state.is_draw_by_insufficient_material() =>
-                {
-                    Some(GameResult::Draw)
-                }
-                None => None,
-            };
-            let timestamp = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_secs();
+        let record = self.build_save_record();
+        if self.setup.is_some() {
+            let position = BoardPosition::from_state(&self.initial_state());
+            let GameRecord {
+                timestamp,
+                moves,
+                result,
+            } = record;
+            let move_count = moves.len();
             let v2 = GameRecordV2 {
                 format_version: FORMAT_VERSION,
                 game_id: GameRecordV2::new_id(timestamp),
@@ -560,22 +532,17 @@ impl DebugTool {
                 result,
                 stats: GameStats {
                     clock: None,
-                    move_count: 0,
+                    move_count,
                     elapsed_ms: None,
                 },
                 timestamp,
                 abort_reason: None,
             };
             let path = match filename {
-                Some(name) => {
-                    let name = name.strip_prefix("games/").unwrap_or(name);
-                    if name.contains('/') {
-                        std::path::PathBuf::from(name)
-                    } else {
-                        std::path::PathBuf::from("games").join(name)
-                    }
-                }
-                None => std::path::PathBuf::from("games").join(format!("game_{}.json", timestamp)),
+                Some(name) => self.game_history.resolve_game_path(name),
+                None => self
+                    .game_history
+                    .resolve_game_path(&format!("game_{timestamp}.json")),
             };
             v2.save_path(&path)?;
             Ok(format!(
@@ -583,9 +550,7 @@ impl DebugTool {
                 path.display()
             ))
         } else {
-            let record = self.build_save_record();
-            let path = self.game_history.save_game(&record, filename)?;
-            Ok(path)
+            self.game_history.save_game(&record, filename)
         }
     }
 
@@ -728,17 +693,8 @@ impl DebugTool {
                 } else {
                     None
                 };
-                let board = self.game_state.get_board();
-                let pieces = match color {
-                    Some(c) => board.get_pieces_by_color(c),
-                    None => {
-                        let mut all = board.get_pieces_by_color(Color::Black);
-                        all.extend(board.get_pieces_by_color(Color::White));
-                        all
-                    }
-                };
                 let mut output = String::new();
-                for piece in pieces {
+                for piece in self.pieces(color) {
                     let f = Self::internal_to_shogi_file(piece.position.file());
                     let r = Self::internal_to_shogi_rank(piece.position.rank());
                     output.push_str(&format!(
@@ -1034,16 +990,8 @@ impl DebugTool {
 
             "save" => {
                 let filename = parts.get(1).copied();
-                // If setup exists, saved game is only the branch moves from an edited
-                // position — note that load expects full-game-from-initial. For MVP we
-                // still save the effective move list; if setup-only, warn the user.
-                let mut warning = String::new();
-                if self.setup.is_some() {
-                    warning = "\nNote: session has an edited setup; saved file contains branch moves only and may not replay from the standard initial position.".to_string();
-                }
-                let record = self.build_save_record();
-                let path = self.game_history.save_game(&record, filename)?;
-                Ok(Some(format!("Saved to {}{}", path, warning)))
+                let path = self.save_current(filename)?;
+                Ok(Some(format!("Saved to {path}")))
             }
 
             _ => Err(format!(
@@ -1122,42 +1070,60 @@ mod tests {
             result: None,
         });
         tool.branch = moves[4..].to_vec();
-        for prefix in [0, 2, 4, 100] {
-            tool.branch_index = prefix;
+        let check = |tool: &DebugTool| {
             let owned = tool.effective_moves();
             for i in 0..=owned.len() {
                 assert_eq!(
-                    serde_json::to_value(tool.effective_move_at(i)).unwrap(),
-                    serde_json::to_value(owned.get(i)).unwrap()
+                    tool.effective_move_at(i).map(|m| m.move_number),
+                    owned.get(i).map(|m| m.move_number)
                 );
             }
+        };
+        for prefix in [0, 2, 4, 100] {
+            tool.branch_index = prefix;
+            check(&tool);
         }
         tool.setup = Some(SetupSnapshot {
             board: Board::new(),
             turn: Color::Black,
             draw_counter: 0,
         });
-        let owned = tool.effective_moves();
-        for i in 0..=owned.len() {
-            assert_eq!(
-                serde_json::to_value(tool.effective_move_at(i)).unwrap(),
-                serde_json::to_value(owned.get(i)).unwrap()
-            );
-        }
+        check(&tool);
     }
 
     #[test]
-    fn test_rebuild_to_idempotent_on_initial() {
+    fn replay_failure_leaves_the_previous_position_and_cursor_together() {
         let mut tool = DebugTool::new();
-        tool.rebuild_to(0).unwrap();
-        let board1 = tool.game_state.clone_board();
-        tool.rebuild_to(0).unwrap();
-        let board2 = tool.game_state.clone_board();
-        assert_eq!(
-            board1.get_pieces_by_color(Color::Black).len(),
-            board2.get_pieces_by_color(Color::Black).len()
-        );
+        tool.play_agent("mi").unwrap();
+        tool.play_agent("mi").unwrap();
+        tool.goto_move(0).unwrap();
+        let initial = BoardPosition::from_state(&tool.game_state);
+        let valid = tool.branch[1].clone();
+        tool.branch[1].from_rank = 36;
+        assert!(tool.forward(2).unwrap_err().contains("ply 2"));
         assert_eq!(tool.cursor, 0);
+        assert_eq!(initial, BoardPosition::from_state(&tool.game_state));
+        tool.branch[1] = valid;
+        tool.forward(1).unwrap();
+        tool.forward(usize::MAX).unwrap();
+        assert_eq!(tool.cursor, 2);
+    }
+
+    #[test]
+    fn rejected_live_move_preserves_continuation_and_scores() {
+        let mut tool = DebugTool::new();
+        tool.play_agent("mi").unwrap();
+        tool.branch[0].eval = Some(12);
+        tool.eval_series = EvalSeriesDto::from_recorded_moves(&tool.branch, "example");
+        tool.back(1).unwrap();
+        let empty = Position::new(15, 15).unwrap();
+        assert!(tool.apply_live_move(Move::new(empty, empty)).is_err());
+        assert_eq!(tool.timeline_len(), 1);
+        assert_eq!(tool.eval_series().unwrap().points.len(), 1);
+        tool.forward(1).unwrap();
+        tool.diverge_via_edit();
+        assert_eq!(tool.timeline_len(), 0);
+        assert!(tool.eval_series().is_none());
     }
 
     #[test]
@@ -1167,6 +1133,29 @@ mod tests {
         assert!(text.contains("Black in check: true"));
         assert!(text.contains("White in check: false"));
         assert!(text.lines().any(|line| line == "Legal moves: 12345"));
+    }
+
+    #[test]
+    fn debug_save_keeps_edited_setup_and_replayable_branch() {
+        let temp = crate::test_support::TempDir::new();
+        let path = temp.path().join("edited.json");
+        let mut tool = DebugTool::new();
+        tool.process_command("turn white").unwrap();
+        let start = BoardPosition::from_state(tool.game_state_ref());
+        tool.play_agent("mi").unwrap();
+        let after = BoardPosition::from_state(tool.game_state_ref());
+        tool.process_command(&format!("save {}", path.display()))
+            .unwrap();
+
+        let saved = GameRecordV2::load_path(&path).unwrap();
+        assert_eq!(saved.stats.move_count, 1);
+        assert_eq!(saved.moves[0].color, Color::White);
+        assert_eq!(saved.moves[0].move_number, 1);
+        let mut loaded = DebugTool::new();
+        loaded.load_game_record_v2(saved).unwrap();
+        assert_eq!(BoardPosition::from_state(loaded.game_state_ref()), start);
+        loaded.forward(1).unwrap();
+        assert_eq!(BoardPosition::from_state(loaded.game_state_ref()), after);
     }
 
     #[test]
@@ -1184,67 +1173,23 @@ mod tests {
     }
 
     #[test]
-    fn test_successive_ai_moves_accumulate_from_current_position() {
+    fn replay_reproduces_live_positions_then_play_replaces_the_tail() {
         let mut tool = DebugTool::new();
-        tool.play_agent("mi").unwrap();
-        tool.play_agent("mi").unwrap();
-        tool.play_agent("mi").unwrap();
-        assert_eq!(tool.cursor_ply(), 3);
-        assert_eq!(tool.branch.len(), 3);
-        assert_eq!(tool.timeline_length(), 3);
-
-        // Board should reflect all three moves, not only the last from the start.
-        let black = tool
-            .game_state_ref()
-            .get_board()
-            .get_pieces_by_color(Color::Black)
-            .len();
-        let white = tool
-            .game_state_ref()
-            .get_board()
-            .get_pieces_by_color(Color::White)
-            .len();
-        assert!(black + white > 0);
-
-        // Rebuild from scratch to the same ply must match live piece counts.
-        let live_black = black;
-        tool.rebuild_to(3).unwrap();
-        assert_eq!(
-            tool.game_state_ref()
-                .get_board()
-                .get_pieces_by_color(Color::Black)
-                .len(),
-            live_black
-        );
-    }
-
-    #[test]
-    fn test_ai_move_after_scrub_into_loaded_prefix() {
-        let mut tool = DebugTool::new();
-        // Synthesize a short trunk by playing then saving via branch as trunk-like state:
-        tool.play_agent("mi").unwrap();
-        tool.play_agent("mi").unwrap();
-        tool.play_agent("mi").unwrap();
-        tool.play_agent("mi").unwrap();
-        assert_eq!(tool.cursor_ply(), 4);
-
-        // Scrub back to ply 2 and play from there — should diverge and continue.
+        let initial = BoardPosition::from_state(&tool.game_state);
+        for _ in 0..4 {
+            tool.play_agent("mi").unwrap();
+        }
+        let live = tool.game_state.clone();
+        assert_eq!(tool.branch.len(), 4);
+        for (ply, expected) in [(0, initial), (4, BoardPosition::from_state(&live))] {
+            tool.goto_move(ply).unwrap();
+            tool.rebuild_to(ply).unwrap();
+            assert_eq!(tool.cursor_ply(), ply);
+            assert_eq!(BoardPosition::from_state(&tool.game_state), expected);
+        }
         tool.goto_move(2).unwrap();
-        assert_eq!(tool.cursor_ply(), 2);
         tool.play_agent("mi").unwrap();
         assert_eq!(tool.cursor_ply(), 3);
         assert_eq!(tool.timeline_length(), 3);
-    }
-
-    #[test]
-    fn test_gamestate_clone_round_trip() {
-        let mut state = GameState::new();
-        state.setup_initial_position();
-        let cloned = state.clone();
-        assert_eq!(
-            state.get_board().get_pieces_by_color(Color::Black).len(),
-            cloned.get_board().get_pieces_by_color(Color::Black).len()
-        );
-        assert_eq!(state.get_current_turn(), cloned.get_current_turn());
     }
 }

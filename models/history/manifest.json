@@ -186,6 +186,12 @@
       "git": "cd848f3706594c5b1aa865367e2b11944e258d28",
       "kind": "logic",
       "summary": "Parent of PR212: residual-only NNUE evaluation before explicit residual/total output modes and the v6 training pipeline. Existing residual evaluation/search remains compatible."
+    },
+    {
+      "id": "LOGIC_PRE_V8_EXPERIMENTS",
+      "git": "a417252e78dcac24c2c76d6babc337b267b6e73f",
+      "kind": "logic",
+      "summary": "Before PR297 added opt-in v8 hanging-capture eligibility and major-threat cutoffs. The parent includes learned material tables and per-agent quiescence capture floors."
     }
   ]
 }

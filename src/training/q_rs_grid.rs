@@ -284,21 +284,8 @@ pub fn run_q_rs_grid(cfg: &QRsGridConfig) -> Result<(TourneyManifest, GridFile),
         seed_model: cfg.seed_model.display().to_string(),
         cells,
     };
-    let grid_path = cfg.out_dir.join("grid.json");
-    fs::write(
-        &grid_path,
-        serde_json::to_string_pretty(&grid).map_err(|e| e.to_string())?,
-    )
-    .map_err(|e| format!("write {}: {e}", grid_path.display()))?;
-
     let manifest = TourneyManifest { entrants };
-    let man_path = cfg.out_dir.join("manifest.json");
-    fs::write(
-        &man_path,
-        serde_json::to_string_pretty(&manifest).map_err(|e| e.to_string())?,
-    )
-    .map_err(|e| format!("write {}: {e}", man_path.display()))?;
-
+    super::grid_output::write(&cfg.out_dir, &grid, &manifest)?;
     Ok((manifest, grid))
 }
 

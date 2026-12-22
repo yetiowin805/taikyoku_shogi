@@ -388,6 +388,11 @@ pub(super) struct QuietThreats {
     major_targets: Vec<Position>,
 }
 
+fn protects_major_threats(trial: SearchTrial, weights: &EvalWeights) -> bool {
+    trial == SearchTrial::MajorThreatLmr
+        || (trial == SearchTrial::PartialRoot && weights.v8_threat_floor.is_some())
+}
+
 pub(super) fn reduction_targets<'a>(
     cached: &'a std::cell::OnceCell<QuietThreats>,
     state: &GameState,
@@ -397,7 +402,7 @@ pub(super) fn reduction_targets<'a>(
 ) -> Option<&'a QuietThreats> {
     let policy = ctx.experiments.policy;
     let trial = ctx.experiments.trial;
-    if reduction == 0 || !(policy.tactical_lmr() || trial == SearchTrial::MajorThreatLmr) {
+    if reduction == 0 || !(policy.tactical_lmr() || protects_major_threats(trial, weights)) {
         return None;
     }
     Some(cached.get_or_init(|| QuietThreats::before_move(state, weights, policy, trial)))
@@ -429,12 +434,15 @@ impl QuietThreats {
                 .filter(|&sq| !attacked_memo(state, sq, us))
                 .collect();
         }
-        if trial == SearchTrial::MajorThreatLmr {
+        if protects_major_threats(trial, weights) {
             targets.major_targets = board
                 .iter_pieces_by_color(us.opposite())
                 .filter(|p| {
                     !p.piece_type.is_royal()
                         && is_large_hang_victim(p, weights)
+                        && weights.v8_threat_floor.is_none_or(|floor| {
+                            material_piece_value(p, weights) >= f32::from(floor.get())
+                        })
                         && !attacked_memo(state, p.position, us)
                 })
                 .map(|p| p.position)
@@ -853,6 +861,45 @@ mod tests {
             run(SearchTrial::InternalPvs),
             run(SearchTrial::ContextRetry)
         );
+    }
+
+    #[test]
+    fn v8_hang_filters_are_opt_in_and_do_not_reprice_captures() {
+        let mut w = EvalWeights::seed();
+        let pos = position(5, 5);
+        let mover = Piece::new(PieceType::Capricorn, Color::Black, pos);
+        let minor = Piece::new(PieceType::Pawn, Color::Black, pos);
+        let king = Piece::new(PieceType::King, Color::Black, pos);
+        let price = material_piece_value(&mover, &w);
+        assert!(!check_hanging_mover(&mover, 240., &w));
+        w.v8_hang = Some(serde_json::from_str(r#"{"floor":240}"#).unwrap());
+        assert!(check_hanging_mover(&mover, 240., &w));
+        assert!(!check_hanging_mover(&mover, 239., &w));
+        assert!(!check_hanging_mover(&king, 240., &w));
+        w.v8_hang = Some(serde_json::from_str(r#""range_majors""#).unwrap());
+        assert!(check_hanging_mover(&mover, 239., &w));
+        assert!(!check_hanging_mover(&minor, 500., &w));
+        assert_eq!(material_piece_value(&mover, &w), price);
+    }
+
+    #[test]
+    fn v8_threat_cutoff_composes_with_partial_root() {
+        let mut state = kings();
+        let mut w = EvalWeights::seed();
+        w.piece.insert(PieceType::Rook, 1000.);
+        w.rebuild_piece_value_table();
+        put(&mut state, PieceType::Rook, Color::White, 20, 15);
+        let targets = |weights: &EvalWeights, trial| {
+            QuietThreats::before_move(&state, weights, SearchExperiment::Baseline, trial)
+                .major_targets
+        };
+        assert!(targets(&w, SearchTrial::PartialRoot).is_empty());
+        w.v8_threat_floor = std::num::NonZeroU16::new(1000);
+        for trial in [SearchTrial::MajorThreatLmr, SearchTrial::PartialRoot] {
+            assert_eq!(targets(&w, trial), vec![position(20, 15)]);
+        }
+        w.v8_threat_floor = std::num::NonZeroU16::new(1001);
+        assert!(targets(&w, SearchTrial::MajorThreatLmr).is_empty());
     }
 
     #[test]

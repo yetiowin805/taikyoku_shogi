@@ -28,6 +28,7 @@ pub struct ServerState {
 
 pub type AppState = Arc<ServerState>;
 
+#[derive(Clone)]
 struct AnalysisJob {
     id: u64,
     cancel: Arc<AtomicBool>,
@@ -68,6 +69,9 @@ fn default_one() -> usize {
 pub struct MovesQuery {
     pub file: Option<u8>,
     pub rank: Option<u8>,
+    /// Only return moves on success when the client already has a board.
+    #[serde(default)]
+    pub compact: bool,
 }
 
 #[derive(Deserialize)]
@@ -131,20 +135,46 @@ pub struct SaveBody {
     pub filename: Option<String>,
 }
 
-async fn cancel_current_analysis(state: &AppState) {
-    if let Some(job) = state.analysis.lock().await.as_ref() {
-        job.cancel.store(true, Ordering::Relaxed);
+impl ServerState {
+    // Lock the position before the job slot. Registration must not interleave
+    // with a move between reading its position and publishing its cancel flag.
+    async fn changing_position(&self) -> tokio::sync::MutexGuard<'_, DebugTool> {
+        let tool = self.tool.lock().await;
+        if let Some(job) = self.analysis.lock().await.as_ref() {
+            job.cancel.store(true, Ordering::Relaxed);
+        }
+        tool
+    }
+
+    async fn begin_analysis(&self) -> (crate::game_state::GameState, AnalysisJob) {
+        let tool = self.tool.lock().await;
+        let job_id = self.next_analysis_id.fetch_add(1, Ordering::Relaxed);
+        let job = AnalysisJob {
+            id: job_id,
+            cancel: Arc::new(AtomicBool::new(false)),
+            view: Arc::new(StdMutex::new(AnalysisView {
+                ok: true,
+                job_id,
+                running: true,
+                message: "Loading engine…".into(),
+                elapsed_ms: 0,
+                search: None,
+            })),
+        };
+        if let Some(previous) = self.analysis.lock().await.replace(job.clone()) {
+            previous.cancel.store(true, Ordering::Relaxed);
+        }
+        (tool.game_state_ref().clone(), job)
     }
 }
 
 async fn api_state(State(state): State<AppState>) -> Json<CommandResult> {
     let tool = state.tool.lock().await;
-    Json(tool.ok_result("ok"))
+    Json(tool.ok_result_with_record("ok"))
 }
 
 async fn api_new(State(state): State<AppState>) -> Json<CommandResult> {
-    cancel_current_analysis(&state).await;
-    let mut tool = state.tool.lock().await;
+    let mut tool = state.changing_position().await;
     tool.new_game();
     Json(tool.ok_result("New game started"))
 }
@@ -169,10 +199,9 @@ async fn api_load(
     State(state): State<AppState>,
     Json(body): Json<LoadBody>,
 ) -> Json<CommandResult> {
-    cancel_current_analysis(&state).await;
-    let mut tool = state.tool.lock().await;
+    let mut tool = state.changing_position().await;
     match tool.load_game(&body.filename) {
-        Ok(()) => Json(tool.ok_result(format!("Loaded {}", body.filename))),
+        Ok(()) => Json(tool.ok_result_with_record(format!("Loaded {}", body.filename))),
         Err(e) => Json(tool.err_result(e)),
     }
 }
@@ -181,8 +210,7 @@ async fn api_goto(
     State(state): State<AppState>,
     Json(body): Json<GotoBody>,
 ) -> Json<CommandResult> {
-    cancel_current_analysis(&state).await;
-    let mut tool = state.tool.lock().await;
+    let mut tool = state.changing_position().await;
     match tool.goto_move(body.ply) {
         Ok(()) => Json(tool.ok_result(format!("At ply {}", body.ply))),
         Err(e) => Json(tool.err_result(e)),
@@ -193,8 +221,7 @@ async fn api_forward(
     State(state): State<AppState>,
     Json(body): Json<StepBody>,
 ) -> Json<CommandResult> {
-    cancel_current_analysis(&state).await;
-    let mut tool = state.tool.lock().await;
+    let mut tool = state.changing_position().await;
     match tool.forward(body.n) {
         Ok(()) => Json(tool.ok_result(format!("Forward {}", body.n))),
         Err(e) => Json(tool.err_result(e)),
@@ -205,41 +232,95 @@ async fn api_back(
     State(state): State<AppState>,
     Json(body): Json<StepBody>,
 ) -> Json<CommandResult> {
-    cancel_current_analysis(&state).await;
-    let mut tool = state.tool.lock().await;
+    let mut tool = state.changing_position().await;
     match tool.back(body.n) {
         Ok(()) => Json(tool.ok_result(format!("Back {}", body.n))),
         Err(e) => Json(tool.err_result(e)),
     }
 }
 
+#[derive(Serialize)]
+struct MoveList {
+    ok: bool,
+    message: String,
+    moves: Vec<crate::session_api::MoveDto>,
+}
+
 async fn api_moves(
     State(state): State<AppState>,
     Query(q): Query<MovesQuery>,
-) -> Json<CommandResult> {
+) -> axum::response::Response {
     let tool = state.tool.lock().await;
-    let from = match (q.file, q.rank) {
-        (Some(f), Some(r)) => Some((f, r)),
-        (None, None) => None,
-        _ => {
-            return Json(tool.err_result("Provide both file and rank, or neither"));
-        }
+    let moves = match (q.file, q.rank) {
+        (Some(f), Some(r)) => tool.legal_moves_dto(Some((f, r))),
+        (None, None) => tool.legal_moves_dto(None),
+        _ => Err("Provide both file and rank, or neither".into()),
     };
-    match tool.legal_moves_dto(from) {
+    let result = match moves {
         Ok(moves) => {
-            let n = moves.len();
-            Json(tool.ok_result_with_moves(format!("{} legal moves", n), moves))
+            let message = format!("{} legal moves", moves.len());
+            if q.compact {
+                // A snapshot recomputes the move count for the entire board.
+                drop(tool);
+                return Json(MoveList {
+                    ok: true,
+                    message,
+                    moves,
+                })
+                .into_response();
+            }
+            tool.ok_result_with_moves(message, moves)
         }
-        Err(e) => Json(tool.err_result(e)),
+        Err(e) => tool.err_result(e),
+    };
+    drop(tool);
+    Json(result).into_response()
+}
+
+#[tokio::test]
+async fn compact_move_selection_preserves_moves_and_default_error_contract() {
+    async fn request(state: &AppState, params: &str) -> serde_json::Value {
+        let uri = format!("/api/moves?{params}").parse().unwrap();
+        let query = Query::<MovesQuery>::try_from_uri(&uri).unwrap();
+        let response = api_moves(State(state.clone()), query).await;
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        serde_json::from_slice(&bytes).unwrap()
     }
+
+    let tool = DebugTool::new();
+    let mv = tool.legal_moves_dto(None).unwrap().remove(0);
+    let state = Arc::new(ServerState {
+        tool: Mutex::new(tool),
+        analysis: Mutex::new(None),
+        next_analysis_id: AtomicU64::new(1),
+    });
+    let params = format!("file={}&rank={}", mv.from_file, mv.from_rank);
+    let full = request(&state, &params).await;
+    let small = request(&state, &format!("{params}&compact=true")).await;
+    assert!(full["snapshot"]["pieces"].is_array());
+    assert_eq!(full.get("eval_series"), Some(&serde_json::Value::Null));
+    assert!(full.get("move_record").is_none() && full.get("search").is_none());
+    assert!(!full["moves"].as_array().unwrap().is_empty());
+    for key in ["ok", "message", "moves"] {
+        assert_eq!(small[key], full[key]);
+    }
+    assert!(small.get("snapshot").is_none());
+    assert!(small.get("eval_series").is_none());
+    let invalid = request(&state, "file=1&compact=true").await;
+    assert_eq!(invalid["ok"], false);
+    assert_eq!(invalid["snapshot"], full["snapshot"]);
+    assert_eq!(invalid.get("moves"), Some(&serde_json::Value::Null));
+    assert_eq!(invalid, request(&state, "file=1").await);
 }
 
 async fn api_move(
     State(state): State<AppState>,
     Json(body): Json<MoveBody>,
 ) -> Json<CommandResult> {
-    cancel_current_analysis(&state).await;
-    let mut tool = state.tool.lock().await;
+    let mut tool = state.changing_position().await;
     let via = match (body.via_file, body.via_rank) {
         (Some(file), Some(rank)) => Some((file, rank)),
         (None, None) => None,
@@ -276,8 +357,7 @@ async fn api_play_agent(
     State(state): State<AppState>,
     Json(body): Json<AgentBody>,
 ) -> Json<CommandResult> {
-    cancel_current_analysis(&state).await;
-    let mut tool = state.tool.lock().await;
+    let mut tool = state.changing_position().await;
     match tool.play_agent_with_options(&body.agent, &body.options()) {
         Ok((msg, Some(search))) => Json(tool.ok_result_with_search(msg, search)),
         Ok((msg, None)) => Json(tool.ok_result(msg)),
@@ -315,31 +395,18 @@ async fn api_analysis_start(
     State(state): State<AppState>,
     Json(body): Json<AgentBody>,
 ) -> impl IntoResponse {
-    cancel_current_analysis(&state).await;
-    let game_state = {
-        let tool = state.tool.lock().await;
-        tool.game_state_ref().clone()
-    };
+    let (
+        game_state,
+        AnalysisJob {
+            id: job_id,
+            cancel,
+            view,
+        },
+    ) = state.begin_analysis().await;
     let side = match game_state.get_current_turn() {
-        crate::piece::Color::Black => "Black".to_string(),
-        crate::piece::Color::White => "White".to_string(),
+        crate::piece::Color::Black => "Black",
+        crate::piece::Color::White => "White",
     };
-    let job_id = state.next_analysis_id.fetch_add(1, Ordering::Relaxed);
-    let cancel = Arc::new(AtomicBool::new(false));
-    let view = Arc::new(StdMutex::new(AnalysisView {
-        ok: true,
-        job_id,
-        running: true,
-        message: "Loading engine…".into(),
-        elapsed_ms: 0,
-        search: None,
-    }));
-    *state.analysis.lock().await = Some(AnalysisJob {
-        id: job_id,
-        cancel: Arc::clone(&cancel),
-        view: Arc::clone(&view),
-    });
-
     let mut options = body.options();
     options.cancel = Some(Arc::clone(&cancel));
     tokio::task::spawn_blocking(move || {
@@ -347,24 +414,20 @@ async fn api_analysis_start(
         let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let player = crate::alphabeta_player::AlphaBetaPlayer::from_options(&options);
             let search_started = Instant::now();
-            let weights = player.weights().clone();
-            let config = player.config().clone();
+            let weights = player.weights();
+            let config = player.config();
             let requested_depth = config.depth;
-            let progress_weights = weights.clone();
-            let progress_view = Arc::clone(&view);
-            let progress_state = game_state.clone();
-            let progress_side = side.clone();
             let mut progress =
-                move |depth,
-                      score,
-                      best_move: &crate::game_state::Move,
-                      nodes,
-                      root_lines: &[(crate::game_state::Move, i32)]| {
+                |depth,
+                 score,
+                 best_move: &crate::game_state::Move,
+                 nodes,
+                 root_lines: &[(crate::game_state::Move, i32)]| {
                     let search = crate::search::search_info_from_iteration(
                         "ab",
-                        &progress_side,
-                        &progress_state,
-                        &progress_weights,
+                        side,
+                        &game_state,
+                        weights,
                         requested_depth,
                         depth,
                         score,
@@ -372,12 +435,12 @@ async fn api_analysis_start(
                         nodes,
                         root_lines,
                     );
-                    let mut current = progress_view.lock().unwrap_or_else(|e| e.into_inner());
+                    let mut current = view.lock().unwrap_or_else(|e| e.into_inner());
                     current.elapsed_ms = search_started.elapsed().as_millis() as u64;
                     current.message = format!("Depth {depth} complete · deepening");
                     current.search = Some(search);
                 };
-            let result = player.search_with_progress(&game_state, &config, &mut progress);
+            let result = player.search_with_progress(&game_state, config, &mut progress);
             if cancel.load(Ordering::Relaxed) {
                 let mut current = view.lock().unwrap_or_else(|e| e.into_inner());
                 current.running = false;
@@ -386,13 +449,13 @@ async fn api_analysis_start(
                 return;
             }
             let final_search = result.best_move.as_ref().map_or_else(
-                || crate::search::search_info_from_result("ab", &side, requested_depth, &result),
+                || crate::search::search_info_from_result("ab", side, requested_depth, &result),
                 |best_move| {
                     crate::search::search_info_from_iteration(
                         "ab",
-                        &side,
+                        side,
                         &game_state,
-                        &weights,
+                        weights,
                         requested_depth,
                         result.completed_depth,
                         result.score,
@@ -545,4 +608,47 @@ pub async fn serve(addr: SocketAddr, static_dir: Option<PathBuf>) -> Result<(), 
         .await
         .map_err(|e| format!("server error: {}", e))?;
     Ok(())
+}
+
+#[cfg(test)]
+mod analysis_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn concurrent_starts_and_position_changes_cancel_the_preceding_job() {
+        let state = Arc::new(ServerState {
+            tool: Mutex::new(DebugTool::new()),
+            analysis: Mutex::new(None),
+            next_analysis_id: AtomicU64::new(1),
+        });
+
+        // Queue both requests on the same position without spawning a search.
+        let held = state.tool.lock().await;
+        let ((_, a), (_, b), ()) = tokio::join!(
+            biased;
+            state.begin_analysis(),
+            state.begin_analysis(),
+            async { drop(held) }
+        );
+        assert!(a.cancel.load(Ordering::Relaxed));
+        assert!(!b.cancel.load(Ordering::Relaxed));
+        assert_eq!(state.analysis.lock().await.as_ref().unwrap().id, b.id);
+
+        let stale = api_analysis_stop(
+            State(state.clone()),
+            Json(AnalysisStopBody { job_id: a.id }),
+        )
+        .await;
+        assert_eq!(stale.into_response().status(), StatusCode::NOT_FOUND);
+        assert!(!b.cancel.load(Ordering::Relaxed));
+
+        let mut tool = state.changing_position().await;
+        assert!(b.cancel.load(Ordering::Relaxed));
+        let mv = tool.game_state_ref().generate_legal_moves().pop().unwrap();
+        tool.apply_live_move_pub(mv).unwrap();
+        drop(tool);
+        let (position, fresh) = state.begin_analysis().await;
+        assert_eq!(position.get_current_turn(), crate::piece::Color::White);
+        assert!(!fresh.cancel.load(Ordering::Relaxed));
+    }
 }

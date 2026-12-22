@@ -142,8 +142,8 @@ mod tests {
     use super::*;
     #[test]
     fn eight_cpu_demand_reserves_only_available_flexible_workers() {
-        let dir = std::env::temp_dir().join(format!("eight-gate-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let fixture = crate::test_support::TempDir::new();
+        let dir = fixture.path();
         let gate = ComputeGate {
             dir: dir.clone(),
             cpus: (0..8).collect(),
@@ -182,13 +182,12 @@ mod tests {
         let analysis = lock_file(dir.join("cpu-1.lock"), true).unwrap().unwrap();
         assert!(gate.claim_worker(1).unwrap().is_none()); // stale demand cannot break a live lease
         drop(analysis);
-        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
     fn request_drains_existing_lease_and_blocks_new_games() {
-        let dir = std::env::temp_dir().join(format!("compute-gate-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let fixture = crate::test_support::TempDir::new();
+        let dir = fixture.path();
         let gate = ComputeGate {
             dir: dir.clone(),
             cpus: vec![0, 1, 2, 3],
@@ -214,6 +213,5 @@ mod tests {
         assert!(gate.claim().unwrap().is_none());
         drop(analysis);
         assert!(gate.claim().unwrap().is_some());
-        std::fs::remove_dir_all(dir).unwrap();
     }
 }

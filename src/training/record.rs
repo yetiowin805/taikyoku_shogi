@@ -2,7 +2,7 @@
 
 use crate::board_position::BoardPosition;
 use crate::game_history::{GameRecord, GameResult, MoveRecord};
-use crate::game_state::Move;
+use crate::game_state::{GameState, Move};
 use crate::piece::Color;
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -65,6 +65,19 @@ impl AgentSpec {
 pub enum GameStart {
     Opening,
     Position { position: BoardPosition },
+}
+
+impl GameStart {
+    pub fn to_state(&self) -> Result<GameState, String> {
+        match self {
+            Self::Opening => {
+                let mut state = GameState::new();
+                state.setup_initial_position();
+                Ok(state)
+            }
+            Self::Position { position } => position.to_state(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -191,6 +204,7 @@ pub(crate) fn load_game_json_if_game(contents: &str) -> Result<Option<GameRecord
 }
 
 pub fn legacy_to_v2(legacy: GameRecord) -> GameRecordV2 {
+    let move_count = legacy.moves.len();
     GameRecordV2 {
         format_version: FORMAT_VERSION,
         game_id: format!("legacy-{}", legacy.timestamp),
@@ -201,9 +215,8 @@ pub fn legacy_to_v2(legacy: GameRecord) -> GameRecordV2 {
         moves: legacy.moves,
         result: legacy.result,
         stats: GameStats {
-            clock: None,
-            move_count: 0,
-            elapsed_ms: None,
+            move_count,
+            ..GameStats::default()
         },
         timestamp: legacy.timestamp,
         abort_reason: None,
@@ -262,6 +275,7 @@ mod tests {
         let legacy = r#"{"timestamp":123,"moves":[],"result":"Draw"}"#;
         let detected = load_game_json_if_game(legacy).unwrap().unwrap();
         assert_eq!(detected.game_id, "legacy-123");
+        assert_eq!(detected.stats.move_count, 0);
         assert_eq!(
             detected.timestamp,
             load_game_json(legacy).unwrap().timestamp
@@ -276,16 +290,61 @@ mod tests {
     }
 
     #[test]
+    fn failed_live_save_retries_with_paths_and_legacy_move_count_intact() {
+        use crate::game_history::GameHistory;
+        use crate::position::Position;
+        let dir = crate::test_support::TempDir::new();
+        let root = dir.path().join("games");
+        let mut history = GameHistory::new(root.to_str().unwrap());
+        let square = |file, rank| Position::new(file, rank).unwrap();
+        let (from, via, to, fallback) = (
+            square(10, 10),
+            square(11, 10),
+            square(12, 10),
+            square(11, 11),
+        );
+        let two = Move::new_two_step(from, via, to);
+        let eagle = Move::new_free_eagle(from, to, vec![from, via, to]);
+        history.start_game();
+        history.record_move(&Move::new(from, to), Color::Black, 1, true, Some(fallback));
+        history.record_move(&two, Color::White, 3, false, Some(fallback));
+        history.record_move(&eagle, Color::Black, 5, false, Some(fallback));
+
+        fs::remove_dir(&root).unwrap();
+        fs::write(&root, "blocked").unwrap();
+        assert!(history.end_game(GameResult::Draw).is_err());
+        fs::remove_file(&root).unwrap();
+        fs::create_dir(&root).unwrap();
+        let saved = history.end_game(GameResult::Draw).unwrap();
+        let game = GameRecordV2::load_path(Path::new(&saved)).unwrap();
+        assert_eq!(game.stats.move_count, 3);
+        assert_eq!(game.moves[2].move_number, 5);
+        assert_eq!(game.moves[1].color, Color::White);
+        assert!(matches!(game.result, Some(GameResult::Draw)));
+        let mut promoted = Move::new_two_step(from, fallback, to);
+        promoted.promoted = true;
+        for (record, expected) in game.moves.iter().zip([promoted, two, eagle]) {
+            assert_eq!(GameHistory::record_to_move(record).unwrap(), expected);
+        }
+        assert!(history.end_game(GameResult::Draw).is_err());
+    }
+
+    #[test]
     fn fast_game_detection_preserves_versioned_metadata_and_errors() {
         let valid = versioned_fixture().to_string();
-        let detected = load_game_json_if_game(&valid).unwrap().unwrap();
-        assert_eq!(detected.game_id, "versioned");
-        assert_eq!(detected.seed, 42);
-        assert!(matches!(detected.start, GameStart::Position { .. }));
-        for version in [serde_json::Value::Null, serde_json::json!(3)] {
-            let mut value = versioned_fixture();
-            value["format_version"] = version;
-            assert!(load_game_json_if_game(&value.to_string()).is_err());
+        for record in [
+            load_game_json(&valid).unwrap(),
+            load_game_json_if_game(&valid).unwrap().unwrap(),
+        ] {
+            assert_eq!(record.game_id, "versioned");
+            assert_eq!(record.seed, 42);
+            assert_eq!(record.black.name, "ab");
+            assert_eq!(record.white.name, "mi");
+            let GameStart::Position { position } = record.start else {
+                panic!("versioned start was lost");
+            };
+            assert_eq!(position.turn, Color::White);
+            assert_eq!(position.draw_counter, 12);
         }
         let duplicate = valid.replacen('{', r#"{"format_version":2,"#, 1);
         assert!(load_game_json(&duplicate).is_err());
@@ -324,48 +383,11 @@ mod tests {
         ] {
             let mut value = versioned_fixture();
             value["format_version"] = version;
-            assert!(load_game_json(&value.to_string()).is_err());
+            let json = value.to_string();
+            assert!(load_game_json(&json).is_err());
+            assert!(load_game_json_if_game(&json).is_err());
             assert!(serde_json::from_value::<GameRecordV2>(value).is_err());
         }
-    }
-
-    #[test]
-    fn versioned_position_and_agent_metadata_survive_loading() {
-        let record = load_game_json(&versioned_fixture().to_string()).unwrap();
-        assert_eq!(record.game_id, "versioned");
-        assert_eq!(record.seed, 42);
-        assert_eq!(record.black.name, "ab");
-        assert_eq!(record.white.name, "mi");
-        let GameStart::Position { position } = record.start else {
-            panic!("versioned start was lost");
-        };
-        assert_eq!(position.turn, Color::White);
-        assert_eq!(position.draw_counter, 12);
-    }
-
-    #[test]
-    fn v2_round_trip() {
-        let rec = GameRecordV2 {
-            format_version: FORMAT_VERSION,
-            game_id: "test-id".into(),
-            seed: 42,
-            black: AgentSpec::new("ab"),
-            white: AgentSpec::new("mi"),
-            start: GameStart::Opening,
-            moves: vec![],
-            result: Some(GameResult::Draw),
-            stats: GameStats {
-                clock: None,
-                move_count: 0,
-                elapsed_ms: Some(10),
-            },
-            timestamp: 1,
-            abort_reason: None,
-        };
-        let json = serde_json::to_string(&rec).unwrap();
-        let back = load_game_json(&json).unwrap();
-        assert_eq!(back.game_id, "test-id");
-        assert_eq!(back.seed, 42);
     }
 
     #[test]
@@ -377,68 +399,35 @@ mod tests {
     }
 
     #[test]
-    fn move_record_without_eval_fields_deserializes() {
-        let json = r#"{
-            "format_version": 2,
-            "game_id": "g1",
-            "seed": 1,
-            "black": {"name": "ab"},
-            "white": {"name": "ab"},
-            "start": {"kind": "opening"},
-            "moves": [{
-                "move_number": 1,
-                "color": "Black",
-                "from_file": 0,
-                "from_rank": 0,
-                "to_file": 0,
-                "to_rank": 1,
-                "promoted": false,
-                "data": "Standard"
-            }],
-            "result": null,
-            "stats": {},
-            "timestamp": 1
-        }"#;
-        let v2 = load_game_json(json).unwrap();
-        assert_eq!(v2.game_id, "g1");
-        assert_eq!(v2.moves.len(), 1);
-        assert!(v2.moves[0].eval.is_none());
-        assert!(v2.moves[0].static_eval.is_none());
-        assert!(v2.moves[0].nodes.is_none());
-    }
-
-    #[test]
-    fn move_record_with_eval_round_trips() {
-        let mut rec = GameRecordV2 {
-            format_version: FORMAT_VERSION,
-            game_id: "g-eval".into(),
-            seed: 1,
-            black: AgentSpec::new("ab"),
-            white: AgentSpec::new("ab"),
-            start: GameStart::Opening,
-            moves: vec![],
-            result: None,
-            stats: GameStats::default(),
-            timestamp: 1,
-            abort_reason: None,
-        };
-        let mv = crate::game_state::Move::new(
-            crate::position::Position::new(0, 0).unwrap(),
-            crate::position::Position::new(0, 1).unwrap(),
+    fn opening_round_trip_preserves_scores_and_accepts_missing_telemetry() {
+        let mut fixture = versioned_fixture();
+        fixture["start"] = serde_json::json!({"kind":"opening"});
+        fixture["stats"] = serde_json::json!({});
+        fixture["result"] = serde_json::Value::Null;
+        fixture["moves"] = serde_json::json!([{
+            "move_number":1, "color":"Black", "from_file":0, "from_rank":0,
+            "to_file":0, "to_rank":1, "promoted":false, "data":"Standard"
+        }]);
+        let mut game = load_game_json(&fixture.to_string()).unwrap();
+        let first = &game.moves[0];
+        assert_eq!(
+            (first.eval, first.static_eval, first.nodes),
+            (None, None, None)
         );
-        rec.moves.push(move_to_record_with_eval(
-            &mv,
-            Color::Black,
-            1,
-            Some(1234),
-            Some(100),
-            Some(99),
-        ));
-        let json = serde_json::to_string(&rec).unwrap();
+        let mv = crate::game_history::GameHistory::record_to_move(first).unwrap();
+        game.moves[0] =
+            move_to_record_with_eval(&mv, Color::Black, 1, Some(1234), Some(100), Some(99));
+        game.stats.elapsed_ms = Some(10);
+        let json = serde_json::to_string(&game).unwrap();
         assert!(json.contains("\"eval\":1234"));
-        let back = load_game_json(&json).unwrap();
-        assert_eq!(back.moves[0].eval, Some(1234));
-        assert_eq!(back.moves[0].static_eval, Some(100));
-        assert_eq!(back.moves[0].nodes, Some(99));
+        let loaded = load_game_json(&json).unwrap();
+        assert_eq!((loaded.game_id, loaded.seed), (game.game_id, game.seed));
+        assert!(matches!(loaded.start, GameStart::Opening));
+        assert_eq!(loaded.stats.elapsed_ms, Some(10));
+        let first = &loaded.moves[0];
+        assert_eq!(
+            (first.eval, first.static_eval, first.nodes),
+            (Some(1234), Some(100), Some(99))
+        );
     }
 }

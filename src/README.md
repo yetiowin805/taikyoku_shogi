@@ -196,6 +196,8 @@ This skip is about hanging **movers**. Quiet-leaf hang-q (below) is about hangin
 
 **Loud floor.** `seed_loud_capture_floor()` ≈ `max(450×0.6×2.4, 50×8) = 648` (capturing-range / jump tariffs in [`eval.rs`](eval.rs)).
 
+The v8 material experiments can override this with a positive integer `weights.q_capture_floor` in the checkpoint. The same cutoff applies to leaf entry, tactical target selection and capture generation, including combined capture gains. It leaves the separate hanging-piece threshold and material values unchanged. Omit the field to use the seed floor.
+
 **Mechanism.** At AB depth 0:
 
 - If STM’s last royal is in check → search those evasions for one ply (no stand-pat), then continue.

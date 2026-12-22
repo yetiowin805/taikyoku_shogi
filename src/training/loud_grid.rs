@@ -187,21 +187,8 @@ pub fn run_loud_grid(cfg: &LoudGridConfig) -> Result<(TourneyManifest, GridFile)
         other_two_mover_pieces: others.iter().map(|pt| format!("{pt:?}")).collect(),
         cells,
     };
-    let grid_path = cfg.out_dir.join("grid.json");
-    fs::write(
-        &grid_path,
-        serde_json::to_string_pretty(&grid).map_err(|e| e.to_string())?,
-    )
-    .map_err(|e| format!("write {}: {e}", grid_path.display()))?;
-
     let manifest = TourneyManifest { entrants };
-    let man_path = cfg.out_dir.join("manifest.json");
-    fs::write(
-        &man_path,
-        serde_json::to_string_pretty(&manifest).map_err(|e| e.to_string())?,
-    )
-    .map_err(|e| format!("write {}: {e}", man_path.display()))?;
-
+    super::grid_output::write(&cfg.out_dir, &grid, &manifest)?;
     Ok((manifest, grid))
 }
 

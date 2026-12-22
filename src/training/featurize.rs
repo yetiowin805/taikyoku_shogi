@@ -9,7 +9,7 @@ use crate::game_history::{GameHistory, GameResult};
 use crate::game_state::{GameState, Move};
 use crate::piece::Color;
 use crate::training::paths;
-use crate::training::record::{GameRecordV2, GameStart};
+use crate::training::record::GameRecordV2;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io::Write;
@@ -83,18 +83,12 @@ fn result_to_label(result: &Option<GameResult>) -> f32 {
     }
 }
 
-fn initial_state(start: &GameStart) -> Result<GameState, String> {
-    match start {
-        GameStart::Opening => {
-            let mut state = GameState::new();
-            state.setup_initial_position();
-            Ok(state)
-        }
-        GameStart::Position { position } => position.to_state(),
-    }
+fn piece_diff_features(state: &GameState) -> Vec<f32> {
+    piece_balance(state).map(|delta| delta as f32).collect()
 }
 
-fn piece_diff_features(state: &GameState) -> Vec<f32> {
+/// Black minus White counts in the order used by features and eval traces.
+pub(super) fn piece_balance(state: &GameState) -> impl Iterator<Item = i32> {
     let board = state.get_board();
     // Enum discriminants index the scratch histogram, while ALL_PIECE_TYPES
     // defines the exported feature order (the two orders differ).
@@ -118,8 +112,7 @@ fn piece_diff_features(state: &GameState) -> Vec<f32> {
     }
     ALL_PIECE_TYPES
         .iter()
-        .map(|&kind| by_type[kind as usize] as f32)
-        .collect()
+        .map(move |&kind| by_type[kind as usize])
 }
 
 fn army_counts(state: &GameState) -> (i32, i32) {
@@ -315,7 +308,7 @@ pub fn featurize_game(
 ) -> Result<Vec<LabeledPosition>, String> {
     let label = result_to_label(&record.result);
     let n = record.moves.len();
-    let mut state = initial_state(&record.start)?;
+    let mut state = record.start.to_state()?;
     let mut was_capture_into = vec![false; n + 1];
     let mut counts = Vec::with_capacity(n + 1);
     let mut snapshots: Vec<(Color, Vec<f32>, f32)> = Vec::with_capacity(n + 1);
@@ -783,10 +776,10 @@ mod tests {
 
     #[test]
     fn featurize_dir_skips_nongame_json() {
-        let root = std::env::temp_dir().join(format!("tk-feat-skip-{}", std::process::id()));
+        let fixture = crate::test_support::TempDir::new();
+        let root = fixture.path();
         let games = root.join("games");
         let out = root.join("out");
-        let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(&games).unwrap();
         fs::write(games.join("state.json"), r#"{"slots":[]}"#).unwrap();
         let n = featurize_dir(&FeaturizeConfig {
@@ -797,6 +790,5 @@ mod tests {
         })
         .expect("skip non-game");
         assert_eq!(n, 0);
-        let _ = fs::remove_dir_all(&root);
     }
 }

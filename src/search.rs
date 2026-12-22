@@ -114,7 +114,7 @@ fn prev_to_is_major_enemy(
         return false;
     }
     is_big_piece(piece.piece_type)
-        || material_piece_value(&piece, weights) >= min_quiescence_enemy_material()
+        || material_piece_value(&piece, weights) >= capture_floor(weights)
 }
 
 /// PathClear empty-beyond landings that share `(from, direction, occupied-between)`.
@@ -917,6 +917,31 @@ pub fn min_quiescence_enemy_material() -> f32 {
     seed_loud_capture_floor()
 }
 
+#[inline]
+fn capture_floor(weights: &EvalWeights) -> f32 {
+    weights
+        .q_capture_floor
+        .map_or_else(seed_loud_capture_floor, |floor| f32::from(floor.get()))
+}
+
+/// V8: change only eligibility, never the price used to judge an exchange.
+/// Preserve the ordinary check for royal movers even at a lowered floor.
+fn check_hanging_mover(mover: &Piece, value: f32, weights: &EvalWeights) -> bool {
+    use crate::eval::V8Hang;
+    match weights.v8_hang {
+        None => value >= HIGH_VALUE_HANGER,
+        Some(_) if mover.piece_type.is_royal() => value >= HIGH_VALUE_HANGER,
+        Some(V8Hang::Floor(floor)) => value >= f32::from(floor.get()),
+        Some(V8Hang::RangeMajors) => {
+            // The evaluation's range-capturer class includes Free King, which
+            // can promote to Great General. Its already-promoted form cannot.
+            let pt = mover.piece_type;
+            !(mover.is_promoted && pt == crate::piece::PieceType::FreeKing)
+                && (is_range_two_mover(pt) || crate::eval::is_range_capturer(pt))
+        }
+    }
+}
+
 /// True when net exchange is too small vs mover value to risk a hanging landing.
 fn net_below_hang_frac(enemy: f32, own: f32, mover_value: f32) -> bool {
     (enemy - own) < mover_value * HANG_NET_FRAC
@@ -1087,7 +1112,7 @@ fn captured_enemy_royal_count_full_walk(state: &GameState, mv: &Move) -> usize {
 /// Not applied when STM's last royal is in check — those nodes only search
 /// evasions, including a hanging recapture that is the only king-save.
 ///
-/// Conditions: mover value ≥ [`HIGH_VALUE_HANGER`], net below [`HANG_NET_FRAC`] of
+/// Conditions: eligible mover (default ≥ [`HIGH_VALUE_HANGER`]), net below [`HANG_NET_FRAC`] of
 /// mover, and landing attacked.
 ///
 /// `SimpleTake`: cheap pre-move landing attack.
@@ -1110,7 +1135,7 @@ fn capture_hangs_high_value_piece(
         return false;
     };
     let mover_value = material_piece_value(&mover, weights);
-    if mover_value < HIGH_VALUE_HANGER {
+    if !check_hanging_mover(&mover, mover_value, weights) {
         return false;
     }
     if capture_takes_enemy_royal(state, mv) {
@@ -1167,7 +1192,7 @@ pub fn is_worthwhile_quiescence_capture(
         return true;
     }
     let (enemy, _own) = capture_material_exchange(state, weights, mv);
-    enemy >= min_quiescence_enemy_material()
+    enemy >= capture_floor(weights)
 }
 
 /// Promotion that creates a two-mover / range-capturer (e.g. FreeKing→GreatGeneral).
@@ -1875,7 +1900,7 @@ fn peacock_might_directly_capture(
 
 /// Loud SimpleTakes: dest-capture each enemy piece valued ≥ the loud floor.
 fn generate_loud_simple_takes(state: &GameState, weights: &EvalWeights) -> Vec<Move> {
-    let floor = min_quiescence_enemy_material();
+    let floor = capture_floor(weights);
     let us = state.get_current_turn();
     let them = state.get_current_turn().opposite();
     let board = state.get_board();
@@ -1912,8 +1937,7 @@ fn generate_loud_simple_takes(state: &GameState, weights: &EvalWeights) -> Vec<M
 
 /// Large enemy piece eligible for hanging-take quiescence (big type or ≥ loud floor).
 fn is_large_hang_victim(piece: &crate::piece::Piece, weights: &EvalWeights) -> bool {
-    is_big_piece(piece.piece_type)
-        || material_piece_value(piece, weights) >= min_quiescence_enemy_material()
+    is_big_piece(piece.piece_type) || material_piece_value(piece, weights) >= capture_floor(weights)
 }
 
 /// True when `mv` is a SimpleTake of a large enemy by a strictly cheaper mover.
@@ -3204,7 +3228,7 @@ fn with_quiesce_test_context<R>(
         history: HashMap::new(),
         experiments: ExperimentState::default(),
         allow_null: true,
-        last_ab_capture_enemy: min_quiescence_enemy_material(),
+        last_ab_capture_enemy: capture_floor(weights),
         last_ab_to: prev_to,
         last_ab_wipe: false,
         last_ab_mover_large: false,
@@ -3737,7 +3761,7 @@ fn alphabeta_impl(
         if !ctx.abort && score >= beta {
             let verify = ctx.experiments.policy.verify_null()
                 && null_depth == 0
-                && (saved_enemy >= min_quiescence_enemy_material()
+                && (saved_enemy >= capture_floor(weights)
                     || experiments::has_major_recapture(state, weights, saved_to));
             if !verify {
                 return score;
@@ -4219,7 +4243,7 @@ fn leaf_or_quiesce(
     // sufficient conditions first; quiesce still generates the same ordered
     // candidates. Promo discovery is needed here only for a promo-only entry.
     let capture_parent = ctx.last_ab_capture_enemy > 0.0;
-    let include_caps = ctx.last_ab_capture_enemy >= min_quiescence_enemy_material()
+    let include_caps = ctx.last_ab_capture_enemy >= capture_floor(weights)
         || (ctx.q_open_large_mover && ctx.last_ab_mover_large && capture_parent)
         || (ctx.q_open_any_capture && capture_parent)
         || (ctx.q_own_large_only && stm_has_dest_take_of_prev_large(state, ctx.last_ab_to))
@@ -4537,7 +4561,7 @@ fn quiesce_impl(
 
     // PathAware deep taper: loud victims, or recapture onto the previous landing.
     if path_aware && deep_ply {
-        let floor = min_quiescence_deep_enemy();
+        let floor = capture_floor(weights);
         cands.retain(|c| c.enemy >= floor || c.is_recapture || c.is_loud_promo || c.is_royal_take);
         if cands.is_empty() {
             return stand_pat;
@@ -7020,6 +7044,9 @@ mod tests {
         );
         let landing = Position::new(10, 11).unwrap();
         assert!(!is_worthwhile_quiescence_capture(&state, &weights, &mv));
+        let mut lowered = weights.clone();
+        lowered.q_capture_floor = std::num::NonZeroU16::new(1);
+        assert!(is_worthwhile_quiescence_capture(&state, &lowered, &mv));
         assert!(is_quiescence_capture_candidate(
             &state,
             &weights,

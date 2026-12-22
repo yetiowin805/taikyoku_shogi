@@ -805,12 +805,21 @@ pub fn draw_completed(state: &TourneyState) -> TourneyState {
     copy
 }
 
-pub fn start_mode(state: &TourneyState, a: &str, b: &str) -> SlotStartMode {
+/// Reserve a standard pair on the first meeting and again at 15+5 if
+/// that matchup has only played fast or shuffled starts so far.
+pub fn start_mode(
+    state: &TourneyState,
+    a: &str,
+    b: &str,
+    time_control: Option<super::clock::FischerControl>,
+) -> SlotStartMode {
+    let slow = time_control == Some(super::clock::FischerControl::FIFTEEN_PLUS_FIVE);
     if state.slots.iter().any(|s| {
         matches!(
             s.status,
             SlotStatus::Done | SlotStatus::Pending | SlotStatus::Running
-        ) && ((s.model_a == a && s.model_b == b) || (s.model_a == b && s.model_b == a))
+        ) && (!slow || (s.time_control == time_control && s.start_mode == SlotStartMode::Opening))
+            && ((s.model_a == a && s.model_b == b) || (s.model_a == b && s.model_b == a))
     }) {
         SlotStartMode::Light
     } else {
@@ -848,12 +857,12 @@ pub fn claim(state: &mut TourneyState) -> Result<Option<usize>, String> {
         return Ok(None);
     };
     let (a, b) = (p.names[i].clone(), p.names[j].clone());
-    let mode = start_mode(state, &a, &b);
     let time_control = if slow {
         Some(super::clock::FischerControl::FIFTEEN_PLUS_FIVE)
     } else {
         state.time_control
     };
+    let mode = start_mode(state, &a, &b, time_control);
     commit_pair(
         state,
         [a.clone(), b.clone()],
@@ -960,6 +969,32 @@ mod tests {
             round: 0,
             start_mode: SlotStartMode::Light,
         });
+    }
+
+    #[test]
+    fn slow_opening_ignores_fast_and_shuffled_history_but_counts_reservations() {
+        use super::super::clock::FischerControl as Clock;
+        use SlotStartMode::{Light, Opening};
+
+        let mut s = fixture(2);
+        let slow = Some(Clock::FIFTEEN_PLUS_FIVE);
+        let mode = |s: &TourneyState, clock| start_mode(s, "agent00", "agent01", clock);
+        result(&mut s, 0, 1, 1., 0);
+        s.slots[0].start_mode = Opening;
+        assert_eq!(mode(&s, Some(Clock::ONE_PLUS_ONE)), Light);
+        assert_eq!(mode(&s, slow), Opening);
+        result(&mut s, 1, 0, 0., 1);
+        s.slots[1].time_control = slow;
+        assert_eq!(mode(&s, slow), Opening);
+        s.slots[1].start_mode = Opening;
+        for status in [SlotStatus::Pending, SlotStatus::Running, SlotStatus::Done] {
+            s.slots[1].status = status;
+            assert_eq!(mode(&s, slow), Light);
+        }
+        for status in [SlotStatus::Aborted, SlotStatus::Cancelled] {
+            s.slots[1].status = status;
+            assert_eq!(mode(&s, slow), Opening);
+        }
     }
 
     #[test]

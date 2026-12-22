@@ -182,10 +182,10 @@ mod tests {
 
     #[test]
     fn h105_seed_loads_even_file_tables() {
-        let tmp = std::env::temp_dir().join(format!("tk-h105-{}.json", std::process::id()));
+        let fixture = crate::test_support::TempDir::new();
+        let tmp = fixture.path().join("seed.json");
         extract_seed_at("12791cb", "BASE_H105O105", &tmp).expect("git show H105");
         let cp = EvalCheckpoint::load_path(&tmp).unwrap();
-        let _ = fs::remove_file(&tmp);
         assert!(
             cp.weights
                 .file_factor
@@ -199,9 +199,8 @@ mod tests {
 
     #[test]
     fn append_except_skips_listed_ids() {
-        let tmp = std::env::temp_dir().join(format!("tk-hist-skip-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&tmp);
-        fs::create_dir_all(&tmp).unwrap();
+        let fixture = crate::test_support::TempDir::new();
+        let tmp = fixture.path();
         let mut entrants = Vec::new();
         let ids = append_history_entrants_except(
             Path::new(DEFAULT_MANIFEST),
@@ -215,6 +214,5 @@ mod tests {
         assert!(!ids.iter().any(|id| id == "BASE_T150C50"));
         assert!(ids.iter().any(|id| id == "LOGIC_H105"));
         assert!(ids.iter().any(|id| id == "BASE_PRELOUD"));
-        let _ = fs::remove_dir_all(&tmp);
     }
 }

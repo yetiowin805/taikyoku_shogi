@@ -4,11 +4,12 @@
 
 pub mod cli;
 mod color_model;
-mod durable;
+pub(crate) mod durable;
 pub mod eval_trace;
 pub mod featurize;
 pub mod file_pst_grid;
 pub mod generations;
+mod grid_output;
 pub mod hang_q_ab_grid;
 pub mod history;
 pub mod knockout;

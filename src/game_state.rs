@@ -1846,23 +1846,12 @@ impl GameState {
             let mv = Move::new_with_promotion(from, to, false);
             let virtual_board = simulate_move(&self.board, &mv, piece);
 
-            // Check if any royal piece is under attack after the move
-            let royal_pieces = self.board.get_pieces_by_color(piece.color);
-            for royal_piece in royal_pieces {
-                if royal_piece.piece_type.is_royal() {
-                    // Check if this royal piece would be under attack after the move
-                    // If the royal piece moved, check its new position; otherwise check its current position
-                    let check_pos = if royal_piece.position == from {
-                        to // Royal piece moved
-                    } else {
-                        royal_piece.position // Royal piece didn't move
-                    };
-
-                    if virtual_board
-                        .is_position_attacked_by_color_for_check(check_pos, piece.color.opposite())
-                    {
-                        return false; // Move leaves king in check
-                    }
+            for &square in self.board.royal_squares(piece.color) {
+                let check_pos = if square == from { to } else { square };
+                if virtual_board
+                    .is_position_attacked_by_color_for_check(check_pos, piece.color.opposite())
+                {
+                    return false;
                 }
             }
         }

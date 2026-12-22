@@ -512,14 +512,8 @@ mod tests {
         assert!(f.iter().all(|r| (r.result - 0.5).abs() > 1e-6));
     }
 
-    #[test]
-    fn fit_moves_weights_when_label_correlates_with_material() {
-        let dir = std::env::temp_dir().join(format!("taikyoku-texel-test-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-
-        let rows = synthetic_rows(64);
-        let cfg = TexelFitConfig {
+    fn fit_config(dir: &std::path::Path) -> TexelFitConfig {
+        TexelFitConfig {
             features_dir: dir.to_string_lossy().into(),
             out_model: dir.join("out.json").to_string_lossy().into(),
             iterations: 200,
@@ -534,7 +528,16 @@ mod tests {
             lr_scale_by_k: true,
             renormalize_pawn: true,
             only_large: false,
-        };
+        }
+    }
+
+    #[test]
+    fn fit_moves_weights_when_label_correlates_with_material() {
+        let fixture = crate::test_support::TempDir::new();
+        let dir = fixture.path();
+
+        let rows = synthetic_rows(64);
+        let cfg = fit_config(&dir);
         let seed_pawn = EvalWeights::seed().piece_value(PieceType::Pawn);
         let (cp, stats) = fit_texel_on_rows(&cfg, &rows).expect("fit");
         assert!(
@@ -556,8 +559,6 @@ mod tests {
             (fitted_pawn - 1.0).abs() < 1e-3,
             "expected pawn≈1 after renorm, got {fitted_pawn} (seed was {seed_pawn})"
         );
-
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     fn hook_idx() -> usize {
@@ -590,27 +591,19 @@ mod tests {
 
     #[test]
     fn only_large_freezes_mid_table_and_moves_hook() {
-        let dir = std::env::temp_dir().join(format!("taikyoku-texel-large-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+        let fixture = crate::test_support::TempDir::new();
+        let dir = fixture.path();
         let rows = synthetic_hook_rows(64);
         let seed = EvalWeights::seed();
         let cfg = TexelFitConfig {
-            features_dir: dir.to_string_lossy().into(),
-            out_model: dir.join("out.json").to_string_lossy().into(),
             iterations: 80,
             learning_rate: 0.05,
             // Seed Hook is ~6k; k=0.1 saturates sigmoid and freezes the gradient.
             k: 1.0 / 6237.0,
             fit_k: false,
-            k_target_abs: 1.0,
-            init: TexelInit::Seed,
-            drop_draws: true,
-            late_frac: 0.0,
-            log_space: true,
             lr_scale_by_k: false,
-            renormalize_pawn: true,
             only_large: true,
+            ..fit_config(&dir)
         };
         let (cp, stats) = fit_texel_on_rows(&cfg, &rows).expect("fit");
         assert!(stats.n_trained > 0);
@@ -633,6 +626,5 @@ mod tests {
             hook1 < hook0 - 1.0,
             "hook should fall when extra Hook loses: {hook0} → {hook1}"
         );
-        let _ = std::fs::remove_dir_all(&dir);
     }
 }

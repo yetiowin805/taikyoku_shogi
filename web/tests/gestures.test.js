@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import * as gestures from '../src/lib/gestures.js';
+import { updateRecord } from '../src/lib/review.js';
 
 // Execute the real component handlers with API stubs. Rendering and effects are
 // deliberately excluded; these tests cover gesture state and request routing.
@@ -14,16 +16,16 @@ function app() {
   const api = Object.fromEntries(['newGame', 'loadGame', 'back', 'forward', 'gotoPly', 'playAgent']
     .map(name => [name, async () => result]));
   api.applyMove = async body => { sent.push(body); return result; };
-  const context = vm.createContext({ api, $state: x => x,
+  const context = vm.createContext({ api, ...gestures, updateRecord, $state: Object.assign(x => x, { raw: x => x }),
     $derived: Object.assign(x => x, { by: () => undefined }), $effect: () => {} });
   vm.runInContext(source, context);
   const run = code => vm.runInContext(code, context);
   const get = code => JSON.parse(run(`JSON.stringify(${code})`));
-  run(`snapshot = {turn: 'Black', pieces: [{file: 10, rank: 10, color: 'Black', symbol: 'P', promotion_symbol: 'G'}]};
+  run(`snapshot = {turn: 'Black', pieces: [{file: 10, rank: 10, color: 'Black', piece_type: 'Pawn', symbol: 'P', promotion_symbol: 'G'}]};
     boardPieces = snapshot.pieces;
     selected = {file: 10, rank: 10};
     pendingMoves = [{to_file: 10, to_rank: 11, promoted: false}, {to_file: 10, to_rank: 11, promoted: true}];
-    highlights = firstMarks(pendingMoves);`);
+    highlights = currentMarks();`);
   return { run, get, sent };
 }
 function cleared(a) {
@@ -55,8 +57,9 @@ test('dismissal consumes the click and restores direct or second-leg highlights'
   for (const twoStep of [false, true]) {
     const a = app();
     if (twoStep) a.run(`leg = {file: 11, rank: 10}; pendingMoves = pendingMoves.map(m => ({...m, via_file: 11, via_rank: 10}));`);
-    const expected = a.get('leg ? secondMarks(pendingMoves, leg) : firstMarks(pendingMoves)');
+    const expected = a.get('currentMarks()');
     a.run('offerPromotion(pendingMoves, leg)');
+    assert.equal(a.get('promoPrompt.pieceType'), 'Pawn');
     assert.equal(a.get('promoPrompt.promotionSymbol'), 'G');
     // The source square would otherwise deselect or back out of the first leg.
     await a.run('onCellClick({file: 10, rank: 10})');
@@ -66,6 +69,16 @@ test('dismissal consumes the click and restores direct or second-leg highlights'
     assert.equal(Boolean(a.get('leg')), twoStep);
     assert.equal(a.sent.length, 0);
   }
+});
+
+test('compact piece selection updates hints without replacing the position or chart', async () => {
+  const a = app();
+  const before = a.get('snapshot');
+  a.run("function englishName(name) { return name; } evalSeries = { points: [1] }; api.getMoves = async () => ({ok:true, moves:[{to_file:9, to_rank:11}]})");
+  await a.run('selectPiece(10, 10, snapshot.pieces[0])');
+  assert.deepEqual(a.get('snapshot'), before);
+  assert.deepEqual(a.get('evalSeries'), { points: [1] });
+  assert.deepEqual(a.get('highlights'), [{file:9, rank:11, capture:false, stop:false}]);
 });
 
 test('promotion choices send the selected path and promotion flag', async () => {
@@ -80,12 +93,75 @@ test('promotion choices send the selected path and promotion flag', async () => 
   }
 });
 
+test('move marks combine promotion variants and filter continuations by the chosen leg', () => {
+  const first = { file: 11, rank: 10 };
+  const second = { file: 12, rank: 10 };
+  const path = { via_file: 11, via_rank: 10, to_file: 12, to_rank: 10 };
+  const moves = [
+    { to_file: 11, to_rank: 10 }, path, { ...path, promoted: true },
+    { ...path, via_rank: 9, to_rank: 8 },
+  ];
+  const pieces = [first, second];
+  assert.deepEqual(gestures.moveMarks(moves, pieces), [
+    { ...first, capture: true, stop: false },
+    { file: 11, rank: 9, capture: false, stop: false },
+  ]);
+  assert.deepEqual(gestures.moveMarks(moves, pieces, first), [
+    { ...second, capture: true, stop: false },
+    { ...first, capture: false, stop: true },
+  ]);
+  assert.deepEqual(gestures.moveMarks(moves, pieces, { file: 11, rank: 9 }), [
+    { file: 12, rank: 8, capture: false, stop: false },
+  ]);
+});
+
 test('decline square avoids pieces and edges, including crowded positions', () => {
-  const a = app();
-  a.run('boardPieces = [{file: 2, rank: 1}, {file: 1, rank: 2}]');
-  const square = a.get('declineSquare(1, 1, [{file: 1, rank: 1}])');
+  const pieces = [{ file: 2, rank: 1 }, { file: 1, rank: 2 }];
+  const square = gestures.declineSquare(1, 1, [{ file: 1, rank: 1 }], pieces);
   assert.ok(square.file >= 1 && square.rank >= 1);
   assert.ok(square.file + square.rank > 3);
-  a.run('boardPieces = Array.from({length: 1296}, (_, i) => ({file: i % 36 + 1, rank: Math.floor(i / 36) + 1}))');
-  assert.equal(a.get('declineSquare(1, 1, [])'), null);
+  const full = Array.from({ length: 1296 }, (_, i) => ({ file: i % 36 + 1, rank: Math.floor(i / 36) + 1 }));
+  assert.equal(gestures.declineSquare(1, 1, [], full), null);
+});
+
+test('loading and stepping back pause controllers before they can overwrite the record', async () => {
+  for (const action of ['onLoad()', 'stepBack()']) {
+    const a = app();
+    a.run("selectedGame = 'test'; autoPlay = true; runActive = true; analysisSearch = { score: 20 };");
+    await a.run(action);
+    assert.deepEqual(a.get('[autoPlay, runActive, analysisSearch]'), [false, false, null]);
+  }
+});
+
+test('navigation sends one request at a time and recovers from a failed jump', async () => {
+  const a = app();
+  a.run('let calls = 0; let finish; api.gotoPly = () => { calls++; return new Promise(resolve => finish = resolve); }');
+  const first = a.run('doGoto(3)');
+  assert.equal(await a.run('doGoto(4)'), false);
+  assert.equal(a.get('calls'), 1);
+  a.run("finish({ok:true, message:'ok', snapshot:{cursor:3}})");
+  assert.equal(await first, true);
+  a.run("api.gotoPly = async () => { throw Error('offline'); }");
+  assert.equal(await a.run('doGoto(4)'), false);
+  assert.equal(a.get('navigating'), false);
+  assert.equal(await a.run('stepBack()'), true);
+});
+
+test('a failed new game preserves the current board and cannot start a run', async () => {
+  const a = app();
+  const before = a.get('snapshot');
+  a.run("moveRecord = [{ply:1}]; evalSeries = {points:[1]}; blackSearch = {score: 30}; api.newGame = async () => ({ok:false, message:'offline'})");
+  await a.run("startRun('ab', 'ab', 'test')");
+  assert.deepEqual(a.get('snapshot'), before);
+  assert.deepEqual(a.get('[moveRecord, evalSeries, blackSearch]'), [[{ply:1}], {points:[1]}, {score:30}]);
+  assert.deepEqual(a.get('[autoPlay, runActive, blackController]'), [false, false, 'human']);
+  assert.match(a.get('logLines[0]'), /offline/);
+});
+
+test('an agent failure pauses autoplay and releases the busy flag', async () => {
+  const a = app();
+  a.run("autoPlay = runActive = true; blackController = 'mi'; api.playAgent = async () => ({ok:false, message:'offline'})");
+  await a.run('runAgentIfNeeded()');
+  assert.deepEqual(a.get('[autoPlay, runActive, busy, snapshot.turn]'), [false, false, false, 'Black']);
+  assert.match(a.get('logLines[0]'), /offline/);
 });
