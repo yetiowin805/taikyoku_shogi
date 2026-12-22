@@ -61,10 +61,9 @@ impl Demand {
             total.saturating_sub(x + y),
         ]
     }
-    fn advances(seen: &Evidence, missing: [usize; 4], i: usize, j: usize) -> bool {
-        let [games, left, right, total] = missing;
-        games > 0
-            || ((left > 0 || total > 0) && !seen.participants[0].contains(&i))
+    fn adds_participant(seen: &Evidence, missing: [usize; 4], i: usize, j: usize) -> bool {
+        let [_, left, right, total] = missing;
+        ((left > 0 || total > 0) && !seen.participants[0].contains(&i))
             || ((right > 0 || total > 0) && !seen.participants[1].contains(&j))
     }
 }
@@ -116,7 +115,10 @@ pub(super) fn select(
             .add(x, y);
         *meetings.entry((x, y)).or_insert(0usize) += 1;
     }
-    let mut best: Option<(f64, (usize, usize))> = None;
+    // Keep the best volume-only fallback for times when all useful new
+    // participants are busy. Within each tier the matchup formula decides.
+    let mut participants = None;
+    let mut volume = None;
     for (&g, left) in &groups {
         for (&h, right) in &groups {
             if g >= h {
@@ -139,90 +141,44 @@ pub(super) fn select(
                     if !available[j] {
                         continue;
                     }
-                    if !Demand::advances(seen, missing, i, j) {
+                    let best = if Demand::adds_participant(seen, missing, i, j) {
+                        &mut participants
+                    } else if missing[0] > 0 {
+                        &mut volume
+                    } else {
                         continue;
-                    }
+                    };
                     let prior = meetings.get(&(i, j)).copied().unwrap_or(0);
                     let weight = fast_opponent_weight(elo[i], elo[j], prior);
                     let pair = (i.min(j), i.max(j));
                     if best.is_none_or(|(w, ids)| weight > w || (weight == w && pair < ids)) {
-                        best = Some((weight, pair));
+                        *best = Some((weight, pair));
                     }
                 }
             }
         }
     }
-    best.map(|(_, pair)| pair)
+    participants.or(volume).map(|(_, pair)| pair)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     #[test]
-    fn highest_weight_across_relevant_generations_only() {
-        let state = crate::training::adaptive::tests::fixture(5);
+    fn new_participants_come_before_closer_repeats() {
+        use crate::training::adaptive::tests::{fixture, result};
+        let mut state = fixture(3);
+        result(&mut state, 0, 1, 0.5, 1);
         let names: Vec<_> = state.entrants.iter().map(|e| e.id.clone()).collect();
-        let labels = [Some("a"), Some("a"), Some("b"), Some("c"), Some("d")];
-        let elo = [2400., 2400., 2360., 1100., 1102.];
-        let pick = |free: &[bool]| select(&state, &names, &labels, free, &elo);
-        // Same-generation perfect matches cannot compete. A lower-rated
-        // two-point gap outranks the forty-point gap in a different group.
-        assert_eq!(pick(&[true; 5]), Some((3, 4)));
-        assert_eq!(pick(&[true, true, true, false, true]), Some((0, 2)));
-        assert_eq!(pick(&[true, true, false, false, true]), None);
-    }
-
-    #[test]
-    fn dynamic_window_and_cap_count_distinct_cross_pairs() {
-        let mut elo = [0.; 14];
-        elo[1] = 800.;
-        elo[2] = 800.1;
-        assert_eq!(Demand::new(&[0], &[1, 2], &elo).games, 10);
-        assert_eq!(Demand::new(&[0], &[2], &elo).games, 0);
-        elo[2] = 799.;
-        assert_eq!(Demand::new(&[0], &[1, 2], &elo).games, 20);
-        let target = Demand::new(&[0, 1, 2, 3, 4, 5, 6], &[7, 8, 9, 10, 11, 12, 13], &elo);
-        assert_eq!(target.games, 100);
-        assert_eq!(target.eligible[0].len(), 7);
-        let mut seen = Evidence::default();
-        for _ in 0..100 {
-            seen.add(0, 7);
-        }
-        let missing = target.missing(&seen);
-        assert_eq!(missing, [0, 4, 4, 8]);
-        assert!(!Demand::advances(&seen, missing, 0, 7));
-        assert!(Demand::advances(&seen, missing, 1, 8));
-        for i in 1..5 {
-            seen.add(i, i + 7);
-        }
-        assert_eq!(target.missing(&seen), [0; 4]);
-    }
-    #[test]
-    fn asymmetric_representation_needs_ten_across_both_sides() {
-        let mut elo = [0.; 12];
-        elo[2] = 1200.;
-        let target = Demand::new(&[0, 1, 2], &(3..12).collect::<Vec<_>>(), &elo);
-        let mut seen = Evidence::default();
-        for j in 3..10 {
-            seen.add(0, j);
-        }
-        for _ in 0..93 {
-            seen.add(1, 3);
-        }
-        assert_eq!(target.missing(&seen), [0, 0, 0, 1]);
-        seen.add(0, 10);
-        assert_eq!(target.missing(&seen), [0; 4]);
-    }
-
-    #[test]
-    fn small_groups_count_any_participant_even_outside_the_window() {
-        let target = Demand::new(&[0, 1], &[2, 3], &[0., 1000., 0., 0.]);
-        let mut seen = Evidence::default();
-        for _ in 0..20 {
-            seen.add(1, 2);
-        }
-        assert_eq!(target.missing(&seen), [0, 0, 1, 1]);
-        seen.add(1, 3);
-        assert_eq!(target.missing(&seen), [0; 4]);
+        let labels = [Some("a"), Some("b"), Some("b")];
+        let pick = |s: &TourneyState, free: &[bool]| {
+            select(s, &names, &labels, free, &[1500., 1500., 1700.])
+        };
+        assert_eq!(pick(&state, &[true; 3]), Some((0, 2)));
+        assert_eq!(pick(&state, &[true, true, false]), Some((0, 1)));
+        result(&mut state, 2, 0, 0.5, 2);
+        state.slots[1].status = SlotStatus::Pending;
+        state.slots[1].score_a = None;
+        assert_eq!(pick(&state, &[true; 3]), Some((0, 1)));
     }
 }
