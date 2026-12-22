@@ -86,7 +86,6 @@ pub(super) fn assess_all(
     actual: &[[Record; 2]],
 ) -> Result<BTreeMap<String, Comparisons>, String> {
     let mut rank = registered(s, p);
-    let labels = opponent_labels(s, p)?;
     let mut elo = vec![0.; p.names.len()];
     for &i in &rank {
         elo[i] = *ratings
@@ -106,7 +105,6 @@ pub(super) fn assess_all(
         names: &p.names,
         ratings: &elo,
         rank: &rank,
-        labels: &labels,
         representatives,
     };
     Ok(rank

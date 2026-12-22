@@ -364,9 +364,8 @@ comparisons, respecting the existing limit on simultaneous coverage pairs.
 
 * Below second place, earn credit against two distinct opponents. A losing
   head-to-head record earns credit at any rating, as do 24 games against a
-  currently higher-rated opponent. When a higher-rated opponent from another
-  generation exists, at least one credit must be external. Reserve the last
-  required credit for that purpose. Pick the strongest unplayed higher-rated
+  currently higher-rated opponent. Both credits can come from any generation,
+  including the agent’s own. Pick the strongest unplayed higher-rated
   opponent first, then the longest unfinished series, then the higher rating.
   Second place needs only the leader, even in a rating tie.
 * Everyone needs at least ten completed 1+1 games in total against at least
