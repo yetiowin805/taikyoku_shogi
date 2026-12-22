@@ -92,14 +92,13 @@ impl Demand {
     }
 }
 
-fn closest(agent: usize, opponents: &[usize], elo: &[f64]) -> usize {
-    // Choose from the full roster before checking availability. A busy
-    // closest opponent defers this obligation until the next selection.
+fn closest(agent: usize, opponents: &[usize], elo: &[f64], available: &[bool]) -> Option<usize> {
     let gap = |i: usize| (elo[i] - elo[agent]).abs();
-    *opponents
+    opponents
         .iter()
-        .min_by(|&&i, &&j| gap(i).total_cmp(&gap(j)))
-        .unwrap()
+        .copied()
+        .filter(|&i| available[i])
+        .min_by(|&i, &j| gap(i).total_cmp(&gap(j)))
 }
 
 pub(super) fn select(
@@ -168,11 +167,11 @@ pub(super) fn select(
             }
             let endpoint_pairs: BTreeSet<_> = due
                 .iter()
-                .map(|&k| {
+                .filter_map(|&k| {
                     if labels[k] == Some(g) {
-                        (k, closest(k, right, elo))
+                        Some((k, closest(k, right, elo, available)?))
                     } else {
-                        (closest(k, left, elo), k)
+                        Some((closest(k, left, elo, available)?, k))
                     }
                 })
                 .collect();
@@ -215,7 +214,15 @@ mod tests {
     fn new_participants_come_before_closer_repeats() {
         use crate::training::adaptive::tests::{fixture, result};
         let mut state = fixture(3);
-        assert_eq!(closest(0, &[1, 2, 3], &[1500., 1300., 1500.8, 1500.1]), 3);
+        assert_eq!(
+            closest(
+                0,
+                &[1, 2, 3],
+                &[1500., 1300., 1500.8, 1500.1],
+                &[true, true, true, false]
+            ),
+            Some(2)
+        );
         let mut seen = Evidence::default();
         let due = |seen: &Evidence, r: [f64; 4]| seen.missing_extremes(&[0, 1], &[2, 3], &r);
         assert_eq!(due(&seen, [0., 300., 100., 200.]), BTreeSet::from([2, 3]));
