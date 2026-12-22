@@ -215,12 +215,13 @@ impl<'a> FastCandidate<'a> {
 
 /// Enumerate each unordered pair once, with the higher-priority end first.
 /// Among pairs with maximum combined progress, the first source encountered
-/// wins. Only its equally useful opponents enter the weighted draw.
-fn fast_pair(pool: &mut [FastCandidate<'_>], rng: &mut StdRng) -> Option<(usize, usize)> {
+/// wins. Choose its highest-weight qualifying partner. The model indices
+/// follow sorted agent names and break exact ties independently of the seed.
+fn fast_pair(pool: &mut [FastCandidate<'_>]) -> Option<(usize, usize)> {
     if pool.iter().all(|a| a.missing == [0; 3]) {
         return None;
     }
-    pool.sort_by(|a, b| b.priority.total_cmp(&a.priority));
+    pool.sort_by(|a, b| b.priority.total_cmp(&a.priority).then(a.id.cmp(&b.id)));
     let mut best = 0;
     let mut source = None;
     let mut choices = Vec::new();
@@ -238,17 +239,14 @@ fn fast_pair(pool: &mut [FastCandidate<'_>], rng: &mut StdRng) -> Option<(usize,
         }
     }
     let a = source?;
-    let mut sum = 0.;
-    let mut selected = None;
-    for b in choices {
-        let previous = a.record.opponents.get(&b.id).copied().unwrap_or(0);
-        let weight = fast_opponent_weight(a.elo, b.elo, previous);
-        sum += weight;
-        if selected.is_none() || rng.gen::<f64>() * sum < weight {
-            selected = Some((a.id, b.id));
-        }
-    }
-    selected
+    choices
+        .into_iter()
+        .map(|b| {
+            let previous = a.record.opponents.get(&b.id).copied().unwrap_or(0);
+            (b.id, fast_opponent_weight(a.elo, b.elo, previous))
+        })
+        .max_by(|(i, x), (j, y)| x.total_cmp(y).then(j.cmp(i)))
+        .map(|(id, _)| (a.id, id))
 }
 
 fn deficit(
@@ -338,7 +336,7 @@ pub(super) fn select(
                     FastCandidate::new(i, &rec[i][0], labels[i], elo(i), sch.coverage_deviations[i])
                 })
                 .collect();
-            if let Some((a, b)) = fast_pair(&mut pool, &mut rng) {
+            if let Some((a, b)) = fast_pair(&mut pool) {
                 return Ok(Some((a, b, "fast_coverage", false)));
             }
         }
@@ -455,26 +453,23 @@ mod tests {
             FastCandidate::new(2, &fresh, Some("y"), 1500., 10.),
             FastCandidate::new(3, &fresh, Some("y"), 1510., 10.),
         ];
-        let mut rng = StdRng::seed_from_u64(15);
-        let mut near = 0;
-        for _ in 0..256 {
-            // Only 1, 2 and 3 can advance six criteria together. 1 wins
-            // on uncertainty. Both qualifying partners can be selected.
-            match fast_pair(&mut pool, &mut rng) {
-                Some((1, 2)) => near += 1,
-                Some((1, 3)) => (),
-                pair => panic!("unexpected coverage pair {pair:?}"),
-            }
-        }
-        assert!((200..256).contains(&near));
+        // 1 wins on uncertainty. Both 2 and 3 yield six points, but
+        // the smaller gap beats 3 even though 3 has the higher rating.
+        assert_eq!(fast_pair(&mut pool), Some((1, 2)));
+        pool.reverse();
+        assert_eq!(fast_pair(&mut pool), Some((1, 2)));
+        // Give 3 the same weight and higher priority than 2. The lower
+        // stable ID still breaks the tie.
+        pool[2] = FastCandidate::new(3, &fresh, Some("y"), 1500., 15.);
+        assert_eq!(fast_pair(&mut pool), Some((1, 2)));
         // An already-covered agent can be the first endpoint if it can
         // achieve the maximum. No count progress falls through to later rules.
-        assert_eq!(fast_pair(&mut pool[..2], &mut rng), Some((0, 1)));
+        assert_eq!(fast_pair(&mut pool[..2]), Some((0, 1)));
         let mut done = [
             FastCandidate::new(0, &covered, Some("x"), 1500., 10.),
             FastCandidate::new(1, &covered, Some("y"), 1600., 10.),
         ];
-        assert_eq!(fast_pair(&mut done, &mut rng), None);
+        assert_eq!(fast_pair(&mut done), None);
     }
 
     #[test]
