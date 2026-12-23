@@ -46,7 +46,7 @@ impl Record {
 pub(super) fn records(
     s: &TourneyState,
     p: &Posterior,
-    component: &[usize],
+    components: &[Vec<usize>; 2],
     reserved: bool,
 ) -> Result<Vec<[Record; 2]>, String> {
     let labels = opponent_labels(s, p)?;
@@ -65,10 +65,10 @@ pub(super) fn records(
             .names
             .binary_search(&g.model_b)
             .map_err(|_| "unknown opponent")?;
-        if component[a] != component[b] {
+        let c = usize::from(slow(s, g));
+        if components[c][a] != components[c][b] {
             continue;
         }
-        let c = usize::from(slow(s, g));
         if let Some(points) = score {
             let margin = (2. * points - 1.) as i32;
             *rec[a][c].margins.entry(b).or_default() += margin;
