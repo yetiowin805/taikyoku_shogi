@@ -54,6 +54,7 @@ fn run() -> Result<(), String> {
 
     if args.len() > 1 {
         match args[1].as_str() {
+            "tournament-v9-protocol" => println!("1"),
             "tournament-game-protocol" => println!("1"),
             "tournament-game-clock-protocol" => println!("1"),
             "tournament-search-experiments" => println!(

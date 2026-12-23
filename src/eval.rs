@@ -1,6 +1,7 @@
 //! Static evaluation and versioned weight checkpoints for the alpha-beta agent.
 
 pub mod royal_probes;
+pub mod v9;
 
 use crate::board::Board;
 use crate::game_state::GameState;
@@ -1307,6 +1308,9 @@ pub enum V8Hang {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct EvalWeights {
+    /// V9 experiments: optional strategic evaluator. The ordinary piece table stays tactical.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub v9: Option<Box<v9::Model>>,
     /// V8 experiments: opt-in search gates only, independent of evaluation.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub v8_hang: Option<V8Hang>,
@@ -1618,6 +1622,7 @@ impl EvalWeights {
         let mut w = Self {
             nnue: None,
             nnue_runtime: None,
+            v9: None,
             v8_hang: None,
             v8_threat_floor: None,
             q_capture_floor: None,
@@ -1725,6 +1730,9 @@ impl EvalCheckpoint {
         let mut cp: Self = serde_json::from_str(&text).map_err(|e| e.to_string())?;
         cp.weights.rebuild_piece_value_table();
         if let Some(d) = &cp.weights.nnue {
+            if cp.weights.v9.is_some() && d.output_mode != crate::nnue::OutputMode::Residual {
+                return Err("v9 requires a residual network or no network".into());
+            }
             cp.weights.nnue_runtime = Some(crate::nnue::Network::load(path.as_ref(), d)?);
         }
         Ok(cp)
@@ -1759,6 +1767,7 @@ fn color_idx(color: Color) -> usize {
 /// Running material + rank-PST + undeveloped + royal counts for search eval.
 #[derive(Debug, Clone, PartialEq)]
 pub struct EvalInc {
+    v9: v9::Accumulator,
     weight_seed: u64,
     mat: [f32; 2],
     pst: [f32; 2],
@@ -1771,6 +1780,7 @@ impl EvalInc {
     pub fn from_board(board: &Board, weights: &EvalWeights) -> Self {
         let mut inc = Self {
             weight_seed: weights.weight_seed,
+            v9: v9::Accumulator::default(),
             mat: [0.0; 2],
             pst: [0.0; 2],
             undev: [0.0; 2],
@@ -1790,6 +1800,10 @@ impl EvalInc {
     }
 
     fn add(&mut self, piece: &Piece, weights: &EvalWeights) {
+        if let Some(model) = &weights.v9 {
+            model.update(&mut self.v9, piece, true);
+            return;
+        }
         let i = color_idx(piece.color);
         self.mat[i] += material_piece_value(piece, weights);
         self.pst[i] += rank_pst_excess(piece, weights);
@@ -1802,6 +1816,10 @@ impl EvalInc {
     }
 
     fn sub(&mut self, piece: &Piece, weights: &EvalWeights) {
+        if let Some(model) = &weights.v9 {
+            model.update(&mut self.v9, piece, false);
+            return;
+        }
         let i = color_idx(piece.color);
         self.mat[i] -= material_piece_value(piece, weights);
         self.pst[i] -= rank_pst_excess(piece, weights);
@@ -1852,6 +1870,25 @@ pub fn evaluate_with_ply(state: &GameState, weights: &EvalWeights, ply: usize) -
 
     #[cfg(feature = "search-profile")]
     let _prof = crate::profile_timers::eval_scope();
+    if let Some(model) = &weights.v9 {
+        let board = state.get_board();
+        let absolute = state
+            .eval_inc()
+            .filter(|a| a.matches(weights))
+            .map_or_else(|| model.fresh(board), |a| model.score(board, &a.v9));
+        let signed = if stm == Color::Black {
+            absolute
+        } else {
+            -absolute
+        };
+        let residual = weights.nnue_runtime.as_ref().map_or(0, |net| {
+            state.nnue.as_ref().filter(|a| a.matches(net)).map_or_else(
+                || crate::nnue::Accumulator::new(net.clone(), board).residual(stm),
+                |a| a.residual(stm),
+            )
+        });
+        return (signed + residual).clamp(-weights.mate_score / 2, weights.mate_score / 2);
+    }
     if let Some(net) = &weights.nnue_runtime {
         let fresh;
         let acc = if let Some(a) = state.nnue.as_ref().filter(|a| a.matches(net)) {
@@ -1911,6 +1948,13 @@ pub fn evaluate_absolute_black(board: &Board, weights: &EvalWeights, ply: usize)
         return weights.mate_score;
     }
 
+    if let Some(model) = &weights.v9 {
+        let residual = weights.nnue_runtime.as_ref().map_or(0, |net| {
+            crate::nnue::Accumulator::new(net.clone(), board).residual(Color::Black)
+        });
+        return (model.fresh(board) + residual)
+            .clamp(-weights.mate_score / 2, weights.mate_score / 2);
+    }
     if let Some(net) = &weights.nnue_runtime {
         let a = crate::nnue::Accumulator::new(net.clone(), board);
         let baseline = if net.output_mode == crate::nnue::OutputMode::Total {

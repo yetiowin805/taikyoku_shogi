@@ -330,7 +330,10 @@ pub fn material(board: &Board, weights: &crate::eval::EvalWeights) -> f32 {
     let mut sums = [0f32; 2];
     for (i, c) in [Color::Black, Color::White].into_iter().enumerate() {
         for p in board.pieces_by_color(c) {
-            sums[i] += crate::eval::material_piece_value(p, weights);
+            sums[i] += weights.v9.as_ref().map_or_else(
+                || crate::eval::material_piece_value(p, weights),
+                |model| model.price(p),
+            );
         }
     }
     sums[0] - sums[1]
