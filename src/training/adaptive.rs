@@ -763,24 +763,20 @@ mod tests {
             coverage::select(s, p, 42).unwrap().unwrap()
         };
         assert_eq!(pick(&mut s).2, "fast_coverage");
+        // Everyone has 40+ games, but cohorts 0 and 1 are one game short.
         for a in 0..8 {
             for b in a + 1..8 {
-                for k in 1..6 {
+                let games = if (a, b) == (0, 1) { 3 } else { 7 };
+                for k in 1..games {
                     result(&mut s, a, b, 0.5, k);
                 }
             }
         }
         assert_eq!(pick(&mut s).2, "fast_generation");
-        for a in 0..8 {
-            for b in a + 1..8 {
-                for k in 6..10 {
-                    result(&mut s, a, b, 0.5, k);
-                }
-            }
-        }
+        result(&mut s, 0, 1, 0.5, 3);
         let (a, b, why, slow) = pick(&mut s);
         assert_eq!((a, b, why, slow), (1, 0, "fast_records", false));
-        for k in 10..24 {
+        for k in 4..24 {
             result(&mut s, 0, 1, 0.5, k);
         }
         assert_eq!(pick(&mut s).2, "slow_connectivity");
