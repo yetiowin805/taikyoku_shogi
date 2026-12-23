@@ -56,7 +56,7 @@ impl Demand {
         };
         // Color-neutral expected score of 95% means 19:1 odds.
         let max_gap = SCALE * 19_f64.ln();
-        // Exclude only the bottom five from demand. Evidence, endpoints and
+        // Use the top half (rounded up) for demand. Evidence, endpoints and
         // opponent selection still use both full rosters.
         let ranked = |side: &[usize]| {
             let mut ids = side.to_vec();
@@ -65,8 +65,8 @@ impl Demand {
         };
         let left = ranked(left);
         let right = ranked(right);
-        for &i in left.iter().skip(5) {
-            for &j in right.iter().skip(5) {
+        for &i in &left[left.len() / 2..] {
+            for &j in &right[right.len() / 2..] {
                 if (elo[i] - elo[j]).abs() <= max_gap {
                     result.games = (result.games + 4).min(40);
                     // Keep counting eligible players after reaching the game cap.
@@ -222,17 +222,13 @@ pub(super) fn select(
 mod tests {
     use super::*;
     #[test]
-    fn demand_retains_the_leaders_and_excludes_low_outliers() {
-        let mut ratings = [1000.; 12];
-        ratings[0] = 2500.;
-        ratings[6] = 2500.;
-        let left = [0, 1, 2, 3, 4, 5];
-        let right = [6, 7, 8, 9, 10, 11];
-        let demand = Demand::new(&left, &right, &ratings);
-        assert!(demand.games > 0);
-        assert_eq!(demand.eligible, [BTreeSet::from([0]), BTreeSet::from([6])]);
-        ratings[6] = 4000.;
-        assert_eq!(Demand::new(&left, &right, &ratings).games, 0);
+    fn demand_uses_the_higher_half_including_the_middle_agent() {
+        let ratings = [1500., 1400., 1600., 1400., 1500., 1600., 1700.];
+        let demand = Demand::new(&[0, 1, 2], &[3, 4, 5, 6], &ratings);
+        assert_eq!(
+            demand.eligible,
+            [BTreeSet::from([0, 2]), BTreeSet::from([5, 6])]
+        );
     }
 
     #[test]
@@ -257,7 +253,7 @@ mod tests {
         let names: Vec<_> = state.entrants.iter().map(|e| e.id.clone()).collect();
         let labels = [Some("a"), Some("b"), Some("b")];
         let pick = |s: &TourneyState, free: &[bool]| {
-            select(s, &names, &labels, free, &[1600., 1500., 1700.])
+            select(s, &names, &labels, free, &[1600., 1500., 2600.])
         };
         assert_eq!(pick(&state, &[true, true, false]), Some((0, 1)));
         result(&mut state, 2, 0, 0.5, 2);

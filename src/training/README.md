@@ -358,8 +358,9 @@ for analysis. They do not control eligibility.
 
 ### Generation connections
 
-Exclude the five lowest-rated agents in each generation when calculating
-game and participant targets. Sort by increasing rating, then agent ID.
+Use the highest-rated half of each generation, rounded up, for game and
+participant targets. Sort by increasing rating, then agent ID, and discard
+the first floor(N / 2) entries. A nine-agent generation contributes five agents.
 Count the remaining cross-generation pairs where the favorite’s color-neutral
 expected score is at most 95% (a gap of at most `400 × log10(19)`, about
 511.5 Elo). Each adds four games to the target, capped at 40 games per
