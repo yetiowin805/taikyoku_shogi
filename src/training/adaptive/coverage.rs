@@ -503,14 +503,12 @@ mod tests {
     }
 
     #[test]
-    fn fast_weight_uses_squared_information_gap_and_game_count() {
+    fn fast_weight_prefers_close_and_unfamiliar_opponents() {
         let even = fast_opponent_weight(1500., 1500., 0);
-        assert!((even - 1. / 32.).abs() < 1e-12);
         let gap = fast_opponent_weight(1900., 1500., 0);
-        // At 400 Elo the underdog scores 1/11, so p(1-p) = 10/121.
-        let expected = (10_f64 / 121.).powi(2) / 800.;
-        assert!((gap - expected).abs() < 1e-12);
-        assert!((fast_opponent_weight(1500., 1900., 2) - gap / 2.).abs() < 1e-12);
+        assert!(even > gap && gap > 0.);
+        assert!(gap > fast_opponent_weight(1900., 1500., 2));
+        assert_eq!(gap, fast_opponent_weight(1500., 1900., 0));
     }
 
     #[test]

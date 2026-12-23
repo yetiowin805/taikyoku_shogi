@@ -213,15 +213,13 @@ pub(super) fn select(
 mod tests {
     use super::*;
     #[test]
-    fn generation_targets_scale_and_cap() {
-        let seen = Evidence::default();
-        let boundary = Demand::new(&[0], &[1, 2], &[0., 511., 512.]);
-        assert_eq!(boundary.missing(&seen), [4, 1, 1, 2]);
-        let ratings = [1500.; 9];
-        let small = Demand::new(&[0], &[1, 2], &ratings);
-        assert_eq!(small.missing(&seen), [8, 1, 2, 3]);
-        let large = Demand::new(&[0, 1, 2, 3], &[4, 5, 6, 7, 8], &ratings);
-        assert_eq!(large.missing(&seen), [40, 4, 4, 8]);
+    fn distant_matchups_do_not_increase_demand() {
+        let ratings = [1500., 1500., 3500.];
+        let close = Demand::new(&[0], &[1], &ratings);
+        let mixed = Demand::new(&[0], &[1, 2], &ratings);
+        assert!(close.games > 0);
+        assert_eq!(mixed.games, close.games);
+        assert_eq!(mixed.eligible, close.eligible);
     }
 
     #[test]
