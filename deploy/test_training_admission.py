@@ -13,6 +13,20 @@ from training_admission import a
 
 
 class AdmissionTests(unittest.TestCase):
+    def test_v9_material_requires_explicit_generation_and_supported_binaries(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            model = root / "v9_Test_Mat"
+            model.mkdir()
+            a.atomic(model / "model.json", dict(name=model.name, weights=dict(v9={"terms": []})))
+            with self.assertRaises(ValueError):
+                admission.freeze_models([model], root)
+            entries, bindings = admission.freeze_models([model], root, generation="v9")
+            self.assertEqual(entries[0]["generation"], "v9")
+            self.assertNotIn("artifacts", bindings[entries[0]["model"]])
+            with self.assertRaisesRegex(ValueError, "v9"):
+                admission.validate_entries({"engine_bin": "/bin/true", "analyzer_bin": "/bin/true"}, entries, bindings)
+
     @contextmanager
     def admission_fixture(self, trial=None):
         with tempfile.TemporaryDirectory() as temp:

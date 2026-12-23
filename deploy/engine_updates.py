@@ -18,6 +18,16 @@ def require_clock_support(binary):
         raise ValueError("engine does not support Fischer clocks; publish a clock-capable bundle first")
 
 
+def require_v9_support(bundle):
+    """Older binaries silently ignore unknown fields in a checkpoint."""
+    for exe in ("engine_bin", "analyzer_bin"):
+        result = subprocess.run(
+            [str(bundle[exe]), "tournament-v9-protocol"], check=True, capture_output=True, text=True, timeout=30
+        )
+        if result.stdout.strip() != "1":
+            raise ValueError(f"{exe} does not support v9 strategic evaluation")
+
+
 def require_search_support(binary, policies, trials=()):
     required = set(policies) - {"baseline"}
     for command, names in (
@@ -115,6 +125,7 @@ def update(api, args, run):
         # Verify all default-engine models, including the label teacher. Frozen
         # historical agents keep their original executable/helper and schema.
         manifest = api.read(control / "manifest.json")
+        checked_v9 = False
         for agent in manifest["entrants"]:
             if agent.get("engine"):
                 continue
@@ -128,6 +139,9 @@ def update(api, args, run):
                 raise ValueError("model has no pinned binding: " + model)
             for binding in bindings:
                 api.validate_model_binding(model, binding)
+            if not checked_v9 and api.read(model).get("weights", {}).get("v9"):
+                require_v9_support(bundle)
+                checked_v9 = True
             require_search_support(
                 bundle["engine_bin"],
                 [api.read(model).get("search_defaults", {}).get("experiment", "baseline")],

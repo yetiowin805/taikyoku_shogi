@@ -192,6 +192,12 @@
       "git": "a417252e78dcac24c2c76d6babc337b267b6e73f",
       "kind": "logic",
       "summary": "Before PR297 added opt-in v8 hanging-capture eligibility and major-threat cutoffs. The parent includes learned material tables and per-agent quiescence capture floors."
+    },
+    {
+      "id": "LOGIC_PRE_V9",
+      "git": "24460226b6b6e2df2e291dd8fc58af3a4e89f3a9",
+      "kind": "logic",
+      "summary": "Before the v9 opt-in outcome-trained strategic evaluator and distinct tactical prices. Includes v8 experimental search and generation coverage."
     }
   ]
 }

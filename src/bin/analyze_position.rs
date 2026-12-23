@@ -8,6 +8,10 @@ use taikyoku_shogi::{
 
 fn run() -> Result<(), String> {
     let a: Vec<String> = std::env::args().collect();
+    if a.len() == 2 && a[1] == "tournament-v9-protocol" {
+        println!("1");
+        return Ok(());
+    }
     if a.len() == 3 && a[1] == "--validate-model" {
         taikyoku_shogi::eval::EvalCheckpoint::load_path(&a[2])?;
         return Ok(());

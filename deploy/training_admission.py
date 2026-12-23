@@ -32,11 +32,18 @@ def freeze_models(models, control, *, search_variants=False, generation=None):
         source = directory / "model.json"
         checkpoint = a.read(source)
         name = directory.name
-        if checkpoint.get("name") != name or not checkpoint.get("weights", {}).get("nnue"):
+        descriptor = checkpoint.get("weights", {}).get("nnue")
+        material_trial = (
+            generation == "v9"
+            and name.startswith("v9_")
+            and name.endswith("_Mat")
+            and checkpoint.get("weights", {}).get("v9")
+        ) or (generation == "v8_experiments_2" and name.startswith("v8x2_LateMat_"))
+        if checkpoint.get("name") != name or not (descriptor or material_trial):
             raise ValueError("Completed NNUE model identity missing: " + str(source))
-        descriptor = checkpoint["weights"]["nnue"]
-        export = source.parent / descriptor["file"]
-        artifact_storage.snapshot_blob(export, export, descriptor["sha256"])
+        if descriptor:
+            export = source.parent / descriptor["file"]
+            artifact_storage.snapshot_blob(export, export, descriptor["sha256"])
         # Copy into the immutable model store, then use a stable admission path
         # independent of the training output's retention or future continuations.
         snapshot = a.snapshot_model(source, source.read_bytes(), control)
@@ -70,7 +77,9 @@ def check_storage(models, control, run):
     requirements = {control: 3 * sum((run / p).stat().st_size for p in paths if (run / p).exists()) + 1024**2}
     missing = {}
     for directory in models:
-        descriptor = a.read(directory / "model.json")["weights"]["nnue"]
+        descriptor = a.read(directory / "model.json")["weights"].get("nnue")
+        if not descriptor:
+            continue
         if not (store / (descriptor["sha256"] + ".nnue")).exists():
             missing[descriptor["sha256"]] = (directory / descriptor["file"]).stat().st_size
     requirements[store] = requirements.get(store, 0) + sum(missing.values())
@@ -87,6 +96,8 @@ def check_storage(models, control, run):
 
 
 def validate_entries(bundle, entries, bindings, smoke=None):
+    if any(a.read(e["model"]).get("weights", {}).get("v9") for e in entries):
+        engine_updates.require_v9_support(bundle)
     defaults = [a.read(e["model"]).get("search_defaults", {}) for e in entries]
     policies = [settings.get("experiment", "baseline") for settings in defaults]
     trials = [settings.get("trial", "none") for settings in defaults]
@@ -255,8 +266,8 @@ def admit_checkpoints(run, models, report, *, search_variants=False, generation=
         for entry in entries:
             binding = bindings[entry["model"]]
             files = {entry["model"]: binding["sha256"]}
-            nnue = a.read(entry["model"])["weights"]["nnue"]
-            files[nnue["file"]] = nnue["sha256"]
+            if nnue := a.read(entry["model"])["weights"].get("nnue"):
+                files[nnue["file"]] = nnue["sha256"]
             pinned.append(dict(entrant=entry, files=files))
         command = dict(kind="admit", entrants=pinned)
         intent = report / "live-intent.json"
