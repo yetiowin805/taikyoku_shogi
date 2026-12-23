@@ -436,12 +436,6 @@ pub(super) fn select(
             }
         }
         if c == 0 {
-            let ready: Vec<_> = (0..p.names.len())
-                .map(|i| actual[i][0].fast_ready() && !busy.contains(&p.names[i]))
-                .collect();
-            if let Some((a, b)) = generation::select(s, &p.names, &labels, &ready, &ratings) {
-                return Ok(Some((a, b, "fast_generation", false)));
-            }
             // Claims for an existing pair are served before select. Only
             // completed results establish a record or discharge an obligation.
             let mut sources: Vec<_> = rank
@@ -460,6 +454,12 @@ pub(super) fn select(
                         return Ok(Some((a, b, check.reason(), false)));
                     }
                 }
+            }
+            let ready: Vec<_> = (0..p.names.len())
+                .map(|i| actual[i][0].fast_ready() && !busy.contains(&p.names[i]))
+                .collect();
+            if let Some((a, b)) = generation::select(s, &p.names, &labels, &ready, &ratings) {
+                return Ok(Some((a, b, "fast_generation", false)));
             }
             if let Some((a, b)) = leader_pair(&targets, &rec, &ready, &ratings) {
                 return Ok(Some((a, b, "fast_leaders", false)));
