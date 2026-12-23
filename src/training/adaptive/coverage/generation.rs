@@ -56,8 +56,17 @@ impl Demand {
         };
         // Color-neutral expected score of 95% means 19:1 odds.
         let max_gap = SCALE * 19_f64.ln();
-        for &i in left {
-            for &j in right {
+        // Exclude only the bottom five from demand. Evidence, endpoints and
+        // opponent selection still use both full rosters.
+        let ranked = |side: &[usize]| {
+            let mut ids = side.to_vec();
+            ids.sort_by(|&i, &j| elo[i].total_cmp(&elo[j]).then(i.cmp(&j)));
+            ids
+        };
+        let left = ranked(left);
+        let right = ranked(right);
+        for &i in left.iter().skip(5) {
+            for &j in right.iter().skip(5) {
                 if (elo[i] - elo[j]).abs() <= max_gap {
                     result.games = (result.games + 4).min(40);
                     // Keep counting eligible players after reaching the game cap.
@@ -213,17 +222,21 @@ pub(super) fn select(
 mod tests {
     use super::*;
     #[test]
-    fn distant_matchups_do_not_increase_demand() {
-        let ratings = [1500., 1500., 3500.];
-        let close = Demand::new(&[0], &[1], &ratings);
-        let mixed = Demand::new(&[0], &[1, 2], &ratings);
-        assert!(close.games > 0);
-        assert_eq!(mixed.games, close.games);
-        assert_eq!(mixed.eligible, close.eligible);
+    fn demand_retains_the_leaders_and_excludes_low_outliers() {
+        let mut ratings = [1000.; 12];
+        ratings[0] = 2500.;
+        ratings[6] = 2500.;
+        let left = [0, 1, 2, 3, 4, 5];
+        let right = [6, 7, 8, 9, 10, 11];
+        let demand = Demand::new(&left, &right, &ratings);
+        assert!(demand.games > 0);
+        assert_eq!(demand.eligible, [BTreeSet::from([0]), BTreeSet::from([6])]);
+        ratings[6] = 4000.;
+        assert_eq!(Demand::new(&left, &right, &ratings).games, 0);
     }
 
     #[test]
-    fn new_participants_come_before_closer_repeats() {
+    fn endpoints_follow_ratings_and_respect_reservations() {
         use crate::training::adaptive::tests::{fixture, result};
         let mut state = fixture(3);
         assert_eq!(
@@ -241,17 +254,15 @@ mod tests {
         seen.add(0, 2);
         assert_eq!(due(&seen, [0., 300., 100., 200.]), BTreeSet::from([3]));
         assert_eq!(due(&seen, [0., 150., 100., 200.]), BTreeSet::from([1]));
-        result(&mut state, 0, 1, 0.5, 1);
         let names: Vec<_> = state.entrants.iter().map(|e| e.id.clone()).collect();
         let labels = [Some("a"), Some("b"), Some("b")];
         let pick = |s: &TourneyState, free: &[bool]| {
-            select(s, &names, &labels, free, &[1500., 1500., 1700.])
+            select(s, &names, &labels, free, &[1600., 1500., 1700.])
         };
-        assert_eq!(pick(&state, &[true; 3]), Some((0, 2)));
         assert_eq!(pick(&state, &[true, true, false]), Some((0, 1)));
         result(&mut state, 2, 0, 0.5, 2);
-        state.slots[1].status = SlotStatus::Pending;
-        state.slots[1].score_a = None;
-        assert_eq!(pick(&state, &[true; 3]), Some((0, 1)));
+        state.slots[0].status = SlotStatus::Pending;
+        state.slots[0].score_a = None;
+        assert_eq!(pick(&state, &[true; 3]), None);
     }
 }

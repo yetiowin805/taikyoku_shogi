@@ -358,12 +358,15 @@ for analysis. They do not control eligibility.
 
 ### Generation connections
 
-For each unordered pair of generations, count distinct cross-generation agent
-pairs where the favorite’s color-neutral expected score is at most 95%
-(a combined rating gap of at most `400 × log10(19)`, about 511.5 Elo).
-Each adds four games to the target, capped at 40 games per generation pair.
-No qualifying pair means
-no volume or participant quota. Count every completed game at either clock once, regardless
+Exclude the five lowest-rated agents in each generation when calculating
+game and participant targets. Sort by increasing rating, then agent ID.
+Count the remaining cross-generation pairs where the favorite’s color-neutral
+expected score is at most 95% (a gap of at most `400 × log10(19)`, about
+511.5 Elo). Each adds four games to the target, capped at 40 games per
+generation pair. Even if no pair qualifies, still check both endpoints.
+
+Use the full rosters for endpoints, scheduling and evidence. Count every
+completed game at either clock once, regardless
 of rating gap. Pending and running legs reserve space until they finish or are
 cancelled. Recompute targets from current ratings.
 
