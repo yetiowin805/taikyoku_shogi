@@ -43,40 +43,31 @@ impl Evidence {
 
 #[derive(Default)]
 struct Demand {
+    roster_size: usize,
     games: usize,
     eligible: [BTreeSet<usize>; 2],
 }
 
 impl Demand {
-    // Keep the full rosters for evidence, endpoints and opponent selection.
-    // Only the calculation of demand uses trimmed ratings or a median.
-    fn new(left: &[usize], right: &[usize], elo: &[f64]) -> Option<Self> {
-        const TRIM: usize = 5;
-        let interior = |side: &[usize]| {
-            let mut ids = side.to_vec();
-            ids.sort_by(|&i, &j| elo[i].total_cmp(&elo[j]).then(i.cmp(&j)));
-            let n = ids.len();
-            if n <= 2 * TRIM {
-                let median = (elo[ids[(n - 1) / 2]] + elo[ids[n / 2]]) / 2.;
-                vec![(None, median)]
-            } else {
-                ids[TRIM..n - TRIM]
-                    .iter()
-                    .map(|&i| (Some(i), elo[i]))
-                    .collect()
-            }
+    fn new(left: &[usize], right: &[usize], elo: &[f64]) -> Self {
+        let mut result = Self {
+            roster_size: left.len() + right.len(),
+            ..Self::default()
         };
-        let a = interior(left);
-        let b = interior(right);
         // Color-neutral expected score of 95% means 19:1 odds.
         let max_gap = SCALE * 19_f64.ln();
-        let mut result = Self::default();
-        for &(i, x) in &a {
-            for &(j, y) in &b {
-                if (x - y).abs() <= max_gap {
-                    let (Some(i), Some(j)) = (i, j) else {
-                        return Some(result);
-                    };
+        // Exclude only the bottom five from demand. Evidence, endpoints and
+        // opponent selection still use both full rosters.
+        let ranked = |side: &[usize]| {
+            let mut ids = side.to_vec();
+            ids.sort_by(|&i, &j| elo[i].total_cmp(&elo[j]).then(i.cmp(&j)));
+            ids
+        };
+        let left = ranked(left);
+        let right = ranked(right);
+        for &i in left.iter().skip(5) {
+            for &j in right.iter().skip(5) {
+                if (elo[i] - elo[j]).abs() <= max_gap {
                     result.games = (result.games + 4).min(40);
                     // Keep counting eligible players after reaching the game cap.
                     result.eligible[0].insert(i);
@@ -84,8 +75,7 @@ impl Demand {
                 }
             }
         }
-        // Large rosters always check endpoints, even without overlap.
-        (left.len() > 2 * TRIM && right.len() > 2 * TRIM).then_some(result)
+        result
     }
 }
 
@@ -94,7 +84,11 @@ impl Demand {
     fn missing(&self, seen: &Evidence) -> [usize; 4] {
         let [a, b] = self.eligible.each_ref().map(BTreeSet::len);
         let [x, y] = seen.participants.each_ref().map(BTreeSet::len);
-        let total = if a >= 4 || b >= 4 { 8 } else { a + b };
+        let total = if a >= 4 || b >= 4 {
+            8usize.min(self.roster_size)
+        } else {
+            a + b
+        };
         [
             self.games.saturating_sub(seen.games),
             a.min(4).saturating_sub(x),
@@ -175,9 +169,7 @@ pub(super) fn select(
             if g >= h {
                 continue;
             }
-            let Some(target) = Demand::new(left, right, elo) else {
-                continue;
-            };
+            let target = Demand::new(left, right, elo);
             let seen = evidence.entry((g, h)).or_default();
             let due = seen.missing_extremes(left, right, elo);
             let missing = target.missing(seen);
@@ -230,34 +222,23 @@ pub(super) fn select(
 mod tests {
     use super::*;
     #[test]
-    fn trimming_changes_demand_but_preserves_endpoint_checks() {
-        let mut ratings = [1500.; 22];
-        let left: Vec<_> = (0..11).collect();
-        let right: Vec<_> = (11..22).collect();
-        ratings[5] = 3000.;
-        ratings[10] = 300.;
-        let demand = Demand::new(&left, &right, &ratings).unwrap();
+    fn demand_retains_the_leaders_and_excludes_low_outliers() {
+        let mut ratings = [1000.; 12];
+        ratings[0] = 2500.;
+        ratings[6] = 2500.;
+        let left = [0, 1, 2, 3, 4, 5];
+        let right = [6, 7, 8, 9, 10, 11];
+        let demand = Demand::new(&left, &right, &ratings);
         assert!(demand.games > 0);
-        assert!(!demand.eligible[0].contains(&5));
-        ratings[..10].fill(3000.);
-        assert_eq!(Demand::new(&left, &right, &ratings).unwrap().games, 0);
+        assert_eq!(demand.eligible, [BTreeSet::from([0]), BTreeSet::from([6])]);
+        ratings[6] = 4000.;
+        assert_eq!(Demand::new(&left, &right, &ratings).games, 0);
     }
 
     #[test]
-    fn median_checks_ignore_trimmed_outliers_and_never_create_volume() {
-        let mut ratings = [1500.; 14];
-        let large: Vec<_> = (2..14).collect();
-        ratings[0] = 500.;
-        ratings[1] = 2500.;
-        let demand = Demand::new(&[0, 1], &large, &ratings).unwrap();
-        assert_eq!(demand.missing(&Evidence::default()), [0; 4]);
-        ratings[2] = 500.;
-        assert!(Demand::new(&[0], &large, &ratings).is_none());
-        assert!(Demand::new(&[0], &[1], &ratings).is_none());
-    }
-
-    #[test]
-    fn endpoints_follow_ratings_and_skip_busy_opponents() {
+    fn endpoints_follow_ratings_and_respect_reservations() {
+        use crate::training::adaptive::tests::{fixture, result};
+        let mut state = fixture(3);
         assert_eq!(
             closest(
                 0,
@@ -273,5 +254,15 @@ mod tests {
         seen.add(0, 2);
         assert_eq!(due(&seen, [0., 300., 100., 200.]), BTreeSet::from([3]));
         assert_eq!(due(&seen, [0., 150., 100., 200.]), BTreeSet::from([1]));
+        let names: Vec<_> = state.entrants.iter().map(|e| e.id.clone()).collect();
+        let labels = [Some("a"), Some("b"), Some("b")];
+        let pick = |s: &TourneyState, free: &[bool]| {
+            select(s, &names, &labels, free, &[1600., 1500., 1700.])
+        };
+        assert_eq!(pick(&state, &[true, true, false]), Some((0, 1)));
+        result(&mut state, 2, 0, 0.5, 2);
+        state.slots[0].status = SlotStatus::Pending;
+        state.slots[0].score_a = None;
+        assert_eq!(pick(&state, &[true; 3]), None);
     }
 }
