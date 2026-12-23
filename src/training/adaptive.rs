@@ -16,7 +16,8 @@ pub mod generation_matchups;
 const DRAWS: usize = 8192;
 const TOP_K: usize = 5;
 
-pub(super) const MIN_OUTSIDE: usize = 20;
+pub(super) const MIN_FAST_GAMES: usize = 20;
+pub(super) const MIN_OUTSIDE: usize = 4;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Pair {

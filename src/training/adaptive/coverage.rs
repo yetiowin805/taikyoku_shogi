@@ -31,9 +31,9 @@ impl Record {
     }
     fn shortfalls(&self) -> [usize; 3] {
         [
-            40usize.saturating_sub(self.games),
+            MIN_FAST_GAMES.saturating_sub(self.games),
             6usize.saturating_sub(self.opponents.values().filter(|&&n| n >= 2).count()),
-            20usize.saturating_sub(self.outside()),
+            MIN_OUTSIDE.saturating_sub(self.outside()),
         ]
     }
     fn fast_ready(&self) -> bool {
@@ -271,6 +271,56 @@ fn deficit(
         .max_by(|a, b| a.1.total_cmp(&b.1).then(a.2.cmp(&b.2)))
         .map(|x| x.0)
 }
+
+// The first member under this ordering is generation_champions' representative.
+// Rank before filtering busy agents so a reservation never promotes a substitute.
+fn leader_targets(active: &[usize], labels: &[Option<&str>], ratings: &[f64]) -> Vec<usize> {
+    let mut order = active.to_vec();
+    order.sort_by(|&a, &b| ratings[b].total_cmp(&ratings[a]).then(a.cmp(&b)));
+    let mut places = BTreeMap::new();
+    let mut targets = vec![0; labels.len()];
+    for i in order {
+        if let Some(label) = labels[i] {
+            let place = places.entry(label).or_insert(0usize);
+            targets[i] = match *place {
+                0 => 100,
+                1..=4 => 40,
+                _ => 0,
+            };
+            *place += 1;
+        }
+    }
+    targets
+}
+
+fn leader_pair(
+    targets: &[usize],
+    records: &[[Record; 2]],
+    ready: &[bool],
+    ratings: &[f64],
+) -> Option<(usize, usize)> {
+    let deficit = |i: usize| targets[i].saturating_sub(records[i][0].games);
+    let available = (0..targets.len()).filter(|&i| ready[i]);
+    let a = available
+        .clone()
+        .filter(|&i| deficit(i) > 0)
+        .max_by_key(|&i| (deficit(i), std::cmp::Reverse(i)))?;
+    let weight = |b: usize| {
+        fast_opponent_weight(
+            ratings[a],
+            ratings[b],
+            records[a][0].opponents.get(&b).copied().unwrap_or(0),
+        )
+    };
+    let b = available.filter(|&b| b != a).max_by(|&i, &j| {
+        (deficit(i) > 0)
+            .cmp(&(deficit(j) > 0))
+            .then_with(|| weight(i).total_cmp(&weight(j)))
+            .then(j.cmp(&i))
+    })?;
+    Some((a, b))
+}
+
 pub(super) fn select(
     s: &TourneyState,
     p: &Posterior,
@@ -299,13 +349,18 @@ pub(super) fn select(
             .next
             .as_ref()
     };
+    let labels = opponent_labels(s, p)?;
+    let ratings: Vec<_> = (0..p.names.len()).map(elo).collect();
+    let targets = leader_targets(&active, &labels, &ratings);
     let free: Vec<_> = (0..p.names.len())
         .map(|i| {
             !busy.contains(&p.names[i])
-                || actual[i][0].fast_ready() && actual[i][1].slow_ready() && comparison(i).is_none()
+                || actual[i][0].fast_ready()
+                    && actual[i][1].slow_ready()
+                    && comparison(i).is_none()
+                    && actual[i][0].games >= targets[i]
         })
         .collect();
-    let labels = opponent_labels(s, p)?;
     for c in [0usize, 1] {
         let rank: Vec<_> = active
             .iter()
@@ -384,7 +439,6 @@ pub(super) fn select(
             let ready: Vec<_> = (0..p.names.len())
                 .map(|i| actual[i][0].fast_ready() && !busy.contains(&p.names[i]))
                 .collect();
-            let ratings: Vec<_> = (0..p.names.len()).map(elo).collect();
             if let Some((a, b)) = generation::select(s, &p.names, &labels, &ready, &ratings) {
                 return Ok(Some((a, b, "fast_generation", false)));
             }
@@ -406,6 +460,9 @@ pub(super) fn select(
                         return Ok(Some((a, b, check.reason(), false)));
                     }
                 }
+            }
+            if let Some((a, b)) = leader_pair(&targets, &rec, &ready, &ratings) {
+                return Ok(Some((a, b, "fast_leaders", false)));
             }
         }
         if c == 1 {
@@ -446,6 +503,24 @@ pub(super) fn select(
 mod tests {
     use super::*;
     #[test]
+    fn leader_coverage_tracks_rank_and_counts_only_fast_games() {
+        let labels = [Some("a"), Some("a"), Some("b")];
+        let ratings = [1600., 1700., 1601.];
+        let targets = leader_targets(&[0, 1, 2], &labels, &ratings);
+        assert!(targets[1] > targets[0] && targets[1] == targets[2]);
+        let mut records = vec![[Record::default(), Record::default()]; 3];
+        records[0][0].games = targets[0];
+        records[2][1].games = targets[2];
+        assert_eq!(
+            leader_pair(&targets, &records, &[true; 3], &ratings),
+            Some((1, 2))
+        );
+        records[1][0].games = targets[1];
+        records[2][0].games = targets[2];
+        assert_eq!(leader_pair(&targets, &records, &[true; 3], &ratings), None);
+    }
+
+    #[test]
     fn joint_progress_precedes_priority_and_only_the_opponent_is_weighted() {
         let mut covered = Record::default();
         for i in 10..16 {
@@ -480,9 +555,9 @@ mod tests {
 
     #[test]
     fn fast_gain_matches_reserving_two_games() {
-        for prior in [0, 1, 2, 10, 19, 20, 21] {
+        for prior in [0, 1, 2, MIN_OUTSIDE - 1, MIN_OUTSIDE, MIN_OUTSIDE + 1] {
             let mut r = Record::default();
-            r.add(1, Some("x"), 20, 1.);
+            r.add(1, Some("x"), MIN_FAST_GAMES - MIN_OUTSIDE, 1.);
             if prior > 0 {
                 r.add(2, Some("y"), prior, 0.);
             }
