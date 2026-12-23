@@ -31,9 +31,9 @@ impl Record {
     }
     fn shortfalls(&self) -> [usize; 3] {
         [
-            40usize.saturating_sub(self.games),
+            MIN_FAST_GAMES.saturating_sub(self.games),
             6usize.saturating_sub(self.opponents.values().filter(|&&n| n >= 2).count()),
-            20usize.saturating_sub(self.outside()),
+            MIN_OUTSIDE.saturating_sub(self.outside()),
         ]
     }
     fn fast_ready(&self) -> bool {
@@ -480,9 +480,9 @@ mod tests {
 
     #[test]
     fn fast_gain_matches_reserving_two_games() {
-        for prior in [0, 1, 2, 10, 19, 20, 21] {
+        for prior in [0, 1, 2, MIN_OUTSIDE - 1, MIN_OUTSIDE, MIN_OUTSIDE + 1] {
             let mut r = Record::default();
-            r.add(1, Some("x"), 20, 1.);
+            r.add(1, Some("x"), MIN_FAST_GAMES - MIN_OUTSIDE, 1.);
             if prior > 0 {
                 r.add(2, Some("y"), prior, 0.);
             }
