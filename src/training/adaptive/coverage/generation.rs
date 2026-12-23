@@ -1,6 +1,6 @@
 //! Coverage between generations uses the current combined ratings to determine
 //! demand. Earlier games still count if either player's rating has since moved.
-use super::{fast_opponent_weight, SlotStatus, TourneyState};
+use super::{fast_opponent_weight, SlotStatus, TourneyState, SCALE};
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Default)]
@@ -54,10 +54,12 @@ impl Demand {
             roster_size: left.len() + right.len(),
             ..Self::default()
         };
+        // Color-neutral expected score of 95% means 19:1 odds.
+        let max_gap = SCALE * 19_f64.ln();
         for &i in left {
             for &j in right {
-                if (elo[i] - elo[j]).abs() <= 800. {
-                    result.games = (result.games + 10).min(100);
+                if (elo[i] - elo[j]).abs() <= max_gap {
+                    result.games = (result.games + 4).min(40);
                     // Keep counting eligible players after reaching the game cap.
                     result.eligible[0].insert(i);
                     result.eligible[1].insert(j);
@@ -73,15 +75,15 @@ impl Demand {
     fn missing(&self, seen: &Evidence) -> [usize; 4] {
         let [a, b] = self.eligible.each_ref().map(BTreeSet::len);
         let [x, y] = seen.participants.each_ref().map(BTreeSet::len);
-        let total = if a >= 5 || b >= 5 {
-            10usize.min(self.roster_size)
+        let total = if a >= 4 || b >= 4 {
+            8usize.min(self.roster_size)
         } else {
             a + b
         };
         [
             self.games.saturating_sub(seen.games),
-            a.min(5).saturating_sub(x),
-            b.min(5).saturating_sub(y),
+            a.min(4).saturating_sub(x),
+            b.min(4).saturating_sub(y),
             total.saturating_sub(x + y),
         ]
     }
@@ -210,6 +212,18 @@ pub(super) fn select(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn generation_targets_scale_and_cap() {
+        let seen = Evidence::default();
+        let boundary = Demand::new(&[0], &[1, 2], &[0., 511., 512.]);
+        assert_eq!(boundary.missing(&seen), [4, 1, 1, 2]);
+        let ratings = [1500.; 9];
+        let small = Demand::new(&[0], &[1, 2], &ratings);
+        assert_eq!(small.missing(&seen), [8, 1, 2, 3]);
+        let large = Demand::new(&[0, 1, 2, 3], &[4, 5, 6, 7, 8], &ratings);
+        assert_eq!(large.missing(&seen), [40, 4, 4, 8]);
+    }
+
     #[test]
     fn new_participants_come_before_closer_repeats() {
         use crate::training::adaptive::tests::{fixture, result};
