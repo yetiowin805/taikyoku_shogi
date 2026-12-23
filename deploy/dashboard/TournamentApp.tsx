@@ -48,6 +48,7 @@ export default function TournamentTree(){
 }
 
 function RatingsView(){
+ const [collapsed,setCollapsed]=useCanvasState("main-ratings-collapsed",false);
  const [filter,setFilter]=useCanvasState("rating-component","all");
  const rows=R.rows.filter(r=>filter==="all"||String(r.scc)===filter);
  return <Stack gap={16}>
@@ -58,9 +59,14 @@ function RatingsView(){
  <label className="rating-filter">Component <select aria-label="Rating component" value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">All active agents</option>{D.components.map(c=><option key={c.id} value={String(c.id)}>SCC {c.id+1}: {c.label}</option>)}</select></label>
  <div className="rating-legend">{D.components.map(c=><span key={c.id}><i style={{background:sccColor(c.id)}}/>SCC {c.id+1} · {c.label}</span>)}</div>
  {Array.from({length:D.weakCount},(_,i)=>i).map(group=>{const members=rows.filter(r=>r.group===group);if(!members.length)return null;return <section key={group}>
+ <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}>
  <h2>{group===0?"Main connected group":"Disconnected group · "+members.map(r=>r.name).join(" + ")}</h2>
+ {group===0&&<button type="button" aria-expanded={!collapsed} onClick={()=>setCollapsed(!collapsed)}>
+ {collapsed?"▸ Show ratings":"▾ Hide ratings"}
+ </button>}
+ </div>
  <p className="rating-caption">{group===0?`${members.length} active agents, with ${D.retiredCount} retired agents retained as historical evidence. ${R.status==="converged"?"Sorted by fitted rating. All ratings share the same comparison scale.":"Sorted by displayed rating; cross-color ordering is provisional."}`:members.every(r=>r.games===0)?"No completed games. The displayed rating is a placeholder, not a comparison with the main group.":"Completed games connect these agents to each other. This group cannot yet be compared with the main group."}</p>
- <div className="rating-table-wrap"><table className="rating-table"><thead><tr><th>Agent</th><th>Rating</th><th>SCC</th><th>W–D–L</th><th>Evidence</th></tr></thead><tbody>{members.map(r=><tr key={r.id} style={{background:`color-mix(in srgb, ${sccColor(r.scc)} 7%, transparent)`}}><td><span className="rating-dot" style={{background:sccColor(r.scc)}}/>{r.name}</td><td className="rating-number">{r.rating.toFixed(1)}{r.games===0?"*":""}</td><td><span className="rating-component" style={{color:sccColor(r.scc)}}>SCC {r.scc+1}</span></td><td className="rating-number">{r.w}–{r.d}–{r.l}</td><td>{r.games===0?"Unrated":R.status==="disconnected"&&group!==0?"Group rating":r.scc===D.coreScc?"Fitted rating":"Provisional offset"}</td></tr>)}</tbody></table></div>
+ {(group!==0||!collapsed)&&<div className="rating-table-wrap"><table className="rating-table"><thead><tr><th>Agent</th><th>Rating</th><th>SCC</th><th>W–D–L</th><th>Evidence</th></tr></thead><tbody>{members.map(r=><tr key={r.id} style={{background:`color-mix(in srgb, ${sccColor(r.scc)} 7%, transparent)`}}><td><span className="rating-dot" style={{background:sccColor(r.scc)}}/>{r.name}</td><td className="rating-number">{r.rating.toFixed(1)}{r.games===0?"*":""}</td><td><span className="rating-component" style={{color:sccColor(r.scc)}}>SCC {r.scc+1}</span></td><td className="rating-number">{r.w}–{r.d}–{r.l}</td><td>{r.games===0?"Unrated":R.status==="disconnected"&&group!==0?"Group rating":r.scc===D.coreScc?"Fitted rating":"Provisional offset"}</td></tr>)}</tbody></table></div>}
  </section>})}
  <Text>These are the coordinator’s order-neutral Bradley–Terry ratings, not the knockout Glicko seed ratings. The 341 historical reference agents average 800, including retirees. Groups without reference agents average 1500. Absolute levels can shift as groups connect; within-SCC fitted differences are preserved by the current embedding. Records include all completed games in this run, including supplemental games.</Text>
  <Text>Snapshot: {D.snapshotLabel}. Computed locally from the saved state using the live coordinator’s rating policy: {D.liveRetirementPolicy}. {D.activeCount} active agents; {D.components.length} SCC{D.components.length===1?"":"s"}; {D.weakCount} connected group{D.weakCount===1?"":"s"}. Updates require a new snapshot.</Text>
