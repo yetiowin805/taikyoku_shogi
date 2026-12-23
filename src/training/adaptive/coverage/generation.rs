@@ -1,115 +1,18 @@
-//! Coverage between generations uses the current combined ratings to determine
-//! demand. Earlier games still count if either player's rating has since moved.
-use super::{fast_opponent_weight, SlotStatus, TourneyState, SCALE};
-use std::collections::{BTreeMap, BTreeSet};
+//! Internal win paths and undirected game counts between generations.
+use super::{fast_opponent_weight, slow, Graph, SlotStatus, TourneyState};
+use std::collections::BTreeMap;
 
-#[derive(Default)]
-struct Evidence {
-    games: usize,
-    participants: [BTreeSet<usize>; 2],
+const LINK_GAMES: usize = 40;
+
+fn identity(n: usize) -> Vec<Vec<bool>> {
+    (0..n).map(|i| (0..n).map(|j| i == j).collect()).collect()
 }
 
-impl Evidence {
-    // The higher minimum and lower maximum each need a game against
-    // the other generation. Re-evaluate both even when volume is complete.
-    fn missing_extremes(&self, left: &[usize], right: &[usize], elo: &[f64]) -> BTreeSet<usize> {
-        let mut due = BTreeSet::new();
-        for high in [false, true] {
-            // Rosters are in ID order, so min_by breaks rating ties by ID.
-            let value = |i: usize| if high { -elo[i] } else { elo[i] };
-            let endpoint = |side: &[usize]| {
-                *side
-                    .iter()
-                    .min_by(|&&a, &&b| value(a).total_cmp(&value(b)))
-                    .unwrap()
-            };
-            let (i, j) = (endpoint(left), endpoint(right));
-            if value(i) > value(j) && !self.participants[0].contains(&i) {
-                due.insert(i);
-            }
-            if value(j) > value(i) && !self.participants[1].contains(&j) {
-                due.insert(j);
-            }
-        }
-        due
-    }
-
-    fn add(&mut self, i: usize, j: usize) {
-        self.games += 1;
-        self.participants[0].insert(i);
-        self.participants[1].insert(j);
-    }
-}
-
-#[derive(Default)]
-struct Demand {
-    roster_size: usize,
-    games: usize,
-    eligible: [BTreeSet<usize>; 2],
-}
-
-impl Demand {
-    fn new(left: &[usize], right: &[usize], elo: &[f64]) -> Self {
-        let mut result = Self {
-            roster_size: left.len() + right.len(),
-            ..Self::default()
-        };
-        // Color-neutral expected score of 95% means 19:1 odds.
-        let max_gap = SCALE * 19_f64.ln();
-        // Use the top half (rounded up) for demand. Evidence, endpoints and
-        // opponent selection still use both full rosters.
-        let ranked = |side: &[usize]| {
-            let mut ids = side.to_vec();
-            ids.sort_by(|&i, &j| elo[i].total_cmp(&elo[j]).then(i.cmp(&j)));
-            ids
-        };
-        let left = ranked(left);
-        let right = ranked(right);
-        for &i in &left[left.len() / 2..] {
-            for &j in &right[right.len() / 2..] {
-                if (elo[i] - elo[j]).abs() <= max_gap {
-                    result.games = (result.games + 4).min(40);
-                    // Keep counting eligible players after reaching the game cap.
-                    result.eligible[0].insert(i);
-                    result.eligible[1].insert(j);
-                }
-            }
-        }
-        result
-    }
-}
-
-impl Demand {
-    // Remaining games, distinct agents from each side, and combined breadth.
-    fn missing(&self, seen: &Evidence) -> [usize; 4] {
-        let [a, b] = self.eligible.each_ref().map(BTreeSet::len);
-        let [x, y] = seen.participants.each_ref().map(BTreeSet::len);
-        let total = if a >= 4 || b >= 4 {
-            8usize.min(self.roster_size)
-        } else {
-            a + b
-        };
-        [
-            self.games.saturating_sub(seen.games),
-            a.min(4).saturating_sub(x),
-            b.min(4).saturating_sub(y),
-            total.saturating_sub(x + y),
-        ]
-    }
-    fn adds_participant(seen: &Evidence, missing: [usize; 4], i: usize, j: usize) -> bool {
-        let [_, left, right, total] = missing;
-        ((left > 0 || total > 0) && !seen.participants[0].contains(&i))
-            || ((right > 0 || total > 0) && !seen.participants[1].contains(&j))
-    }
-}
-
-fn closest(agent: usize, opponents: &[usize], elo: &[f64], available: &[bool]) -> Option<usize> {
-    let gap = |i: usize| (elo[i] - elo[agent]).abs();
-    opponents
-        .iter()
-        .copied()
-        .filter(|&i| available[i])
-        .min_by(|&i, &j| gap(i).total_cmp(&gap(j)))
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+enum Priority {
+    External(usize),
+    Internal,
+    CloseCycle,
 }
 
 pub(super) fn select(
@@ -119,146 +22,126 @@ pub(super) fn select(
     available: &[bool],
     elo: &[f64],
 ) -> Option<(usize, usize)> {
-    let mut groups = BTreeMap::<&str, Vec<usize>>::new();
-    for (i, label) in labels.iter().enumerate() {
-        if let Some(g) = label {
-            groups.entry(g).or_default().push(i);
-        }
-    }
-    let mut evidence = BTreeMap::new();
+    let mut generations = BTreeMap::new();
+    let group: Vec<_> = labels
+        .iter()
+        .map(|label| {
+            label.map(|g| {
+                let next = generations.len();
+                *generations.entry(g).or_insert(next)
+            })
+        })
+        .collect();
+    let n = generations.len();
+    let mut wins = identity(names.len());
+    let mut games = vec![vec![0usize; n]; n];
     let mut meetings = BTreeMap::new();
-    // Both clocks contribute one game per leg, including across components.
-    // Reserve unfinished legs here only, without assigning them a result.
     for slot in &state.slots {
-        if !matches!(
-            slot.status,
-            SlotStatus::Done | SlotStatus::Running | SlotStatus::Pending
-        ) {
+        if slow(state, slot) {
             continue;
         }
-        let (Ok(i), Ok(j)) = (
+        // Reserve possible paths only for selection, never for reporting.
+        let score = match slot.status {
+            SlotStatus::Done => slot.score_a,
+            SlotStatus::Pending | SlotStatus::Running => Some(0.5),
+            _ => None,
+        };
+        let (Some(score), Ok(i), Ok(j)) = (
+            score,
             names.binary_search(&slot.model_a),
             names.binary_search(&slot.model_b),
         ) else {
             continue;
         };
-        let (Some(g), Some(h)) = (labels[i], labels[j]) else {
+        let (Some(g), Some(h)) = (group[i], group[j]) else {
             continue;
         };
+        *meetings.entry((i.min(j), i.max(j))).or_insert(0) += 1;
         if g == h {
-            continue;
-        }
-        let (key, x, y) = if g < h {
-            ((g, h), i, j)
+            wins[i][j] |= score > 0.;
+            wins[j][i] |= score < 1.;
         } else {
-            ((h, g), j, i)
-        };
-        evidence
-            .entry(key)
-            .or_insert_with(Evidence::default)
-            .add(x, y);
-        *meetings.entry((x, y)).or_insert(0usize) += 1;
+            games[g][h] += 1;
+            games[h][g] += 1;
+        }
     }
-    // Keep the best volume-only fallback for times when all useful new
-    // participants are busy. Within each tier the matchup formula decides.
-    let mut extremes = None;
-    let mut participants = None;
-    let mut volume = None;
-    for (&g, left) in &groups {
-        for (&h, right) in &groups {
-            if g >= h {
-                continue;
-            }
-            let target = Demand::new(left, right, elo);
-            let seen = evidence.entry((g, h)).or_default();
-            let due = seen.missing_extremes(left, right, elo);
-            let missing = target.missing(seen);
-            if due.is_empty() && missing == [0; 4] {
-                continue;
-            }
-            let endpoint_pairs: BTreeSet<_> = due
-                .iter()
-                .filter_map(|&k| {
-                    if labels[k] == Some(g) {
-                        Some((k, closest(k, right, elo, available)?))
-                    } else {
-                        Some((closest(k, left, elo, available)?, k))
-                    }
-                })
-                .collect();
-            for &i in left {
-                if !available[i] {
-                    continue;
-                }
-                for &j in right {
-                    if !available[j] {
-                        continue;
-                    }
-                    let best = if endpoint_pairs.contains(&(i, j)) {
-                        &mut extremes
-                    } else if due.contains(&i) || due.contains(&j) {
-                        continue;
-                    } else if Demand::adds_participant(seen, missing, i, j) {
-                        &mut participants
-                    } else if missing[0] > 0 {
-                        &mut volume
-                    } else {
-                        continue;
-                    };
-                    let prior = meetings.get(&(i, j)).copied().unwrap_or(0);
-                    let weight = fast_opponent_weight(elo[i], elo[j], prior);
-                    let pair = (i.min(j), i.max(j));
-                    if best.is_none_or(|(w, ids)| weight > w || (weight == w && pair < ids)) {
-                        *best = Some((weight, pair));
-                    }
-                }
+
+    // No cross-generation edges enter this closure, even as intermediate steps.
+    let internal = Graph::from_adjacency(wins);
+    let mut source = vec![true; names.len()];
+    let mut sink = source.clone();
+    for (i, row) in internal.reach.iter().enumerate() {
+        for (j, &reachable) in row.iter().enumerate() {
+            if reachable && internal.component[i] != internal.component[j] {
+                sink[i] = false;
+                source[j] = false;
             }
         }
     }
-    extremes.or(participants).or(volume).map(|(_, pair)| pair)
+    let mut links = identity(n);
+    for (row, counts) in links.iter_mut().zip(&games) {
+        for (link, &count) in row.iter_mut().zip(counts) {
+            *link |= count >= LINK_GAMES;
+        }
+    }
+    let external = Graph::from_adjacency(links);
+    let closes = |i: usize, j: usize| source[i] && sink[j] && internal.reach[i][j];
+    let mut best = None;
+    for (i, &g) in group.iter().enumerate() {
+        let Some(g) = g.filter(|_| available[i]) else {
+            continue;
+        };
+        for (j, &h) in group.iter().enumerate().skip(i + 1) {
+            let Some(h) = h.filter(|_| available[j]) else {
+                continue;
+            };
+            let priority = if g == h && internal.component[i] != internal.component[j] {
+                if closes(i, j) || closes(j, i) {
+                    Priority::CloseCycle
+                } else {
+                    Priority::Internal
+                }
+            } else if external.component[g] != external.component[h] {
+                Priority::External(games[g][h])
+            } else {
+                continue;
+            };
+            let prior = meetings.get(&(i, j)).copied().unwrap_or(0);
+            let weight = fast_opponent_weight(elo[i], elo[j], prior);
+            // Iteration in ascending ID order preserves the first exact tie.
+            let key = (priority, weight);
+            if best.as_ref().is_none_or(|(old, _)| key > *old) {
+                best = Some((key, (i, j)));
+            }
+        }
+    }
+    best.map(|(_, pair)| pair)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn demand_uses_the_higher_half_including_the_middle_agent() {
-        let ratings = [1500., 1400., 1600., 1400., 1500., 1600., 1700.];
-        let demand = Demand::new(&[0, 1, 2], &[3, 4, 5, 6], &ratings);
-        assert_eq!(
-            demand.eligible,
-            [BTreeSet::from([0, 2]), BTreeSet::from([5, 6])]
-        );
-    }
+    use crate::training::adaptive::tests::{fixture, result};
+    use crate::training::clock::FischerControl;
 
     #[test]
-    fn endpoints_follow_ratings_and_respect_reservations() {
-        use crate::training::adaptive::tests::{fixture, result};
-        let mut state = fixture(3);
-        assert_eq!(
-            closest(
-                0,
-                &[1, 2, 3],
-                &[1500., 1300., 1500.8, 1500.1],
-                &[true, true, true, false]
-            ),
-            Some(2)
-        );
-        let mut seen = Evidence::default();
-        let due = |seen: &Evidence, r: [f64; 4]| seen.missing_extremes(&[0, 1], &[2, 3], &r);
-        assert_eq!(due(&seen, [0., 300., 100., 200.]), BTreeSet::from([2, 3]));
-        seen.add(0, 2);
-        assert_eq!(due(&seen, [0., 300., 100., 200.]), BTreeSet::from([3]));
-        assert_eq!(due(&seen, [0., 150., 100., 200.]), BTreeSet::from([1]));
-        let names: Vec<_> = state.entrants.iter().map(|e| e.id.clone()).collect();
-        let labels = [Some("a"), Some("b"), Some("b")];
-        let pick = |s: &TourneyState, free: &[bool]| {
-            select(s, &names, &labels, free, &[1600., 1500., 2600.])
-        };
-        assert_eq!(pick(&state, &[true, true, false]), Some((0, 1)));
-        result(&mut state, 2, 0, 0.5, 2);
-        state.slots[0].status = SlotStatus::Pending;
-        state.slots[0].score_a = None;
-        assert_eq!(pick(&state, &[true; 3]), None);
+    fn internal_paths_stay_local_and_external_links_can_be_indirect() {
+        let mut s = fixture(4);
+        let names: Vec<_> = s.entrants.iter().map(|e| e.id.clone()).collect();
+        let labels = [Some("a"), Some("a"), Some("b"), Some("c")];
+        let pick = |s: &TourneyState| select(s, &names, &labels, &[true; 4], &[1500.; 4]);
+        result(&mut s, 0, 1, 1., 0);
+        for k in 0..40 {
+            result(&mut s, k as usize % 2, 2, 0.5, k);
+            result(&mut s, 2, 3, 0.5, k);
+        }
+        s.slots.last_mut().unwrap().time_control = Some(FischerControl::FIFTEEN_PLUS_FIVE);
+        result(&mut s, 1, 0, 1., 1);
+        s.slots.last_mut().unwrap().time_control = Some(FischerControl::FIFTEEN_PLUS_FIVE);
+        assert_eq!(pick(&s), Some((0, 1)));
+        result(&mut s, 0, 1, 0.5, 2);
+        assert_eq!(pick(&s), Some((2, 3)));
+        result(&mut s, 3, 2, 1., 3);
+        assert_eq!(pick(&s), None);
     }
 }

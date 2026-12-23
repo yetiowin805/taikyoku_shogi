@@ -359,37 +359,25 @@ for analysis. They do not control eligibility.
 
 ### Generation connections
 
-Use the highest-rated half of each generation, rounded up, for game and
-participant targets. Sort by increasing rating, then agent ID, and discard
-the first floor(N / 2) entries. A nine-agent generation contributes five agents.
-Count the remaining cross-generation pairs where the favorite’s color-neutral
-expected score is at most 95% (a gap of at most `400 × log10(19)`, about
-511.5 Elo). Each adds four games to the target, capped at 40 games per
-generation pair. Even if no pair qualifies, still check both endpoints.
+Use only 1+1 games for fast coverage, including the SCC boundary for game
+counts, comparisons and leader targets. Combined ratings still determine ranks
+and matchup weights. The `fast_generation` stage uses idle, basic-ready players
+and checks the full registered rosters in two ways.
 
-Use the full rosters for endpoints, scheduling and evidence. Count every
-completed game at either clock once, regardless
-of rating gap. Pending and running legs reserve space until they finish or are
-cancelled. Recompute targets from current ratings.
+1. Inside each generation, use only games between its members. Wins point from
+   winner to loser and draws connect both ways. Require one strongly connected
+   component per generation. Prefer pairing a source SCC with a sink it can
+   reach, so a reverse result closes a cycle. If necessary, connect other
+   distinct SCCs with available players.
+2. Between generations, count one game per leg in either direction. Keep edges
+   with at least 40 games. Require this undirected graph to be connected.
+   Prioritize the largest existing count across still-separated components.
+   If A–B and B–C each have 40 games, A–C needs no direct games.
 
-If N distinct agents on one side occur in qualifying pairs, that side needs
-at least min(N, 4) participants. If either side has four or more qualifying
-agents, require eight participants in total, capped by the two rosters' combined
-size. Any member can count, even outside the rating window.
-
-The `fast_generation` stage selects idle players with basic fast coverage.
-First match the higher of the two minimum-rated agents and the lower of the
-two maximum-rated agents against the closest-rated available player in the
-opposite generation if they have no game against that generation. Use the formula to rank the available
-endpoint matchups. Equal endpoints impose no obligation and ID breaks ties within a
-generation. Recheck both ends on every selection, even outside the 800-point
-window or after all quotas are met. Any prior game against that generation
-satisfies the requirement for the current agent.
-
-Next consider matchups that add a needed participant. Only when none are
-available, consider matchups that add games toward an unmet volume target.
-Within the selected tier maximize the basic coverage opponent formula,
-counting prior meetings at both clocks. Break exact ties by the sorted pair of agent IDs.
+Within each priority tier use the basic opponent formula with prior fast games,
+then ascending agent IDs. A pending or running fast game temporarily reserves
+a bidirectional internal link or one external game. Only completed results
+establish connectivity. Recheck after every result.
 
 ### Extra 1+1 comparisons
 

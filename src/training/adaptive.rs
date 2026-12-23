@@ -117,7 +117,7 @@ pub struct Scheduler {
     #[serde(skip)]
     coverage_deviations: Vec<f64>,
     #[serde(skip)]
-    coverage_components: Vec<usize>,
+    coverage_components: [Vec<usize>; 2],
     #[serde(skip)]
     coverage_records: Vec<[coverage::Record; 2]>,
     #[serde(skip)]
@@ -156,7 +156,7 @@ impl Default for Scheduler {
             error: None,
             selection_ratings: Default::default(),
             coverage_deviations: vec![],
-            coverage_components: vec![],
+            coverage_components: Default::default(),
             coverage_records: vec![],
             cache: None,
         }
@@ -324,6 +324,12 @@ impl Graph {
                 }
             }
         }
+        Self::from_adjacency(reach)
+    }
+
+    // Input includes the reflexive edges.
+    fn from_adjacency(mut reach: Vec<Vec<bool>>) -> Self {
+        let n = reach.len();
         for k in 0..n {
             let row = reach[k].clone();
             for ri in &mut reach {
@@ -489,7 +495,10 @@ pub fn refresh(state: &mut TourneyState) -> Result<(), String> {
             }
         }
     }
-    let records = coverage::records(state, &p, &graph.component, false)?;
+    // Fast evidence cannot rely on a return path through a slow game.
+    // Preserve the existing combined-component boundary for slow coverage.
+    let components = [fast_graph.component, graph.component];
+    let records = coverage::records(state, &p, &components, false)?;
     let mut comparisons = coverage::assess_all(state, &p, &published.ratings, &records)?;
     // Keep matchup diagnostics for analysis, without excluding anyone from play.
     generation_matchups::refresh(state, &p, &published.ratings)?;
@@ -536,7 +545,7 @@ pub fn refresh(state: &mut TourneyState) -> Result<(), String> {
     a.selection_ratings = published.ratings;
     a.coverage_deviations = deviations;
     a.coverage_records = records;
-    a.coverage_components = graph.component;
+    a.coverage_components = components;
     a.cache = Some((key, p));
     Ok(())
 }
@@ -767,7 +776,7 @@ mod tests {
         // A well-covered fast pool must still establish slow connectivity.
         for a in 0..8 {
             for b in a + 1..8 {
-                for k in 1..32 {
+                for k in 1..40 {
                     result(&mut s, a, b, 0.5, k);
                 }
             }
