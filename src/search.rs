@@ -23,6 +23,18 @@ use std::sync::{
 };
 use std::time::{Duration, Instant};
 
+mod candidates;
+mod captures;
+use candidates::Candidate;
+pub use captures::move_captures_enemy;
+use captures::{
+    capture_exchange_kind, captured_enemy_royal_count, quiesce_move_looks_path_or_multileg,
+    CaptureKind,
+};
+pub(crate) use captures::{capture_hits_square, capture_material_exchange};
+#[cfg(test)]
+use captures::{captured_enemy_royal_count_full_walk, square_on_capture_path};
+
 /// Max root moves kept in the GUI tree (best + alternatives).
 pub const MAX_TREE_ROOT_CHILDREN: usize = 12;
 /// Max children kept under a non-root tree node.
@@ -136,27 +148,9 @@ fn capturing_wipe_group_key(state: &GameState, mv: &Move) -> Option<u64> {
     if file_diff == 0 && rank_diff == 0 {
         return None;
     }
-    let file_step = if file_diff == 0 {
-        0
-    } else if file_diff > 0 {
-        1
-    } else {
-        -1
-    };
-    let rank_step = if rank_diff == 0 {
-        0
-    } else if rank_diff > 0 {
-        1
-    } else {
-        -1
-    };
+    let file_step = file_diff.signum();
+    let rank_step = rank_diff.signum();
     if file_step != 0 && rank_step != 0 && file_diff.abs() != rank_diff.abs() {
-        return None;
-    }
-    if file_step != 0 && rank_step == 0 && rank_diff != 0 {
-        return None;
-    }
-    if file_step == 0 && rank_step != 0 && file_diff != 0 {
         return None;
     }
 
@@ -224,17 +218,6 @@ fn sibling_action(
         4 => SiblingAction::Static { expected },
         _ => SiblingAction::Full,
     }
-}
-
-/// How a capture removes material (drives PathAware hang / taper rules).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum CaptureKind {
-    /// Single-square enemy take (no path clears / multi-leg).
-    SimpleTake,
-    /// Capturing-range path edit (may clear many squares).
-    PathClear,
-    /// Two-step or FreeEagle multi-leg.
-    MultiLeg,
 }
 
 #[derive(Debug, Clone)]
@@ -755,162 +738,6 @@ fn bump_history(ctx: &mut SearchContext, mv: &Move, depth: u32) {
     *e = e.saturating_add(add).min(1_000_000);
 }
 
-/// True if `mv` captures enemy material, including a capture-and-return route.
-pub fn move_captures_enemy(state: &GameState, mv: &Move) -> bool {
-    move_captures_enemy_raw(state, mv)
-}
-
-fn move_captures_enemy_raw(state: &GameState, mv: &Move) -> bool {
-    let board = state.get_board();
-    let Some(piece) = board.get_piece(mv.from) else {
-        return false;
-    };
-    let enemy = piece.color.opposite();
-
-    if board.get_piece(mv.to).is_some_and(|p| p.color == enemy) {
-        return true;
-    }
-    if let Some(inter) = mv.intermediate() {
-        if board.get_piece(inter).is_some_and(|p| p.color == enemy) {
-            return true;
-        }
-    }
-    if let Some(path) = mv.free_eagle_path() {
-        return path
-            .iter()
-            .skip(1)
-            .any(|pos| board.get_piece(*pos).is_some_and(|p| p.color == enemy));
-    }
-
-    let uses_capturing = MovementConfig::uses_capturing_range(&piece, mv.from, mv.to);
-    if uses_capturing {
-        for pos in path_utils::path_positions(mv.from, mv.to) {
-            if pos != mv.from
-                && pos != mv.to
-                && board.get_piece(pos).is_some_and(|p| p.color == enemy)
-            {
-                return true;
-            }
-        }
-    }
-    false
-}
-
-/// Enemy material taken vs own material destroyed by the move itself
-/// (capturing-range / FE path clears). Does not model recapture of the mover.
-fn capture_material_exchange(state: &GameState, weights: &EvalWeights, mv: &Move) -> (f32, f32) {
-    let (enemy, own, _) = capture_exchange_kind(state, weights, mv);
-    (enemy, own)
-}
-
-/// Exchange plus capture kind in one path walk (quiescence candidate cache).
-fn capture_exchange_kind(
-    state: &GameState,
-    weights: &EvalWeights,
-    mv: &Move,
-) -> (f32, f32, CaptureKind) {
-    if mv.is_two_step() || mv.is_free_eagle() {
-        let (enemy, own) = capture_material_exchange_raw(state, weights, mv);
-        return (enemy, own, CaptureKind::MultiLeg);
-    }
-    if mv.from == mv.to {
-        return (0.0, 0.0, CaptureKind::SimpleTake);
-    }
-    let board = state.get_board();
-    let Some(piece) = board.get_piece(mv.from) else {
-        return (0.0, 0.0, CaptureKind::SimpleTake);
-    };
-    let us = piece.color;
-    let them = us.opposite();
-    let mut enemy = 0.0f32;
-    let mut own = 0.0f32;
-    let mut path_occupied = false;
-
-    let mut add = |pos: crate::position::Position| {
-        if let Some(p) = board.get_piece(pos) {
-            let v = material_piece_value(&p, weights);
-            if p.color == them {
-                enemy += v;
-            } else if p.color == us {
-                own += v;
-            }
-        }
-    };
-
-    add(mv.to);
-    if let Some(inter) = mv.intermediate() {
-        add(inter);
-    }
-
-    if !MovementConfig::uses_capturing_range(&piece, mv.from, mv.to) {
-        return (enemy, own, CaptureKind::SimpleTake);
-    }
-    for pos in path_utils::path_positions(mv.from, mv.to) {
-        if pos != mv.from && pos != mv.to && board.get_piece(pos).is_some() {
-            path_occupied = true;
-            add(pos);
-        }
-    }
-    let kind = if path_occupied {
-        CaptureKind::PathClear
-    } else {
-        CaptureKind::SimpleTake
-    };
-    (enemy, own, kind)
-}
-
-/// Material exchange for multi-leg / FreeEagle (path clears on FE route).
-fn capture_material_exchange_raw(
-    state: &GameState,
-    weights: &EvalWeights,
-    mv: &Move,
-) -> (f32, f32) {
-    let board = state.get_board();
-    let Some(piece) = board.get_piece(mv.from) else {
-        return (0.0, 0.0);
-    };
-    let us = piece.color;
-    let them = us.opposite();
-    let mut enemy = 0.0f32;
-    let mut own = 0.0f32;
-
-    let mut add = |pos: crate::position::Position| {
-        if pos == mv.from {
-            return;
-        }
-        if let Some(p) = board.get_piece(pos) {
-            let v = material_piece_value(&p, weights);
-            if p.color == them {
-                enemy += v;
-            } else if p.color == us {
-                own += v;
-            }
-        }
-    };
-
-    add(mv.to);
-    if let Some(inter) = mv.intermediate() {
-        add(inter);
-    }
-    if let Some(path) = mv.free_eagle_path() {
-        for (index, pos) in path.iter().enumerate().skip(1) {
-            if *pos != mv.to && !path[1..index].contains(pos) {
-                add(*pos);
-            }
-        }
-        return (enemy, own);
-    }
-
-    if MovementConfig::uses_capturing_range(&piece, mv.from, mv.to) {
-        for pos in path_utils::path_positions(mv.from, mv.to) {
-            if pos != mv.from && pos != mv.to {
-                add(pos);
-            }
-        }
-    }
-    (enemy, own)
-}
-
 /// Minimum enemy material for a capture to enter quiescence (capability scale).
 /// Derived from range tariffs via [`seed_loud_capture_floor`].
 pub fn min_quiescence_enemy_material() -> f32 {
@@ -1025,88 +852,6 @@ pub fn royal_probe_evasions(state: &mut GameState) -> Option<Vec<Move>> {
     last_royal_evasions(state)
 }
 
-/// Membership in the existing path iterator, excluding the origin. For an
-/// off-ray destination that iterator stops when either varying axis passes it;
-/// preserve that behavior rather than requiring a valid straight move here.
-fn square_on_capture_path(from: Position, to: Position, square: Position) -> bool {
-    let file = i16::from(square.file()) - i16::from(from.file());
-    let rank = i16::from(square.rank()) - i16::from(from.rank());
-    let step = file.abs().max(rank.abs());
-    if step == 0 {
-        return false;
-    }
-    let df = i16::from(to.file()) - i16::from(from.file());
-    let dr = i16::from(to.rank()) - i16::from(from.rank());
-    file == df.signum() * step
-        && rank == dr.signum() * step
-        && (df == 0 || step <= df.abs())
-        && (dr == 0 || step <= dr.abs())
-}
-
-fn captured_enemy_royal_count(state: &GameState, mv: &Move) -> usize {
-    let board = state.get_board();
-    let Some(mover) = board.get_piece(mv.from) else {
-        return 0;
-    };
-    let royals = board.royal_squares(mover.color.opposite());
-    if royals.is_empty() {
-        return 0;
-    }
-    let free_eagle_path = mv.free_eagle_path();
-    let capturing_range =
-        free_eagle_path.is_none() && MovementConfig::uses_capturing_range(&mover, mv.from, mv.to);
-    royals
-        .iter()
-        .filter(|&&square| {
-            square == mv.to
-                || mv.intermediate() == Some(square)
-                || free_eagle_path.map_or_else(
-                    || capturing_range && square_on_capture_path(mv.from, mv.to, square),
-                    |path| path.contains(&square),
-                )
-        })
-        .take(4)
-        .count()
-}
-
-#[cfg(test)]
-fn captured_enemy_royal_count_full_walk(state: &GameState, mv: &Move) -> usize {
-    let board = state.get_board();
-    let Some(mover) = board.get_piece(mv.from) else {
-        return 0;
-    };
-    let them = mover.color.opposite();
-    let enemy_royal = |pos: Position| {
-        board
-            .get_piece(pos)
-            .is_some_and(|p| p.color == them && p.piece_type.is_royal())
-    };
-    let mut n = 0usize;
-    let mut seen = [None; 4];
-    let mut add = |pos: Position| {
-        if enemy_royal(pos) && !seen[..n].contains(&Some(pos)) && n < seen.len() {
-            seen[n] = Some(pos);
-            n += 1;
-        }
-    };
-    add(mv.to);
-    if let Some(inter) = mv.intermediate() {
-        add(inter);
-    }
-    if let Some(path) = mv.free_eagle_path() {
-        for &pos in path {
-            add(pos);
-        }
-    } else if MovementConfig::uses_capturing_range(&mover, mv.from, mv.to) {
-        for pos in path_utils::path_positions(mv.from, mv.to) {
-            if pos != mv.from && pos != mv.to {
-                add(pos);
-            }
-        }
-    }
-    n
-}
-
 /// True when a capture hangs a high-value mover and should be skipped in AB.
 ///
 /// Not applied when STM's last royal is in check — those nodes only search
@@ -1167,15 +912,8 @@ pub fn is_quiescence_capture_candidate(
     mv: &Move,
     prev_to: Option<Position>,
 ) -> bool {
-    if !move_captures_enemy_raw(state, mv) {
-        return false;
-    }
-    if is_worthwhile_quiescence_capture(state, weights, mv) {
-        return true;
-    }
-    prev_to
-        .map(|sq| capture_hits_square(state, mv, sq))
-        .unwrap_or(false)
+    prev_to.is_some_and(|sq| capture_hits_square(state, mv, sq))
+        || is_worthwhile_quiescence_capture(state, weights, mv)
 }
 
 /// Quiescence only expands "loud" captures (big enemy material), not nibbling
@@ -1185,7 +923,7 @@ pub fn is_worthwhile_quiescence_capture(
     weights: &EvalWeights,
     mv: &Move,
 ) -> bool {
-    if !move_captures_enemy_raw(state, mv) {
+    if !move_captures_enemy(state, mv) {
         return false;
     }
     if capture_takes_enemy_royal(state, mv) {
@@ -1476,24 +1214,6 @@ fn landing_attacked_cached(
     let hit = attacked_memo(state, to, opponent);
     cache.state[idx] = if hit { 2 } else { 1 };
     hit
-}
-
-/// True if this capture is a capturing-range path clear or multi-leg (FE / two-step).
-/// Cheap structural check — no piece-value walk.
-fn quiesce_move_looks_path_or_multileg(state: &GameState, mv: &Move) -> bool {
-    if mv.is_two_step() || mv.is_free_eagle() {
-        return true;
-    }
-    let board = state.get_board();
-    let Some(piece) = board.get_piece(mv.from) else {
-        return false;
-    };
-    if !MovementConfig::uses_capturing_range(&piece, mv.from, mv.to) {
-        return false;
-    }
-    path_utils::path_positions(mv.from, mv.to)
-        .into_iter()
-        .any(|p| p != mv.from && p != mv.to && board.get_piece(p).is_some())
 }
 
 /// Dest-hang q gates. Production default is both on (A+B).
@@ -4478,63 +4198,10 @@ fn quiesce_impl(
         return stand_pat;
     }
 
-    struct QCand {
-        last_royal_take: bool,
-        mv: Move,
-        enemy: f32,
-        own: f32,
-        kind: CaptureKind,
-        mover_value: f32,
-        is_recapture: bool,
-        is_dest_recapture: bool,
-        is_loud_promo: bool,
-        /// Capture victim + promo material jump (for delta / ordering).
-        tactical_gain: f32,
-        /// Idea A/B dest-hang (keep even when not a dest recapture).
-        is_hang_dest: bool,
-        /// King / CP capture (two-step dest is one ply). Always keep.
-        is_royal_take: bool,
-    }
-
-    let mut cands: Vec<QCand> = raw_moves
+    let hang = QHangOpts::from_ctx(ctx);
+    let mut cands: Vec<_> = raw_moves
         .into_iter()
-        .map(|mv| {
-            let mover_value = state
-                .get_board()
-                .get_piece(mv.from)
-                .map(|p| material_piece_value(&p, weights))
-                .unwrap_or(0.0);
-            let is_recapture = prev_to
-                .map(|sq| capture_hits_square(state, &mv, sq))
-                .unwrap_or(false);
-            let is_dest_recapture = prev_to == Some(mv.to);
-            let (enemy, own, kind) = capture_exchange_kind(state, weights, &mv);
-            let is_loud_promo = is_loud_promotion_move(state, &mv)
-                && !(loud_st && matches!(kind, CaptureKind::PathClear | CaptureKind::MultiLeg));
-            let promo_gain = if is_loud_promo {
-                loud_promotion_material_gain(state, weights, &mv)
-            } else {
-                0.0
-            };
-            let is_hang_dest = dest_hang_kind(state, weights, &mv, QHangOpts::from_ctx(ctx))
-                .is_some_and(|k| !matches!(k, CaptureKind::SimpleTake));
-            let is_royal_take = capture_takes_enemy_royal(state, &mv);
-            let last_royal_take = false;
-            QCand {
-                last_royal_take,
-                mv,
-                enemy,
-                own,
-                kind,
-                mover_value,
-                is_recapture,
-                is_dest_recapture,
-                is_loud_promo,
-                tactical_gain: enemy + promo_gain,
-                is_hang_dest,
-                is_royal_take,
-            }
-        })
+        .map(|mv| Candidate::new(state, weights, mv, prev_to, loud_st, hang))
         .collect();
 
     // Recapture-only after the first q-ply.
@@ -4588,75 +4255,11 @@ fn quiesce_impl(
         }
     }
 
-    // Capturable-max futility: best legal candidate gain, not any piece on the board.
-    let best_gain = cands
-        .iter()
-        .map(|c| {
-            if c.is_loud_promo {
-                c.tactical_gain
-            } else if use_net {
-                c.enemy - c.own
-            } else {
-                c.enemy
-            }
-        })
-        .fold(0.0f32, f32::max);
-    if !cands.iter().any(|c| c.is_royal_take)
-        && stand_pat.saturating_add(best_gain.round() as i32) <= alpha
-    {
+    if Candidate::futile(&cands, use_net, stand_pat, alpha) {
         return stand_pat;
     }
-
-    // Candidates have survived filtering; count royals only once for this node.
-    if cands.len() > 1 {
-        let royal_count = state
-            .get_board()
-            .royal_count(state.get_current_turn().opposite()) as usize;
-        for candidate in &mut cands {
-            candidate.last_royal_take = candidate.is_royal_take
-                && royal_count > 0
-                && (royal_count == 1
-                    || captured_enemy_royal_count(state, &candidate.mv) >= royal_count);
-        }
-    }
-    // Last-royal (instant win), then loud promo, path-sum, dest recapture, net MVV-LVA.
-    cands.sort_by(|a, b| {
-        let win_a = a.last_royal_take;
-        let win_b = b.last_royal_take;
-        let win = win_a.cmp(&win_b);
-        if win != std::cmp::Ordering::Equal {
-            return win.reverse();
-        }
-        let promo_a = a.is_loud_promo.cmp(&b.is_loud_promo);
-        if promo_a != std::cmp::Ordering::Equal {
-            return promo_a.reverse();
-        }
-        let history_a = if ctx.experiments.trial.q_history() {
-            experiments::capture_history_score(ctx, state, &a.mv).saturating_mul(32)
-        } else {
-            0
-        };
-        let history_b = if ctx.experiments.trial.q_history() {
-            experiments::capture_history_score(ctx, state, &b.mv).saturating_mul(32)
-        } else {
-            0
-        };
-        let ga = ((a.tactical_gain * 1000.0).round() as i32).saturating_add(history_a);
-        let gb = ((b.tactical_gain * 1000.0).round() as i32).saturating_add(history_b);
-        gb.cmp(&ga)
-            .then_with(|| b.is_dest_recapture.cmp(&a.is_dest_recapture))
-            .then_with(|| b.is_recapture.cmp(&a.is_recapture))
-            .then_with(|| {
-                let sa = ((a.tactical_gain - a.own) * 1000.0 - a.mover_value).round() as i32;
-                let sb = ((b.tactical_gain - b.own) * 1000.0 - b.mover_value).round() as i32;
-                sb.cmp(&sa)
-            })
-    });
-    if let Some(tm) = tt_move {
-        if let Some(idx) = cands.iter().position(|c| same_tt_move(&c.mv, tm)) {
-            cands.swap(0, idx);
-        }
-    }
+    Candidate::order(&mut cands, state, ctx);
+    Candidate::prefer_tt(&mut cands, tt_move);
 
     ctx.q_caps_generated = ctx.q_caps_generated.saturating_add(cands.len() as u64);
 
@@ -4742,11 +4345,7 @@ fn quiesce_impl(
         promos.append(&mut rest);
         cands = promos;
     }
-    if let Some(tm) = tt_move {
-        if let Some(idx) = cands.iter().position(|c| same_tt_move(&c.mv, tm)) {
-            cands.swap(0, idx);
-        }
-    }
+    Candidate::prefer_tt(&mut cands, tt_move);
 
     let n_caps = cands.len();
     ctx.q_caps_at_node = n_caps;
@@ -4774,16 +4373,7 @@ fn quiesce_impl(
         }
         // Live delta: skip once earlier MVV takes have raised alpha.
         // Loud promos always expand (promo gain is the point of searching them).
-        let gain = if c.is_loud_promo {
-            c.tactical_gain
-        } else if use_net {
-            c.enemy - c.own
-        } else {
-            c.enemy
-        };
-        if !(c.is_loud_promo || c.is_royal_take || resolve_major && c.is_dest_recapture)
-            && (stand_pat as f32 + gain) <= alpha as f32
-        {
+        if !quota_exempt && (stand_pat as f32 + c.gain(use_net)) <= alpha as f32 {
             continue;
         }
         ctx.q_cap_index = i + 1;
@@ -4922,39 +4512,6 @@ fn quiesce_impl(
         });
     }
     best
-}
-
-/// True if this capture takes an enemy on `sq` (landing, intermediate, or path).
-pub(crate) fn capture_hits_square(state: &GameState, mv: &Move, sq: Position) -> bool {
-    if mv.to == sq {
-        return move_captures_enemy_raw(state, mv);
-    }
-    let board = state.get_board();
-    let Some(piece) = board.get_piece(mv.from) else {
-        return false;
-    };
-    let them = piece.color.opposite();
-    let is_enemy = |pos: Position| {
-        board
-            .get_piece(pos)
-            .map(|p| p.color == them)
-            .unwrap_or(false)
-    };
-    if let Some(inter) = mv.intermediate() {
-        if inter == sq && is_enemy(sq) {
-            return true;
-        }
-    }
-    if let Some(path) = mv.free_eagle_path() {
-        return path.iter().any(|p| *p == sq && is_enemy(sq));
-    }
-    let uses_capturing = MovementConfig::uses_capturing_range(&piece, mv.from, mv.to);
-    if uses_capturing {
-        return path_utils::path_positions(mv.from, mv.to)
-            .into_iter()
-            .any(|p| p == sq && p != mv.from && is_enemy(sq));
-    }
-    false
 }
 
 /// Like alphabeta but records reply nodes for the GUI (best-move expansion only).
@@ -5677,10 +5234,6 @@ mod tests {
             let (enemy, own, kind) = capture_exchange_kind(&state, &weights, &mv);
             assert_eq!((enemy, own), (0.0, 0.0));
             assert!(matches!(kind, CaptureKind::SimpleTake));
-            assert_eq!(
-                capture_material_exchange_raw(&state, &weights, &mv),
-                (0.0, 0.0)
-            );
 
             let victim = Piece::new(PieceType::Pawn, color.opposite(), to);
             state.place_piece(victim);
@@ -7062,35 +6615,38 @@ mod tests {
     }
 
     #[test]
-    fn capturable_max_gain_ignores_untouchable_board_pieces() {
-        // Living GG on the board must not inflate the optimistic bound when the
-        // only capturable gain is a smaller loud take.
-        let gains_with_only_gold = [2000.0f32];
-        let best = gains_with_only_gold
-            .iter()
-            .copied()
-            .fold(0.0f32, f32::max)
-            .round() as i32;
-        assert_eq!(best, 2000);
-        // Board-max would be ~GG (4000+); capturable-max stays at the gold take.
-        assert!(best < 3500);
-    }
-
-    #[test]
-    fn path_sum_outranks_landing_victim_in_sort_key() {
-        // Sort key primary is total captured (path-sum / tactical_gain): a 3000
-        // corridor wipe beats a 4000 landing that took only 500 along the way.
-        let key = |tactical_gain: f32, dest_recapture: bool, recapture: bool, net_lva: i32| {
-            (
-                (tactical_gain * 1000.0).round() as i32,
-                dest_recapture,
-                recapture,
-                net_lva,
+    fn quiescence_orders_path_gains_and_uses_only_available_material() {
+        let mut weights = EvalWeights::seed();
+        weights.piece.insert(PieceType::Pawn, 100.0);
+        weights.piece.insert(PieceType::GreatGeneral, 4000.0);
+        weights.rebuild_piece_value_table();
+        let mut state = GameState::new();
+        let p = |x, y| Position::new(x, y).unwrap();
+        let from = p(10, 10);
+        state.place_piece(Piece::new(PieceType::GreatGeneral, Color::Black, from));
+        // Expensive enemy on a different ray, absent from the candidates below.
+        state.place_piece(Piece::new(PieceType::GreatGeneral, Color::White, p(22, 25)));
+        for square in [p(10, 11), p(10, 12), p(11, 10), p(9, 10)] {
+            state.place_piece(Piece::new(PieceType::Pawn, Color::White, square));
+        }
+        let previous = p(11, 10);
+        let make = |to| {
+            Candidate::new(
+                &state,
+                &weights,
+                Move::new(from, to),
+                Some(previous),
+                false,
+                QHangOpts::OFF,
             )
         };
-        assert!(key(3000.0, false, false, 0) > key(500.0, false, false, 0));
-        // Equal loot: dest recapture of the contested square wins the tie.
-        assert!(key(2160.0, true, true, 0) > key(2160.0, false, true, 0));
+        let mut moves = [make(p(9, 10)), make(previous), make(p(10, 13))];
+        assert!(Candidate::futile(&moves, true, 5, 205));
+        assert!(!Candidate::futile(&moves, true, 5, 204));
+        with_quiesce_test_context(&state, &weights, 1, None, |pos, ctx| {
+            Candidate::order(&mut moves, pos, ctx);
+        });
+        assert_eq!(moves.map(|c| c.mv.to), [p(10, 13), previous, p(9, 10)]);
     }
 
     #[test]
