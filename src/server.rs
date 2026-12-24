@@ -448,22 +448,12 @@ async fn api_analysis_start(
                 current.elapsed_ms = search_started.elapsed().as_millis() as u64;
                 return;
             }
-            let final_search = result.best_move.as_ref().map_or_else(
-                || crate::search::search_info_from_result("ab", side, requested_depth, &result),
-                |best_move| {
-                    crate::search::search_info_from_iteration(
-                        "ab",
-                        side,
-                        &game_state,
-                        weights,
-                        requested_depth,
-                        result.completed_depth,
-                        result.score,
-                        best_move,
-                        result.nodes,
-                        &result.root_lines,
-                    )
-                },
+            let final_search = crate::search::search_info_for_display(
+                "ab",
+                side,
+                &game_state,
+                requested_depth,
+                &result,
             );
             let mut current = view.lock().unwrap_or_else(|e| e.into_inner());
             current.running = false;
