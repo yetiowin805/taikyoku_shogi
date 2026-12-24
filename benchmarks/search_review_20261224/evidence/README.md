@@ -15,12 +15,16 @@ import json
 from pathlib import Path
 
 games = json.loads(Path("games.json").read_text())
-early = [values for *_, phases in games["rows"]
-         for phase, values in phases.items() if phase in {"1-100", "101-300"}]
+early = [
+    values
+    for *_, phases in games["rows"]
+    for phase, values in phases.items()
+    if phase in {"1-100", "101-300"}
+]
 columns = games["phase_columns"] + games["extra_columns_through_300"]
 totals = dict(zip(columns, map(sum, zip(*early))))
 print(totals["n"], totals["interruptions"])  # 27254 4107
-print(f'{totals["unfinished_us"] / totals["iteration_us"]:.1%}')  # 27.9%
+print(f"{totals['unfinished_us'] / totals['iteration_us']:.1%}")  # 27.9%
 ```
 
 The last four early counters split depth-four attempts by whether the same player's previous turn ended in a depth-four interruption. First turns go into `other`. Divide each stopped count by its corresponding attempt count. Games, neighboring decisions and repeated opponents are correlated.

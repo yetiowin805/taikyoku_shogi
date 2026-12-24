@@ -1,0 +1,44 @@
+name: Offline search lab
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/search-lab.yml'
+      - 'benchmarks/search_review_20261224/lab/**'
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      LAB: benchmarks/search_review_20261224/lab
+      TARGET: x86_64-unknown-linux-musl
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@1.97.0
+        with:
+          targets: x86_64-unknown-linux-musl
+      - name: Build a portable Linux worker
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends musl-tools
+          cargo build --locked --release --target "$TARGET" --bin tactical_tree_worker
+          cp "target/$TARGET/release/tactical_tree_worker" "$LAB/tactical_tree_worker"
+          sha256sum "$LAB/tactical_tree_worker"
+      - name: Check the saved positions and both evaluation modes
+        run: |
+          python3 "$LAB/lab.py" fetch --network
+          python3 "$LAB/lab.py" check --network
+          python3 "$LAB/lab.py" run 17332-51 --after played --agents broad1 density --depth 2
+          python3 "$LAB/lab.py" run 17341-211 --agents balanced-mat --q-only --depth 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: search-lab-linux-x86_64
+          path: benchmarks/search_review_20261224/lab/tactical_tree_worker
+          if-no-files-found: error

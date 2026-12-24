@@ -1,0 +1,38 @@
+{
+  "broad1": {
+    "id": "v8x_wide_balanced_S3Ao_P01_BROAD1",
+    "source_sha256": "1e09dc41e3ea2fd4f5ca45ccdeb745a0d778fcb6c9b876ed87bfe6a44c2a275a"
+  },
+  "hang": {
+    "id": "v8x_wide_balanced_S3Ao_P01_HANG",
+    "source_sha256": "b5b1c649837e75f2639080b8b5dede335ada646c41f733be0cc9f4d9da0c7a02"
+  },
+  "density": {
+    "id": "v9_Density_B1",
+    "source_sha256": "6d88a12ccf8882f94ae4842d0c9d738259518f4c29f25e2e77a0eb7e24ac082b"
+  },
+  "phase": {
+    "id": "v9_Phase_B1",
+    "source_sha256": "75df91d4a7cf08d76426e1aca8af9cc282471e70cd7d8633feb40897b3717f32"
+  },
+  "balanced-mat": {
+    "id": "v8_wide_balanced",
+    "source_sha256": "688007c3bb58937e6213750ea1226da49abf6742543fb979b990aeebe20e29bb"
+  },
+  "density-mat": {
+    "id": "v9_Density_Mat",
+    "source_sha256": "e6d1e8dd22f15ac1aa8bc5273bada53d57c8e0f64dea829d3faf5212b935414d"
+  },
+  "density-p01": {
+    "id": "v9_Density_P01",
+    "source_sha256": "bc78e2ae5d75a960149eee1de333e609cb3f045b06f1194680c267534b41111b"
+  },
+  "balanced-p01": {
+    "id": "v8_wide_balanced_S3Ao_P01",
+    "source_sha256": "fc0d835cd975239841641d77fe595f433498e49c2a0b0cb55c8b0d338da81140"
+  },
+  "retx": {
+    "id": "v8x3_BalAoB1_RetX",
+    "source_sha256": "d9fb49fbafbd34f689c62d7e211c912f88eaff44f499e7b0e1b1b69f8ec1d805"
+  }
+}
