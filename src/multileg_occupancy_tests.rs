@@ -270,7 +270,9 @@ fn return_capture_does_not_erase_real_friendly_blockers_or_accept_wrong_turn() {
     let blocked = Move::new_two_step(from, mid, p(17, 18));
     assert!(!state.generate_legal_moves().contains(&blocked));
     let before = snapshot(&state);
-    state.make_move(blocked);
+    state.make_move(blocked.clone());
+    assert_eq!(snapshot(&state), before);
+    assert!(state.make_move_for_search(blocked).is_none());
     assert_eq!(
         snapshot(&state),
         before,
@@ -360,13 +362,20 @@ fn invalid_free_eagle_route_is_rejected_before_any_capture() {
     state.place_piece(Piece::new(PieceType::Pawn, Color::Black, blocked));
     let before = snapshot(&state);
     let hash = state.hash;
-    state.make_move(Move::new_free_eagle(
-        from,
-        blocked,
+    for path in [
         vec![from, enemy, blocked],
-    ));
-    assert_eq!(snapshot(&state), before);
-    assert_eq!(state.hash, hash);
+        vec![from, enemy, enemy],
+        vec![enemy, blocked],
+        vec![from, enemy],
+        vec![],
+    ] {
+        let mv = Move::new_free_eagle(from, blocked, path);
+        state.make_move(mv.clone());
+        assert_eq!(snapshot(&state), before);
+        assert!(state.make_move_for_search(mv).is_none());
+        assert_eq!(snapshot(&state), before);
+        assert_eq!(state.hash, hash);
+    }
 }
 
 #[test]
