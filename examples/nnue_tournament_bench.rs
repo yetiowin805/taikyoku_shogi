@@ -14,6 +14,10 @@ use taikyoku_shogi::{
     game_state::GameState,
     training::{record::load_game_json, worker::replay_to_ply},
 };
+
+/// The same allocator as the engine binary, so that timings carry over.
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 #[derive(Deserialize)]
 struct Position {
     name: String,

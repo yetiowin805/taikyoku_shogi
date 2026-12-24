@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  absoluteScore, formatScore, moveArrows, moveText, positionScore, reviewKey,
+  absoluteScore, analysisPath, formatScore, moveArrows, moveText, positionScore, reviewKey,
   reviewSeries, updateRecord, visibleRows,
 } from '../src/lib/review.js';
 
@@ -101,4 +101,15 @@ test('gauge favors current analysis, then exact game data, never a nearby sample
   const onlyStatic = [{ side: 'White', static_eval: 34 }];
   assert.equal(positionScore(null, null, onlyStatic, 0).score, 34);
   assert.equal(positionScore(null, null, onlyStatic, 1), null);
+});
+
+test('analysis names and arrows distinguish return paths with identical endpoints', () => {
+  const direct = { from_file: 3, from_rank: 2, to_file: 5, to_rank: 2 };
+  assert.deepEqual(analysisPath(direct), [[3, 2], [5, 2]]);
+  assert.deepEqual(analysisPath({ ...direct, via_file: 4, via_rank: 1 }), [[3, 2], [4, 1], [5, 2]]);
+  const route = path => analysisPath({ ...direct, to_file: 3, path });
+  const a = route([[3, 2], [4, 2], [5, 2], [4, 2], [3, 2]]);
+  const b = route([[3, 2], [2, 2], [3, 2]]);
+  assert.notEqual(moveText({ path: a }), moveText({ path: b }));
+  assert.equal(moveArrows({ path: a }).length, 4);
 });

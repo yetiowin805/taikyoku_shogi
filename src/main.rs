@@ -10,6 +10,11 @@ use taikyoku_shogi::position::Position;
 use taikyoku_shogi::training::cli;
 use taikyoku_shogi::uci;
 
+/// Move generation makes many short-lived lists, which the system allocator
+/// serves noticeably slower.
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 /// Flip file number for shogi notation (rightmost is 1, leftmost is 36)
 /// Takes 0-indexed file (0-35) and returns 1-indexed flipped file (1-36)
 fn flip_file(file: u8) -> u8 {

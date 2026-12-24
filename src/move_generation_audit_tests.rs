@@ -339,6 +339,7 @@ attack_map_groups! {
 fn generated_moves_apply_simulate_and_unmake_consistently_for_every_piece() {
     use crate::move_simulation::{simulate_move, BoardLike};
 
+    let weights = crate::eval::EvalWeights::seed();
     let board_pieces = |board: &dyn BoardLike| {
         let mut pieces = board.get_pieces_by_color(Color::Black);
         pieces.extend(board.get_pieces_by_color(Color::White));
@@ -378,6 +379,25 @@ fn generated_moves_apply_simulate_and_unmake_consistently_for_every_piece() {
                     for mv in moves.iter().step_by(stride).chain(moves.last()) {
                         let simulated = simulate_move(state.get_board(), mv, &piece);
                         let expected = board_pieces(&simulated);
+                        for target in [mv.from, mv.to, p(17, 17)] {
+                            for side in [color, color.opposite()] {
+                                for check in [false, true] {
+                                    let actual = if check {
+                                        simulated
+                                            .is_position_attacked_by_color_for_check(target, side)
+                                    } else {
+                                        simulated.is_position_attacked_by_color(target, side)
+                                    };
+                                    assert_eq!(
+                                        actual,
+                                        crate::board::is_position_attacked_by_color_impl(
+                                            &simulated, target, side, check,
+                                        ),
+                                        "virtual attack for {piece:?} {mv:?} vs {target:?} {side:?}"
+                                    );
+                                }
+                            }
+                        }
                         let mut manual = state.clone();
                         manual.make_move(mv.clone());
                         assert_eq!(
@@ -406,6 +426,27 @@ fn generated_moves_apply_simulate_and_unmake_consistently_for_every_piece() {
                         assert_eq!(
                             searched.get_turns_without_capture_or_promotion(),
                             manual.get_turns_without_capture_or_promotion()
+                        );
+                        // Derive losses from actual play, including friendly path clears.
+                        let mut enemy = 0.0;
+                        let mut own = 0.0;
+                        for victim in &before {
+                            let square = victim.position;
+                            if square != mv.from
+                                && manual.get_board().get_piece(square) != Some(*victim)
+                            {
+                                let loss = if victim.color == color {
+                                    &mut own
+                                } else {
+                                    &mut enemy
+                                };
+                                *loss += crate::eval::material_piece_value(victim, &weights);
+                            }
+                        }
+                        assert_eq!(
+                            crate::search::capture_material_exchange(&state, &weights, mv),
+                            (enemy, own),
+                            "{piece:?} {mv:?}"
                         );
                         searched.unmake_move_for_search(undo);
                         assert_eq!(

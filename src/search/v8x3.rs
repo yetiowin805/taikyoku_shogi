@@ -20,7 +20,8 @@ impl SearchTrial {
     }
 }
 
-pub(super) fn promotion_type(pt: PieceType, shi: bool) -> bool {
+/// Whether promoting this type is loud. `shi` also admits the Shitennou.
+pub(crate) fn promotion_type(pt: PieceType, shi: bool) -> bool {
     (shi && pt == PieceType::ChariotSoldier) || promotes_into_big_piece(pt)
 }
 
@@ -76,7 +77,6 @@ pub(super) fn recapture(
             -beta,
             -alpha,
             Some(landing),
-            false,
             true,
             false,
             ctx,

@@ -390,6 +390,7 @@ pub fn seed_loud_capture_floor() -> f32 {
 ///
 /// Used by scale-sample free params and by search for "loud" promotions into
 /// these types (e.g. FreeKing→GreatGeneral).
+#[inline]
 pub fn is_big_piece(pt: PieceType) -> bool {
     big_piece_table().get(pt as usize).copied().unwrap_or(false)
 }
@@ -782,6 +783,7 @@ pub fn seed_piece_value(pt: PieceType) -> f32 {
 }
 
 /// Board material for one piece. Promoted FreeKings stay at queen-range 80.
+#[inline]
 pub fn material_piece_value(piece: &Piece, weights: &EvalWeights) -> f32 {
     if piece.piece_type == PieceType::FreeKing && piece.is_promoted {
         return PROMOTED_FREE_KING_VALUE;
@@ -1695,6 +1697,7 @@ impl EvalWeights {
         }
     }
 
+    #[inline]
     pub fn piece_value(&self, pt: PieceType) -> f32 {
         let i = pt as usize;
         if i < self.piece_value_table.len() {
