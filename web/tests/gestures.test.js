@@ -165,3 +165,19 @@ test('an agent failure pauses autoplay and releases the busy flag', async () => 
   assert.deepEqual(a.get('[autoPlay, runActive, busy, snapshot.turn]'), [false, false, false, 'Black']);
   assert.match(a.get('logLines[0]'), /offline/);
 });
+
+test('the final poll can revise the selected line at the same completed depth', async () => {
+  const a = app();
+  await a.run(`
+    mode = 'analysis';
+    analysisActive = true;
+    analysisSearch = { depth: 2, nodes: 40, score: 15, static_eval: 0 };
+    api.startAnalysis = async () => ({ ok: true, job_id: 1 });
+    api.getAnalysis = async () => ({
+      ok: true, running: false, search: { ...analysisSearch, selected_depth: 3, static_eval: 77 },
+    });
+    runAnalysis(analysisEpoch);
+  `);
+  assert.deepEqual(a.get('[analysisSearch.selected_depth, analysisSearch.static_eval, analysisActive]'),
+    [3, 77, false]);
+});
