@@ -5,6 +5,7 @@ pub mod board_position;
 pub mod debug_tool;
 pub mod eval;
 pub mod external_player;
+mod fast_hash;
 pub mod game_history;
 pub mod game_state;
 pub mod minimal_intelligence_player;

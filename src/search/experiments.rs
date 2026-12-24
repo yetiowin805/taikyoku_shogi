@@ -931,7 +931,7 @@ mod tests {
 
     #[test]
     fn bounded_history_learns_successes_and_failures_without_unbounded_storage() {
-        let mut table = HashMap::new();
+        let mut table = HashMap::default();
         for _ in 0..1000 {
             update_bounded(&mut table, 1, 2048);
         }

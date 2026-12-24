@@ -1759,8 +1759,10 @@ impl GameState {
             return path.iter().skip(1).copied().any(hit);
         }
         MovementConfig::uses_capturing_range(piece, mv.from, mv.to)
-            && path_utils::path_positions(mv.from, mv.to)
-                .any(|p| p != mv.from && p != mv.to && hit(p))
+            && self
+                .board
+                .pieces_between(mv.from, mv.to)
+                .any(|p| p.color == enemy)
     }
 
     /// Check if a move is legal

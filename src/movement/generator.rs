@@ -558,35 +558,59 @@ impl MovementGenerator {
         let adjusted_directions = Self::adjust_directions_for_color(directions, piece.color);
 
         for direction in direction_iter(adjusted_directions) {
+            let Some((target, distance)) = Self::visit_slide(
+                piece,
+                board,
+                direction,
+                max_distance,
+                captures_only,
+                |target| targets.push(target),
+            ) else {
+                continue;
+            };
+            // Preserve the legacy raw list: on the next in-bounds step,
+            // its path scan emitted this enemy a second time, then stopped.
+            // Downstream deduplication/order must not change in a speed fix.
             let (file_delta, rank_delta) = direction.to_offset();
-
-            for distance in 1..=max_distance {
-                let file_offset = file_delta * distance as i8;
-                let rank_offset = rank_delta * distance as i8;
-
-                let Some(target) = piece.position.offset(file_offset, rank_offset) else {
-                    break; // Out of bounds, stop in this direction
-                };
-
-                // Check if target has a friendly piece - cannot land on friendly
-                if let Some(target_piece) = board.get_piece(target) {
-                    if target_piece.color == piece.color {
-                        // Can't land on friendly piece - stop in this direction
-                        break;
-                    }
-                    targets.push(target); // enemy
-                                          // Preserve the legacy raw list: on the next in-bounds step,
-                                          // its path scan emitted this enemy a second time, then stopped.
-                                          // Downstream deduplication/order must not change in a speed fix.
-                    if distance < max_distance && target.offset(file_delta, rank_delta).is_some() {
-                        targets.push(target);
-                    }
-                    break;
-                } else if !captures_only {
-                    targets.push(target);
-                }
+            if distance < max_distance && target.offset(file_delta, rank_delta).is_some() {
+                targets.push(target);
             }
         }
+    }
+
+    /// Visit the landings of a blockable step or slide, nearest first. Returns
+    /// the square and distance of a captured enemy, which is always the last.
+    #[inline]
+    fn visit_slide<B: BoardLike>(
+        piece: &Piece,
+        board: &B,
+        direction: Direction,
+        max_distance: u8,
+        captures_only: bool,
+        mut visit: impl FnMut(Position),
+    ) -> Option<(Position, u8)> {
+        let (file_delta, rank_delta) = direction.to_offset();
+        let blocker = board.blocker_distance(piece.position, direction);
+        if !captures_only {
+            let open = blocker.map_or(max_distance, |distance| (distance - 1).min(max_distance));
+            let mut square = piece.position;
+            for _ in 0..open {
+                let Some(next) = square.offset(file_delta, rank_delta) else {
+                    break;
+                };
+                square = next;
+                visit(square);
+            }
+        }
+        let distance = blocker.filter(|&distance| distance <= max_distance)?;
+        let target = piece
+            .position
+            .offset(file_delta * distance as i8, rank_delta * distance as i8)?;
+        if !board.has_piece_of_color(target, piece.color.opposite()) {
+            return None;
+        }
+        visit(target);
+        Some((target, distance))
     }
 
     /// Visit raw Range landings in generation order. Counting and collecting
@@ -611,6 +635,10 @@ impl MovementGenerator {
         let adjusted_directions = Self::adjust_directions_for_color(*directions, piece.color);
 
         for direction in direction_iter(adjusted_directions) {
+            if *blocking == BlockingMode::NoJump {
+                Self::visit_slide(piece, board, direction, u8::MAX, captures_only, &mut visit);
+                continue;
+            }
             let (file_delta, rank_delta) = direction.to_offset();
             let mut distance = 1;
             let mut ray_has_enemy_capture = false;
@@ -633,15 +661,7 @@ impl MovementGenerator {
                     .unwrap_or(false);
 
                 match blocking {
-                    BlockingMode::NoJump => {
-                        if is_enemy || (is_empty && !captures_only) {
-                            visit(target);
-                        }
-                        // Stop at first piece (whether we can capture it or not)
-                        if !is_empty {
-                            break;
-                        }
-                    }
+                    BlockingMode::NoJump => unreachable!("handled above"),
                     BlockingMode::Jump => {
                         if is_enemy || (!is_friendly && !captures_only) {
                             visit(target);

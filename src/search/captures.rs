@@ -4,7 +4,7 @@
 use crate::eval::{material_piece_value, EvalWeights};
 use crate::game_state::{GameState, Move};
 use crate::movement::MovementConfig;
-use crate::path_utils;
+use crate::piece::Piece;
 use crate::position::Position;
 
 /// How a capture removes material (drives PathAware hang / taper rules).
@@ -74,35 +74,37 @@ pub(super) fn capture_exchange_kind(
     };
     let mut enemy = 0.0;
     let mut own = 0.0;
-    let mut add = |pos| {
-        if pos == mv.from {
-            return false;
-        }
-        let Some(piece) = board.get_piece(pos) else {
-            return false;
-        };
+    let mut take = |piece: Piece| {
         let total = if piece.color == mover.color {
             &mut own
         } else {
             &mut enemy
         };
         *total += material_piece_value(&piece, weights);
-        true
+    };
+    // The mover leaves its origin, so a return there takes nothing.
+    let mut take_at = |pos| {
+        if pos != mv.from {
+            if let Some(piece) = board.get_piece(pos) {
+                take(piece);
+            }
+        }
     };
 
-    add(mv.to);
+    take_at(mv.to);
     if let Some(via) = mv.intermediate() {
-        add(via);
+        take_at(via);
     }
     if let Some(path) = mv.free_eagle_path() {
         for (index, &pos) in path.iter().enumerate().skip(1) {
             if pos != mv.to && !path[1..index].contains(&pos) {
-                add(pos);
+                take_at(pos);
             }
         }
     } else if MovementConfig::uses_capturing_range(&mover, mv.from, mv.to) {
-        for pos in path_utils::path_positions(mv.from, mv.to) {
-            if pos != mv.to && add(pos) && kind == CaptureKind::SimpleTake {
+        for piece in board.pieces_between(mv.from, mv.to) {
+            take(piece);
+            if kind == CaptureKind::SimpleTake {
                 kind = CaptureKind::PathClear;
             }
         }
@@ -123,8 +125,7 @@ pub(super) fn quiesce_move_looks_path_or_multileg(state: &GameState, mv: &Move) 
     if !MovementConfig::uses_capturing_range(&piece, mv.from, mv.to) {
         return false;
     }
-    path_utils::path_positions(mv.from, mv.to)
-        .any(|p| p != mv.from && p != mv.to && board.get_piece(p).is_some())
+    board.pieces_between(mv.from, mv.to).next().is_some()
 }
 
 /// Membership in the existing path iterator, excluding the origin. For an
@@ -200,7 +201,7 @@ pub(super) fn captured_enemy_royal_count_full_walk(state: &GameState, mv: &Move)
             add(pos);
         }
     } else if MovementConfig::uses_capturing_range(&mover, mv.from, mv.to) {
-        for pos in path_utils::path_positions(mv.from, mv.to) {
+        for pos in crate::path_utils::path_positions(mv.from, mv.to) {
             if pos != mv.from && pos != mv.to {
                 add(pos);
             }

@@ -1,5 +1,7 @@
+use crate::attack_utils::get_direction_toward;
 use crate::board::Board;
 use crate::game_state::Move;
+use crate::movement::direction::Direction;
 use crate::movement::MovementConfig;
 use crate::path_utils;
 use crate::piece::{Color, Piece, PieceType};
@@ -153,6 +155,19 @@ pub trait BoardLike {
     /// Check if position has a piece of given color
     fn has_piece_of_color(&self, pos: Position, color: Color) -> bool;
 
+    /// Distance to the first occupied square, or `None` if the ray is empty.
+    fn blocker_distance(&self, from: Position, direction: Direction) -> Option<u8> {
+        let (df, dr) = direction.to_offset();
+        let mut square = from;
+        for distance in 1.. {
+            square = square.offset(df, dr)?;
+            if !self.is_empty(square) {
+                return Some(distance);
+            }
+        }
+        None
+    }
+
     /// Get all pieces of a given color
     /// Note: This is less efficient for VirtualBoard, but needed for compatibility
     fn get_pieces_by_color(&self, color: Color) -> Vec<Piece>;
@@ -204,6 +219,24 @@ impl BoardLike for BoardAfterStep<'_> {
             .is_some_and(|piece| piece.color == color)
     }
 
+    fn blocker_distance(&self, from: Position, direction: Direction) -> Option<u8> {
+        let mut distance = self.base.blocker_distance(from, direction);
+        // Look past the square that the mover left.
+        if get_direction_toward(from, self.from) == Some(direction)
+            && distance == Some(steps(from, self.from))
+        {
+            distance = self
+                .base
+                .blocker_distance(self.from, direction)
+                .map(|beyond| steps(from, self.from) + beyond);
+        }
+        if get_direction_toward(from, self.mover.position) == Some(direction) {
+            let landing = steps(from, self.mover.position);
+            distance = Some(distance.map_or(landing, |distance| distance.min(landing)));
+        }
+        distance
+    }
+
     fn get_pieces_by_color(&self, color: Color) -> Vec<Piece> {
         let mut pieces = self.base.get_pieces_by_color(color);
         pieces.retain(|piece| piece.position != self.from && piece.position != self.mover.position);
@@ -223,7 +256,18 @@ impl BoardLike for BoardAfterStep<'_> {
 }
 
 // Implement for Board
+/// King steps between two squares.
+fn steps(from: Position, to: Position) -> u8 {
+    from.file()
+        .abs_diff(to.file())
+        .max(from.rank().abs_diff(to.rank()))
+}
+
 impl BoardLike for Board {
+    fn blocker_distance(&self, from: Position, direction: Direction) -> Option<u8> {
+        Board::blocker_distance(self, from, direction)
+    }
+
     fn get_piece(&self, pos: Position) -> Option<Piece> {
         Board::get_piece(self, pos)
     }
@@ -390,6 +434,34 @@ pub fn simulate_move<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn blocker_distance_after_a_step_matches_a_square_walk() {
+        use rand::{rngs::StdRng, Rng, SeedableRng};
+        let mut rng = StdRng::seed_from_u64(36);
+        for _ in 0..200 {
+            let mut board = Board::new();
+            // A small area, so that rays often cross both ends of the step.
+            let mut square = || Position::new(rng.gen_range(0..7), rng.gen_range(0..7)).unwrap();
+            let mover = Piece::new(PieceType::King, Color::Black, square());
+            for _ in 0..4 {
+                board.place_piece(Piece::new(PieceType::Pawn, Color::White, square()));
+            }
+            board.place_piece(mover);
+            let after = BoardAfterStep::new(&board, mover, square());
+            for index in 0..1296 {
+                let from = Position::from_index(index).unwrap();
+                for direction in Direction::ALL {
+                    let (df, dr) = direction.to_offset();
+                    let walked = (1..36)
+                        .map_while(|n| from.offset(df * n, dr * n).map(|p| (n as u8, p)))
+                        .find(|&(_, p)| after.get_piece(p).is_some())
+                        .map(|(n, _)| n);
+                    assert_eq!(after.blocker_distance(from, direction), walked);
+                }
+            }
+        }
+    }
 
     #[test]
     fn composed_views_preserve_distinct_movers_promotions_and_later_captures() {

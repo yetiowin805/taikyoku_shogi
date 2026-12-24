@@ -6,9 +6,11 @@ use crate::eval::{
     evaluate_with_ply, is_big_piece, is_range_two_mover, material_piece_value,
     promotes_into_big_piece, seed_loud_capture_floor, EvalWeights,
 };
+use crate::fast_hash::{HashMap, HashSet};
 use crate::game_state::{GameState, LegalMoveGen, Move};
 use crate::move_simulation::{BoardAfterStep, BoardLike};
-use crate::movement::{MovementCapability, MovementConfig, MovementGenerator};
+use crate::movement::direction::Direction;
+use crate::movement::{BlockingMode, MovementCapability, MovementConfig, MovementGenerator};
 use crate::path_utils;
 use crate::piece::{Color, Piece};
 use crate::position::Position;
@@ -16,7 +18,7 @@ mod experiments;
 use crate::eval::{SearchDefaults, SearchExperiment, SearchTrial};
 use experiments::{ExperimentState, QuietEntry};
 use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, HashSet};
+
 use std::sync::{
     atomic::{AtomicBool, Ordering as AtomicOrdering},
     Arc,
@@ -501,7 +503,7 @@ impl SearchContext {
             tt,
             q_tt,
             killers: Vec::new(),
-            history: HashMap::new(),
+            history: HashMap::default(),
             experiments: ExperimentState::new(config.experiment).with_trial(config.trial),
             allow_null: true,
             last_ab_capture_enemy: 0.0,
@@ -525,7 +527,7 @@ impl SearchContext {
             root_fail_high: 0,
             root_near_best: 0,
             root_moves_scored: 0,
-            q_unique: HashSet::new(),
+            q_unique: HashSet::default(),
             q_unique_saturated: false,
             q_tt_hits: 0,
             q_tt_probes: 0,
@@ -620,6 +622,11 @@ fn move_tt_key(mv: &Move) -> MoveKey {
 
 fn same_tt_move(mv: &Move, key: MoveKey) -> bool {
     move_tt_key(mv) == key
+}
+
+/// Origin, landing and promotion. Routes that share all three count as one capture.
+fn endpoint_key(mv: &Move) -> u32 {
+    history_key(mv) << 1 | u32::from(mv.promoted)
 }
 
 fn history_key(mv: &Move) -> u32 {
@@ -768,13 +775,9 @@ fn last_royal_evasions(state: &mut GameState) -> Option<Vec<Move>> {
     if !stm_last_royal_in_check(state) {
         return None;
     }
-    Some(
-        state
-            .generate_legal_moves()
-            .into_iter()
-            .filter(|mv| move_resolves_last_royal_check(state, mv))
-            .collect(),
-    )
+    let mut moves = state.generate_legal_moves();
+    moves.retain(|mv| move_resolves_last_royal_check(state, mv));
+    Some(moves)
 }
 
 pub fn royal_probe_evasions(state: &mut GameState) -> Option<Vec<Move>> {
@@ -907,63 +910,126 @@ fn move_loudness(state: &GameState, weights: &EvalWeights, mv: &Move, is_capture
 pub fn generate_loud_promotions(state: &GameState) -> Vec<Move> {
     let us = state.get_current_turn();
     let mut generated = Vec::new();
-    let mut fallback = Vec::new();
-    for p in state.get_board().iter_pieces_by_color(us) {
-        if !piece_might_loud_promote(&p) {
-            continue;
-        }
-        let config = MovementConfig::for_piece(&p);
-        if config
-            .capabilities
-            .iter()
-            .any(|cap| matches!(cap, MovementCapability::TwoStep { .. }))
-        {
-            // Intermediate squares can also enable promotion, so retain the
-            // full route generator for two-step movers.
-            state.generate_legal_moves_for_pieces_mode(&[p], LegalMoveGen::All, &mut fallback);
-            generated.extend(fallback.drain(..).filter(|mv| mv.promoted));
-        } else {
-            state.emit_standard_promotions_for_piece(&p, &mut generated);
+    for piece in state.get_board().pieces_by_color(us) {
+        if piece_might_loud_promote(state.get_board(), piece) {
+            append_loud_promotions(state, piece, &mut generated);
         }
     }
     generated
 }
 
-/// Conservative: true if this piece can legally promote into a big type this turn.
-fn piece_might_loud_promote(piece: &Piece) -> bool {
-    if piece.is_promoted || !promotes_into_big_piece(piece.piece_type) {
-        return false;
-    }
-    let reach = max_rank_delta_toward_promo(piece);
-    match piece.color {
-        Color::Black => {
-            piece.position.rank() >= 25 || 25u8.saturating_sub(piece.position.rank()) <= reach
-        }
-        Color::White => {
-            piece.position.rank() <= 10 || piece.position.rank().saturating_sub(10) <= reach
-        }
+/// Whether [`generate_loud_promotions`] would find a move.
+fn has_loud_promotion(state: &GameState) -> bool {
+    let board = state.get_board();
+    let mut generated = Vec::new();
+    board
+        .loud_promoters(state.get_current_turn())
+        .filter(|piece| piece_might_loud_promote(board, piece))
+        .any(|piece| {
+            append_loud_promotions(state, piece, &mut generated);
+            !generated.is_empty()
+        })
+}
+
+fn append_loud_promotions(state: &GameState, piece: &Piece, generated: &mut Vec<Move>) {
+    if MovementConfig::for_piece(piece)
+        .capabilities
+        .iter()
+        .any(|cap| matches!(cap, MovementCapability::TwoStep { .. }))
+    {
+        // Intermediate squares can also enable promotion, so retain the
+        // full route generator for two-step movers.
+        let mut all = Vec::new();
+        state.generate_legal_moves_for_pieces_mode(&[*piece], LegalMoveGen::All, &mut all);
+        generated.extend(all.into_iter().filter(|mv| mv.promoted));
+    } else {
+        state.emit_standard_promotions_for_piece(piece, generated);
     }
 }
 
-fn max_rank_delta_toward_promo(piece: &Piece) -> u8 {
-    let mut max = 0u8;
-    for cap in &MovementConfig::for_piece(piece).capabilities {
-        match cap {
-            MovementCapability::Range { .. }
-            | MovementCapability::TwoStep { .. }
-            | MovementCapability::FreeEagleMultiMove { .. }
-            | MovementCapability::ConditionalDiagonalJump { .. } => return 36,
-            MovementCapability::Simple { max_distance, .. } => {
-                max = max.max(*max_distance);
-            }
-            MovementCapability::Jumping { offsets } => {
-                for &(_, dr) in offsets {
-                    max = max.max(dr.unsigned_abs());
-                }
-            }
+/// True if this piece can legally promote into a big type this turn. Exact for
+/// pieces that step or slide, conservative for the rest.
+fn piece_might_loud_promote(board: &crate::board::Board, piece: &Piece) -> bool {
+    if piece.is_promoted || !promotes_into_big_piece(piece.piece_type) {
+        return false;
+    }
+    // Ranks still to go before the promotion zone. From inside it any move will do.
+    let (missing, forward) = match piece.color {
+        Color::Black => (
+            25u8.saturating_sub(piece.position.rank()),
+            [Direction::N, Direction::NE, Direction::NW],
+        ),
+        Color::White => (
+            piece.position.rank().saturating_sub(10),
+            [Direction::S, Direction::SE, Direction::SW],
+        ),
+    };
+    let directions = if missing == 0 {
+        &Direction::ALL[..]
+    } else {
+        &forward
+    };
+    if let Some(lands) = board.line_mover_lands(piece, directions, missing.max(1)) {
+        return lands;
+    }
+    missing == 0
+        || MovementConfig::for_piece(piece)
+            .capabilities
+            .iter()
+            .any(|capability| might_advance(board, piece, capability, missing))
+}
+
+/// False only if this capability cannot land `ranks` or more ranks ahead.
+fn might_advance(
+    board: &crate::board::Board,
+    piece: &Piece,
+    capability: &MovementCapability,
+    ranks: u8,
+) -> bool {
+    // Hook-style movers are long-ranged but usually shut in behind their army.
+    if let MovementCapability::TwoStep { first, second } = capability {
+        if let (
+            MovementCapability::Range {
+                directions: first,
+                blocking: BlockingMode::NoJump,
+                ..
+            },
+            MovementCapability::Range {
+                directions: second,
+                blocking: BlockingMode::NoJump,
+                ..
+            },
+        ) = (first.as_ref(), second.as_ref())
+        {
+            let [first, second] = [*first, *second]
+                .map(|set| MovementGenerator::adjust_directions_for_color(set, piece.color));
+            return board.turning_slide_advances(piece, first, second, ranks);
         }
     }
-    max
+    ranks <= max_forward_ranks(capability)
+}
+
+/// Upper bound on the ranks one use of a capability can advance.
+fn max_forward_ranks(capability: &MovementCapability) -> u8 {
+    const UNLIMITED: u8 = 36;
+    // Capabilities are written from Black's side, so north is forward.
+    let forward = Direction::N.to_bit() | Direction::NE.to_bit() | Direction::NW.to_bit();
+    match capability {
+        MovementCapability::Range { directions, .. } if directions & forward == 0 => 0,
+        MovementCapability::Simple { directions, .. } if directions & forward == 0 => 0,
+        MovementCapability::Simple { max_distance, .. } => *max_distance,
+        MovementCapability::Jumping { offsets } => offsets
+            .iter()
+            .map(|(_, ranks)| ranks.unsigned_abs())
+            .max()
+            .unwrap_or(0),
+        MovementCapability::TwoStep { first, second } => {
+            (max_forward_ranks(first) + max_forward_ranks(second)).min(UNLIMITED)
+        }
+        MovementCapability::Range { .. }
+        | MovementCapability::FreeEagleMultiMove { .. }
+        | MovementCapability::ConditionalDiagonalJump { .. } => UNLIMITED,
+    }
 }
 
 /// MVV-LVA capture score without hang checks (for quiescence ordering).
@@ -1105,9 +1171,10 @@ thread_local! {
     /// Direct-mapped memo of board attack queries, keyed by the position's
     /// Zobrist key, square and attacking colour. The answer depends only on the
     /// position, so entries stay valid across searches (the same collision
-    /// caveat as the transposition table applies). Zero denotes an empty slot.
-    static ATTACK_MEMO: std::cell::RefCell<Vec<(u64, u8)>> =
-        std::cell::RefCell::new(vec![(0, 0); 1 << ATTACK_MEMO_BITS]);
+    /// caveat as the transposition table applies). The low key
+    /// bit holds the answer. Zero denotes an empty slot.
+    static ATTACK_MEMO: std::cell::RefCell<Vec<u64>> =
+        std::cell::RefCell::new(vec![0; 1 << ATTACK_MEMO_BITS]);
 }
 
 /// `board.is_position_attacked_by_color(sq, color)`, memoized per position.
@@ -1117,14 +1184,14 @@ fn attacked_memo(state: &GameState, sq: Position, color: Color) -> bool {
         ^ (color as u64 + 1).wrapping_mul(0xC2B2_AE3D_27D4_EB4F);
     let slot = (key >> (64 - ATTACK_MEMO_BITS)) as usize;
     let hit = ATTACK_MEMO.with(|m| {
-        let (tag, answer) = m.borrow()[slot];
-        (answer != 0 && tag == key).then_some(answer == 2)
+        let entry = m.borrow()[slot];
+        (entry != 0 && entry | 1 == key | 1).then_some(entry & 1 == 1)
     });
     if let Some(answer) = hit {
         return answer;
     }
     let answer = state.get_board().is_position_attacked_by_color(sq, color);
-    ATTACK_MEMO.with(|m| m.borrow_mut()[slot] = (key, 1 + answer as u8));
+    ATTACK_MEMO.with(|m| m.borrow_mut()[slot] = (key & !1) | u64::from(answer));
     answer
 }
 
@@ -1237,7 +1304,7 @@ fn generate_hang_dest_takes(
     }
     let them = state.get_current_turn().opposite();
     let mut out = Vec::new();
-    let mut seen: HashSet<(u16, u16, bool)> = HashSet::new();
+    let mut seen: HashSet<u32> = HashSet::default();
     for enemy in state.get_board().iter_pieces_by_color(them) {
         if !is_range_two_mover(enemy.piece_type) || !is_large_hang_victim(&enemy, weights) {
             continue;
@@ -1251,11 +1318,7 @@ fn generate_hang_dest_takes(
             {
                 continue;
             }
-            let key = (
-                mv.from.to_index() as u16,
-                mv.to.to_index() as u16,
-                mv.promoted,
-            );
+            let key = endpoint_key(&mv);
             if seen.insert(key) {
                 out.push(mv);
             }
@@ -1274,7 +1337,7 @@ fn generate_royal_captures(state: &GameState) -> Vec<Move> {
     let them = state.get_current_turn().opposite();
     let board = state.get_board();
     let mut out = Vec::new();
-    let mut seen: HashSet<(u16, u16, bool)> = HashSet::new();
+    let mut seen: HashSet<u32> = HashSet::default();
     for enemy in board.iter_pieces_by_color(them) {
         if !enemy.piece_type.is_royal() {
             continue;
@@ -1288,11 +1351,7 @@ fn generate_royal_captures(state: &GameState) -> Vec<Move> {
             if !capture_takes_enemy_royal(state, &mv) {
                 continue;
             }
-            let key = (
-                mv.from.to_index() as u16,
-                mv.to.to_index() as u16,
-                mv.promoted,
-            );
+            let key = endpoint_key(&mv);
             if seen.insert(key) {
                 out.push(mv);
             }
@@ -1452,28 +1511,14 @@ fn generate_quiescence_captures_with_hang(
 fn append_unique_quiescence_moves(
     raw: &mut Vec<Move>,
     extra: Vec<Move>,
-    seen: &mut Option<HashSet<(u16, u16, bool)>>,
+    seen: &mut Option<HashSet<u32>>,
 ) {
     if extra.is_empty() {
         return;
     }
-    let seen = seen.get_or_insert_with(|| {
-        raw.iter()
-            .map(|mv| {
-                (
-                    mv.from.to_index() as u16,
-                    mv.to.to_index() as u16,
-                    mv.promoted,
-                )
-            })
-            .collect()
-    });
+    let seen = seen.get_or_insert_with(|| raw.iter().map(endpoint_key).collect());
     for mv in extra {
-        let key = (
-            mv.from.to_index() as u16,
-            mv.to.to_index() as u16,
-            mv.promoted,
-        );
+        let key = endpoint_key(&mv);
         if seen.insert(key) {
             raw.push(mv);
         }
@@ -1487,22 +1532,9 @@ fn generate_entry_quiescence_captures(
     prev_to: Position,
 ) -> Vec<Move> {
     let mut out = generate_captures_hitting_square(state, prev_to);
-    let mut seen: HashSet<(u16, u16, bool)> = out
-        .iter()
-        .map(|mv| {
-            (
-                mv.from.to_index() as u16,
-                mv.to.to_index() as u16,
-                mv.promoted,
-            )
-        })
-        .collect();
+    let mut seen: HashSet<u32> = out.iter().map(endpoint_key).collect();
     for mv in generate_loud_simple_takes(state, weights) {
-        let key = (
-            mv.from.to_index() as u16,
-            mv.to.to_index() as u16,
-            mv.promoted,
-        );
+        let key = endpoint_key(&mv);
         if seen.insert(key) {
             out.push(mv);
         }
@@ -1548,7 +1580,7 @@ fn generate_loud_simple_takes(state: &GameState, weights: &EvalWeights) -> Vec<M
     let them = state.get_current_turn().opposite();
     let board = state.get_board();
     let mut out = Vec::new();
-    let mut seen: HashSet<(u16, u16, bool)> = HashSet::new();
+    let mut seen: HashSet<u32> = HashSet::default();
     for enemy in board.iter_pieces_by_color(them) {
         if material_piece_value(&enemy, weights) < floor {
             continue;
@@ -1565,11 +1597,7 @@ fn generate_loud_simple_takes(state: &GameState, weights: &EvalWeights) -> Vec<M
             if quiesce_move_looks_path_or_multileg(state, &mv) {
                 continue;
             }
-            let key = (
-                mv.from.to_index() as u16,
-                mv.to.to_index() as u16,
-                mv.promoted,
-            );
+            let key = endpoint_key(&mv);
             if seen.insert(key) {
                 out.push(mv);
             }
@@ -1580,7 +1608,13 @@ fn generate_loud_simple_takes(state: &GameState, weights: &EvalWeights) -> Vec<M
 
 /// Large enemy piece eligible for hanging-take quiescence (big type or ≥ loud floor).
 fn is_large_hang_victim(piece: &crate::piece::Piece, weights: &EvalWeights) -> bool {
-    is_big_piece(piece.piece_type) || material_piece_value(piece, weights) >= capture_floor(weights)
+    large_hang_victim_at(capture_floor(weights), piece, weights)
+}
+
+/// [`is_large_hang_victim`] for loops that look up the capture floor once.
+#[inline]
+fn large_hang_victim_at(floor: f32, piece: &Piece, weights: &EvalWeights) -> bool {
+    material_piece_value(piece, weights) >= floor || is_big_piece(piece.piece_type)
 }
 
 /// True when `mv` is a SimpleTake of a large enemy by a strictly cheaper mover.
@@ -1618,8 +1652,9 @@ pub(crate) fn stm_has_large_hang_simple_take(state: &GameState, weights: &EvalWe
 fn stm_has_large_hang_take(state: &GameState, weights: &EvalWeights, opts: QHangOpts) -> bool {
     let us = state.get_current_turn();
     let them = state.get_current_turn().opposite();
-    for enemy in state.get_board().iter_pieces_by_color(them) {
-        if !is_large_hang_victim(&enemy, weights) {
+    let floor = capture_floor(weights);
+    for enemy in state.get_board().pieces_by_color(them) {
+        if !large_hang_victim_at(floor, enemy, weights) {
             continue;
         }
         if !attacked_memo(state, enemy.position, us) {
@@ -1832,71 +1867,6 @@ fn append_full_gen_hits(state: &GameState, piece: Piece, victim: Position, out: 
     out.truncate(w);
 }
 
-/// Bitset over a colour's piece-list indices.
-struct SlotSet {
-    words: [u64; 21],
-    used: usize,
-}
-
-impl SlotSet {
-    fn set(&mut self, i: usize) {
-        self.words[i / 64] |= 1u64 << (i % 64);
-    }
-
-    fn iter_ones(&self) -> impl Iterator<Item = usize> + '_ {
-        self.words[..self.used]
-            .iter()
-            .enumerate()
-            .flat_map(|(w, &word)| {
-                let mut bits = word;
-                std::iter::from_fn(move || {
-                    if bits == 0 {
-                        return None;
-                    }
-                    let b = bits.trailing_zeros() as usize;
-                    bits &= bits - 1;
-                    Some(w * 64 + b)
-                })
-            })
-    }
-}
-
-/// Superset of `army` pieces that can pass
-/// [`crate::attack_utils::should_check_piece_for_target_position`] for `victim`:
-/// pieces within the short-reach window, pieces on any of the eight rays
-/// through `victim`, and the few movers accepted regardless of alignment.
-/// Iterating it in index order visits accepted pieces in the same order as a
-/// full army scan.
-fn attacker_candidates(
-    board: &crate::board::Board,
-    army: &[Piece],
-    us: Color,
-    victim: Position,
-) -> SlotSet {
-    let used = army.len().div_ceil(64);
-    assert!(used <= 21, "army exceeds board-sized candidate set");
-    let mut set = SlotSet {
-        words: [0; 21],
-        used,
-    };
-    let region = &crate::attack_utils::candidate_square_masks()[victim.to_index()];
-    let occupied = board.occupied_by_color(us);
-    let global = board.global_attackers_by_color(us);
-    for word in 0..21 {
-        let mut bits = (region[word] & occupied[word]) | global[word];
-        while bits != 0 {
-            let square = word * 64 + bits.trailing_zeros() as usize;
-            bits &= bits - 1;
-            if let Some(pos) = Position::from_index(square) {
-                if let Some(i) = board.slot_at(pos) {
-                    set.set(i);
-                }
-            }
-        }
-    }
-    set
-}
-
 const CAPTURE_MEMO_BITS: u32 = 12;
 const CAPTURE_MEMO_MAX_MOVES: usize = 128;
 
@@ -1951,47 +1921,64 @@ fn generate_captures_hitting_square_uncached(state: &GameState, victim: Position
     let us = state.get_current_turn();
     let board = state.get_board();
     let mut out = Vec::new();
+    // Line movers in this list are already known to reach the victim.
+    let mut attackers: Vec<(usize, bool)> = Vec::new();
+    let slot = |piece: &Piece| board.slot_at(piece.position).expect("listed piece");
+    if board.has_piece_of_color(victim, us.opposite()) {
+        attackers.extend(board.line_attackers(victim, us).map(|p| (slot(&p), true)));
+    }
+    attackers.extend(
+        board
+            .probed_candidates(victim, us)
+            .map(|p| (slot(p), false)),
+    );
+    // Piece-list order decides ties in the stable sorts that follow.
+    attackers.sort_unstable();
     let army = board.pieces_by_color(us);
-    for idx in attacker_candidates(board, army, us, victim).iter_ones() {
-        let piece = army[idx];
-        if !crate::attack_utils::should_check_piece_for_target_position(&piece, victim, false) {
-            continue;
-        }
-        if piece.piece_type == crate::piece::PieceType::FreeEagle {
-            append_full_gen_hits(state, piece, victim, &mut out);
-            continue;
-        }
-        let config = MovementConfig::for_piece(&piece);
-        if MovementGenerator::needs_full_gen_for_victim_hits(&config.capabilities) {
-            if can_directed_two_step_victim_hits(&config.capabilities) {
-                #[cfg(feature = "search-profile")]
-                let _ts = crate::profile_timers::two_step_scope();
-                emit_directed_two_step_captures_hitting(
-                    state,
-                    &piece,
-                    victim,
-                    &config.capabilities,
-                    &mut out,
-                );
-            } else {
-                append_full_gen_hits(state, piece, victim, &mut out);
-            }
-            continue;
-        }
-        {
-            #[cfg(feature = "search-profile")]
-            let _std = crate::profile_timers::standard_gen_scope();
-            for landing in MovementGenerator::capture_landings_hitting_target(
-                &piece,
-                board,
-                &config.capabilities,
-                victim,
-            ) {
-                state.emit_standard_moves_to(&piece, landing, &mut out);
-            }
+    for (slot, reaches) in attackers {
+        if reaches {
+            state.emit_standard_moves_to(&army[slot], victim, &mut out);
+        } else {
+            append_piece_captures_hitting(state, army[slot], victim, &mut out);
         }
     }
     out
+}
+
+fn append_piece_captures_hitting(
+    state: &GameState,
+    piece: Piece,
+    victim: Position,
+    out: &mut Vec<Move>,
+) {
+    if !crate::attack_utils::should_check_piece_for_target_position(&piece, victim, false) {
+        return;
+    }
+    if piece.piece_type == crate::piece::PieceType::FreeEagle {
+        append_full_gen_hits(state, piece, victim, out);
+        return;
+    }
+    let capabilities = &MovementConfig::for_piece(&piece).capabilities;
+    if MovementGenerator::needs_full_gen_for_victim_hits(capabilities) {
+        if can_directed_two_step_victim_hits(capabilities) {
+            #[cfg(feature = "search-profile")]
+            let _ts = crate::profile_timers::two_step_scope();
+            emit_directed_two_step_captures_hitting(state, &piece, victim, capabilities, out);
+        } else {
+            append_full_gen_hits(state, piece, victim, out);
+        }
+        return;
+    }
+    #[cfg(feature = "search-profile")]
+    let _std = crate::profile_timers::standard_gen_scope();
+    for landing in MovementGenerator::capture_landings_hitting_target(
+        &piece,
+        state.get_board(),
+        capabilities,
+        victim,
+    ) {
+        state.emit_standard_moves_to(&piece, landing, out);
+    }
 }
 
 /// Stop before an iteration that is unlikely to finish before the hard deadline.
@@ -2201,7 +2188,7 @@ pub fn search_with_progress(
             let beta = high;
             let mut iter_lines: Vec<(Move, i32)> = Vec::with_capacity(moves.len());
             let mut finished_iteration = true;
-            let mut sib_reps: HashMap<u64, (i32, i32)> = HashMap::new();
+            let mut sib_reps: HashMap<u64, (i32, i32)> = HashMap::default();
             let mut root_searched = 0usize;
             let mut exact_root_lines = Vec::new();
             // Do not let endpoint aliases select a different two-leg route as the incumbent.
@@ -2783,7 +2770,7 @@ fn same_root_move(a: &Move, b: &Move) -> bool {
 fn reorder_root_moves(moves: &mut [Move], best: &Move, scored: &[(Move, i32)]) {
     // A route may be scored more than once. Preserve the first match in
     // the supplied lines, including distinct intermediate and Free Eagle paths.
-    let mut scores = HashMap::with_capacity(scored.len());
+    let mut scores = HashMap::with_capacity_and_hasher(scored.len(), Default::default());
     for (mv, score) in scored {
         scores.entry(mv).or_insert(*score);
     }
@@ -3164,7 +3151,7 @@ fn search_move_list(
     let mut best_move_key = None;
     let mut did_cutoff = false;
     let mut hang_cache = LandingAttackCache::new();
-    let mut sib_reps: HashMap<u64, (i32, i32)> = HashMap::new();
+    let mut sib_reps: HashMap<u64, (i32, i32)> = HashMap::default();
     let skip_hang = stm_last_royal_in_check(state);
     let mut searched = Vec::new();
     let mut actually_searched = 0usize;
@@ -3491,7 +3478,7 @@ fn leaf_or_quiesce(
             && ctx.experiments.quiet_entry.is_some_and(|entry| {
                 experiments::quiet_leaf_has_major_capture(state, weights, entry)
             }));
-    if !include_caps && !gate_memo(state, 3, || !generate_loud_promotions(state).is_empty()) {
+    if !include_caps && !gate_memo(state, 3, || has_loud_promotion(state)) {
         evaluate_with_ply(state, weights, ctx.ply)
     } else {
         ctx.phase = "quiesce";
@@ -4767,19 +4754,96 @@ mod tests {
     }
 
     #[test]
+    fn loud_promotion_checks_match_full_generation_on_random_boards() {
+        use rand::{rngs::StdRng, Rng, SeedableRng};
+        let mut rng = StdRng::seed_from_u64(36);
+        let mut found = [0; 2];
+        for &kind in ALL_PIECE_TYPES {
+            if !promotes_into_big_piece(kind) {
+                continue;
+            }
+            let two_step = MovementConfig::for_piece_type(kind)
+                .capabilities
+                .iter()
+                .any(|capability| matches!(capability, MovementCapability::TwoStep { .. }));
+            for _ in 0..if two_step { 60 } else { 12 } {
+                let mut state = GameState::new();
+                let density = rng.gen_range(0.02..0.35);
+                for index in 0..1296 {
+                    if rng.gen_bool(density) {
+                        let color = [Color::Black, Color::White][rng.gen_range(0..2)];
+                        let square = Position::from_index(index).unwrap();
+                        state.place_piece(Piece::new(PieceType::Pawn, color, square));
+                    }
+                }
+                let color = [Color::Black, Color::White][rng.gen_range(0..2)];
+                let ahead = rng.gen_range(8..28);
+                let rank = if color == Color::Black {
+                    ahead
+                } else {
+                    35 - ahead
+                };
+                let square = Position::new(rng.gen_range(0..36), rank).unwrap();
+                let piece = Piece::new(kind, color, square);
+                state.place_piece(piece);
+                state.set_current_turn(color);
+                let mut expected = Vec::new();
+                state.generate_legal_moves_for_pieces_mode(
+                    &[piece],
+                    LegalMoveGen::All,
+                    &mut expected,
+                );
+                expected.retain(|mv| mv.promoted);
+                assert_eq!(generate_loud_promotions(&state), expected, "{piece:?}");
+                assert_eq!(has_loud_promotion(&state), !expected.is_empty());
+                found[usize::from(!expected.is_empty())] += 1;
+            }
+        }
+        assert!(found[0] > 100 && found[1] > 100, "{found:?}");
+    }
+
+    #[test]
     fn loud_promotions_match_full_generation_for_piece_types_and_zone_edges() {
         for &piece_type in ALL_PIECE_TYPES {
             if !promotes_into_big_piece(piece_type) {
                 continue;
             }
-            for (color, rank) in [
-                (Color::Black, 24),
-                (Color::Black, 25),
-                (Color::White, 11),
-                (Color::White, 10),
+            // One rank short of the zone, inside it, and far enough away that
+            // only some pieces reach it. The blockers, by file and rank
+            // distance and color, close rays just before or inside the zone.
+            for (color, rank, blockers) in [
+                (Color::Black, 24, &[][..]),
+                (Color::Black, 25, &[]),
+                (Color::White, 11, &[]),
+                (Color::White, 10, &[]),
+                (Color::Black, 21, &[]),
+                (
+                    Color::Black,
+                    21,
+                    &[(0, 3, Color::White), (4, 4, Color::White)],
+                ),
+                (
+                    Color::Black,
+                    21,
+                    &[(0, 4, Color::Black), (4, 4, Color::Black)],
+                ),
+                (
+                    Color::White,
+                    14,
+                    &[(0, -4, Color::Black), (-4, -4, Color::White)],
+                ),
+                (
+                    Color::White,
+                    14,
+                    &[(0, -5, Color::White), (4, -3, Color::Black)],
+                ),
             ] {
                 let mut state = GameState::new();
                 let pos = Position::new(18, rank).unwrap();
+                for &(df, dr, blocker) in blockers {
+                    let square = pos.offset(df, dr).unwrap();
+                    state.place_piece(Piece::new(PieceType::Pawn, blocker, square));
+                }
                 state.place_piece(Piece::new(piece_type, color, pos));
                 state.set_current_turn(color);
                 let mut old = Vec::new();
@@ -4789,6 +4853,7 @@ mod tests {
                     &mut old,
                 );
                 old.retain(|mv| mv.promoted);
+                assert_eq!(has_loud_promotion(&state), !old.is_empty());
                 assert_eq!(
                     generate_loud_promotions(&state),
                     old,
@@ -5038,37 +5103,21 @@ mod tests {
     }
 
     #[test]
-    fn candidate_attackers_include_every_piece_the_filter_accepts() {
+    fn captures_hitting_square_match_a_full_army_scan_in_order() {
         use rand::{rngs::StdRng, Rng, SeedableRng};
         let mut state = GameState::new();
         state.setup_initial_position();
         let mut rng = StdRng::seed_from_u64(11);
 
         let check = |state: &GameState, victims: &[Position]| {
-            for &us in &[Color::Black, Color::White] {
-                let board = state.get_board();
-                let army = board.pieces_by_color(us);
-                for &victim in victims {
-                    let got: Vec<usize> = attacker_candidates(board, army, us, victim)
-                        .iter_ones()
-                        .filter(|&i| {
-                            crate::attack_utils::should_check_piece_for_target_position(
-                                &army[i], victim, false,
-                            )
-                        })
-                        .collect();
-                    let expected: Vec<usize> = army
-                        .iter()
-                        .enumerate()
-                        .filter(|(_, p)| {
-                            crate::attack_utils::should_check_piece_for_target_position(
-                                p, victim, false,
-                            )
-                        })
-                        .map(|(i, _)| i)
-                        .collect();
-                    assert_eq!(got, expected, "{us:?} {victim:?}");
+            let army = state.get_board().pieces_by_color(state.get_current_turn());
+            for &victim in victims {
+                let mut expected = Vec::new();
+                for &piece in army {
+                    append_piece_captures_hitting(state, piece, victim, &mut expected);
                 }
+                let got = generate_captures_hitting_square_uncached(state, victim);
+                assert_eq!(got, expected, "{victim:?}");
             }
         };
 
@@ -8025,7 +8074,7 @@ mod tests {
     fn q_cache_keys_cover_selective_context() {
         let (state, weights, _) = hung_gg_by_gold();
         with_quiesce_test_context(&state, &weights, 2, None, |pos, ctx| {
-            let mut keys = HashSet::new();
+            let mut keys = HashSet::default();
             for prev in [None, Position::new(10, 11), Position::new(10, 12)] {
                 for entry in 1..=3 {
                     ctx.quiesce_entry_depth = entry;

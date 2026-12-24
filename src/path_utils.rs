@@ -67,13 +67,22 @@ pub fn is_orthogonal_path_clear_for_boardlike<B: crate::move_simulation::BoardLi
     ((from.file() == to.file()) ^ (from.rank() == to.rank())) && clear_interior(board, from, to)
 }
 
+/// Callers pass aligned squares. Equal squares have no interior.
 #[inline]
 fn clear_interior<B: crate::move_simulation::BoardLike>(
     board: &B,
     from: Position,
     to: Position,
 ) -> bool {
-    path_positions(from, to).all(|pos| pos == to || board.is_empty(pos))
+    crate::attack_utils::get_direction_toward(from, to).is_none_or(|direction| {
+        let steps = from
+            .file()
+            .abs_diff(to.file())
+            .max(from.rank().abs_diff(to.rank()));
+        board
+            .blocker_distance(from, direction)
+            .is_none_or(|distance| distance >= steps)
+    })
 }
 
 #[cfg(test)]
