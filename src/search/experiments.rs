@@ -825,7 +825,7 @@ mod tests {
                 ctx.experiments.trial = trial;
                 ctx.allow_null = false;
                 ctx.tt.store(TtEntry {
-                    key: position_hash(pos),
+                    key: pos.hash(),
                     depth: 1,
                     score: 123_456,
                     bound: TtBound::Exact,
@@ -1236,7 +1236,7 @@ mod tests {
             // Too shallow for the depth-two parent, but an unisolated depth-one
             // verification would incorrectly accept this planted optimistic bound.
             ctx.tt.store(TtEntry {
-                key: position_hash(pos),
+                key: pos.hash(),
                 depth: 1,
                 score: 900_000,
                 bound: TtBound::Lower,
