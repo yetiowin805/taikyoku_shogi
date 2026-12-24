@@ -78,7 +78,12 @@ impl Field<'_> {
         peers
     }
 
-    pub(super) fn assess(&self, place: usize, record: &Record) -> Comparisons {
+    pub(super) fn assess(
+        &self,
+        place: usize,
+        record: &Record,
+        reserved: &super::Reservations,
+    ) -> Comparisons {
         let a = self.rank[place];
         let games = |b: usize| record.opponents.get(&b).copied().unwrap_or(0);
         let margin = |b: usize| record.margins.get(&b).copied().unwrap_or(0);
@@ -102,7 +107,7 @@ impl Field<'_> {
                 let candidate = above
                     .iter()
                     .copied()
-                    .filter(|&b| (higher(b) || place == 1) && !credited(b))
+                    .filter(|&b| (higher(b) || place == 1) && !credited(b) && reserved.allows(a, b))
                     // Stable min keeps the highest rating on ties. A fresh
                     // opponent precedes even a nearly completed series.
                     .min_by_key(|&b| (games(b) > 0, Reverse(games(b))));
@@ -117,11 +122,14 @@ impl Field<'_> {
         if next.is_none() && (report.nearby_games < 10 || report.nearby_opponents < 2) {
             // Fewest games first also picks a new rival if only one has been faced.
             let gap = |n: usize| (self.ratings[a] - self.ratings[n]).abs();
-            let target = peers.into_iter().min_by(|&i, &j| {
-                games(i)
-                    .cmp(&games(j))
-                    .then_with(|| gap(i).total_cmp(&gap(j)))
-            });
+            let target = peers
+                .into_iter()
+                .filter(|&b| reserved.allows(a, b) && (report.nearby_games < 10 || games(b) == 0))
+                .min_by(|&i, &j| {
+                    games(i)
+                        .cmp(&games(j))
+                        .then_with(|| gap(i).total_cmp(&gap(j)))
+                });
             if let Some(b) = target {
                 next = Some((Check::Nearby, b));
             }
@@ -129,12 +137,15 @@ impl Field<'_> {
         if place == 0 {
             let mut counters = vec![];
             for &b in &self.rank[1..] {
-                if self.representatives.contains(&b) && games(b) < 4 {
+                if reserved.allows(a, b) && self.representatives.contains(&b) && games(b) < 4 {
                     report.missing_representatives += 1;
                     next.get_or_insert((Check::Representatives, b));
                 }
                 // Opponent score = (games - leader margin) / (2 * games).
-                if (1..24).contains(&games(b)) && -2 * i64::from(margin(b)) >= games(b) as i64 {
+                if reserved.allows(a, b)
+                    && (1..24).contains(&games(b))
+                    && -2 * i64::from(margin(b)) >= games(b) as i64
+                {
                     counters.push(b);
                 }
             }
@@ -176,7 +187,7 @@ mod tests {
             rank,
             representatives: BTreeSet::from([0, 2]),
         }
-        .assess(place, &r)
+        .assess(place, &r, &Default::default())
     }
     const ORDER: &[usize] = &[0, 1, 2, 3, 4, 5];
 

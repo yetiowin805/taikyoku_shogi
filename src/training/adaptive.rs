@@ -499,7 +499,8 @@ pub fn refresh(state: &mut TourneyState) -> Result<(), String> {
     // Preserve the existing combined-component boundary for slow coverage.
     let components = [fast_graph.component, graph.component];
     let records = coverage::records(state, &p, &components, false)?;
-    let mut comparisons = coverage::assess_all(state, &p, &published.ratings, &records)?;
+    let mut comparisons =
+        coverage::assess_all(state, &p, &published.ratings, &records, &Default::default())?;
     // Keep matchup diagnostics for analysis, without excluding anyone from play.
     generation_matchups::refresh(state, &p, &published.ratings)?;
     let mut report = BTreeMap::new();
@@ -814,6 +815,35 @@ mod tests {
         assert_eq!(Graph::new(&s, &names, true).groups.len(), 4);
         assert!(s.slots.iter().all(|g| g.score_a.is_none()));
         assert_eq!(s.adaptive.as_ref().unwrap().completed_games, 0);
+    }
+
+    #[test]
+    fn concurrent_coverage_reuses_players_but_not_unfinished_matchups() {
+        let mut s = fixture(3);
+        for (a, b) in [(0, 1), (1, 2), (2, 0)] {
+            result(&mut s, a, b, 0.5, 0);
+        }
+        for _ in 0..6 {
+            assert!(claim(&mut s).unwrap().is_some());
+        }
+        assert_eq!(claim(&mut s).unwrap(), None);
+        let pairs = &s.adaptive.as_ref().unwrap().pairs;
+        let distinct: BTreeSet<_> = pairs
+            .iter()
+            .map(|pair| {
+                let mut ids = pair.agents.clone();
+                ids.sort();
+                ids
+            })
+            .collect();
+        assert_eq!(distinct.len(), 3);
+        // Finishing only one leg still reserves that matchup.
+        s.slots[3].status = SlotStatus::Done;
+        s.slots[3].score_a = Some(0.5);
+        assert_eq!(claim(&mut s).unwrap(), None);
+        s.slots[4].status = SlotStatus::Done;
+        s.slots[4].score_a = Some(0.5);
+        assert!(claim(&mut s).unwrap().is_some());
     }
 
     #[test]

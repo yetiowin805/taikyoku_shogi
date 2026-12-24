@@ -346,12 +346,16 @@ The allocator tries the following stages in order. Allocation uses completed-gam
 2. For basic 1+1 coverage, require 20 games, six opponents played twice and four games outside the largest opponent generation. Give each possible pair one point for each unmet count it advances on each side (up to six). Among participants in the highest-scoring pairs, choose the agent with the largest combined rating plus one standard deviation. The deviation comes from the same paired uncertainty fit used for top-five probabilities, relative to the component mean. Components with at most five members use the regularized scheduling estimate. Among partners that achieve the maximum with this agent, choose the one maximizing [p(1−p)]² / (max(1, absolute Elo difference) × (previous games + 2)). Break exact priority and weight ties by agent ID in ascending order. When no count can advance, a scoreless agent with complete counts targets an expected cumulative score closest to half.
 3. Complete 1+1 comparisons as described below.
 4. Strengthen connections within and between generations with 1+1 games as described below.
-5. Top up generation leaders with 1+1 games (`fast_leaders`). Rank each full generation by current combined rating, breaking ties by ascending agent ID. The representative needs 100 fast games total and ranks two through five need 40 each. All previous fast coverage counts. Pick the idle, basic-ready player with the largest remaining shortfall, preferring an opponent who also needs games. Use the basic matchup weight within that pool, falling back to another idle basic-ready opponent when necessary.
+5. Top up generation leaders with 1+1 games (`fast_leaders`). Rank each full generation by current combined rating, breaking ties by ascending agent ID. The representative needs 100 fast games total and ranks two through five need 40 each. All previous fast coverage counts. Pick the basic-ready player with the largest remaining shortfall, preferring an opponent who also needs games. Use the basic matchup weight within that pool, falling back to another basic-ready opponent when necessary.
 6. Repair 15+5 connectivity using the same rule, among active agents with completed fast coverage and positive fast score.
 7. Sample a slow-eligible agent short of two distinct slow opponents or without a positive slow score. Choose a previously unplayed slow opponent minimizing the expected post-pair score’s distance from half.
 8. Allocate 15+5 using arithmetic target deficits. Rank weights are 1 for first, 1/2 for second and third, 1/4 for fourth through seventh, and so on. Count all slow games. For opponents, remove the selected agent, renormalize, and use its direct matchup counts only.
 
-Coverage-needing players can have at most one unfinished pair, even as opponents. An unavailable stage yields to the next.
+Players can play several opponents concurrently. Any pending or running leg
+reserves that unordered matchup across all stages and both clocks. The return
+leg keeps its place. A new pair between those players can start once neither
+leg is pending or running. Try other valid opponents before moving on to the
+next stage. If all matchups are reserved, wait for a result.
 
 All registered agents participate. The first successful adaptive refresh also
 clears retirements saved by older versions. Top-five estimates remain available
@@ -361,7 +365,7 @@ for analysis. They do not control eligibility.
 
 Use only 1+1 games for fast coverage, including the SCC boundary for game
 counts, comparisons and leader targets. Combined ratings still determine ranks
-and matchup weights. The `fast_generation` stage uses idle, basic-ready players
+and matchup weights. The `fast_generation` stage uses basic-ready players
 and checks the full registered rosters in two ways.
 
 1. Inside each generation, use only games between its members. Wins point from
@@ -378,7 +382,7 @@ and checks the full registered rosters in two ways.
    Across disconnected components, prefer the playable link with most games.
    This repairs 100+ links before building volume elsewhere. Prefer pairings
    that advance both endpoints, then one. At 100+ skip pairings that advance
-   neither. If a required agent is busy, try other productive pairings.
+   neither. Skip reserved matchups and try other productive pairings.
 
 Within each priority tier use the basic opponent formula with prior fast games,
 then ascending agent IDs. A pending or running fast game temporarily reserves
@@ -389,8 +393,9 @@ establish connectivity. Recheck after every result.
 
 Current combined ratings determine rank (ID breaks exact ties). Completed fast
 games within the existing coverage component supply evidence, one game per leg.
-Recompute after each result. Pick a random available source with outstanding
-comparisons, respecting the existing limit on simultaneous coverage pairs.
+Recompute after each result. Pick a random source with outstanding comparisons. For scheduling only,
+count reserved fast games toward volume and skip reserved opponents. A
+pending result cannot establish a win or a loss.
 
 * Below second place, earn credit against two distinct opponents. A losing
   head-to-head record earns credit at any rating, as do 24 games against a

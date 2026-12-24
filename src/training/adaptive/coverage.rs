@@ -79,12 +79,40 @@ pub(super) fn records(
     }
     Ok(rec)
 }
-// Weak connectivity includes historical paths, even through ineligible vertices.
+/// Only unfinished matchups are exclusive. Either orientation and either clock
+/// reserve the same pair, without blocking either player's other opponents.
+#[derive(Default)]
+pub(super) struct Reservations(BTreeSet<(usize, usize)>);
+
+impl Reservations {
+    fn new(s: &TourneyState, names: &[String]) -> Result<Self, String> {
+        let mut pairs = Self::default();
+        let index = |id: &String| {
+            names
+                .binary_search(id)
+                .map_err(|_| "unknown reserved agent")
+        };
+        for slot in &s.slots {
+            if matches!(slot.status, SlotStatus::Running | SlotStatus::Pending) {
+                let a = index(&slot.model_a)?;
+                let b = index(&slot.model_b)?;
+                pairs.0.insert((a.min(b), a.max(b)));
+            }
+        }
+        Ok(pairs)
+    }
+
+    fn allows(&self, a: usize, b: usize) -> bool {
+        a != b && !self.0.contains(&(a.min(b), a.max(b)))
+    }
+}
+
 pub(super) fn assess_all(
     s: &TourneyState,
     p: &Posterior,
     ratings: &BTreeMap<String, f64>,
     actual: &[[Record; 2]],
+    reserved: &Reservations,
 ) -> Result<BTreeMap<String, Comparisons>, String> {
     let mut rank = registered(s, p);
     let mut elo = vec![0.; p.names.len()];
@@ -111,11 +139,16 @@ pub(super) fn assess_all(
     Ok(rank
         .iter()
         .enumerate()
-        .map(|(place, &i)| (p.names[i].clone(), field.assess(place, &actual[i][0])))
+        .map(|(place, &i)| {
+            (
+                p.names[i].clone(),
+                field.assess(place, &actual[i][0], reserved),
+            )
+        })
         .collect())
 }
 
-fn bridge(g: &Graph, rank: &[usize], free: &[bool]) -> Option<(usize, usize)> {
+fn bridge(g: &Graph, rank: &[usize], reserved: &Reservations) -> Option<(usize, usize)> {
     let n = g.component.len();
     let mut parent: Vec<_> = (0..n).collect();
     fn root(p: &mut [usize], mut i: usize) -> usize {
@@ -139,21 +172,28 @@ fn bridge(g: &Graph, rank: &[usize], free: &[bool]) -> Option<(usize, usize)> {
         groups.entry(root(&mut parent, i)).or_default().push(i);
     }
     if groups.len() > 1 {
-        let mut available: Vec<_> = groups
-            .values()
-            .filter_map(|v| Some((v.len(), *v.iter().find(|&&i| free[i])?)))
-            .collect();
-        available.sort_by_key(|x| x.0);
-        return (available.len() > 1).then(|| (available[0].1, available[1].1));
+        let mut groups: Vec<_> = groups.into_values().collect();
+        groups.sort_by_key(Vec::len);
+        for (pos, left) in groups.iter().enumerate() {
+            for right in &groups[pos + 1..] {
+                for &a in left {
+                    if let Some(&b) = right.iter().find(|&&b| reserved.allows(a, b)) {
+                        return Some((a, b));
+                    }
+                }
+            }
+        }
+        return None;
     }
     let c = g.component[*rank.first()?];
-    Some((
-        *rank
-            .iter()
-            .rev()
-            .find(|&&i| free[i] && g.component[i] == c)?,
-        *rank.iter().find(|&&j| free[j] && g.component[j] != c)?,
-    ))
+    rank.iter()
+        .rev()
+        .filter(|&&i| g.component[i] == c)
+        .find_map(|&i| {
+            rank.iter()
+                .find(|&&j| g.component[j] != c && reserved.allows(i, j))
+                .map(|&j| (i, j))
+        })
 }
 fn expected_gap(rec: &Record, a: f64, b: f64) -> f64 {
     let win = 1. / (1. + 10f64.powf((b - a) / 400.));
@@ -216,7 +256,7 @@ impl<'a> FastCandidate<'a> {
 /// Among pairs with maximum combined progress, the first source encountered
 /// wins. Choose its highest-weight qualifying partner. The model indices
 /// follow sorted agent names and break exact ties independently of the seed.
-fn fast_pair(pool: &mut [FastCandidate<'_>]) -> Option<(usize, usize)> {
+fn fast_pair(pool: &mut [FastCandidate<'_>], reserved: &Reservations) -> Option<(usize, usize)> {
     if pool.iter().all(|a| a.missing == [0; 3]) {
         return None;
     }
@@ -226,6 +266,9 @@ fn fast_pair(pool: &mut [FastCandidate<'_>]) -> Option<(usize, usize)> {
     let mut choices = Vec::new();
     for (pos, a) in pool.iter().enumerate() {
         for b in &pool[pos + 1..] {
+            if !reserved.allows(a.id, b.id) {
+                continue;
+            }
             let gain = a.gain(b) + b.gain(a);
             if gain > best {
                 best = gain;
@@ -273,7 +316,7 @@ fn deficit(
 }
 
 // The first member under this ordering is generation_champions' representative.
-// Rank before filtering busy agents so a reservation never promotes a substitute.
+// Rank the entire generation before checking pairing eligibility.
 fn leader_targets(active: &[usize], labels: &[Option<&str>], ratings: &[f64]) -> Vec<usize> {
     let mut order = active.to_vec();
     order.sort_by(|&a, &b| ratings[b].total_cmp(&ratings[a]).then(a.cmp(&b)));
@@ -298,12 +341,13 @@ fn leader_pair(
     records: &[[Record; 2]],
     ready: &[bool],
     ratings: &[f64],
+    reserved: &Reservations,
 ) -> Option<(usize, usize)> {
     let deficit = |i: usize| targets[i].saturating_sub(records[i][0].games);
     let available = (0..targets.len()).filter(|&i| ready[i]);
     let a = available
         .clone()
-        .filter(|&i| deficit(i) > 0)
+        .filter(|&i| deficit(i) > 0 && available.clone().any(|j| reserved.allows(i, j)))
         .max_by_key(|&i| (deficit(i), std::cmp::Reverse(i)))?;
     let weight = |b: usize| {
         fast_opponent_weight(
@@ -312,12 +356,14 @@ fn leader_pair(
             records[a][0].opponents.get(&b).copied().unwrap_or(0),
         )
     };
-    let b = available.filter(|&b| b != a).max_by(|&i, &j| {
-        (deficit(i) > 0)
-            .cmp(&(deficit(j) > 0))
-            .then_with(|| weight(i).total_cmp(&weight(j)))
-            .then(j.cmp(&i))
-    })?;
+    let b = available
+        .filter(|&b| reserved.allows(a, b))
+        .max_by(|&i, &j| {
+            (deficit(i) > 0)
+                .cmp(&(deficit(j) > 0))
+                .then_with(|| weight(i).total_cmp(&weight(j)))
+                .then(j.cmp(&i))
+        })?;
     Some((a, b))
 }
 
@@ -335,32 +381,10 @@ pub(super) fn select(
     active.sort_by(|&a, &b| elo(b).total_cmp(&elo(a)));
     let actual = &sch.coverage_records;
     let rec = records(s, p, &sch.coverage_components, true)?;
-    let busy: BTreeSet<_> = s
-        .slots
-        .iter()
-        .filter(|g| matches!(g.status, SlotStatus::Running | SlotStatus::Pending))
-        .flat_map(|g| [&g.model_a, &g.model_b])
-        .collect();
-    let comparison = |i: usize| {
-        sch.exposure
-            .get(&p.names[i])?
-            .comparisons
-            .as_ref()?
-            .next
-            .as_ref()
-    };
+    let reserved = Reservations::new(s, &p.names)?;
     let labels = opponent_labels(s, p)?;
     let ratings: Vec<_> = (0..p.names.len()).map(elo).collect();
     let targets = leader_targets(&active, &labels, &ratings);
-    let free: Vec<_> = (0..p.names.len())
-        .map(|i| {
-            !busy.contains(&p.names[i])
-                || actual[i][0].fast_ready()
-                    && actual[i][1].slow_ready()
-                    && comparison(i).is_none()
-                    && actual[i][0].games >= targets[i]
-        })
-        .collect();
     for c in [0usize, 1] {
         let rank: Vec<_> = active
             .iter()
@@ -368,7 +392,7 @@ pub(super) fn select(
             .filter(|&i| c == 0 || actual[i][0].fast_ready())
             .collect();
         let g = Graph::clock(s, &p.names, true, Some(c == 1));
-        if let Some((a, b)) = bridge(&g, &rank, &free) {
+        if let Some((a, b)) = bridge(&g, &rank, &reserved) {
             return Ok(Some((
                 a,
                 b,
@@ -385,12 +409,11 @@ pub(super) fn select(
             let mut pool: Vec<_> = rank
                 .iter()
                 .copied()
-                .filter(|&i| free[i])
                 .map(|i| {
                     FastCandidate::new(i, &rec[i][0], labels[i], elo(i), sch.coverage_deviations[i])
                 })
                 .collect();
-            if let Some((a, b)) = fast_pair(&mut pool) {
+            if let Some((a, b)) = fast_pair(&mut pool, &reserved) {
                 return Ok(Some((a, b, "fast_coverage", false)));
             }
         }
@@ -400,12 +423,11 @@ pub(super) fn select(
             .iter()
             .copied()
             .filter(|&i| {
-                free[i]
-                    && if c == 0 {
-                        actual[i][0].points == 0. && rec[i][0].shortfalls() == [0; 3]
-                    } else {
-                        !actual[i][1].slow_ready()
-                    }
+                if c == 0 {
+                    actual[i][0].points == 0. && rec[i][0].shortfalls() == [0; 3]
+                } else {
+                    !rec[i][1].slow_ready()
+                }
             })
             .collect();
         need.shuffle(&mut rng);
@@ -417,7 +439,7 @@ pub(super) fn select(
             let mut opts: Vec<_> = rank
                 .iter()
                 .copied()
-                .filter(|&b| a != b && free[b] && (c == 0 || !v.opponents.contains_key(&b)))
+                .filter(|&b| reserved.allows(a, b) && (c == 0 || !v.opponents.contains_key(&b)))
                 .collect();
             opts.shuffle(&mut rng);
             if let Some(b) = opts.into_iter().min_by(|&x, &y| {
@@ -436,32 +458,32 @@ pub(super) fn select(
             }
         }
         if c == 0 {
-            // Claims for an existing pair are served before select. Only
-            // completed results establish a record or discharge an obligation.
+            // Reserve volume, but never publish provisional comparison results.
+            let comparisons = assess_all(s, p, &sch.selection_ratings, &rec, &reserved)?;
             let mut sources: Vec<_> = rank
                 .iter()
                 .copied()
-                .filter(|&i| free[i] && actual[i][0].fast_ready())
+                .filter(|&i| actual[i][0].fast_ready())
                 .collect();
             sources.shuffle(&mut rng);
             for a in sources {
-                if let Some((check, opponent)) = comparison(a) {
+                if let Some((check, opponent)) = comparisons[&p.names[a]].next.as_ref() {
                     let b = p
                         .names
                         .binary_search(opponent)
                         .map_err(|_| "unknown comparison opponent")?;
-                    if free[b] && !busy.contains(opponent) {
-                        return Ok(Some((a, b, check.reason(), false)));
-                    }
+                    return Ok(Some((a, b, check.reason(), false)));
                 }
             }
             let ready: Vec<_> = (0..p.names.len())
-                .map(|i| actual[i][0].fast_ready() && !busy.contains(&p.names[i]))
+                .map(|i| actual[i][0].fast_ready())
                 .collect();
-            if let Some((a, b)) = generation::select(s, &p.names, &labels, &ready, &ratings) {
+            if let Some((a, b)) =
+                generation::select(s, &p.names, &labels, &ready, &ratings, &reserved)
+            {
                 return Ok(Some((a, b, "fast_generation", false)));
             }
-            if let Some((a, b)) = leader_pair(&targets, &rec, &ready, &ratings) {
+            if let Some((a, b)) = leader_pair(&targets, &rec, &ready, &ratings, &reserved) {
                 return Ok(Some((a, b, "fast_leaders", false)));
             }
         }
@@ -481,15 +503,19 @@ pub(super) fn select(
                 totals[b] += 1;
                 *direct.entry((a.min(b), a.max(b))).or_insert(0usize) += 1;
             }
-            if rank.iter().filter(|&&i| free[i]).count() < 2 {
+            let Some(a) = deficit(
+                &rank,
+                |i| totals[i],
+                |i| rank.iter().any(|&j| reserved.allows(i, j)),
+                &mut rng,
+            ) else {
                 return Ok(None);
-            }
-            let a = deficit(&rank, |i| totals[i], |i| free[i], &mut rng).unwrap();
+            };
             let others: Vec<_> = rank.into_iter().filter(|&i| i != a).collect();
             let b = deficit(
                 &others,
                 |i| direct.get(&(i.min(a), i.max(a))).copied().unwrap_or(0),
-                |i| free[i],
+                |i| reserved.allows(a, i),
                 &mut rng,
             )
             .unwrap();
@@ -512,16 +538,37 @@ mod tests {
         records[0][0].games = targets[0];
         records[2][1].games = targets[2];
         assert_eq!(
-            leader_pair(&targets, &records, &[true; 3], &ratings),
+            leader_pair(
+                &targets,
+                &records,
+                &[true; 3],
+                &ratings,
+                &Reservations::default()
+            ),
             Some((1, 2))
+        );
+        let occupied = Reservations(BTreeSet::from([(1, 2)]));
+        assert_eq!(
+            leader_pair(&targets, &records, &[true; 3], &ratings, &occupied),
+            Some((1, 0))
         );
         records[1][0].games = targets[1];
         records[2][0].games = targets[2];
-        assert_eq!(leader_pair(&targets, &records, &[true; 3], &ratings), None);
+        assert_eq!(
+            leader_pair(
+                &targets,
+                &records,
+                &[true; 3],
+                &ratings,
+                &Reservations::default()
+            ),
+            None
+        );
     }
 
     #[test]
     fn joint_progress_precedes_priority_and_only_the_opponent_is_weighted() {
+        let reserved = Reservations::default();
         let mut covered = Record::default();
         for i in 10..16 {
             covered.add(i, Some(if i < 13 { "x" } else { "y" }), 7, 1.);
@@ -536,21 +583,21 @@ mod tests {
         ];
         // 1 wins on uncertainty. Both 2 and 3 yield six points, but
         // the smaller gap beats 3 even though 3 has the higher rating.
-        assert_eq!(fast_pair(&mut pool), Some((1, 2)));
+        assert_eq!(fast_pair(&mut pool, &reserved), Some((1, 2)));
         pool.reverse();
-        assert_eq!(fast_pair(&mut pool), Some((1, 2)));
+        assert_eq!(fast_pair(&mut pool, &reserved), Some((1, 2)));
         // Give 3 the same weight and higher priority than 2. The lower
         // stable ID still breaks the tie.
         pool[2] = FastCandidate::new(3, &fresh, Some("y"), 1500., 15.);
-        assert_eq!(fast_pair(&mut pool), Some((1, 2)));
+        assert_eq!(fast_pair(&mut pool, &reserved), Some((1, 2)));
         // An already-covered agent can be the first endpoint if it can
         // achieve the maximum. No count progress falls through to later rules.
-        assert_eq!(fast_pair(&mut pool[..2]), Some((0, 1)));
+        assert_eq!(fast_pair(&mut pool[..2], &reserved), Some((0, 1)));
         let mut done = [
             FastCandidate::new(0, &covered, Some("x"), 1500., 10.),
             FastCandidate::new(1, &covered, Some("y"), 1600., 10.),
         ];
-        assert_eq!(fast_pair(&mut done), None);
+        assert_eq!(fast_pair(&mut done, &reserved), None);
     }
 
     #[test]
@@ -597,7 +644,10 @@ mod tests {
             component: vec![0, 0, 1],
             groups: vec![vec![0, 1], vec![2]],
         };
-        assert_eq!(bridge(&g, &[0, 1, 2], &[true; 3]), Some((1, 2)));
+        assert_eq!(
+            bridge(&g, &[0, 1, 2], &Reservations::default()),
+            Some((1, 2))
+        );
         let groups = Graph {
             reach: (0..4)
                 .map(|i| (0..4).map(|j| i == j || i < 2 && j < 2).collect())
@@ -605,7 +655,10 @@ mod tests {
             component: vec![0, 0, 1, 2],
             groups: vec![vec![0, 1], vec![2], vec![3]],
         };
-        assert_eq!(bridge(&groups, &[0, 1, 2, 3], &[true; 4]), Some((2, 3)));
+        assert_eq!(
+            bridge(&groups, &[0, 1, 2, 3], &Reservations::default()),
+            Some((2, 3))
+        );
     }
     #[test]
     fn score_target_and_arithmetic_deficit() {

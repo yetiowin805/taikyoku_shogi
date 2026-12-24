@@ -22,6 +22,7 @@ pub(super) fn select(
     labels: &[Option<&str>],
     available: &[bool],
     elo: &[f64],
+    reserved: &super::Reservations,
 ) -> Option<(usize, usize)> {
     let mut generations = BTreeMap::new();
     let group: Vec<_> = labels
@@ -36,7 +37,7 @@ pub(super) fn select(
     let n = generations.len();
     let mut wins = identity(names.len());
     let mut games = vec![vec![0usize; n]; n];
-    // Rank the full roster, including busy agents. A change in rank can reopen a link.
+    // Rank the full roster, including agents already playing. A change in rank can reopen a link.
     let mut members = vec![Vec::new(); n];
     for (i, &g) in group.iter().enumerate() {
         if let Some(g) = g {
@@ -114,7 +115,7 @@ pub(super) fn select(
             continue;
         };
         for (j, &h) in group.iter().enumerate().skip(i + 1) {
-            let Some(h) = h.filter(|_| available[j]) else {
+            let Some(h) = h.filter(|_| available[j] && reserved.allows(i, j)) else {
                 continue;
             };
             let priority = if g == h && internal.component[i] != internal.component[j] {
@@ -158,7 +159,16 @@ mod tests {
         let mut s = fixture(4);
         let names: Vec<_> = s.entrants.iter().map(|e| e.id.clone()).collect();
         let labels = [Some("a"), Some("a"), Some("b"), Some("c")];
-        let pick = |s: &TourneyState| select(s, &names, &labels, &[true; 4], &[1500.; 4]);
+        let pick = |s: &TourneyState| {
+            select(
+                s,
+                &names,
+                &labels,
+                &[true; 4],
+                &[1500.; 4],
+                &Default::default(),
+            )
+        };
         result(&mut s, 0, 1, 1., 0);
         for k in 0..LINK_GAMES as u64 {
             result(&mut s, k as usize % 2, 2, 0.5, k);
@@ -186,7 +196,9 @@ mod tests {
             result(&mut s, (k as usize % 2) * 2, 4, 0.5, k);
         }
         result(&mut s, 0, 4, 0.5, 1);
-        let pick = |s: &TourneyState, elo: &[f64]| select(s, &names, &labels, &[true; 5], elo);
+        let pick = |s: &TourneyState, elo: &[f64]| {
+            select(s, &names, &labels, &[true; 5], elo, &Default::default())
+        };
         assert_eq!(pick(&s, &[5., 4., 3., 2., 1.]), None);
         let changed = [5., 2., 3., 2., 1.];
         for k in 0..ENDPOINT_GAMES as u64 {
