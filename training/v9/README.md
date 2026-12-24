@@ -38,3 +38,27 @@ python3 "$V/entrants.py"
 ```
 
 Admission is separate. Both binaries must support tournament-v9-protocol before registering strategic checkpoints. Never load them in older clients that ignore unknown fields. Keep the original parents and network blobs pinned.
+
+## Before v10 — check for opening bias
+
+In the original v9 analysis, MatchHi assigned the Bishop General negative
+marginal value in 915 of 3,730 sampled side-positions. In 14 of 18 fits,
+Capricorn ranked above Hook Mover. Either pattern could reflect what players
+typically gain by giving up a piece in the opening. Neither establishes the
+value of keeping that piece in a different position.
+
+Use the newer tournament games to investigate before selecting v10 material
+values.
+
+- Repeat the full-game fit with the first 50, 100, 200 and 400 plies excluded
+  in turn. Report remaining game counts and compare on the same surviving
+  games to distinguish opening effects from selection for longer games.
+- Hold out entire opening families, keeping both colors of each pair together.
+  Track the frequency of negative Bishop General margins and the Capricorn
+  minus Hook Mover gap across splits.
+- Inspect losses of these pieces for compensation such as captures, promotion,
+  opened lines or royal threats. Compare v9 with earlier agents in similar
+  openings and check whether a safe alternative would have kept the gains.
+- Compare unconstrained fits with fits requiring positive marginal values on
+  the same held-out games. Check whether the constraint changes actual
+  sacrifice decisions as well as prediction error.
