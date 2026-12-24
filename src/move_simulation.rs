@@ -7,7 +7,7 @@ use crate::position::Position;
 
 /// Represents changes made by a single move
 /// This structured representation enables efficient move simulation without cloning the board
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct MoveDelta {
     /// Piece that moved: (from_position, to_position, original_piece)
     /// None if no piece moved (e.g., only captures)
@@ -22,20 +22,9 @@ pub struct MoveDelta {
     pub piece_promoted: Option<(Position, PieceType, PieceType)>,
 }
 
-impl Default for MoveDelta {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 impl MoveDelta {
-    /// Create empty delta (no changes)
     pub fn new() -> Self {
-        MoveDelta {
-            piece_moved: None,
-            pieces_removed: Vec::new(),
-            piece_promoted: None,
-        }
+        Self::default()
     }
 
     /// Check if delta is empty (no changes)
@@ -65,87 +54,26 @@ impl MoveDelta {
         positions
     }
 
-    /// Get pieces that moved (for incremental attack detection)
-    /// Returns Vec of (from_position, to_position, piece)
-    pub fn moved_pieces(&self) -> Vec<(Position, Position, Piece)> {
-        if let Some((from, to, piece)) = &self.piece_moved {
-            vec![(*from, *to, *piece)]
-        } else {
-            Vec::new()
+    /// Resolve the promoted identity once for square, list and attack queries.
+    fn mover_after(&self) -> Option<Piece> {
+        let (_, to, mut mover) = self.piece_moved?;
+        mover.position = to;
+        if let Some((_, _, new_type)) = self.piece_promoted.filter(|(pos, _, _)| *pos == to) {
+            mover.base_piece_type.get_or_insert(mover.piece_type);
+            mover.piece_type = new_type;
+            mover.is_promoted = true;
         }
+        Some(mover)
     }
 
-    /// Get pieces that were removed (for incremental attack detection)
-    pub fn removed_pieces(&self) -> &[(Position, Piece)] {
-        &self.pieces_removed
-    }
-
-    /// Get affected pieces for incremental attack detection (Approach 3)
-    /// Future: Can be used to only re-check attacks from affected pieces
-    /// Returns information about which pieces moved, were removed, and paths that were cleared
-    pub fn affected_pieces_for_attack_detection(&self) -> AttackAffectedPieces {
-        AttackAffectedPieces {
-            moved_pieces: self.moved_pieces(),
-            removed_pieces: self.removed_pieces().to_vec(),
-            cleared_paths: self.cleared_paths(),
-        }
-    }
-
-    /// Get paths that were cleared (for range moves)
-    /// Future: Used for incremental attack detection to know which paths to re-check
-    fn cleared_paths(&self) -> Vec<(Position, Position)> {
-        let mut paths = Vec::new();
-        if let Some((from, to, _)) = &self.piece_moved {
-            // Check if this was a range move that cleared a path
-            if !self.pieces_removed.is_empty() {
-                // This was a capturing range move, so the path from from to to was cleared
-                paths.push((*from, *to));
-            }
-        }
-        paths
-    }
-
-    /// Convert to UndoDelta for Approach 1 (Undo/Redo).
-    /// Reverses piece_moved, restores pieces_removed, and reverses promotion.
-    pub fn to_undo_delta(&self) -> Option<UndoDelta> {
-        let (from, to, original_mover) = self.piece_moved?;
-        let _ = self.piece_promoted;
-        Some(UndoDelta {
-            from,
-            to,
-            original_mover,
-            removed: self.pieces_removed.clone(),
-        })
-    }
-}
-
-/// Information about pieces affected by a move for incremental attack detection
-/// Future: Used by Approach 3 (Incremental Attack Detection)
-#[derive(Debug, Clone)]
-pub struct AttackAffectedPieces {
-    pub moved_pieces: Vec<(Position, Position, Piece)>,
-    pub removed_pieces: Vec<(Position, Piece)>,
-    pub cleared_paths: Vec<(Position, Position)>,
-}
-
-/// Board-level undo for a single move (Approach 1: Undo/Redo).
-/// Game-level fields (turn, draw counter) are handled by [`crate::game_state::SearchUndo`].
-#[derive(Debug, Clone)]
-pub struct UndoDelta {
-    pub from: Position,
-    pub to: Position,
-    pub original_mover: Piece,
-    pub removed: Vec<(Position, Piece)>,
-}
-
-impl UndoDelta {
-    /// Apply this undo to a board (mover back to `from`, restore captures).
-    pub fn apply_to_board(&self, board: &mut Board) {
-        board.remove_piece(self.to);
-        board.place_piece(self.original_mover);
-        for (_pos, piece) in &self.removed {
-            board.place_piece(*piece);
-        }
+    fn keeps(&self, piece: &Piece) -> bool {
+        !self
+            .piece_moved
+            .is_some_and(|(from, _, mover)| piece.position == from && piece.color == mover.color)
+            && !self
+                .pieces_removed
+                .iter()
+                .any(|(pos, victim)| piece.position == *pos && piece.color == victim.color)
     }
 }
 
@@ -176,6 +104,30 @@ impl<'a> VirtualBoard<'a> {
             previous: Some(self),
             delta: other_delta,
         }
+    }
+
+    fn attacked(&self, target: Position, color: Color, for_check: bool) -> bool {
+        // A composed view may have several moved pieces missing from the
+        // original board index. Use its full overlay in that case.
+        if self.previous.is_some() {
+            return crate::board::is_position_attacked_by_color_impl(
+                self, target, color, for_check,
+            );
+        }
+
+        let remaining = self
+            .base_board
+            .candidates(target, color)
+            .filter(|p| self.delta.keeps(p));
+        // Always test the new square separately, including promotion into a
+        // long-range piece that wasn't in the original candidate mask.
+        let moved = self.delta.mover_after().filter(|p| p.color == color);
+        crate::board::is_position_attacked_by_piece_iter(
+            self,
+            target,
+            remaining.chain(moved.iter()),
+            for_check,
+        )
     }
 
     /// Latest delta only; earlier composed changes belong to the borrowed parent.
@@ -304,23 +256,9 @@ impl BoardLike for Board {
 // Implement for VirtualBoard
 impl<'a> BoardLike for VirtualBoard<'a> {
     fn get_piece(&self, pos: Position) -> Option<Piece> {
-        // 1. Check if piece moved here
-        if let Some((from, to, original_piece)) = &self.delta.piece_moved {
+        if let Some((from, to, _)) = &self.delta.piece_moved {
             if pos == *to {
-                let mut piece = *original_piece;
-                piece.position = *to;
-
-                // Apply promotion if this position was promoted
-                if let Some((promo_pos, _, new_type)) = &self.delta.piece_promoted {
-                    if *promo_pos == *to {
-                        if piece.base_piece_type.is_none() {
-                            piece.base_piece_type = Some(piece.piece_type);
-                        }
-                        piece.piece_type = *new_type;
-                        piece.is_promoted = true;
-                    }
-                }
-                return Some(piece);
+                return self.delta.mover_after();
             }
             if pos == *from {
                 return None; // Piece moved away
@@ -358,42 +296,13 @@ impl<'a> BoardLike for VirtualBoard<'a> {
             None => self.base_board.get_pieces_by_color(color),
         };
 
-        // Remove pieces that were moved or removed
-        if let Some((from, to, original_piece)) = &self.delta.piece_moved {
-            if original_piece.color == color {
-                // Remove piece from old position
-                pieces.retain(|p| p.position != *from);
-                // Add piece at new position (with promotion if applicable)
-                let mut moved_piece = *original_piece;
-                moved_piece.position = *to;
-                if let Some((promo_pos, _, new_type)) = &self.delta.piece_promoted {
-                    if *promo_pos == *to {
-                        if moved_piece.base_piece_type.is_none() {
-                            moved_piece.base_piece_type = Some(moved_piece.piece_type);
-                        }
-                        moved_piece.piece_type = *new_type;
-                        moved_piece.is_promoted = true;
-                    }
-                }
-                pieces.push(moved_piece);
-            }
-        }
-
-        // Remove pieces that were captured
-        for (removed_pos, removed_piece) in &self.delta.pieces_removed {
-            if removed_piece.color == color {
-                pieces.retain(|p| p.position != *removed_pos);
-            }
-        }
-
+        pieces.retain(|p| self.delta.keeps(p));
+        pieces.extend(self.delta.mover_after().filter(|p| p.color == color));
         pieces
     }
 
     fn is_position_attacked_by_color(&self, pos: Position, attacker_color: Color) -> bool {
-        // Use the shared attack detection implementation
-        // Note: For VirtualBoard, specialized tengu_attack functions won't be used
-        // but can_reach will work correctly
-        crate::board::is_position_attacked_by_color_impl(self, pos, attacker_color, false)
+        self.attacked(pos, attacker_color, false)
     }
 
     fn is_position_attacked_by_color_for_check(
@@ -401,8 +310,7 @@ impl<'a> BoardLike for VirtualBoard<'a> {
         pos: Position,
         attacker_color: Color,
     ) -> bool {
-        // Use the shared attack detection implementation optimized for check detection
-        crate::board::is_position_attacked_by_color_impl(self, pos, attacker_color, true)
+        self.attacked(pos, attacker_color, true)
     }
 }
 
