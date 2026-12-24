@@ -1128,6 +1128,13 @@ and cached global-attacker masks, addressing part of this original bottleneck.
 An incremental line-word prototype was exact but 0.3% slower in its first
 integrated search screen. The estimates below were made before those changes.
 
+**December 2026:** line words are now in `src/board/lines.rs`. The prototype still
+visited every aligned piece. The retained version treats pieces that only step or
+slide separately: they attack only as the nearest piece on a ray, so just the
+remaining movers need individual probes. With a cheaper leaf promotion gate and
+mimalloc, fixed-depth searches use 26% less CPU time. See
+[`benchmarks/line_occupancy_20261224`](benchmarks/line_occupancy_20261224/README.md).
+
 **Now.** `is_position_attacked_by_pieces` loops over every attacker (~400 pieces at the start), runs `should_check_piece_for_target_position`, then runs a per-piece reach test. `generate_captures_hitting_square` does the same and also materializes moves. Each query costs ~3 µs, and the leaf gates make one per large enemy piece (≈20) at **every** AB leaf.
 
 **Proposal.** Answer the question from the target square outward, the way chess and shogi engines do (`attackers_to(sq)`):
