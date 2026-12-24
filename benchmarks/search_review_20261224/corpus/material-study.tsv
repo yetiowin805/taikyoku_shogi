@@ -1,0 +1,102 @@
+fit	kind	gate	sample	limits	cross400	cross648	dev	slow	fresh	v75	tiny
+wide_heat	core	heat	any	tight	9	9	0.1578559	0.1624899	0.164486	0.164449	0.1867851
+wide_balanced	all		balanced	tight	4	7	0.157993	0.162969	0.1629598	0.1620218	0.1840184
+wide_concentration	core	concentration	any	tight	8	8	0.1580268	0.1628611	0.1647504	0.1653737	0.186991
+wide_turn	core	turn	any	tight	7	8	0.1580363	0.1626385	0.1652682	0.1658367	0.188389
+all_1	all		any		9	9	0.1580405	0.1625151	0.1651246	0.1662267	0.1882522
+all_0.1	all		any		9	9	0.1581547				""
+wide_elastic	all		any	elastic	6	9	0.1582109				""
+all_10	all		any		2	7	0.1582244				""
+wide_soft	all		any	soft	1	7	0.1583661				""
+core_heat	core	heat	any		8	9	0.1583859				""
+wide_skill	all		any	tight	6	8	0.1583913	0.1626516	0.1630034	0.1621898	0.1803625
+wide_settled	all		settled	tight	6	9	0.1584	0.1628379	0.1622407	0.160041	0.1772587
+wide_recent	all		recent	tight	6	7	0.1584955				""
+wide_skill_safe	all		any	safe	0	0	0.1585118	0.1642059	0.1663183	0.1668245	0.1925937
+core_concentration	core	concentration	any		8	9	0.158521				""
+wide_room	all		any	room	0	5	0.1585458				""
+core_turn	core	turn	any		7	8	0.158586				""
+wide_tight	all		any	tight	5	7	0.1586245	0.1626721	0.164388	0.164053	0.1855733
+by_heat	ids	heat	any		9	9	0.1586446	0.1630025	0.1648074	0.1641721	0.1879996
+core_opening	core	opening	any		6	6	0.1586464				""
+by_turnratio	ids	turnratio	any		6	8	0.1586693				""
+wide_safe	all		any	safe	0	0	0.1587151				""
+capped_balanced	all		balanced	capped	0	0	0.1587705	0.1649769	0.1657774	0.1654333	0.1930115
+ids_balanced	ids		balanced		4	7	0.1587902				""
+by_concentration	ids	concentration	any		7	8	0.1588129				""
+by_turn	ids	turn	any		6	8	0.1588155				""
+by_opening	ids	opening	any		5	6	0.1588488				""
+mid	mid		any		5	7	0.1588491				""
+by_ply	ids	ply	any		4	6	0.1588622				""
+handful	handful		any		5	7	0.1588766				""
+by_major	ids	major	any		7	8	0.1589798				""
+capped_skill	all		any	capped	0	0	0.1589983				""
+by_balanced	ids	balanced	any		5	7	0.159006				""
+ids_reg10	ids		any		2	6	0.1590156				""
+by_sparse	ids	sparse	any		5	7	0.1590433				""
+by_density	ids	density	any		5	7	0.1590453				""
+by_sweep	ids	sweep	any		7	8	0.159053				""
+skill_idsfree	ids		any		5	7	0.1590833				""
+by_minMajor	ids	minMajor	any		7	8	0.1590836				""
+by_diversity	ids	diversity	any		5	7	0.1591072				""
+by_force	ids	force	any		5	7	0.1591122				""
+by_shelter	ids	shelter	any		5	7	0.1591188				""
+by_pieces	ids	pieces	any		5	7	0.1591193				""
+ids_middle	ids		middle		5	6	0.1591211				""
+ids_stable	ids		stable		5	7	0.1591283				""
+ids_settled	ids		settled		5	7	0.1591461				""
+wide_clamp	all		any	clamp	0	0	0.1591472				""
+by_ratio	ids	ratio	any		7	8	0.1591501				""
+by_crowd	ids	crowd	any		8	8	0.1591522				""
+ids_recent	ids		recent		5	7	0.1591591				""
+by_bothLast	ids	bothLast	any		6	8	0.1591711				""
+style	style		any		5	8	0.1591882				""
+band	band		any		5	7	0.1591924				""
+by_promoted	ids	promoted	any		6	9	0.1591977				""
+by_range	ids	range	any		7	8	0.1592096				""
+capped	all		any	capped	0	0	0.1592202				""
+by_noTurns	ids	noTurns	any		5	7	0.1592266				""
+ids_notOpening	ids		notOpening		5	7	0.1592275				""
+by_openingforce	ids	openingforce	any		7	8	0.1592294				""
+by_oneRoyal	ids	oneRoyal	any		5	7	0.1592364	0.1633204	0.1653803	0.1648747	0.1875453
+by_still	ids	still	any		5	7	0.1592502				""
+by_turned	ids	turned	any		5	7	0.1592517				""
+ids_wave	ids		wave		5	7	0.1592629				""
+cheap	cheap		any		5	8	0.1592663				""
+ids_post	ids		post		5	7	0.1592671				""
+ids_timed	ids		timed		5	7	0.1592848				""
+core	core		any		5	7	0.1592922	0.1631924	0.1646697	0.1639215	0.1878199
+ids_calm	ids		calm		5	7	0.1593203				""
+by_traffic	ids	traffic	any		5	7	0.159322				""
+ids_mix	ids		mix		5	7	0.1593292				""
+ids_nodraw	ids		nodraw		5	7	0.1593487				""
+ids_mature	ids		mature		5	7	0.1593564				""
+majors	majors		any		4	7	0.1593653				""
+by_monopoly	ids	monopoly	any		5	7	0.1593708	0.1633859	0.1647713	0.1641074	0.187787
+by_noRange	ids	noRange	any		5	7	0.1593713				""
+by_bare	ids	bare	any		5	7	0.1593725				""
+ids	ids		any		5	7	0.1593761	0.1632411	0.1647783	0.1639317	0.1876005
+by_initial	ids	initial	any		5	8	0.1594303				""
+ids_reg0.1	ids		any		5	7	0.1594418				""
+guard_heat	core	heat	any	safe	0	0	0.1598768				""
+ids_close	ids		close		3	7	0.1598877				""
+guard_turn	core	turn	any	safe	0	0	0.1599607				""
+ids_late	ids		late		5	7	0.1601234	0.1632758	0.1627683	0.1603694	0.1789987
+wide_careful	all		any	careful	0	0	0.1601876	0.1658903	0.1684966	0.1688908	0.2053168
+skill_coresafe	core		any	safe	0	0	0.1602071				""
+skill_idsguard	ids		any	guard	0	0	0.1603344				""
+rc	rc		any		4	6	0.1605288				""
+ids_guard	ids		any	guard	0	0	0.1605654	0.1666465	0.1696912	0.1699599	0.1989975
+turn	turn		any		6	8	0.1606993				""
+blend0.75	blend		any	blend	0	4	0.1609014				""
+ids_early	ids		early		1	4	0.1610951	0.1660292	0.1722014	0.1742047	0.2076062
+ids_reg50	ids		any		0	1	0.1611031				""
+split	split		any		5	7	0.1614815				""
+groups	groups		any		5	7	0.1615677				""
+ids_half	ids		any	half	2	3	0.1616048				""
+family	family		any		4	8	0.1617205	0.167881	0.1629647	0.1587198	0.1827922
+high	high		any		5	9	0.163759	0.1691349	0.1643303	0.1591818	0.1834808
+unify	unify		any		6	8	0.1637694				""
+blend0.5	blend		any	blend	0	0	0.164394	0.1718869	0.172298	0.1708832	0.2084074
+royal	royal		any		2	2	0.1686849				""
+old	old		any		0	0	0.1694222	0.1786063	0.1783766	0.1761605	0.2168055

@@ -82,11 +82,10 @@ needed to judge the strength tradeoff.
 
 ## Recurring game review: conversion and tactical awareness (2026-11-13)
 
-Revisit these questions after a meaningful training/search generation change and
-periodically as fresh tournament games accumulate. Inspection of v6_search games
-suggests three useful research directions; their prevalence and causes have not
-been established by a representative audit. These are proposed investigations,
-not implemented improvements or a reason to change the running training recipe.
+These questions came from v6_search games. We have no verified diagnosis of
+recurring mistakes by the December v8 and v9 leaders. Use the [complete games and
+ratings](benchmarks/search_review_20261224/corpus/README.md) to form an independent
+view before using the older examples below.
 
 Start with a small fresh sample as well as the extreme examples below. Record
 which failure is reproducible, the relevant position/history, plausible defenses,

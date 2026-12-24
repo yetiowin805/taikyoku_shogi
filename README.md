@@ -72,8 +72,9 @@ CLI usage: `cargo run --` with no args that match a subcommand, or any bad flag,
 | [Search review](benchmarks/search_review_20261224/README.md) and [offline lab](benchmarks/search_review_20261224/lab/README.md) | Compare nine agents on 79 saved positions and explore shallow search in Ultimate Shogi |
 | [`IDEAS_TO_TRY.md`](IDEAS_TO_TRY.md) | Search / eval experiments from knockout games (not implemented) |
 
-Recurring review questions on last-royal conversion, trapped pieces, and jumping-piece
-mating attacks are tracked in [Future notes](FUTURE_NOTES.md#recurring-game-review-conversion-and-tactical-awareness-2026-11-13).
+For current research, start with the [complete games, ratings and v7.5–v8 study](benchmarks/search_review_20261224/corpus/README.md).
+The [November review questions](FUTURE_NOTES.md#recurring-game-review-conversion-and-tactical-awareness-2026-11-13)
+come from older v6 search games. Their relevance to current leaders remains open.
 
 ## Current scope
 

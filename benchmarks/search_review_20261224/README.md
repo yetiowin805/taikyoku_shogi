@@ -2,7 +2,7 @@
 
 **Ultimate Shogi · Lessons from chess and shogi engines · 24 December 2026**
 
-[Explore 79 saved decisions with nine agents](lab/README.md) · [Inspect the tournament evidence](evidence/README.md)
+[Full games, ratings and the material study](corpus/README.md) · [Explore 79 saved decisions with nine agents](lab/README.md) · [Inspect the tournament evidence](evidence/README.md)
 
 Imagine a range capture that wins material and clears a lane. There are 600 legal replies. Five look natural. One ugly retreat, on the far side of the board, opens a line that makes the whole combination lose.
 
