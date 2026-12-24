@@ -672,7 +672,7 @@ mod tests {
             with_quiesce_test_context(&state, &weights, 1, None, |pos, ctx| {
                 ctx.experiments.policy = SearchExperiment::HistoryTacticalLmrQFix;
                 ctx.experiments.trial = trial;
-                let score = quiesce(pos, &weights, 1, -900_000, 900_000, None, true, true, ctx);
+                let score = quiesce(pos, &weights, 1, -900_000, 900_000, None, true, ctx);
                 assert_eq!(pos.hash(), state.hash());
                 (score, ctx.q_caps_searched)
             })
@@ -696,9 +696,9 @@ mod tests {
             ctx.experiments
                 .capture_history
                 .insert(capture_key(pos, &wanted).unwrap(), HISTORY_LIMIT);
-            let key = q_tt_key(pos, None, 1, true, true, ctx);
+            let key = q_tt_key(pos, None, 1, true, ctx);
             let stand = evaluate_with_ply(pos, &weights, ctx.ply);
-            let score = quiesce(pos, &weights, 1, -900_000, 900_000, None, true, true, ctx);
+            let score = quiesce(pos, &weights, 1, -900_000, 900_000, None, true, ctx);
             assert!(score > stand);
             assert_eq!(
                 ctx.q_tt.probe(key).unwrap().best,
@@ -733,9 +733,7 @@ mod tests {
                 ctx.experiments.policy = SearchExperiment::HistoryTacticalLmrQFix;
                 ctx.experiments.trial = trial;
                 let stand = evaluate_with_ply(pos, &weights, 0);
-                let score = quiesce(
-                    pos, &weights, 1, -900_000, 900_000, prev_to, true, true, ctx,
-                );
+                let score = quiesce(pos, &weights, 1, -900_000, 900_000, prev_to, true, ctx);
                 assert_eq!(pos.hash(), state.hash());
                 assert_eq!(
                     pos.get_board()
@@ -777,7 +775,7 @@ mod tests {
         with_quiesce_test_context(&state, &weights, 1, None, |pos, ctx| {
             ctx.experiments.policy = SearchExperiment::HistoryTacticalLmrQFix;
             ctx.experiments.trial = SearchTrial::PostCaptureSafety;
-            let score = quiesce(pos, &weights, 1, -900_000, 900_000, None, true, true, ctx);
+            let score = quiesce(pos, &weights, 1, -900_000, 900_000, None, true, ctx);
             assert!(score >= MATE_SCORE_BAND);
             assert_eq!(ctx.q_caps_searched, 1);
             assert_eq!(pos.hash(), state.hash());
@@ -1002,7 +1000,7 @@ mod tests {
             ctx.experiments.policy = SearchExperiment::ScoutQ;
             assert_eq!(leaf_quiescence_depth(ctx, false), 2);
             assert_eq!(leaf_quiescence_depth(ctx, true), 2);
-            ctx.quiescence_depth = 0;
+            ctx.config.quiescence_depth = 0;
             assert_eq!(leaf_quiescence_depth(ctx, false), 0);
         });
     }
@@ -1022,7 +1020,7 @@ mod tests {
         assert!(last_royal_evasions(&mut state).unwrap().is_empty());
         with_quiesce_test_context(&state, &weights, 0, None, |pos, ctx| {
             ctx.experiments.policy = SearchExperiment::QFix;
-            let score = quiesce(pos, &weights, 0, -900_000, 900_000, None, true, true, ctx);
+            let score = quiesce(pos, &weights, 0, -900_000, 900_000, None, true, ctx);
             assert_eq!(score, -weights.mate_score);
             assert_eq!(pos.hash(), state.hash());
         });
@@ -1198,22 +1196,22 @@ mod tests {
             ctx.experiments.policy = SearchExperiment::HistoryTacticalLmrQFixRecapture;
             ctx.quiesce_entry_depth = 1;
             let stand = evaluate_with_ply(pos, &weights, ctx.ply);
-            let ordinary = q_tt_key(pos, target, 1, true, true, ctx);
+            let ordinary = q_tt_key(pos, target, 1, true, ctx);
             ctx.experiments.recapture_spent = true;
-            assert_ne!(ordinary, q_tt_key(pos, target, 1, true, true, ctx));
+            assert_ne!(ordinary, q_tt_key(pos, target, 1, true, ctx));
             assert_eq!(
-                quiesce(pos, &weights, 0, -900_000, 900_000, target, true, true, ctx),
+                quiesce(pos, &weights, 0, -900_000, 900_000, target, true, ctx),
                 stand
             );
             assert_eq!(ctx.experiments.recapture_extensions, 0);
             ctx.experiments.recapture_spent = false;
-            let resolved = quiesce(pos, &weights, 0, -900_000, 900_000, target, true, true, ctx);
+            let resolved = quiesce(pos, &weights, 0, -900_000, 900_000, target, true, ctx);
             assert!(resolved > stand);
             assert_eq!(ctx.experiments.recapture_extensions, 1);
             assert!(!ctx.experiments.recapture_spent);
             assert_eq!(ctx.quiesce_entry_depth, 1);
             ctx.quiesce_entry_depth = 2;
-            quiesce(pos, &weights, 0, -900_000, 900_000, target, true, true, ctx);
+            quiesce(pos, &weights, 0, -900_000, 900_000, target, true, ctx);
             assert_eq!(ctx.experiments.recapture_extensions, 1);
             assert_eq!(pos.hash(), state.hash());
         });
