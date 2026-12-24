@@ -3,12 +3,11 @@ use std::io::{self, Write};
 use taikyoku_shogi::{
     board_position::BoardPosition,
     eval::{material_piece_value, EvalWeights},
-    game_history::GameHistory,
     game_state::{GameState, LegalMoveGen, Move},
     notation::move_encode,
     piece::Color,
     search::royal_probe_evasions,
-    training::record::GameRecordV2,
+    training::{record::GameRecordV2, replay::before_move},
 };
 
 fn choices(state: &mut GameState) -> Vec<Move> {
@@ -131,20 +130,7 @@ fn run() -> Result<(), String> {
             job["game"].as_str().ok_or("game missing")?,
         ))?;
         let ply = job["ply"].as_u64().ok_or("ply missing")? as usize;
-        if ply == 0 || ply > rec.moves.len() {
-            return Err("ply out of range".into());
-        }
-        let mut state = rec.start.to_state()?;
-        for record in &rec.moves[..ply - 1] {
-            if state.get_current_turn() != record.color {
-                return Err("replay color mismatch".into());
-            }
-            let turn = state.get_current_turn();
-            state.make_move(GameHistory::record_to_move(record)?);
-            if state.get_current_turn() == turn {
-                return Err("replay failed".into());
-            }
-        }
+        let mut state = before_move(&rec, ply)?;
         let evasions = royal_probe_evasions(&mut state);
         let check = evasions.is_some();
         let royals: Vec<_> = BoardPosition::from_state(&state).pieces.into_iter()

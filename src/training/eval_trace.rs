@@ -11,7 +11,7 @@ use crate::search::{search, SearchConfig};
 use crate::training::featurize::{move_was_capture, piece_balance};
 use crate::training::paths::{self, ensure_data_dirs};
 use crate::training::record::{AgentSpec, GameRecordV2};
-use crate::training::worker::replay_moves;
+use crate::training::replay::replay_moves;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -594,21 +594,17 @@ pub fn trace_game(
         };
         if ply > 0 {
             let mr = &record.moves[ply - 1];
-            let mv = crate::game_history::GameHistory::record_to_move(mr)?;
             let before = royals(&state);
-            tags.capture_into = move_was_capture(&state, &mv);
             if let Some(kind) = move_is_loud_promotion(&state, mr) {
                 tags.loud_promotion = true;
                 tags.loud_promotion_to = Some(format!("{kind:?}"));
             }
-            let turn = state.get_current_turn();
-            state.make_move(mv);
-            if state.get_current_turn() == turn {
-                return Err(format!(
-                    "eval-trace replay failed at move {} in {}",
-                    mr.move_number, record.game_id
-                ));
-            }
+            tags.capture_into = crate::game_history::GameHistory::replay_record(
+                &mut state,
+                &record.game_id,
+                mr,
+                move_was_capture,
+            )?;
             tags.royal_change = before != royals(&state);
             capture_into[ply] = tags.capture_into;
             loud_promotion[ply] = tags.loud_promotion;

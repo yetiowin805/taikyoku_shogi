@@ -285,6 +285,34 @@ impl GameHistory {
         })
     }
 
+    /// Inspect a recorded move against its parent position, then play it with
+    /// normal legality, history and draw handling. Return the inspection only
+    /// after a successful move. A direct move returns no intermediate square,
+    /// so the change of turn is the success signal.
+    pub fn replay_record<T>(
+        state: &mut GameState,
+        game_id: &str,
+        record: &MoveRecord,
+        inspect: impl FnOnce(&GameState, &Move) -> T,
+    ) -> Result<T, String> {
+        let at = || format!("move {} in game {game_id}", record.move_number);
+        let turn = state.get_current_turn();
+        if record.color != turn {
+            return Err(format!(
+                "replay color mismatch at {}: expected {turn:?}, got {:?}",
+                at(),
+                record.color
+            ));
+        }
+        let mv = Self::record_to_move(record).map_err(|e| format!("{}: {e}", at()))?;
+        let result = inspect(state, &mv);
+        state.make_move(mv);
+        if state.get_current_turn() == turn {
+            return Err(format!("replay failed at {}", at()));
+        }
+        Ok(result)
+    }
+
     /// List JSON games under the primary directory (relative paths, recursive).
     pub fn list_games(&self) -> Result<Vec<String>, String> {
         Self::list_game_rel_paths(&self.games_dir, false)

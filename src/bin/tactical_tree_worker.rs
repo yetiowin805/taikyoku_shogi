@@ -16,7 +16,10 @@ use taikyoku_shogi::{
     notation::move_encode,
     piece::{Color, Piece},
     search::{move_captures_enemy, probe_quiescence, SearchConfig},
-    training::record::{GameRecordV2, GameStart},
+    training::{
+        record::GameRecordV2,
+        replay::{replay_moves, replay_to_ply},
+    },
 };
 
 #[derive(Deserialize)]
@@ -156,21 +159,6 @@ fn collection_metadata(state: &GameState, export_features: bool) -> Value {
         info["them"] = json!(active[1]);
     }
     info
-}
-
-fn advance_recorded(
-    state: &mut GameState,
-    record: &taikyoku_shogi::game_history::MoveRecord,
-) -> Result<(), String> {
-    if record.color != state.get_current_turn() {
-        return Err("prefix color mismatch".into());
-    }
-    let old = state.get_current_turn();
-    state.make_move(GameHistory::record_to_move(record)?);
-    if state.get_current_turn() == old {
-        return Err("prefix replay failed".into());
-    }
-    Ok(())
 }
 
 fn has_capturing_range(caps: &[MovementCapability]) -> bool {
@@ -355,20 +343,12 @@ fn scan(
             None
         };
         if let Some(record) = record {
-            if record.color != state.get_current_turn() {
-                return Err(format!("replay color mismatch at ply {ply}"));
-            }
-            let mv = GameHistory::record_to_move(record)?;
-            let before = wanted.then(|| state.clone());
-            let old_turn = state.get_current_turn();
-            // Trusted immutable game records: make_move validates the route while
-            // retaining full history; generating every sibling is unnecessary.
-            state.make_move(mv.clone());
-            if state.get_current_turn() == old_turn {
-                return Err(format!("replay failed at ply {ply}"));
-            }
-            if let (Some(info), Some(before)) = (&mut info, &before) {
-                info["actual"] = move_description(before, &state, &mv, player.weights());
+            let parent =
+                GameHistory::replay_record(&mut state, &game.game_id, record, |state, mv| {
+                    wanted.then(|| (state.clone(), mv.clone()))
+                })?;
+            if let (Some(info), Some((before, mv))) = (&mut info, &parent) {
+                info["actual"] = move_description(before, &state, mv, player.weights());
                 info["after_static_black"] =
                     json!(evaluate(&state, player.weights()) * sign(&state));
                 if req.features {
@@ -600,18 +580,7 @@ fn run() -> Result<(), String> {
     if ply == 0 || ply > game.moves.len() + 1 {
         return Err("start ply out of range".into());
     }
-    let mut base = match &game.start {
-        GameStart::Opening => {
-            let mut s = GameState::new();
-            s.setup_initial_position();
-            s
-        }
-        GameStart::Position { position } => position.to_state()?,
-    };
-    for record in &game.moves[..ply - 1] {
-        // Original immutable records follow the same complete-history replay as analyze_position.
-        advance_recorded(&mut base, record)?;
-    }
+    let mut base = replay_to_ply(&game, ply - 1)?;
     let player = AlphaBetaPlayer::from_checkpoint(EvalCheckpoint::load_path(&args[3])?);
     let actual = game.moves[ply - 1..]
         .iter()
@@ -639,9 +608,11 @@ fn run() -> Result<(), String> {
                 base = original.clone();
                 current_ply = ply;
             }
-            for record in &game.moves[current_ply - 1..target - 1] {
-                advance_recorded(&mut base, record)?;
-            }
+            replay_moves(
+                &mut base,
+                &game.game_id,
+                &game.moves[current_ply - 1..target - 1],
+            )?;
             current_ply = target;
         }
         if let Err(error) = handle(&base, current_ply, &game, &player, &req) {

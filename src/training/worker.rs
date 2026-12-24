@@ -2,7 +2,6 @@
 
 use crate::board_position::BoardPosition;
 use crate::game_history::GameResult;
-use crate::game_state::GameState;
 use crate::piece::Color;
 use crate::player::{player_by_name_with_options, AgentOptions, Player};
 use crate::training::pool::StartsSource;
@@ -350,38 +349,8 @@ pub fn play_one_game(config: &WorkerConfig) -> Result<GameRecordV2, PlayFailure>
     Ok(record)
 }
 
-/// Replay recorded moves onto a fresh start position (for featurization).
-pub fn replay_to_end(record: &GameRecordV2) -> Result<GameState, String> {
-    replay_to_ply(record, record.moves.len())
-}
-
-/// Snapshot after applying the first `ply` recorded moves (0 = start).
-pub fn replay_to_ply(record: &GameRecordV2, ply: usize) -> Result<GameState, String> {
-    let mut state = record.start.to_state()?;
-    let end = ply.min(record.moves.len());
-    replay_moves(&mut state, &record.game_id, &record.moves[..end])?;
-    Ok(state)
-}
-
-/// Advance a replay through the next contiguous block of recorded moves.
-pub(super) fn replay_moves(
-    state: &mut GameState,
-    game_id: &str,
-    moves: &[crate::game_history::MoveRecord],
-) -> Result<(), String> {
-    for mr in moves {
-        let mv = crate::game_history::GameHistory::record_to_move(mr)?;
-        let turn_before = state.get_current_turn();
-        let _ = state.make_move(mv);
-        if state.get_current_turn() == turn_before {
-            return Err(format!(
-                "Replay failed at move {} in game {}",
-                mr.move_number, game_id
-            ));
-        }
-    }
-    Ok(())
-}
+// Keep the original replay entry points available to worker clients.
+pub use super::replay::{replay_to_end, replay_to_ply};
 
 pub fn start_from_position(pos: BoardPosition) -> GameStart {
     GameStart::Position { position: pos }
@@ -579,30 +548,6 @@ pub fn run_batch(cfg: &BatchConfig) -> Result<BatchOutcome, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn incremental_replay_matches_fresh_positions_and_draw_state() {
-        let game = crate::training::record::load_game_json(include_str!(
-            "../../tests/fixtures/progress_draw_free_tiger.json"
-        ))
-        .unwrap();
-        let mut state = game.start.to_state().unwrap();
-        let mut previous = 0;
-        for ply in [0, 5, 17, game.moves.len()] {
-            replay_moves(&mut state, &game.game_id, &game.moves[previous..ply]).unwrap();
-            let fresh = replay_to_ply(&game, ply).unwrap();
-            assert_eq!(
-                BoardPosition::from_state(&state),
-                BoardPosition::from_state(&fresh)
-            );
-            assert_eq!(
-                state.is_draw_by_fivefold_repetition(),
-                fresh.is_draw_by_fivefold_repetition()
-            );
-            previous = ply;
-        }
-        assert!(state.is_draw_by_progress_rule());
-    }
 
     #[test]
     fn deterministic_seed_base_plus_index() {

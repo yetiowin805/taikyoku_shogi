@@ -321,18 +321,8 @@ pub fn featurize_game(
     ));
 
     for (i, mr) in record.moves.iter().enumerate() {
-        let mv = GameHistory::record_to_move(mr)?;
-        was_capture_into[i + 1] = move_was_capture(&state, &mv);
-        // `make_move` returns Option<intermediate> for two-step moves — None on
-        // success for ordinary moves. Detect failure via turn not changing.
-        let turn_before = state.get_current_turn();
-        let _ = state.make_move(mv);
-        if state.get_current_turn() == turn_before {
-            return Err(format!(
-                "featurize replay failed at move {} in {}",
-                mr.move_number, record.game_id
-            ));
-        }
+        was_capture_into[i + 1] =
+            GameHistory::replay_record(&mut state, &record.game_id, mr, move_was_capture)?;
         let ply = i + 1;
         counts.push(army_counts(&state));
         snapshots.push((
