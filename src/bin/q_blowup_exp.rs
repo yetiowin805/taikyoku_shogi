@@ -4,6 +4,9 @@
 //!   cargo run --release --bin q_blowup_exp -- --time-ms=1000 --depth=4
 //!   cargo run --release --bin q_blowup_exp -- --depth=2 --time-ms=20000
 
+mod search_bench;
+
+use search_bench::{nodes_per_second, opening, pawn_midgame, Options};
 use std::path::Path;
 use std::time::Instant;
 use taikyoku_shogi::board_position::BoardPosition;
@@ -11,13 +14,12 @@ use taikyoku_shogi::eval::{evaluate_with_ply, EvalWeights};
 use taikyoku_shogi::game_state::{GameState, Move};
 use taikyoku_shogi::notation::move_encode;
 use taikyoku_shogi::path_utils;
-use taikyoku_shogi::piece::{Color, PieceType};
 use taikyoku_shogi::position::Position;
 use taikyoku_shogi::search::{
     generate_loud_promotions, is_loud_promotion_move, probe_quiescence, search, QPruneMode,
     SearchConfig, SearchResult,
 };
-use taikyoku_shogi::training::record::load_game_json;
+use taikyoku_shogi::training::record::GameRecordV2;
 use taikyoku_shogi::training::worker::replay_to_ply;
 
 struct Variant {
@@ -48,33 +50,6 @@ const VARIANTS: &[Variant] = &[
     },
 ];
 
-fn opening() -> GameState {
-    let mut state = GameState::new();
-    state.setup_initial_position();
-    state
-}
-
-fn pawn_midgame() -> GameState {
-    let mut state = GameState::new();
-    state.setup_initial_position();
-    for file in [4u8, 8, 12, 16, 20, 24, 28] {
-        for &(from_rank, to_rank, color) in
-            &[(10u8, 11u8, Color::Black), (25u8, 24u8, Color::White)]
-        {
-            state.set_current_turn(color);
-            let from = Position::new(file, from_rank).unwrap();
-            let to = Position::new(file, to_rank).unwrap();
-            if state.get_board().get_piece(from).map(|p| p.piece_type) == Some(PieceType::Pawn)
-                && state.get_board().get_piece(to).is_none()
-            {
-                let _ = state.make_move_for_search(Move::new(from, to));
-            }
-        }
-    }
-    state.set_current_turn(Color::Black);
-    state
-}
-
 fn after_gg() -> GameState {
     let mut state = opening();
     let from = Position::new(17, 3).unwrap();
@@ -84,21 +59,41 @@ fn after_gg() -> GameState {
         .into_iter()
         .find(|m| m.from == from && m.to == to)
         .expect("GG 18,4→18,26");
-    let _ = state.make_move_for_search(mv);
+    state.make_move_for_search(mv).expect("GG fixture move");
     state
 }
 
-fn load_start(path: &str) -> GameState {
+const START: &str = "data/raw/starts/0000000000000009-0002.json";
+const LOUD: &str = "data/raw/games/interesting-loud-swiss/slot0012-T50C50-vs-T100C50-a-black.json";
+
+fn load_start(path: &str) -> Result<GameState, String> {
     BoardPosition::load_path(Path::new(path))
-        .unwrap_or_else(|e| panic!("load {path}: {e}"))
-        .to_state()
-        .expect("valid start position")
+        .and_then(|start| start.to_state())
+        .map_err(|e| format!("load {path}: {e}"))
 }
 
-fn replay_game(path: &str, ply: usize) -> GameState {
-    let rec = load_game_json(&std::fs::read_to_string(path).unwrap()).unwrap();
-    replay_to_ply(&rec, ply).unwrap_or_else(|e| panic!("replay {path} ply {ply}: {e}"))
+fn replay_game(path: &str, ply: usize) -> Result<GameState, String> {
+    let rec = GameRecordV2::load_path(Path::new(path))?;
+    if ply > rec.moves.len() {
+        return Err(format!("{path} has {} plies, need {ply}", rec.moves.len()));
+    }
+    replay_to_ply(&rec, ply).map_err(|e| format!("replay {path} ply {ply}: {e}"))
 }
+
+type Fixture = (&'static str, fn() -> Result<GameState, String>);
+
+const FIXTURES: &[Fixture] = &[
+    ("opening", || Ok(opening())),
+    ("pawn-mid", || Ok(pawn_midgame())),
+    ("after-GG", || Ok(after_gg())),
+    ("start-0009", || load_start(START)),
+    ("vg-blowup", || {
+        load_start("data/raw/starts/vg-file6-blowup.json")
+    }),
+    ("vg-ply30", || replay_game("games/game_1786914877.json", 30)),
+    ("loud-p80", || replay_game(LOUD, 80)),
+    ("loud-p400", || replay_game(LOUD, 400)),
+];
 
 fn cfg(v: &Variant, depth: u32, time_ms: u64) -> SearchConfig {
     SearchConfig {
@@ -137,8 +132,9 @@ fn run_one(name: &str, state: &GameState, weights: &EvalWeights, depth: u32, tim
     for v in VARIANTS {
         let t0 = Instant::now();
         let r = search(state, weights, &cfg(v, depth, time_ms));
-        let ms = t0.elapsed().as_millis().max(1) as u64;
-        let nps = r.nodes.saturating_mul(1000) / ms;
+        let elapsed = t0.elapsed();
+        let ms = elapsed.as_millis();
+        let nps = nodes_per_second(r.nodes, elapsed);
         let qpc = r
             .q_kind_path
             .saturating_mul(100)
@@ -203,8 +199,8 @@ fn path_victims(state: &GameState, mv: &Move) -> Vec<String> {
         .collect()
 }
 
-fn explain_miss(weights: &EvalWeights) {
-    let state = load_start("data/raw/starts/0000000000000009-0002.json");
+fn explain_miss(weights: &EvalWeights) -> Result<(), String> {
+    let state = load_start(START)?;
     println!(
         "start-0009 turn={:?} legal={} ply≈{}",
         state.get_current_turn(),
@@ -222,14 +218,14 @@ fn explain_miss(weights: &EvalWeights) {
         .find(|m| {
             m.from.file() == 29 && m.from.rank() == 22 && m.to.file() == 29 && m.to.rank() == 0
         })
-        .expect("29,22-29,0");
+        .ok_or("expected 29,22-29,0 in start-0009")?;
     let miss = state
         .generate_legal_moves()
         .into_iter()
         .find(|m| {
             m.from.file() == 35 && m.from.rank() == 13 && m.to.file() == 22 && m.to.rank() == 0
         })
-        .expect("35,13-22,0");
+        .ok_or("expected 35,13-22,0 in start-0009")?;
 
     for (name, mv) in [("keep 29,22-29,0", &keep), ("alt  35,13-22,0", &miss)] {
         println!(
@@ -311,58 +307,37 @@ fn explain_miss(weights: &EvalWeights) {
         }
         println!();
     }
+    Ok(())
 }
 
-fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let depth: u32 = args
-        .iter()
-        .find_map(|a| a.strip_prefix("--depth=")?.parse().ok())
-        .unwrap_or(4);
-    let time_ms: u64 = args
-        .iter()
-        .find_map(|a| a.strip_prefix("--time-ms=")?.parse().ok())
-        .unwrap_or(1000);
-    let only = args.iter().find_map(|a| a.strip_prefix("--only="));
+fn main() -> Result<(), String> {
+    let args: Vec<_> = std::env::args().skip(1).collect();
     let weights = EvalWeights::seed();
-    if args.iter().any(|a| a == "--explain-miss") {
-        explain_miss(&weights);
-        return;
+    if args == ["--explain-miss"] {
+        return explain_miss(&weights);
+    }
+    let mut opts = Options::default();
+    for arg in &args {
+        opts.set(arg)?;
+    }
+    let depth = opts.depth.unwrap_or(4);
+    let time_ms = opts.time_ms.unwrap_or(1000);
+    // Resolve all selected inputs before printing a comparison. A focused run
+    // should not require the untracked tournament records for other cases.
+    let jobs = FIXTURES
+        .iter()
+        .filter(|(name, _)| opts.only.is_none_or(|o| *name == o))
+        .map(|(name, load)| load().map(|state| (*name, state)))
+        .collect::<Result<Vec<_>, _>>()?;
+    if jobs.is_empty() {
+        return Err(format!(
+            "unknown --only position: {}",
+            opts.only.unwrap_or_default()
+        ));
     }
     println!("q_blowup_exp depth={depth} time_ms={time_ms} sibling A/B");
-
-    let mut jobs: Vec<(&str, GameState)> = vec![
-        ("opening", opening()),
-        ("pawn-mid", pawn_midgame()),
-        ("after-GG", after_gg()),
-        (
-            "start-0009",
-            load_start("data/raw/starts/0000000000000009-0002.json"),
-        ),
-        (
-            "vg-blowup",
-            load_start("data/raw/starts/vg-file6-blowup.json"),
-        ),
-        ("vg-ply30", replay_game("games/game_1786914877.json", 30)),
-        (
-            "loud-p80",
-            replay_game(
-                "data/raw/games/interesting-loud-swiss/slot0012-T50C50-vs-T100C50-a-black.json",
-                80,
-            ),
-        ),
-        (
-            "loud-p400",
-            replay_game(
-                "data/raw/games/interesting-loud-swiss/slot0012-T50C50-vs-T100C50-a-black.json",
-                400,
-            ),
-        ),
-    ];
-    if let Some(o) = only {
-        jobs.retain(|(n, _)| *n == o);
+    for (name, state) in jobs {
+        run_one(name, &state, &weights, depth, time_ms);
     }
-    for (name, state) in &jobs {
-        run_one(name, state, &weights, depth, time_ms);
-    }
+    Ok(())
 }
