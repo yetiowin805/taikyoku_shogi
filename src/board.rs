@@ -278,7 +278,7 @@ impl Board {
         )
     }
 
-    fn candidates(
+    pub(crate) fn candidates(
         &self,
         position: Position,
         attacker_color: Color,
@@ -342,7 +342,7 @@ pub(crate) fn is_position_attacked_by_pieces<B: move_simulation::BoardLike>(
     is_position_attacked_by_piece_iter(board, position, attacker_pieces.iter(), for_check)
 }
 
-fn is_position_attacked_by_piece_iter<'a, B, I>(
+pub(crate) fn is_position_attacked_by_piece_iter<'a, B, I>(
     board: &B,
     position: Position,
     attacker_pieces: I,
