@@ -198,6 +198,12 @@
       "git": "24460226b6b6e2df2e291dd8fc58af3a4e89f3a9",
       "kind": "logic",
       "summary": "Before the v9 opt-in outcome-trained strategic evaluator and distinct tactical prices. Includes v8 experimental search and generation coverage."
+    },
+    {
+      "id": "LOGIC_PRE_V8X3",
+      "git": "de2571b75dcd775b8d924e8a19086df56dbc7447",
+      "kind": "logic",
+      "summary": "Before opt-in v8_experiments_3 Shitennou promotion handling, terminal recaptures and limited root sacrifice retries."
     }
   ]
 }

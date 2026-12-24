@@ -60,8 +60,20 @@ impl SearchExperiment {
 }
 
 impl SearchTrial {
-    pub(super) fn active(self) -> bool {
-        self != Self::None
+    pub(super) fn restores_incoming(self) -> bool {
+        // Only the original G3 family combined every trial with context retry.
+        !matches!(
+            self,
+            Self::None
+                | Self::ShiL
+                | Self::ShiQ
+                | Self::Shi
+                | Self::ShiRetX
+                | Self::RetD
+                | Self::RetX
+                | Self::Retry2
+                | Self::Sweep
+        )
     }
     pub(super) fn q_refill(self) -> bool {
         matches!(self, Self::QRefill | Self::QRefillHistory)
@@ -1184,6 +1196,35 @@ mod tests {
             ctx.experiments.policy = SearchExperiment::HistoryTacticalLmrQFix;
             assert!(!protect_history(ctx, &mv));
         });
+    }
+
+    #[test]
+    fn v8x3_terminal_recapture_preserves_board_and_parent_search() {
+        let mut state = kings();
+        let weights = EvalWeights::seed();
+        put(&mut state, PieceType::GoldGeneral, Color::Black, 10, 10);
+        put(&mut state, PieceType::GreatGeneral, Color::White, 10, 11);
+        let target = Some(position(10, 11));
+        with_quiesce_test_context(&state, &weights, 0, None, |pos, ctx| {
+            let stand = quiesce(pos, &weights, 0, -900_000, 900_000, target, true, true, ctx);
+            ctx.experiments.trial = SearchTrial::RetD;
+            let score = quiesce(pos, &weights, 0, -900_000, 900_000, target, true, true, ctx);
+            assert!(score > stand);
+            assert_eq!(ctx.experiments.recapture_extensions, 1);
+            assert!(!ctx.experiments.recapture_spent);
+            assert_eq!(pos.hash(), state.hash());
+        });
+    }
+
+    #[test]
+    fn v8x3_shi_quiescence_adds_quiet_chariot_soldier_promotions() {
+        let mut state = kings();
+        put(&mut state, PieceType::ChariotSoldier, Color::Black, 18, 25);
+        assert!(generate_loud_promotions(&state).is_empty());
+        let moves = loud_promotions(&state, true);
+        assert!(moves
+            .iter()
+            .any(|m| m.promoted && m.from == position(18, 25)));
     }
 
     #[test]
