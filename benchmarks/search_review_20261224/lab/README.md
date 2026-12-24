@@ -6,6 +6,8 @@ This is a small companion to the [search review](../README.md). It contains **79
 
 ## Start here
 
+If you only have the [portable archive](https://github.com/yetiowin805/taikyoku_shogi/releases/download/search-lab-20261224/search-lab-linux-x86_64.tar.gz), extract it and enter `search-lab/lab`. It already contains the Linux worker, both material controls and the review. The separate network is optional.
+
 Use Python 3.11 or newer with the standard library. Run these commands from the directory containing `lab.py`. Listing the positions needs only the repository.
 
 ```sh
@@ -49,6 +51,16 @@ python3 lab.py run 17332-51 --legal
 python3 lab.py run 17332-51 --after 1 --legal
 python3 lab.py run 17332-51 --after 1 --agents broad1 hang
 ```
+
+One point of disagreement surfaced in the [worker check](https://github.com/yetiowin805/taikyoku_shogi/actions/runs/51686975910). After Black's recorded action in 17332-51, both agents evaluated Black as ahead, but by different amounts. At depth two, BROAD1 preferred White's `10,26-9,25`, while Density preferred `31,33-0,2+`. Here is the comparison and each agent's view after forcing the other's choice.
+
+```sh
+python3 lab.py run 17332-51 --after played --agents broad1 density --depth 2
+python3 lab.py run 17332-51 --after played 449 --agents broad1 density --depth 2
+python3 lab.py run 17332-51 --after played 39 --agents broad1 density --depth 2
+```
+
+The move numbers refer to the released worker. Confirm the labels with `--after played --legal` on another build. A forced continuation changes the search horizon. Agreement there can help distinguish finding a candidate from recognizing its consequences.
 
 **Where calculation stops.** `--q-only --depth 2` runs a standalone quiescence probe. It starts without the previous landing square or the normal leaf's context-dependent restrictions. `--q-depth 2` instead changes the configured quiescence limit inside the regular search. Other gates and caps still apply. Neither command exposes the full internal tree.
 
