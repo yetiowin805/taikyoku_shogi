@@ -13,6 +13,19 @@ use std::{
 
 pub const PROTOCOL: u32 = 1;
 
+/// Validate every configuration in a group. The updater groups by network so
+/// that the ordinary one-entry NNUE cache can serve repeated loads. An empty
+/// list also probes support, including when rolling back to a legacy binary.
+pub fn validate_models() -> Result<(), String> {
+    let paths: Vec<String> = serde_json::from_reader(std::io::stdin().lock())
+        .map_err(|e| format!("invalid model list: {e}"))?;
+    for path in &paths {
+        crate::eval::EvalCheckpoint::load_path(path).map_err(|e| format!("{path}: {e}"))?;
+    }
+    println!("validated-models-v1 {}", paths.len());
+    Ok(())
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct EngineBundle {
     pub protocol: u32,
