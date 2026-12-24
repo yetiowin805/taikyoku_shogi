@@ -106,7 +106,7 @@ pub fn search_bestmove(
         quiescence_depth: None,
         ..Default::default()
     };
-    let player = AlphaBetaPlayer::from_options(&opts);
+    let player = AlphaBetaPlayer::try_from_options(&opts)?;
     match player.choose_move_inner(state) {
         Some(mv) => Ok(move_encode(&mv)),
         None => Ok("(none)".into()),

@@ -4,6 +4,7 @@ use crate::game_history::{GameHistory, MoveRecord};
 use crate::game_state::Move;
 use crate::piece::Color;
 use crate::position::Position;
+use crate::search::SearchInfo;
 use crate::training::eval_trace::{GameTrace, DEFAULT_EVAL_CLIP, DEFAULT_OUT_DIR};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -175,7 +176,7 @@ pub struct CommandResult {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub move_record: Option<Vec<RecordedMoveEval>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub search: Option<crate::search::SearchInfo>,
+    pub search: Option<SearchInfo>,
     /// Always serialized (including `null`) so the GUI can clear a prior chart on load/new.
     #[serde(default)]
     pub eval_series: Option<EvalSeriesDto>,
@@ -186,6 +187,17 @@ fn color_name(c: Color) -> String {
         Color::Black => "Black".to_string(),
         Color::White => "White".to_string(),
     }
+}
+
+fn agent_message(message: String, search: Option<SearchInfo>) -> (String, Option<SearchInfo>) {
+    let message = match &search {
+        Some(info) => format!(
+            "{message} (eval {} → search {}, nodes {})",
+            info.static_eval, info.score, info.nodes
+        ),
+        None => message,
+    };
+    (message, search)
 }
 
 impl DebugTool {
@@ -407,32 +419,18 @@ impl DebugTool {
         &self,
         name: &str,
         opts: &crate::player::AgentOptions,
-    ) -> Result<(String, Option<crate::search::SearchInfo>), String> {
-        if matches!(name, "ab" | "search") {
-            let player = crate::alphabeta_player::AlphaBetaPlayer::from_options(opts);
-            let info = player.search_info(self.game_state_ref());
-            let msg = match &info.best_move {
-                Some(label) => format!(
-                    "ab suggests: {} (eval {} → search {}, nodes {})",
-                    label, info.static_eval, info.score, info.nodes
-                ),
-                None => "ab has no legal moves".to_string(),
-            };
-            return Ok((msg, Some(info)));
-        }
-
+    ) -> Result<(String, Option<SearchInfo>), String> {
         let player = crate::player::player_by_name_with_options(name, opts)?;
-        match player.choose_move(self.game_state_ref()) {
-            Some(mv) => Ok((
-                format!(
-                    "{} suggests: {}",
-                    player.name(),
-                    Self::format_move_public(&mv)
-                ),
-                None,
-            )),
-            None => Ok((format!("{} has no legal moves", player.name()), None)),
-        }
+        let (mv, info) = player.choose_move_for_display(self.game_state_ref());
+        let name = player.name();
+        let Some(mv) = mv else {
+            return Ok((format!("{name} has no legal moves"), info));
+        };
+        let label = info
+            .as_ref()
+            .and_then(|i| i.best_move.clone())
+            .unwrap_or_else(|| Self::format_move_public(&mv));
+        Ok(agent_message(format!("{name} suggests: {label}"), info))
     }
 
     pub fn play_agent(&mut self, name: &str) -> Result<String, String> {
@@ -444,41 +442,13 @@ impl DebugTool {
         &mut self,
         name: &str,
         opts: &crate::player::AgentOptions,
-    ) -> Result<(String, Option<crate::search::SearchInfo>), String> {
-        if matches!(name, "ab" | "search") {
-            let player = crate::alphabeta_player::AlphaBetaPlayer::from_options(opts);
-            let side = match self.game_state_ref().get_current_turn() {
-                Color::Black => "Black",
-                Color::White => "White",
-            };
-            let result = player.analyze(self.game_state_ref());
-            let info = crate::search::search_info_for_display(
-                "ab",
-                side,
-                self.game_state_ref(),
-                player.config().depth,
-                &result,
-            );
-            let Some(mv) = result.best_move else {
-                return Err("ab has no legal moves".to_string());
-            };
-            let msg = self.apply_live_move_pub(mv)?;
-            let msg = format!(
-                "ab: {} (eval {} → search {}, nodes {})",
-                msg, info.static_eval, info.score, info.nodes
-            );
-            return Ok((msg, Some(info)));
-        }
-
+    ) -> Result<(String, Option<SearchInfo>), String> {
         let player = crate::player::player_by_name_with_options(name, opts)?;
-        let pname = player.name().to_string();
-        match player.choose_move(self.game_state_ref()) {
-            Some(mv) => {
-                let msg = self.apply_live_move_pub(mv)?;
-                Ok((format!("{}: {}", pname, msg), None))
-            }
-            None => Err(format!("{} has no legal moves", pname)),
-        }
+        let (mv, info) = player.choose_move_for_display(self.game_state_ref());
+        let name = player.name();
+        let mv = mv.ok_or_else(|| format!("{name} has no legal moves"))?;
+        let message = self.apply_live_move_pub(mv)?;
+        Ok(agent_message(format!("{name}: {message}"), info))
     }
 
     pub fn ok_result_with_record(&self, message: impl Into<String>) -> CommandResult {
@@ -535,6 +505,46 @@ impl DebugTool {
 mod tests {
     use super::*;
     use crate::training::record::{AgentSpec, GameRecordV2, GameStart, GameStats, FORMAT_VERSION};
+
+    #[test]
+    fn agents_supply_their_own_display_information_and_reject_missing_models() {
+        let mut tool = DebugTool::new();
+        let mut opts = crate::player::AgentOptions {
+            model: Some("models/ab-seed.json".into()),
+            depth: Some(1),
+            quiescence_depth: Some(0),
+            max_time_ms: Some(10_000),
+            ..Default::default()
+        };
+        let initial = tool.game_state_ref().hash();
+        let (message, suggestion) = tool.suggest_agent_with_options("search", &opts).unwrap();
+        assert!(message.starts_with("ab suggests: "));
+        assert_eq!(initial, tool.game_state_ref().hash());
+        let (message, played) = tool.play_agent_with_options("ab", &opts).unwrap();
+        assert!(message.starts_with("ab: "));
+        let played = played.unwrap();
+        assert_eq!(
+            played.best_move_coords,
+            suggestion.unwrap().best_move_coords
+        );
+        assert_eq!(played.side, "Black");
+        let route = played.best_move_coords.unwrap();
+        let actual = tool.game_state_ref().get_move_history().last().unwrap();
+        assert_eq!(
+            (route.to_file, route.to_rank),
+            (36 - actual.to.file(), 36 - actual.to.rank())
+        );
+
+        let before = tool.game_state_ref().hash();
+        opts.model = Some("missing-chosen-model.json".into());
+        for result in [
+            tool.suggest_agent_with_options("ab", &opts),
+            tool.play_agent_with_options("search", &opts),
+        ] {
+            assert!(result.unwrap_err().contains("missing-chosen-model.json"));
+        }
+        assert_eq!(before, tool.game_state_ref().hash());
+    }
 
     #[test]
     fn snapshot_exposes_actual_promotion_symbol() {

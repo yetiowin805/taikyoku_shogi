@@ -79,6 +79,19 @@ cargo run --release -- game tsfen-moves data/raw/games/SOME.json
 
 UCI stub (`cargo run` with no subcommand) speaks `uci` / `isready` / `position startpos` / `position fen <TSFEN1…>` / `position … moves <TM1…>` / `go`. `go` returns the first legal move as `bestmove` in TM1 — not GUI-ready.
 
+## Adding a player
+
+Implement `Player::name` and `Player::choose_move` in [player.rs](player.rs).
+Register the name and aliases in `player_by_name_with_options`. The session uses
+that registry for Play and Suggest. Override `choose_move_for_display` to return
+root lines and the move from one search. Training uses `choose_move_annotated`
+and timed games use `choose_move_clocked`. These hooks have defaults for agents
+without telemetry or clock support.
+
+Use `AlphaBetaPlayer::try_from_options` when a requested checkpoint must load
+successfully. With no explicit model it keeps the existing environment and
+default model selection.
+
 ## Debug REPL
 
 ```bash

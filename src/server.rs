@@ -412,7 +412,18 @@ async fn api_analysis_start(
     tokio::task::spawn_blocking(move || {
         let started = Instant::now();
         let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            let player = crate::alphabeta_player::AlphaBetaPlayer::from_options(&options);
+            let player = match crate::alphabeta_player::AlphaBetaPlayer::try_from_options(&options)
+            {
+                Ok(player) => player,
+                Err(message) => {
+                    let mut current = view.lock().unwrap_or_else(|e| e.into_inner());
+                    current.running = false;
+                    current.ok = false;
+                    current.message = message;
+                    current.elapsed_ms = started.elapsed().as_millis() as u64;
+                    return;
+                }
+            };
             let search_started = Instant::now();
             let weights = player.weights();
             let config = player.config();

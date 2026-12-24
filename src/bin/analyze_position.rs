@@ -56,8 +56,6 @@ fn run() -> Result<(), String> {
             "historical analysis requires its matching helper and --allow-historical".into(),
         );
     }
-    // Validate explicitly: from_options otherwise silently falls back to seed.
-    taikyoku_shogi::eval::EvalCheckpoint::load_path(&a[3])?;
     let opts = AgentOptions {
         model: Some(a[3].clone()),
         depth: Some(a[4].parse().map_err(|_| "invalid depth")?),
@@ -66,7 +64,7 @@ fn run() -> Result<(), String> {
         cpu_percent: None,
         cancel: None,
     };
-    let player = AlphaBetaPlayer::from_options(&opts);
+    let player = AlphaBetaPlayer::try_from_options(&opts)?;
     let sign = if color == Color::Black { 1 } else { -1 };
     let start = Instant::now();
     let mut emit = |depth,
