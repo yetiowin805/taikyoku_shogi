@@ -112,6 +112,11 @@ target/release/nnue_tool export data/nnue-training/base.json data/nnue-training/
 data/nnue-venv/bin/python training/nnue/train_all.py data/nnue-training/dataset --base data/nnue-training/base.json --out data/nnue-training/models-v1
 ```
 
+Use an absent or empty output directory for `nnue_tool export`. The exporter
+prepares the four files in a sibling directory and publishes them together.
+If a job fails, fix the input and retry the same command. A hard stop may leave
+a hidden `.nnue-*.staging` directory next to the requested output.
+
 The collector samples 300 completed games from each of four recent tournaments,
 checks completion/abort status, and deduplicates full trajectories. The preparer
 selects up to 12 finite-score positions per game, stratified over game progress.

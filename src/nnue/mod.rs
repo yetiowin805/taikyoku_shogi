@@ -1,4 +1,5 @@
 //! Versioned, content-verified NNUE with explicit residual or total-score output.
+pub mod dataset;
 pub mod features;
 mod packed;
 mod storage;
