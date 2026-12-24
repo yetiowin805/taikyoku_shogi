@@ -188,8 +188,7 @@ fn sq_label(state: &GameState, file: u8, rank: u8) -> String {
 
 fn path_victims(state: &GameState, mv: &Move) -> Vec<String> {
     let us = state.get_current_turn();
-    path_utils::get_path_positions(mv.from, mv.to)
-        .into_iter()
+    path_utils::path_positions(mv.from, mv.to)
         .filter_map(|pos| {
             let p = state.get_board().get_piece(pos)?;
             Some(format!(
@@ -259,9 +258,8 @@ fn explain_miss(weights: &EvalWeights) {
         let mut pc = 0u32;
         let mut simple = 0u32;
         for pm in &promos {
-            let between = path_utils::get_path_positions(pm.from, pm.to)
-                .iter()
-                .any(|p| *p != pm.to && child.get_board().get_piece(*p).is_some());
+            let between = path_utils::path_positions(pm.from, pm.to)
+                .any(|p| p != pm.to && child.get_board().get_piece(p).is_some());
             if between {
                 pc += 1;
             } else {
