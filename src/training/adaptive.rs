@@ -760,7 +760,7 @@ mod tests {
         let mut s = fixture(8);
         s.time_control = Some(Clock::ONE_PLUS_ONE);
         for (i, e) in s.entrants.iter_mut().enumerate() {
-            e.generation = Some(format!("cohort{i}"));
+            e.generation = Some(format!("cohort{}", i % 2));
         }
         for a in 0..8 {
             for b in a + 1..8 {

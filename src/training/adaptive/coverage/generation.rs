@@ -2,7 +2,8 @@
 use super::{fast_opponent_weight, slow, Graph, SlotStatus, TourneyState};
 use std::collections::BTreeMap;
 
-const LINK_GAMES: usize = 40;
+const LINK_GAMES: usize = 100;
+const ENDPOINT_GAMES: usize = 4;
 
 fn identity(n: usize) -> Vec<Vec<bool>> {
     (0..n).map(|i| (0..n).map(|j| i == j).collect()).collect()
@@ -10,7 +11,7 @@ fn identity(n: usize) -> Vec<Vec<bool>> {
 
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
 enum Priority {
-    External(usize),
+    External(usize, usize),
     Internal,
     CloseCycle,
 }
@@ -35,6 +36,20 @@ pub(super) fn select(
     let n = generations.len();
     let mut wins = identity(names.len());
     let mut games = vec![vec![0usize; n]; n];
+    // Rank the full roster, including busy agents. A change in rank can reopen a link.
+    let mut members = vec![Vec::new(); n];
+    for (i, &g) in group.iter().enumerate() {
+        if let Some(g) = g {
+            members[g].push(i);
+        }
+    }
+    let mut endpoint = vec![false; names.len()];
+    for ids in &mut members {
+        ids.sort_by(|&i, &j| elo[j].total_cmp(&elo[i]).then(i.cmp(&j)));
+        endpoint[ids[0]] = true;
+        endpoint[ids[ids.len() - 1]] = true;
+    }
+    let mut against = vec![vec![0usize; n]; names.len()];
     let mut meetings = BTreeMap::new();
     for slot in &state.slots {
         if slow(state, slot) {
@@ -61,6 +76,8 @@ pub(super) fn select(
             wins[i][j] |= score > 0.;
             wins[j][i] |= score < 1.;
         } else {
+            against[i][h] += 1;
+            against[j][g] += 1;
             games[g][h] += 1;
             games[h][g] += 1;
         }
@@ -79,9 +96,14 @@ pub(super) fn select(
         }
     }
     let mut links = identity(n);
-    for (row, counts) in links.iter_mut().zip(&games) {
-        for (link, &count) in row.iter_mut().zip(counts) {
-            *link |= count >= LINK_GAMES;
+    let covered = |g: usize, h: usize| {
+        members[g]
+            .iter()
+            .all(|&i| !endpoint[i] || against[i][h] >= ENDPOINT_GAMES)
+    };
+    for (g, row) in links.iter_mut().enumerate() {
+        for (h, link) in row.iter_mut().enumerate() {
+            *link |= games[g][h] >= LINK_GAMES && covered(g, h) && covered(h, g);
         }
     }
     let external = Graph::from_adjacency(links);
@@ -102,7 +124,14 @@ pub(super) fn select(
                     Priority::Internal
                 }
             } else if external.component[g] != external.component[h] {
-                Priority::External(games[g][h])
+                // More games first naturally puts every 100+ repair ahead of
+                // volume work. Once full, only schedule useful endpoint games.
+                let progress = usize::from(endpoint[i] && against[i][h] < ENDPOINT_GAMES)
+                    + usize::from(endpoint[j] && against[j][g] < ENDPOINT_GAMES);
+                if games[g][h] >= LINK_GAMES && progress == 0 {
+                    continue;
+                }
+                Priority::External(games[g][h], progress)
             } else {
                 continue;
             };
@@ -131,7 +160,7 @@ mod tests {
         let labels = [Some("a"), Some("a"), Some("b"), Some("c")];
         let pick = |s: &TourneyState| select(s, &names, &labels, &[true; 4], &[1500.; 4]);
         result(&mut s, 0, 1, 1., 0);
-        for k in 0..40 {
+        for k in 0..LINK_GAMES as u64 {
             result(&mut s, k as usize % 2, 2, 0.5, k);
             result(&mut s, 2, 3, 0.5, k);
         }
@@ -143,5 +172,27 @@ mod tests {
         assert_eq!(pick(&s), Some((2, 3)));
         result(&mut s, 3, 2, 1., 3);
         assert_eq!(pick(&s), None);
+    }
+
+    #[test]
+    fn a_new_endpoint_reopens_the_largest_link_first() {
+        let mut s = fixture(5);
+        let names: Vec<_> = s.entrants.iter().map(|e| e.id.clone()).collect();
+        let labels = [Some("a"), Some("a"), Some("a"), Some("b"), Some("c")];
+        result(&mut s, 0, 1, 0.5, 0);
+        result(&mut s, 1, 2, 0.5, 1);
+        for k in 0..LINK_GAMES as u64 {
+            result(&mut s, (k as usize % 2) * 2, 3, 0.5, k);
+            result(&mut s, (k as usize % 2) * 2, 4, 0.5, k);
+        }
+        result(&mut s, 0, 4, 0.5, 1);
+        let pick = |s: &TourneyState, elo: &[f64]| select(s, &names, &labels, &[true; 5], elo);
+        assert_eq!(pick(&s, &[5., 4., 3., 2., 1.]), None);
+        let changed = [5., 2., 3., 2., 1.];
+        for k in 0..ENDPOINT_GAMES as u64 {
+            assert_eq!(pick(&s, &changed), Some((1, 4)));
+            result(&mut s, 1, 4, 0.5, k);
+        }
+        assert_eq!(pick(&s, &changed), Some((1, 3)));
     }
 }
