@@ -370,9 +370,15 @@ and checks the full registered rosters in two ways.
    reach, so a reverse result closes a cycle. If necessary, connect other
    distinct SCCs with available players.
 2. Between generations, count one game per leg in either direction. Keep edges
-   with at least 40 games. Require this undirected graph to be connected.
-   Prioritize the largest existing count across still-separated components.
-   If A–B and B–C each have 40 games, A–C needs no direct games.
+   A link needs at least 100 games. The highest and lowest rated agents
+   in each generation must each have at least four games against members of
+   the other generation, in aggregate. Rank the full roster by descending
+   combined rating, then ascending ID. Recompute both endpoints after results.
+   A–B and B–C qualifying together suffice to connect A to C.
+   Across disconnected components, prefer the playable link with most games.
+   This repairs 100+ links before building volume elsewhere. Prefer pairings
+   that advance both endpoints, then one. At 100+ skip pairings that advance
+   neither. If a required agent is busy, try other productive pairings.
 
 Within each priority tier use the basic opponent formula with prior fast games,
 then ascending agent IDs. A pending or running fast game temporarily reserves
