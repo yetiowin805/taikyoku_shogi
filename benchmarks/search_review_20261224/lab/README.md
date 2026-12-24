@@ -78,7 +78,7 @@ The [CI build](../../../.github/workflows/search-lab.yml) applies the patch to a
 set -eu
 lab="$PWD"
 src="$(mktemp -d)"
-git -C "$lab/../../.." archive d082f9e218b22802677631d986b967e5c4ba1e1a Cargo.toml Cargo.lock src | tar -x -C "$src"
+git -C "$lab/../../.." archive d082f9e218b22802677631d986b967e5c4ba1e1a Cargo.toml Cargo.lock src examples | tar -x -C "$src"
 cd "$src"
 git apply "$lab/nnue-v2.patch"
 cargo build --locked --release --bin tactical_tree_worker

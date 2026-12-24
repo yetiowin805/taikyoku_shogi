@@ -30,7 +30,9 @@ jobs:
           repository: yetiowin805/taikyoku_shogi
           ref: d082f9e218b22802677631d986b967e5c4ba1e1a
           path: worker-source
-          sparse-checkout: src
+          sparse-checkout: |
+            src
+            examples
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@1.97.0
         with:
