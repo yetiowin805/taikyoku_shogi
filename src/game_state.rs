@@ -1748,32 +1748,19 @@ impl GameState {
         ));
     }
 
-    /// Lightweight enemy-capture check used during move generation filtering.
-    fn move_captures_enemy_piece(&self, piece: &Piece, mv: &Move) -> bool {
+    /// Fast, allocation-free capture query shared by move generation and search.
+    pub(crate) fn move_captures_enemy_piece(&self, piece: &Piece, mv: &Move) -> bool {
         let enemy = piece.color.opposite();
-        if self
-            .board
-            .get_piece(mv.to)
-            .is_some_and(|p| p.color == enemy)
-        {
+        let hit = |pos| self.board.has_piece_of_color(pos, enemy);
+        if hit(mv.to) || mv.intermediate().is_some_and(hit) {
             return true;
         }
-        if let Some(inter) = mv.intermediate() {
-            if self
-                .board
-                .get_piece(inter)
-                .is_some_and(|p| p.color == enemy)
-            {
-                return true;
-            }
-        }
         if let Some(path) = mv.free_eagle_path() {
-            return path
-                .iter()
-                .skip(1)
-                .any(|pos| self.board.get_piece(*pos).is_some_and(|p| p.color == enemy));
+            return path.iter().skip(1).copied().any(hit);
         }
-        false
+        MovementConfig::uses_capturing_range(piece, mv.from, mv.to)
+            && path_utils::path_positions(mv.from, mv.to)
+                .any(|p| p != mv.from && p != mv.to && hit(p))
     }
 
     /// Check if a move is legal
