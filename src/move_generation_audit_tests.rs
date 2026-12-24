@@ -105,6 +105,7 @@ fn vice_general_orthogonal_jump_leaves_the_jumped_piece_alive() {
                 let simulated = simulate_move(state.get_board(), &mv, &piece);
                 assert_eq!(simulated.get_piece(midpoint), Some(jumped), "simulation");
                 assert!(!crate::search::move_captures_enemy(&state, &mv));
+                assert!(!crate::training::featurize::move_was_capture(&state, &mv));
                 assert!(!crate::search::capture_hits_square(&state, &mv, midpoint));
                 let mut moved = state.clone();
                 moved.make_move(mv.clone());
@@ -389,6 +390,13 @@ fn generated_moves_apply_simulate_and_unmake_consistently_for_every_piece() {
                             board_pieces(manual.get_board()),
                             expected,
                             "{piece:?} {mv:?}"
+                        );
+                        let enemies =
+                            |s: &GameState| s.get_board().pieces_by_color(color.opposite()).len();
+                        assert_eq!(
+                            crate::training::featurize::move_was_capture(&state, mv),
+                            enemies(&manual) < enemies(&state),
+                            "training capture tag for {piece:?} {mv:?}"
                         );
                         let mut searched = state.clone();
                         let undo = searched.make_move_for_search(mv.clone()).unwrap();
