@@ -69,7 +69,7 @@ CLI usage: `cargo run --` with no args that match a subcommand, or any bad flag,
 | [`web/README.md`](web/README.md) | Local GUI |
 | [`deploy/README.md`](deploy/README.md) | Cloud workers, systemd, VPS |
 | [`AGENTS.md`](AGENTS.md) | Git branches, eval/search history freeze |
-| [Search review and offline evidence](benchmarks/search_review_20261224/README.md) | Shallow search in Ultimate Shogi, engine comparisons and tournament data |
+| [Search review](benchmarks/search_review_20261224/README.md) and [offline lab](benchmarks/search_review_20261224/lab/README.md) | Compare nine agents on 79 saved positions and explore shallow search in Ultimate Shogi |
 | [`IDEAS_TO_TRY.md`](IDEAS_TO_TRY.md) | Search / eval experiments from knockout games (not implemented) |
 
 Recurring review questions on last-royal conversion, trapped pieces, and jumping-piece

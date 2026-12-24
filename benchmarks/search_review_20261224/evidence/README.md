@@ -15,12 +15,7 @@ import json
 from pathlib import Path
 
 games = json.loads(Path("games.json").read_text())
-early = [
-    values
-    for *_, phases in games["rows"]
-    for phase, values in phases.items()
-    if phase in {"1-100", "101-300"}
-]
+early = [values for *_, phases in games["rows"] for phase, values in phases.items() if phase in {"1-100", "101-300"}]
 columns = games["phase_columns"] + games["extra_columns_through_300"]
 totals = dict(zip(columns, map(sum, zip(*early))))
 print(totals["n"], totals["interruptions"])  # 27254 4107
@@ -58,4 +53,4 @@ The separate `partial_root` rows cover the six v8x ATKHIPR entrants across their
 - The [six saved boards](../../non_search_speed_20261102/positions/) are usable without the tournament database. Their [provenance](../../non_search_speed_20261102/README.md) explains the reset history and piece ordering. They cannot reproduce the original live searches exactly.
 - [Search settings](../../../deploy/v8_experiments.py), [v8x3 recipes](../../../deploy/v8_experiments_3.py), [v9 entrants](../../../training/v9/entrants.py) and the [search implementation](../../../src/search.rs) explain which switches actually differ. The [clock measurements](../../search_nps_20261219/clock.csv) are from a separate benchmark.
 
-The biggest remaining gap is a small set of matched decisions with the original move history, clocks, effective settings and root alternatives. A score and final move alone cannot distinguish a reply that was never generated, one that was pruned, one that lost on a reduced search and one the engine examined but misjudged.
+The [offline search lab](../lab/README.md) adds 79 decisions with their move histories, agent profiles and recorded scores. You can supply a particular reply and examine the resulting position. The original internal search tree and clock state are unavailable. A score and final move alone cannot distinguish a reply that was never generated, one that was pruned, one that lost on a reduced search and one the engine examined but misjudged.

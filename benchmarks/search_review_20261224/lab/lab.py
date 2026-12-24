@@ -27,9 +27,7 @@ def fetch(name, dest, digest):
     if dest.exists():
         with dest.open("rb") as f:
             if hashlib.file_digest(f, "sha256").hexdigest() != digest:
-                raise ValueError(
-                    f"Unexpected checksum at {dest}. Move it aside before fetching."
-                )
+                raise ValueError(f"Unexpected checksum at {dest}. Move it aside before fetching.")
         print(f"Already present: {dest.name}")
         return
     print(f"Downloading {name}", flush=True)
@@ -53,9 +51,7 @@ def fetch(name, dest, digest):
 def agent_path(alias):
     path = HERE / "agents" / f"{alias}.json"
     if json.loads(path.read_text())["weights"].get("nnue") and not NETWORK.is_file():
-        raise ValueError(
-            f"{alias} needs s3ao-p01.nnue. Run 'python3 lab.py fetch --network' first."
-        )
+        raise ValueError(f"{alias} needs s3ao-p01.nnue. Run 'python3 lab.py fetch --network' first.")
     return str(path)
 
 
@@ -63,35 +59,25 @@ def agent_path(alias):
 def worker(case):
     slot, ply = case.split("-")
     if not WORKER.is_file():
-        raise ValueError(
-            "Missing tactical_tree_worker. Run 'python3 lab.py fetch' or supply a local build."
-        )
+        raise ValueError("Missing tactical_tree_worker. Run 'python3 lab.py fetch' or supply a local build.")
     with tempfile.TemporaryDirectory() as tmp:
         game = Path(tmp) / "prefix.json"
-        game.write_bytes(
-            gzip.decompress((HERE / "records" / f"{slot}.json.gz").read_bytes())
-        )
+        game.write_bytes(gzip.decompress((HERE / "records" / f"{slot}.json.gz").read_bytes()))
         command = [WORKER, game, ply, agent_path("balanced-mat")]
         env = {k: v for k, v in os.environ.items() if not k.startswith("TAIKYOKU_AB_")}
-        with subprocess.Popen(
-            command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env
-        ) as proc:
+        with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env) as proc:
 
             def receive():
                 line = proc.stdout.readline()
                 if not line:
-                    raise ValueError(
-                        "Worker exited without a response. Check its diagnostics above."
-                    )
+                    raise ValueError("Worker exited without a response. Check its diagnostics above.")
                 reply = json.loads(line)
                 if reply["event"] == "error":
                     raise ValueError(reply["error"])
                 return reply
 
             def query(op, alias="balanced-mat", **params):
-                request = dict(
-                    version=1, id=case, op=op, model=agent_path(alias), **params
-                )
+                request = dict(version=1, id=case, op=op, model=agent_path(alias), **params)
                 print(json.dumps(request), file=proc.stdin, flush=True)
                 events = []
                 while True:
@@ -115,27 +101,19 @@ def inspect_line(query, recorded, steps):
     for step in [*steps, None]:
         state, _ = query("inspect", path=path)
         legal = state["legal"]
-        actual = (
-            recorded[len(path)]
-            if recorded[: len(path)] == path and len(path) < len(recorded)
-            else None
-        )
+        actual = recorded[len(path)] if recorded[: len(path)] == path and len(path) < len(recorded) else None
         played = next((i for i, x in enumerate(legal, 1) if x["move"] == actual), None)
         if step is None:
             return state, played, path, labels
         index = played if step == "played" else int(step)
         if not index or not 1 <= index <= len(legal):
-            raise ValueError(
-                f"No {step!r} continuation here. Use --legal at this position."
-            )
+            raise ValueError(f"No {step!r} continuation here. Use --legal at this position.")
         path.append(legal[index - 1]["move"])
         labels.append(legal[index - 1]["label"])
 
 
 def describe(row):
-    swing = (
-        f"  four actions later {row['later_score']:+}" if "later_score" in row else ""
-    )
+    swing = f"  four actions later {row['later_score']:+}" if "later_score" in row else ""
     return (
         f"{row['id']:12} {row['tag']:7} {row['player']:8} {row['side']:5}  "
         f"static {row['static']:+6}  searched {row['score']:+6}  d{row['depth']}{swing}"
@@ -183,9 +161,7 @@ def run(args):
                 print(json.dumps({**result, "legal": legal}))
             else:
                 for i, item in enumerate(legal, 1):
-                    print(
-                        f"{i:4} {item['label']}", "capture" if item["capture"] else ""
-                    )
+                    print(f"{i:4} {item['label']}", "capture" if item["capture"] else "")
             return
 
         for alias in args.agents or [row["player"]]:
@@ -195,9 +171,7 @@ def run(args):
             if state["terminal"] is not None:
                 entry["terminal"] = state["terminal"]
             if not args.json:
-                print(
-                    f"{alias:14} material {ev['material_black']:+}  static {ev['static_black']:+}"
-                )
+                print(f"{alias:14} material {ev['material_black']:+}  static {ev['static_black']:+}")
             if args.static or state["terminal"] is not None:
                 continue
             opts = {"depth": args.depth, "time_ms": args.ms, "path": path}
@@ -217,9 +191,7 @@ def run(args):
             entry.update(iterations=iterations, search=final)
             if not args.json:
                 for it in iterations:
-                    print(
-                        f"  d{it['depth']}  {it['score_black']:+6}  {it['choice']}  {it['nodes']} nodes"
-                    )
+                    print(f"  d{it['depth']}  {it['score_black']:+6}  {it['choice']}  {it['nodes']} nodes")
                 print(
                     f"  selected d{final['selected_depth']}  {final['choice']}  "
                     f"{final['nodes']} nodes ({final['q_nodes']} q)  {final['elapsed_ms']} ms"
@@ -259,14 +231,10 @@ def main():
         )
     catalog = commands.add_parser("list")
     catalog.add_argument("--tag", choices=sorted({c["tag"] for c in CASES.values()}))
-    catalog.add_argument(
-        "--player", choices=sorted({c["player"] for c in CASES.values()})
-    )
+    catalog.add_argument("--player", choices=sorted({c["player"] for c in CASES.values()}))
     probe = commands.add_parser("run")
     probe.add_argument("case", help="Slot and one-based action index from list")
-    probe.add_argument(
-        "--agents", nargs="+", choices=AGENTS, help="Defaults to the recorded player"
-    )
+    probe.add_argument("--agents", nargs="+", choices=AGENTS, help="Defaults to the recorded player")
     probe.add_argument(
         "--after",
         nargs="+",
@@ -279,12 +247,8 @@ def main():
         default=3,
         help="Maximum search depth, or standalone q depth",
     )
-    probe.add_argument(
-        "--ms", type=int, default=1000, help="Search budget per agent in milliseconds"
-    )
-    probe.add_argument(
-        "--json", action="store_true", help="Include detailed worker events"
-    )
+    probe.add_argument("--ms", type=int, default=1000, help="Search budget per agent in milliseconds")
+    probe.add_argument("--json", action="store_true", help="Include detailed worker events")
     mode = probe.add_mutually_exclusive_group()
     mode.add_argument(
         "--legal",
@@ -309,17 +273,11 @@ def main():
     args = parser.parse_args()
     if args.command == "list":
         for row in CASES.values():
-            if (not args.tag or row["tag"] == args.tag) and (
-                not args.player or row["player"] == args.player
-            ):
+            if (not args.tag or row["tag"] == args.tag) and (not args.player or row["player"] == args.player):
                 print(describe(row))
     elif args.command == "fetch":
-        if not WORKER.exists() and (
-            sys.platform != "linux" or platform.machine() != "x86_64"
-        ):
-            raise ValueError(
-                "Build the worker for your platform and place it beside lab.py first."
-            )
+        if not WORKER.exists() and (sys.platform != "linux" or platform.machine() != "x86_64"):
+            raise ValueError("Build the worker for your platform and place it beside lab.py first.")
         if not WORKER.exists():
             fetch(
                 "tactical_tree_worker-linux-x86_64",

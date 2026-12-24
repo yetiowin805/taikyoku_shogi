@@ -2,6 +2,8 @@
 
 **Ultimate Shogi · Lessons from chess and shogi engines · 24 December 2026**
 
+[Explore 79 saved decisions with nine agents](lab/README.md) · [Inspect the tournament evidence](evidence/README.md)
+
 Imagine a range capture that wins material and clears a lane. There are 600 legal replies. Five look natural. One ugly retreat, on the far side of the board, opens a line that makes the whole combination lose.
 
 A search that sees the retreat at depth three can be much stronger here than one that reaches depth six along all five natural replies. A second position could have exactly the same number of moves, but the answer might hinge on whether an apparently innocuous redeployment pays off ten moves later. Enumerating more immediate replies will do very little for that decision.
@@ -17,7 +19,7 @@ A search that sees the retreat at depth three can be much stronger here than one
 
 These are overlapping ways of thinking about search. The report distinguishes evidence from our games, mechanisms found in other engines, and judgments about how well they transfer. There are no projected Elo gains.
 
-[Offline evidence and data definitions](evidence/README.md) · [Timing by game](evidence/games.json) · [Matchup records](evidence/matchups.json) · [Interruption analysis](evidence/interruptions.json)
+[Timing by game](evidence/games.json) · [Matchup records](evidence/matchups.json) · [Interruption analysis](evidence/interruptions.json)
 
 ## 1. What depth four really buys us
 
