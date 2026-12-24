@@ -3,11 +3,11 @@
 //! File apply (A2) is omitted: the current seed's `file_factor` is flat 1.0, so
 //! A2 was a no-op vs A0.
 
-use crate::eval::{EvalCheckpoint, EvalWeights};
-use crate::training::history::{append_history_entrants, DEFAULT_MANIFEST};
-use crate::training::tournament::{TourneyEntrant, TourneyManifest};
+use crate::eval::EvalWeights;
+use crate::training::grid_output::SeedGrid;
+use crate::training::history::DEFAULT_MANIFEST;
+use crate::training::tournament::TourneyManifest;
 use serde::{Deserialize, Serialize};
-use std::fs;
 use std::path::PathBuf;
 
 pub const DEFAULT_OUT_DIR: &str = "models/two-mob-grid";
@@ -62,81 +62,37 @@ pub fn apply_two_mob_cell(base: &EvalWeights, curve: u8, k: f32, apply: u8) -> E
 }
 
 pub fn run_two_mob_grid(cfg: &TwoMobGridConfig) -> Result<(TourneyManifest, GridFile), String> {
-    if !cfg.seed_model.is_file() {
-        return Err(format!(
-            "missing seed model {} (export-seed or copy checkpoint first)",
-            cfg.seed_model.display()
-        ));
-    }
-    let base_cp = EvalCheckpoint::load_path(&cfg.seed_model)?;
-    let base = &base_cp.weights;
-
-    fs::create_dir_all(&cfg.out_dir)
-        .map_err(|e| format!("create {}: {e}", cfg.out_dir.display()))?;
-
+    let mut output = SeedGrid::open(&cfg.seed_model, &cfg.out_dir)?;
     let mut cells = Vec::with_capacity(19);
-    let mut entrants = Vec::with_capacity(29);
 
-    let seed_id = "SEED";
-    let seed_path = cfg.out_dir.join("SEED.json");
-    fs::copy(&cfg.seed_model, &seed_path).map_err(|e| {
-        format!(
-            "copy {} → {}: {e}",
-            cfg.seed_model.display(),
-            seed_path.display()
-        )
-    })?;
     cells.push(GridCell {
-        id: seed_id.into(),
-        model: seed_path.display().to_string(),
+        id: "SEED".into(),
+        model: output.copy_seed("SEED")?,
         two_mover_mob_k: 0.0,
         two_mover_mob_curve: 0,
         two_mover_mob_apply: 0,
     });
-    entrants.push(TourneyEntrant {
-        id: seed_id.into(),
-        model: seed_path.display().to_string(),
-        engine: None,
-        generation: None,
-    });
-
     for &curve in &CURVES {
         for &k in &KS {
             for &apply in &APPLIES {
                 let id = cell_id(curve, k, apply);
-                let model_path = cfg.out_dir.join(format!("{id}.json"));
-                let mut cp = base_cp.clone();
-                cp.name = id.clone();
-                cp.weights = apply_two_mob_cell(base, curve, k, apply);
-                cp.save_path(&model_path)
-                    .map_err(|e| format!("save {}: {e}", model_path.display()))?;
-                let model = model_path.display().to_string();
+                let weights = apply_two_mob_cell(&output.seed.weights, curve, k, apply);
                 cells.push(GridCell {
-                    id: id.clone(),
-                    model: model.clone(),
+                    model: output.variant(&id, weights, None)?,
+                    id,
                     two_mover_mob_k: k,
                     two_mover_mob_curve: curve,
                     two_mover_mob_apply: apply,
-                });
-                entrants.push(TourneyEntrant {
-                    id,
-                    model,
-                    engine: None,
-                    generation: None,
                 });
             }
         }
     }
 
-    append_history_entrants(&cfg.history_manifest, &cfg.out_dir, &mut entrants)?;
-
     let grid = GridFile {
         seed_model: cfg.seed_model.display().to_string(),
         cells,
     };
-    let manifest = TourneyManifest { entrants };
-    super::grid_output::write(&cfg.out_dir, &grid, &manifest)?;
-    Ok((manifest, grid))
+    output.finish(grid, Some(&cfg.history_manifest))
 }
 
 #[cfg(test)]

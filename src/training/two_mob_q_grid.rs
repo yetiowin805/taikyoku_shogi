@@ -4,12 +4,12 @@
 //! Q twins share weights with the current-search cell and set
 //! `sibling_mode=2` (same-wipe LMR R=2) + `q_loud_promo_simple_only`.
 
-use crate::eval::{EvalCheckpoint, SearchDefaults};
-use crate::training::history::{append_history_entrants, DEFAULT_MANIFEST};
-use crate::training::tournament::{TourneyEntrant, TourneyManifest};
+use crate::eval::SearchDefaults;
+use crate::training::grid_output::SeedGrid;
+use crate::training::history::DEFAULT_MANIFEST;
+use crate::training::tournament::TourneyManifest;
 use crate::training::two_mob_grid::{apply_two_mob_cell, cell_id};
 use serde::{Deserialize, Serialize};
-use std::fs;
 use std::path::PathBuf;
 
 pub const DEFAULT_OUT_DIR: &str = "models/two-mob-q-grid";
@@ -66,112 +66,47 @@ pub fn q_blowup_search_defaults(base: &SearchDefaults) -> SearchDefaults {
     s
 }
 
-fn push_cell(cells: &mut Vec<GridCell>, entrants: &mut Vec<TourneyEntrant>, cell: GridCell) {
-    entrants.push(TourneyEntrant {
-        id: cell.id.clone(),
-        model: cell.model.clone(),
-        engine: None,
-        generation: None,
-    });
-    cells.push(cell);
-}
-
 pub fn run_two_mob_q_grid(cfg: &TwoMobQGridConfig) -> Result<(TourneyManifest, GridFile), String> {
-    if !cfg.seed_model.is_file() {
-        return Err(format!(
-            "missing seed model {} (export-seed or copy checkpoint first)",
-            cfg.seed_model.display()
-        ));
-    }
-    let base_cp = EvalCheckpoint::load_path(&cfg.seed_model)?;
-    let base = &base_cp.weights;
-
-    fs::create_dir_all(&cfg.out_dir)
-        .map_err(|e| format!("create {}: {e}", cfg.out_dir.display()))?;
-
+    let mut output = SeedGrid::open(&cfg.seed_model, &cfg.out_dir)?;
     let mut cells = Vec::with_capacity(9);
-    let mut entrants = Vec::with_capacity(19);
 
-    let seed_id = "SEED";
-    let seed_path = cfg.out_dir.join("SEED.json");
-    fs::copy(&cfg.seed_model, &seed_path).map_err(|e| {
-        format!(
-            "copy {} → {}: {e}",
-            cfg.seed_model.display(),
-            seed_path.display()
-        )
-    })?;
-    push_cell(
-        &mut cells,
-        &mut entrants,
-        GridCell {
-            id: seed_id.into(),
-            model: seed_path.display().to_string(),
-            two_mover_mob_k: 0.0,
-            two_mover_mob_curve: 0,
-            two_mover_mob_apply: 0,
-            q_blowup: false,
-        },
-    );
-
+    cells.push(GridCell {
+        id: "SEED".into(),
+        model: output.copy_seed("SEED")?,
+        two_mover_mob_k: 0.0,
+        two_mover_mob_curve: 0,
+        two_mover_mob_apply: 0,
+        q_blowup: false,
+    });
     for &(curve, k, apply) in &FINALISTS {
-        let id = cell_id(curve, k, apply);
-        let model_path = cfg.out_dir.join(format!("{id}.json"));
-        let mut cp = base_cp.clone();
-        cp.name = id.clone();
-        cp.weights = apply_two_mob_cell(base, curve, k, apply);
-        cp.save_path(&model_path)
-            .map_err(|e| format!("save {}: {e}", model_path.display()))?;
-        push_cell(
-            &mut cells,
-            &mut entrants,
-            GridCell {
+        let weights = apply_two_mob_cell(&output.seed.weights, curve, k, apply);
+        let twin = q_blowup_search_defaults(&output.seed.search_defaults);
+        for (id, weights, search) in [
+            (cell_id(curve, k, apply), weights.clone(), None),
+            (q_cell_id(curve, k, apply), weights, Some(twin)),
+        ] {
+            cells.push(GridCell {
+                q_blowup: search.is_some(),
+                model: output.variant(&id, weights, search)?,
                 id,
-                model: model_path.display().to_string(),
                 two_mover_mob_k: k,
                 two_mover_mob_curve: curve,
                 two_mover_mob_apply: apply,
-                q_blowup: false,
-            },
-        );
-
-        let qid = q_cell_id(curve, k, apply);
-        let q_path = cfg.out_dir.join(format!("{qid}.json"));
-        let mut qcp = base_cp.clone();
-        qcp.name = qid.clone();
-        qcp.weights = apply_two_mob_cell(base, curve, k, apply);
-        qcp.search_defaults = q_blowup_search_defaults(&base_cp.search_defaults);
-        qcp.save_path(&q_path)
-            .map_err(|e| format!("save {}: {e}", q_path.display()))?;
-        push_cell(
-            &mut cells,
-            &mut entrants,
-            GridCell {
-                id: qid,
-                model: q_path.display().to_string(),
-                two_mover_mob_k: k,
-                two_mover_mob_curve: curve,
-                two_mover_mob_apply: apply,
-                q_blowup: true,
-            },
-        );
+            });
+        }
     }
-
-    append_history_entrants(&cfg.history_manifest, &cfg.out_dir, &mut entrants)?;
 
     let grid = GridFile {
         seed_model: cfg.seed_model.display().to_string(),
         cells,
     };
-    let manifest = TourneyManifest { entrants };
-    super::grid_output::write(&cfg.out_dir, &grid, &manifest)?;
-    Ok((manifest, grid))
+    output.finish(grid, Some(&cfg.history_manifest))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::eval::EvalWeights;
+    use crate::eval::{EvalCheckpoint, EvalWeights};
 
     #[test]
     fn finalist_ids_and_q_twins() {
