@@ -108,7 +108,9 @@ def validate_groups(binary, legacy_flag, groups):
             [binary, "--validate-models"], input=json.dumps(paths), capture_output=True, text=True, timeout=120
         )
         if result.returncode or result.stdout.strip() != f"validated-models-v1 {len(paths)}":
-            raise ValueError(f"{binary} failed to validate {len(paths)} models: {result.stderr.strip() or result.stdout}")
+            raise ValueError(
+                f"{binary} failed to validate {len(paths)} models: {result.stderr.strip() or result.stdout}"
+            )
 
 
 def validate_roster(api, bundle, config, manifest):
