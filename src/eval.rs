@@ -1172,11 +1172,20 @@ pub enum SearchTrial {
     PvsPromote,
     GrowthAware,
     PostCaptureSafety,
+    // v8_experiments_3: independent of the G3 context-retry policy.
+    ShiL,
+    ShiQ,
+    Shi,
+    RetD,
+    RetX,
+    Retry2,
+    Sweep,
+    ShiRetX,
 }
 
 impl SearchTrial {
     /// Engine admission probes reject checkpoints requiring an unsupported trial.
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 22] = [
         Self::None,
         Self::ContextRetry,
         Self::QRefill,
@@ -1191,6 +1200,14 @@ impl SearchTrial {
         Self::PvsPromote,
         Self::GrowthAware,
         Self::PostCaptureSafety,
+        Self::ShiL,
+        Self::ShiQ,
+        Self::Shi,
+        Self::RetD,
+        Self::RetX,
+        Self::Retry2,
+        Self::Sweep,
+        Self::ShiRetX,
     ];
 }
 

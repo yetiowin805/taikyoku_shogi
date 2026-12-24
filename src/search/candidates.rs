@@ -1,9 +1,9 @@
 //! Quiescence candidate scoring. Admission and search budgets are applied by the caller.
 use super::{
     capture_exchange_kind, capture_hits_square, capture_takes_enemy_royal,
-    captured_enemy_royal_count, dest_hang_kind, experiments, is_loud_promotion_move,
-    loud_promotion_material_gain, material_piece_value, same_tt_move, CaptureKind, EvalWeights,
-    GameState, Move, MoveKey, Position, QHangOpts, SearchContext,
+    captured_enemy_royal_count, dest_hang_kind, experiments, loud_promo, material_piece_value,
+    promo_gain, same_tt_move, CaptureKind, EvalWeights, GameState, Move, MoveKey, Position,
+    QHangOpts, SearchContext,
 };
 use std::cmp::Reverse;
 
@@ -32,6 +32,7 @@ impl Candidate {
         prev_to: Option<Position>,
         loud_st: bool,
         hang: QHangOpts,
+        shi: bool,
     ) -> Self {
         let mover_value = state
             .get_board()
@@ -41,10 +42,10 @@ impl Candidate {
         let is_recapture = prev_to.is_some_and(|sq| capture_hits_square(state, &mv, sq));
         let is_dest_recapture = prev_to == Some(mv.to);
         let (enemy, own, kind) = capture_exchange_kind(state, weights, &mv);
-        let is_loud_promo = is_loud_promotion_move(state, &mv)
+        let is_loud_promo = loud_promo(state, &mv, shi)
             && !(loud_st && matches!(kind, CaptureKind::PathClear | CaptureKind::MultiLeg));
         let promo_gain = if is_loud_promo {
-            loud_promotion_material_gain(state, weights, &mv)
+            promo_gain(state, weights, &mv, shi)
         } else {
             0.0
         };

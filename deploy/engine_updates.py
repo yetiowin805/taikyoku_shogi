@@ -95,6 +95,64 @@ def publish(api, run, bundle):
     return ident
 
 
+def validate_groups(binary, legacy_flag, groups):
+    """Only the empty probe may fall back. A failed real batch must abort publication."""
+    result = subprocess.run([binary, "--validate-models"], input="[]", capture_output=True, text=True, timeout=30)
+    batched = result.returncode == 0 and result.stdout.strip() == "validated-models-v1 0"
+    for paths in groups:
+        if not batched:
+            for model in paths:
+                subprocess.run([binary, legacy_flag, model], check=True, capture_output=True, text=True, timeout=120)
+            continue
+        result = subprocess.run(
+            [binary, "--validate-models"], input=json.dumps(paths), capture_output=True, text=True, timeout=120
+        )
+        if result.returncode or result.stdout.strip() != f"validated-models-v1 {len(paths)}":
+            raise ValueError(
+                f"{binary} failed to validate {len(paths)} models: {result.stderr.strip() or result.stdout}"
+            )
+
+
+def validate_roster(api, bundle, config, manifest):
+    # A run can refer to one model through a symlink and its resolved path.
+    # Resolve once per binding, retaining all aliases to detect conflicting pins.
+    bindings = {}
+    for path, binding in config["models"].items():
+        bindings.setdefault(api.absolute(path).resolve(), []).append(binding)
+
+    groups = {}
+    artifacts = {}
+    policies, trials = set(), set()
+    v9 = False
+    for agent in manifest["entrants"]:
+        if agent.get("engine"):
+            continue
+        path = api.absolute(agent["model"]).resolve()
+        if path not in bindings:
+            raise ValueError(f"model has no pinned binding: {path}")
+        for binding in bindings[path]:
+            api.validate_model_binding(path, binding, artifact_digests=artifacts)
+        model = api.read(path)
+        defaults = model.get("search_defaults", {})
+        policies.add(defaults.get("experiment", "baseline"))
+        trials.add(defaults.get("trial", "none"))
+        weights = model.get("weights", {})
+        v9 |= bool(weights.get("v9"))
+        descriptor = weights.get("nnue")
+        # Resolve relative filenames per checkpoint. Keep every descriptor field
+        # in the key so incompatible headers cannot share a validation batch.
+        if descriptor:
+            descriptor = dict(descriptor, file=str((path.parent / descriptor["file"]).resolve()))
+        groups.setdefault(json.dumps(descriptor, sort_keys=True), []).append(str(path))
+
+    if v9:
+        require_v9_support(bundle)
+    require_search_support(bundle["engine_bin"], policies, trials)
+    if groups:
+        validate_groups(bundle["engine_bin"], "tournament-game-validate", groups.values())
+        validate_groups(bundle["analyzer_bin"], "--validate-model", groups.values())
+
+
 def update(api, args, run):
     control = run / "analysis"
     config = api.read(control / "config.json")
@@ -125,42 +183,7 @@ def update(api, args, run):
         # Verify all default-engine models, including the label teacher. Frozen
         # historical agents keep their original executable/helper and schema.
         manifest = api.read(control / "manifest.json")
-        checked_v9 = False
-        for agent in manifest["entrants"]:
-            if agent.get("engine"):
-                continue
-            model = str(api.absolute(agent["model"]).resolve())
-            # Admissions can use the run symlink while its manifest is resolved.
-            # Validate every alias binding; conflicting/stale pins must still fail.
-            bindings = [
-                binding for path, binding in config["models"].items() if api.absolute(path).resolve() == Path(model)
-            ]
-            if not bindings:
-                raise ValueError("model has no pinned binding: " + model)
-            for binding in bindings:
-                api.validate_model_binding(model, binding)
-            if not checked_v9 and api.read(model).get("weights", {}).get("v9"):
-                require_v9_support(bundle)
-                checked_v9 = True
-            require_search_support(
-                bundle["engine_bin"],
-                [api.read(model).get("search_defaults", {}).get("experiment", "baseline")],
-                [api.read(model).get("search_defaults", {}).get("trial", "none")],
-            )
-            subprocess.run(
-                [bundle["engine_bin"], "tournament-game-validate", model],
-                check=True,
-                capture_output=True,
-                text=True,
-                timeout=120,
-            )
-            subprocess.run(
-                [bundle["analyzer_bin"], "--validate-model", model],
-                check=True,
-                capture_output=True,
-                text=True,
-                timeout=120,
-            )
+        validate_roster(api, bundle, config, manifest)
         # Nothing above changes a running process or the active selection.
         ident = api.digest(json.dumps(bundle, sort_keys=True).encode())
         api.atomic(

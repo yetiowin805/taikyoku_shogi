@@ -178,7 +178,7 @@ impl Network {
             .map_err(|_| "NNUE cache poisoned")?;
         let key = (path.clone(), d.sha256.clone(), d.output_mode);
         if let Some((cached_key, network)) = cache.as_ref() {
-            if cached_key == &key {
+            if cached_key == &key && network.width == d.width {
                 return Ok(Arc::clone(network));
             }
         }
@@ -743,6 +743,9 @@ pub(crate) mod tests {
         assert!(Arc::ptr_eq(&still_cached, &loaded_again));
         drop(still_cached);
         drop(loaded_again);
+        let mut wrong_width = d.clone();
+        wrong_width.width = 64;
+        assert!(Network::load(&dir.join("model.json"), &wrong_width).is_err());
         let mut wrong_mode = d.clone();
         wrong_mode.output_mode = OutputMode::Total;
         assert!(Network::load(&dir.join("model.json"), &wrong_mode).is_err());

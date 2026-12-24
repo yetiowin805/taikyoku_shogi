@@ -18,7 +18,7 @@ enum Group {
     Global,
     /// Movers that `line_attackers` does not cover. Includes `Global`.
     Probed,
-    /// Pieces whose promotion creates a big piece.
+    /// Unpromoted pieces whose promotion any search policy counts as loud.
     LoudPromoter,
 }
 
@@ -30,7 +30,7 @@ impl Group {
             Self::Global => crate::attack_utils::needs_global_scan(piece),
             Self::Probed => lines::needs_probe(piece),
             Self::LoudPromoter => {
-                !piece.is_promoted && crate::eval::promotes_into_big_piece(piece.piece_type)
+                !piece.is_promoted && crate::search::promotion_type(piece.piece_type, true)
             }
         }
     }
@@ -105,7 +105,8 @@ impl Board {
         self.group(Group::Probed, color)
     }
 
-    /// Unpromoted pieces whose promotion creates a big piece, in board order.
+    /// Unpromoted pieces whose promotion any search policy counts as loud, in
+    /// board order. Callers narrow this down to their own policy.
     pub(crate) fn loud_promoters(&self, color: Color) -> impl Iterator<Item = &Piece> {
         self.pieces_on(*self.group(Group::LoudPromoter, color), color)
     }

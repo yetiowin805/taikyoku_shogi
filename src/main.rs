@@ -70,6 +70,7 @@ fn run() -> Result<(), String> {
                 "{}",
                 serde_json::to_string(&taikyoku_shogi::eval::SearchTrial::ALL).unwrap()
             ),
+            "--validate-models" => taikyoku_shogi::training::game_process::validate_models()?,
             "tournament-game-validate" => {
                 let result = args
                     .get(2)

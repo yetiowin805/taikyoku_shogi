@@ -12,6 +12,9 @@ fn run() -> Result<(), String> {
         println!("1");
         return Ok(());
     }
+    if a.len() == 2 && a[1] == "--validate-models" {
+        return taikyoku_shogi::training::game_process::validate_models();
+    }
     if a.len() == 3 && a[1] == "--validate-model" {
         taikyoku_shogi::eval::EvalCheckpoint::load_path(&a[2])?;
         return Ok(());

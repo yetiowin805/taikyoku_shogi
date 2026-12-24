@@ -15,9 +15,11 @@ use crate::path_utils;
 use crate::piece::{Color, Piece};
 use crate::position::Position;
 mod experiments;
+mod v8x3;
 use crate::eval::{SearchDefaults, SearchExperiment, SearchTrial};
 use experiments::{ExperimentState, QuietEntry};
 use serde::{Deserialize, Serialize};
+pub(crate) use v8x3::promotion_type;
 
 use std::sync::{
     atomic::{AtomicBool, Ordering as AtomicOrdering},
@@ -867,6 +869,10 @@ pub fn is_worthwhile_quiescence_capture(
 
 /// Promotion that creates a two-mover / range-capturer (e.g. FreeKing→GreatGeneral).
 pub fn is_loud_promotion_move(state: &GameState, mv: &Move) -> bool {
+    loud_promo(state, mv, false)
+}
+
+fn loud_promo(state: &GameState, mv: &Move, shi: bool) -> bool {
     if !mv.promoted {
         return false;
     }
@@ -876,11 +882,15 @@ pub fn is_loud_promotion_move(state: &GameState, mv: &Move) -> bool {
     if piece.is_promoted {
         return false;
     }
-    promotes_into_big_piece(piece.piece_type)
+    promotion_type(piece.piece_type, shi)
 }
 
 /// Material gain from the promotion itself (promoted type − base), else 0.
 pub fn loud_promotion_material_gain(state: &GameState, weights: &EvalWeights, mv: &Move) -> f32 {
+    promo_gain(state, weights, mv, false)
+}
+
+fn promo_gain(state: &GameState, weights: &EvalWeights, mv: &Move, shi: bool) -> f32 {
     if !mv.promoted {
         return 0.0;
     }
@@ -890,41 +900,51 @@ pub fn loud_promotion_material_gain(state: &GameState, weights: &EvalWeights, mv
     let Some(to_pt) = piece.piece_type.promotes_to() else {
         return 0.0;
     };
-    if !is_big_piece(to_pt) {
+    if !promotion_type(piece.piece_type, shi) {
         return 0.0;
     }
     weights.piece_value(to_pt) - weights.piece_value(piece.piece_type)
 }
 
 /// AB / leaf gate strength for a move: capture victim value or loud-promo gain.
-fn move_loudness(state: &GameState, weights: &EvalWeights, mv: &Move, is_capture: bool) -> f32 {
+fn move_loudness(
+    state: &GameState,
+    weights: &EvalWeights,
+    mv: &Move,
+    is_capture: bool,
+    trial: SearchTrial,
+) -> f32 {
     let cap = if is_capture {
         capture_material_exchange(state, weights, mv).0
     } else {
         0.0
     };
-    cap.max(loud_promotion_material_gain(state, weights, mv))
+    cap.max(promo_gain(state, weights, mv, trial.shi_q()))
 }
 
 /// Legal promotions into two-movers / range capturers (quiet or capturing).
 pub fn generate_loud_promotions(state: &GameState) -> Vec<Move> {
+    loud_promotions(state, false)
+}
+
+fn loud_promotions(state: &GameState, shi: bool) -> Vec<Move> {
     let us = state.get_current_turn();
     let mut generated = Vec::new();
     for piece in state.get_board().pieces_by_color(us) {
-        if piece_might_loud_promote(state.get_board(), piece) {
+        if piece_might_loud_promote(state.get_board(), piece, shi) {
             append_loud_promotions(state, piece, &mut generated);
         }
     }
     generated
 }
 
-/// Whether [`generate_loud_promotions`] would find a move.
-fn has_loud_promotion(state: &GameState) -> bool {
+/// Whether [`loud_promotions`] would find a move.
+fn has_loud_promotion(state: &GameState, shi: bool) -> bool {
     let board = state.get_board();
     let mut generated = Vec::new();
     board
         .loud_promoters(state.get_current_turn())
-        .filter(|piece| piece_might_loud_promote(board, piece))
+        .filter(|piece| piece_might_loud_promote(board, piece, shi))
         .any(|piece| {
             append_loud_promotions(state, piece, &mut generated);
             !generated.is_empty()
@@ -949,8 +969,8 @@ fn append_loud_promotions(state: &GameState, piece: &Piece, generated: &mut Vec<
 
 /// True if this piece can legally promote into a big type this turn. Exact for
 /// pieces that step or slide, conservative for the rest.
-fn piece_might_loud_promote(board: &crate::board::Board, piece: &Piece) -> bool {
-    if piece.is_promoted || !promotes_into_big_piece(piece.piece_type) {
+fn piece_might_loud_promote(board: &crate::board::Board, piece: &Piece, shi: bool) -> bool {
+    if piece.is_promoted || !promotion_type(piece.piece_type, shi) {
         return false;
     }
     // Ranks still to go before the promotion zone. From inside it any move will do.
@@ -1440,9 +1460,11 @@ fn generate_quiescence_captures(
         captures,
         loud_promo_simple_only,
         QHangOpts::default(),
+        false,
     )
 }
 
+#[allow(clippy::too_many_arguments)] // search recursion state; bundling it is a hot-path refactor
 fn generate_quiescence_captures_with_hang(
     state: &GameState,
     weights: &EvalWeights,
@@ -1451,6 +1473,7 @@ fn generate_quiescence_captures_with_hang(
     captures: bool,
     loud_promo_simple_only: bool,
     hang: QHangOpts,
+    shi: bool,
 ) -> Vec<Move> {
     let mut raw = if !captures {
         Vec::new()
@@ -1466,7 +1489,7 @@ fn generate_quiescence_captures_with_hang(
         state.generate_legal_moves_mode(LegalMoveGen::CapturesOnly)
     };
     let mut seen = None;
-    append_unique_quiescence_moves(&mut raw, generate_loud_promotions(state), &mut seen);
+    append_unique_quiescence_moves(&mut raw, loud_promotions(state, shi), &mut seen);
     // Entry only: dest-hang MultiLeg/PathClear even when prev_to is not the victim.
     if captures && !victim_square_only && hang.any() {
         append_unique_quiescence_moves(
@@ -1491,7 +1514,7 @@ fn generate_quiescence_captures_with_hang(
             {
                 return true;
             }
-            if is_loud_promotion_move(state, mv)
+            if loud_promo(state, mv, shi)
                 && !(loud_promo_simple_only && quiesce_move_looks_path_or_multileg(state, mv))
             {
                 return true;
@@ -2131,6 +2154,11 @@ pub fn search_with_progress(
     let mut previous_iteration_duration: Option<Duration> = None;
     let mut iteration_budget = crate::training::clock::IterationBudget::default();
 
+    let retries = if !in_lr_check && ctx.experiments.trial.root_retry() {
+        v8x3::root_retries(state, weights, &moves, proven_check, &mut ctx)
+    } else {
+        Vec::new()
+    };
     // The root is unchanged across retries and completed depths.
     let quiet_threats = std::cell::OnceCell::new();
     'depths: for d in 1..=max_depth {
@@ -2212,12 +2240,12 @@ pub fn search_with_progress(
                 ctx.maybe_log_progress();
 
                 let is_capture = move_captures_enemy(state, mv);
-                let is_loud_promo = is_loud_promotion_move(state, mv);
+                let is_loud_promo = loud_promo(state, mv, ctx.experiments.trial.shi_lmr());
                 let mut sacrifice = false;
                 if is_capture && !in_lr_check && proven_check != Some(mv) {
                     let mut hang_cache = LandingAttackCache::new();
                     if capture_hangs_high_value_piece(state, weights, mv, true, &mut hang_cache) {
-                        if !ctx.experiments.policy.sacrifice() {
+                        if !ctx.experiments.policy.sacrifice() && !retries.contains(mv) {
                             continue;
                         }
                         sacrifice = true;
@@ -2262,7 +2290,8 @@ pub fn search_with_progress(
                 if protection.is_some_and(|targets| targets.protects(&pos, mv)) {
                     quiet_red -= 1;
                 }
-                ctx.last_ab_capture_enemy = move_loudness(state, weights, mv, is_capture);
+                ctx.last_ab_capture_enemy =
+                    move_loudness(state, weights, mv, is_capture, ctx.experiments.trial);
                 ctx.last_ab_to = Some(mv.to);
                 ctx.last_ab_wipe = quiesce_move_looks_path_or_multileg(state, mv);
                 ctx.last_ab_mover_large = mover_is_large(state, mv);
@@ -2820,6 +2849,7 @@ fn build_trace_tree(
                     weights,
                     best_move,
                     move_captures_enemy(state, best_move),
+                    ctx.experiments.trial,
                 );
                 ctx.last_ab_to = Some(best_move.to);
                 ctx.last_ab_wipe = quiesce_move_looks_path_or_multileg(state, best_move);
@@ -2878,7 +2908,7 @@ fn alphabeta(
     let incoming = ctx
         .experiments
         .trial
-        .active()
+        .restores_incoming()
         .then(|| experiments::IncomingLeaf::read(ctx));
     let score = alphabeta_impl(state, weights, depth, alpha, beta, is_pv, ctx);
     if let Some(incoming) = incoming {
@@ -3163,7 +3193,7 @@ fn search_move_list(
         }
         let mv_key = move_tt_key(mv);
         let is_capture = move_captures_enemy(state, mv);
-        let is_loud_promo = is_loud_promotion_move(state, mv);
+        let is_loud_promo = loud_promo(state, mv, ctx.experiments.trial.shi_lmr());
         let sacrifice = is_capture
             && !skip_hang
             && capture_hangs_high_value_piece(state, weights, mv, false, &mut hang_cache);
@@ -3201,7 +3231,7 @@ fn search_move_list(
         let is_wipe = quiesce_move_looks_path_or_multileg(state, mv);
         let child_depth = depth.saturating_sub(1);
 
-        let capture_enemy = move_loudness(state, weights, mv, is_capture);
+        let capture_enemy = move_loudness(state, weights, mv, is_capture, ctx.experiments.trial);
         let mover_large = mover_is_large(state, mv);
         if quiet_red > 0 && experiments::protect_history(ctx, mv) {
             quiet_red -= 1;
@@ -3478,7 +3508,8 @@ fn leaf_or_quiesce(
             && ctx.experiments.quiet_entry.is_some_and(|entry| {
                 experiments::quiet_leaf_has_major_capture(state, weights, entry)
             }));
-    if !include_caps && !gate_memo(state, 3, || has_loud_promotion(state)) {
+    let shi_q = ctx.experiments.trial.shi_q();
+    if !include_caps && !gate_memo(state, 3, || has_loud_promotion(state, shi_q)) {
         evaluate_with_ply(state, weights, ctx.ply)
     } else {
         ctx.phase = "quiesce";
@@ -3615,6 +3646,11 @@ fn quiesce_impl(
     if qdepth == 0 {
         let stand_pat = evaluate_with_ply(state, weights, ctx.ply);
         ctx.q_stand_pat = stand_pat;
+        if ctx.experiments.trial.terminal_recapture() && !ctx.experiments.recapture_spent {
+            if let Some(target) = prev_to {
+                return v8x3::recapture(state, weights, target, stand_pat, alpha, beta, ctx);
+            }
+        }
         return stand_pat;
     }
 
@@ -3669,15 +3705,17 @@ fn quiesce_impl(
         gen_captures,
         loud_st,
         QHangOpts::from_ctx(ctx),
+        ctx.experiments.trial.shi_q(),
     );
     if raw_moves.is_empty() {
         return stand_pat;
     }
 
     let hang = QHangOpts::from_ctx(ctx);
+    let shi_q = ctx.experiments.trial.shi_q();
     let mut cands: Vec<_> = raw_moves
         .into_iter()
-        .map(|mv| Candidate::new(state, weights, mv, prev_to, loud_st, hang))
+        .map(|mv| Candidate::new(state, weights, mv, prev_to, loud_st, hang, shi_q))
         .collect();
 
     // Recapture-only after the first q-ply.
@@ -3909,7 +3947,10 @@ fn quiesce_impl(
             continue;
         }
 
-        let next_prev_to = if ctx.config.q_prune_mode.uses_recapture_only() || path_aware {
+        let next_prev_to = if ctx.config.q_prune_mode.uses_recapture_only()
+            || path_aware
+            || ctx.experiments.trial.terminal_recapture()
+        {
             Some(landing)
         } else {
             None
@@ -4019,7 +4060,7 @@ fn alphabeta_record(
         }
         let label = move_label(state, &mv);
         let is_capture = move_captures_enemy(state, &mv);
-        let capture_enemy = move_loudness(state, weights, &mv, is_capture);
+        let capture_enemy = move_loudness(state, weights, &mv, is_capture, ctx.experiments.trial);
         let is_wipe = quiesce_move_looks_path_or_multileg(state, &mv);
         let mover_large = mover_is_large(state, &mv);
         let Some(undo) = state.make_move_for_search_with_weights(mv.clone(), weights) else {
@@ -4759,7 +4800,7 @@ mod tests {
         let mut rng = StdRng::seed_from_u64(36);
         let mut found = [0; 2];
         for &kind in ALL_PIECE_TYPES {
-            if !promotes_into_big_piece(kind) {
+            if !promotion_type(kind, true) {
                 continue;
             }
             let two_step = MovementConfig::for_piece_type(kind)
@@ -4794,8 +4835,13 @@ mod tests {
                     &mut expected,
                 );
                 expected.retain(|mv| mv.promoted);
+                assert_eq!(loud_promotions(&state, true), expected, "{piece:?}");
+                assert_eq!(has_loud_promotion(&state, true), !expected.is_empty());
+                if !promotes_into_big_piece(kind) {
+                    expected.clear();
+                }
                 assert_eq!(generate_loud_promotions(&state), expected, "{piece:?}");
-                assert_eq!(has_loud_promotion(&state), !expected.is_empty());
+                assert_eq!(has_loud_promotion(&state, false), !expected.is_empty());
                 found[usize::from(!expected.is_empty())] += 1;
             }
         }
@@ -4853,7 +4899,7 @@ mod tests {
                     &mut old,
                 );
                 old.retain(|mv| mv.promoted);
-                assert_eq!(has_loud_promotion(&state), !old.is_empty());
+                assert_eq!(has_loud_promotion(&state, false), !old.is_empty());
                 assert_eq!(
                     generate_loud_promotions(&state),
                     old,
@@ -5894,6 +5940,7 @@ mod tests {
                 Some(previous),
                 false,
                 QHangOpts::OFF,
+                false,
             )
         };
         let mut moves = [make(p(9, 10)), make(previous), make(p(10, 13))];
@@ -6466,8 +6513,9 @@ mod tests {
             Some(CaptureKind::MultiLeg)
         );
         assert!(stm_has_large_hang_take(&state, &weights, a));
-        let gen =
-            generate_quiescence_captures_with_hang(&state, &weights, None, false, true, false, a);
+        let gen = generate_quiescence_captures_with_hang(
+            &state, &weights, None, false, true, false, a, false,
+        );
         assert!(
             gen.iter()
                 .any(|m| m.from == mv.from && m.to == mv.to && m.is_two_step()),
@@ -6592,13 +6640,15 @@ mod tests {
             true,
             false,
             QHangOpts::OFF,
+            false,
         );
         assert!(
             !gen_off.iter().any(|m| m.from == mv.from && m.to == mv.to),
             "flags-off q gen must drop PathClear dest-hang"
         );
-        let gen =
-            generate_quiescence_captures_with_hang(&state, &weights, None, false, true, false, b);
+        let gen = generate_quiescence_captures_with_hang(
+            &state, &weights, None, false, true, false, b, false,
+        );
         assert!(
             gen.iter().any(|m| m.from == mv.from && m.to == mv.to),
             "B must inject GG dest×Hook"
@@ -6620,8 +6670,9 @@ mod tests {
             dest_pathclear: true,
         };
         assert!(dest_hang_kind(&state, &weights, &mv, b).is_none());
-        let gen =
-            generate_quiescence_captures_with_hang(&state, &weights, None, false, true, false, b);
+        let gen = generate_quiescence_captures_with_hang(
+            &state, &weights, None, false, true, false, b, false,
+        );
         assert!(
             !gen.iter().any(|m| m.from == mv.from && m.to == mv.to),
             "B must not inject dest-empty / dest-beyond corridor wipes"

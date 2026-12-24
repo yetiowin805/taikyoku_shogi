@@ -174,7 +174,7 @@ def file_digest(path):
     return h.hexdigest()
 
 
-def validate_model_binding(original, model):
+def validate_model_binding(original, model, *, artifact_digests=None):
     if digest(Path(original).read_bytes()) != model["sha256"]:
         raise ValueError(f"original model changed: {original}")
     expected = model.get("snapshot_sha256", model["sha256"])
@@ -182,8 +182,19 @@ def validate_model_binding(original, model):
         raise ValueError(f"snapshot model changed: {model['snapshot']}")
     for artifact in model.get("artifacts", []):
         for key in ("original", "snapshot"):
-            if file_digest(artifact[key]) != artifact["sha256"]:
-                raise ValueError(f"NNUE artifact changed: {artifact[key]}")
+            path = Path(artifact[key])
+            if artifact_digests is None:
+                actual = file_digest(path)
+            else:
+                # One validation pass only. Aliases of an unchanged file share a
+                # read, but every pin is checked and replacements are rehashed.
+                st = path.stat()
+                identity = (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+                if identity not in artifact_digests:
+                    artifact_digests[identity] = file_digest(path)
+                actual = artifact_digests[identity]
+            if actual != artifact["sha256"]:
+                raise ValueError(f"NNUE artifact changed: {path}")
 
 
 def snapshot_model(source, data, control):
