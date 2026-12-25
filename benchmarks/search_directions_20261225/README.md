@@ -312,6 +312,22 @@ An earlier version of the rule left out promotions. It stood at 7 won, 16 drawn 
 4. **Leave the reduction rule alone for now.** Forcing even reductions did not shrink the swing, and the leaf rule removes the reason for it.
 5. **Later, let the network learn the remainder.** Pins, forks and threats that cannot be parried are what the rule misses. A network that is told whose turn it is, and trained toward searched scores, could supply them.
 
+#### Parked for now, and a simpler option
+
+The owner's decision on 25 December is to keep these ideas in mind and not build them yet. A simpler option is **a flat bonus for the side to move, stored as an evaluator parameter and adjusted over time**. The evaluator has no such parameter today. I estimated its best value from the one-move-later gaps above, without new searches:
+
+| Leaf score | Best flat bonus (95% interval) | Median gap without it | With it | With it, fitted on half the positions and measured on the other half |
+|---|---:|---:|---:|---:|
+| **Engine today** | −32 [−104, −7] | 147 | 104 | 121 |
+| Quiescence two plies deep | +11 [−6, +22] | 40 | 34 | 39 |
+| Threats in turn | −6 [−10, +7] | 26 | 25 | 30 |
+
+- **It should start out negative, at about −30.** Chess programs give a bonus, but our leaf already hands the side to move a free capture. Half the median swing between depths points the same way, at −24 to −36.
+- **It helps some, not most.** It removes a fifth to a third of the typical gap, because the swing differs in size and direction between positions.
+- **It belongs to the leaf method.** Any change to quiescence should trigger a new fit. A fitted value near zero is a sign that the leaf no longer favours either side on average.
+- **Apply it to the finished leaf score**, which is what these numbers assume. Inside the static score it would also change how quiescence weighs a capture against standing pat.
+- **It has not been tried in games.** The gap can suggest a starting value. The tournament has to decide whether it helps.
+
 **What could defeat it.** Threats on this board may interact too much for the simple rule. The list may not get cheap enough, especially after captures. And a more consistent score may turn out no stronger, which the depth-2 match does not yet rule out.
 
 ### 4.1 Reason about sets of moves, not single moves
