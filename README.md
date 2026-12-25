@@ -70,10 +70,9 @@ CLI usage: `cargo run --` with no args that match a subcommand, or any bad flag,
 | [`deploy/README.md`](deploy/README.md) | Cloud workers, systemd, VPS |
 | [`AGENTS.md`](AGENTS.md) | Git branches, eval/search history freeze |
 | [Search review](benchmarks/search_review_20261224/README.md) and [offline lab](benchmarks/search_review_20261224/lab/README.md) | Compare nine agents on 79 saved positions and explore shallow search in Ultimate Shogi |
-| [`IDEAS_TO_TRY.md`](IDEAS_TO_TRY.md) | Search / eval experiments from knockout games (not implemented) |
+| [Open research questions](research/README.md) | [Material fitting before v10](research/material-outcomes.md), search ideas, tournament questions and the [archive](research/archive/README.md) |
 
-Recurring review questions on last-royal conversion, trapped pieces, and jumping-piece
-mating attacks are tracked in [Future notes](FUTURE_NOTES.md#recurring-game-review-conversion-and-tactical-awareness-2026-11-13).
+The [complete games, ratings and v7.5–v8 study](benchmarks/search_review_20261224/corpus/README.md) provide a starting dataset.
 
 ## Current scope
 

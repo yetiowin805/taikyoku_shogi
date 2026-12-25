@@ -4,6 +4,8 @@ Why did a move look bad before search and good three plies later? Would another 
 
 This is a small companion to the [search review](../README.md). It contains **79 decisions from 16 games**, nine frozen tournament profiles and a command-line interface to the [existing tactical tree worker](../../../src/bin/tactical_tree_worker.rs). The game prefixes preserve move history. You can explore the original line or branch at any legal move. No tournament database, server credentials or training environment are needed.
 
+The [complete game records](../corpus/README.md) include outcomes for all 16 sources, a larger recent sample, fitted ratings and the history of the 1% residual. Use the slot and one-based action index to join these records to the cases below. The small replay files in this directory still omit outcomes.
+
 ## Start here
 
 If you only have the [portable archive](https://github.com/yetiowin805/taikyoku_shogi/releases/download/search-lab-20261224/search-lab-linux-x86_64.tar.gz), extract it and enter `search-lab/lab`. It already contains the Linux worker, both material controls and the review. The separate network is optional.
