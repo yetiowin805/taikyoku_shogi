@@ -15,7 +15,7 @@ Core library (`src/lib.rs`): board, movement, eval, search, training, HTTP sessi
 
 Defaults for `ab` (seed checkpoint / `SearchConfig`): **depth 2**, **quiescence depth 2**, **PathAware** capture pruning, no time limit. Override with `--depth`, `--model`, env `TAIKYOKU_AB_DEPTH` / `TAIKYOKU_AB_TIME_MS` / `TAIKYOKU_AB_QDEPTH`.
 
-Eval (capability material, rank PST, multi-royal bonuses) is separate from search. Royal **position** bonuses (Crown Prince / Drunken Elephant approach) were removed so the agent does not march royals into danger without king-safety awareness. Planned holes from knockout games: [`IDEAS_TO_TRY.md`](../IDEAS_TO_TRY.md).
+Eval (capability material, rank PST, multi-royal bonuses) is separate from search. Royal **position** bonuses (Crown Prince / Drunken Elephant approach) were removed so the agent does not march royals into danger without king-safety awareness. [Open research questions](../research/README.md) and historical knockout examples in [`IDEAS_TO_TRY.md`](../research/archive/IDEAS_TO_TRY.md).
 
 ## Coordinates
 
@@ -216,7 +216,7 @@ The v8 material experiments can override this with a positive integer `weights.q
 
 **Can miss (approximate).**
 
-- Quiet moves that leave a piece hanging **to a corridor PathClear** (victim on the path, dest elsewhere). Dest landings on the two-mover are hang-q (A+B). See remaining corridor ideas in [`IDEAS_TO_TRY.md`](../IDEAS_TO_TRY.md).
+- Quiet moves that leave a piece hanging **to a corridor PathClear** (victim on the path, dest elsewhere). Dest landings on the two-mover are hang-q (A+B). See the original corridor ideas in [`IDEAS_TO_TRY.md`](../research/archive/IDEAS_TO_TRY.md).
 - **Cheap takes** below the loud floor that start a large exchange chain. Last-royal / any King-or-CP capture (including two-step dest) **does** open q.
 - Non-PV nodes only get **one** q ply → shallow recapture fights on scout windows.
 
@@ -305,6 +305,6 @@ Captures use hang-aware MVV-LVA (`gain × 1000 − mover`, with hanging movers d
 ### Intentionally not implemented (yet)
 
 - **Bitboards** — deferred; capability/oracle path preferred for exotic movers on 36×36.
-- **King safety / check extensions** — mate is via royal capture / eval mate scores only; no in-check search extensions. See [`IDEAS_TO_TRY.md`](../IDEAS_TO_TRY.md) experiment L.
+- **King safety / check extensions** — mate is via royal capture / eval mate scores only; no in-check search extensions. See [`IDEAS_TO_TRY.md`](../research/archive/IDEAS_TO_TRY.md) experiment L.
 - **Soft root abort / root narrowing** on unlimited searches — full root every ID depth (GUI tree display is capped separately and does not affect the chosen move).
 - **Full SEE**, aspiration windows, razoring, interior PVS, singular extensions.

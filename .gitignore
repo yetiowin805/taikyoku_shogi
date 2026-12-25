@@ -61,8 +61,7 @@ testgame.txt
 !AGENTS.md
 !CLAUDE.md
 !.github/pull_request_template.md
-!IDEAS_TO_TRY.md
-!FUTURE_NOTES.md
+!research/**/*.md
 
 # Web frontend
 web/node_modules/

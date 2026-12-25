@@ -1,0 +1,50 @@
+# Which material values survive a change of playing style?
+
+Open question for v10 · 25 December 2026
+
+A model can learn that a missing Bishop General predicts victory because players
+usually sacrifice it for a successful attack. Search can then give it away
+without getting the attack. We want to know when a fitted price is useful for
+**choosing a trade**.
+
+## Why check now?
+
+On the [165 held-out games between v8-era agents](../training/v9/results/holdout.tsv),
+MixNew reduced squared outcome error from 0.16915 to 0.15601, the best result
+of 18 fits. Yet at 17,824 tournament games its Mat, P01 and B1 ratings were
+about 679, 622 and 1,212, the lowest three-variant mean of any fit. The samples
+were small and evaluation cost varied. This reversal motivates a check for
+artifacts but cannot identify their cause.
+
+## Cheap checks before another fit
+
+1. **Identify what the games actually price.** Inspect weak directions of the
+   unpenalized loss around the fit. If two pieces nearly always trade together,
+   report the exchange difference the data constrain. Flag individual values
+   driven by bounds or regularization. Resample whole matchups, keeping reversed
+   games together, to measure uncertainty.
+2. **Separate openings from survival.** Exclude the first 25, 50, 100, 200 and
+   400 plies in turn. At each cutoff compare against a full-history fit on the
+   same surviving games. Separately study games where both sides still have
+   the piece at that cutoff. Hold out whole opening families.
+3. **Test transfer.** Refit across generations, search styles and clocks where
+   samples permit. Check whether fitted prices follow the agents' own prices.
+   Compare color-reversed pairs after they diverge and record compensation
+   around exchanges, including promotions, opened lines and royal threats.
+
+The [original v9 analysis](https://github.com/yetiowin805/taikyoku_shogi/pull/316)
+found a negative marginal Bishop General value for MatchHi in 915 of 3,730
+sampled side-positions. Recheck this and the Capricorn versus Hook Mover gap
+with all [interaction terms](../src/eval/v9.rs) active. A positive base price
+alone cannot rule out a negative value for the last copy.
+
+## When the evidence disagrees
+
+Branch from the same position before a disputed exchange. Compare keeping and
+giving up the piece using the same independent continuation agents and clocks.
+Reserve full rollouts for disagreements that persist. Artificial piece removal
+can reveal a sign error but also changes lines and obstructions.
+
+For each piece record support, uncertainty, dependence on context and whether
+the change survives alternative continuations. Keep the [v8 starting values](../benchmarks/search_review_20261224/corpus/README.md)
+where evidence is weak. Judge candidates in paired play.
