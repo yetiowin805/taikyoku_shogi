@@ -15,7 +15,7 @@ What follows from that, and the other main findings:
 - **Most quiet moves are worth the same as passing.** In the average position 71% of them are within 15 points of a pass (a Gold is 9, a Rook 37).
 - **The 1% network could be skipped at most leaves.** It takes nearly half the time per position, yet at about three quarters of leaves it could not change the answer. One static bound near the leaves cut total time by about 40% and kept the same move in 57 of 60 positions at depth 3 and 54 of 60 at depth 4. In 96 very fast games it made no visible difference to results (51%), so it is not a proven gain.
 - **Shrinking the network probably worked because search takes a maximum.** With 650 moves to choose from, the top score tends to go to the move with the largest network error. At full strength that error could be hundreds of points. At 1% it is under ten. This is my interpretation, not a measurement.
-- **Scores are not comparable across depths.** They swing by 60 to 100 points between odd and even depths. Of the apparent 300-point collapses in game records, 45% are this swing.
+- **Scores are not comparable across depths, and the cause is the leaf score.** They swing by 60 to 100 points between odd and even depths, because a leaf counts one capture and no answer. Counting both sides' threats in turn cut the median swing from about 80 points to 17. My version is too slow to use, and its strength is unproven.
 - **One game in eight is overturned by an attack on the last royal.** In about half of the upsets, that royal had been attacked repeatedly, from dozens of plies out, while the leader's score still read as winning.
 - **More thinking pays, but very unevenly.** Four times the time scored 76% in a small match. Yet the fourth ply improved the average choice by only about 5 points, because a tenth of positions held 64% of the loss.
 
@@ -30,7 +30,7 @@ What follows from that, and the other main findings:
 
 | | Direction | Evidence from our own games and positions | What could sink it |
 |---|---|---|---|
-| 0 | **Make scores comparable** (a check that comes first) | Strong that the effect exists, unknown how many moves it changes | The offset may cancel between siblings |
+| 0 | **Make scores comparable** by counting both sides' threats at the leaf | Strong on the cause and on consistency. 55.7% at equal depth, not significant | Cost: the prototype loses badly at equal time |
 | 1 | **Reason about sets of moves**, using passing as the reference | Strong that the redundancy exists, no strength gain shown yet | Quiet moves that create threats look like a pass at first |
 | 2 | **Spend effort where the decision is unsettled** | Moderate | Best-first search chases optimistic errors |
 | 3 | **Build a tactical core** around the pieces that hold the value | Moderate, mostly indirect | Cost of keeping it up to date |
@@ -38,7 +38,7 @@ What follows from that, and the other main findings:
 | 5 | **Give learning a comparative job** | Moderate | Labels from our own shallow searches |
 | 6 | **Remember more than a position** between moves | Suggestive | Stale conclusions |
 
-Directions 1, 3 and 6 share one missing object: an explicit record of *what the opponent threatens and which moves touch it*. If only one thing could be explored, I would explore that.
+Directions 0, 1, 3 and 6 share one missing object: an explicit record of *what the opponent threatens and which moves touch it*. If only one thing could be explored, I would explore that.
 
 ## 2. What the engine is spending its time on
 
@@ -131,7 +131,7 @@ Turning the same network up and down inside one engine shows the effect directly
 | Mean searched score minus static | −22 | +38 | −44 | +56 |
 | Median | −25 | +27 | −44 | +36 |
 
-At even depths the line ends with the mover about to play, so the mover's last threat is counted and the reply to it is not. At odd depths it is the other way round.
+At even depths the line ends with the mover about to play, so the mover's best capture is counted and the reply to it is not. At odd depths it is the other way round. The direction is not the same everywhere. Depth 2 scored above both of its neighbours in 60% of the positions and below both in 25%.
 
 **Measured in tournament games**, first 300 plies, each agent judged by its own evaluator, with 95% intervals from resampling games:
 
@@ -142,7 +142,7 @@ At even depths the line ends with the mover about to play, so the mover's last t
 
 On average, three quarters of the gain a depth-4 search reports has not appeared in the player's own static score two plies later. Depth 4 is reached in easier positions, so the two rows are not like for like, but the fixed-position table shows the same alternation.
 
-Two consequences. Tools that read score changes from game records will be misled: **45% of apparent 300-point collapses are simply a depth-4 score followed by a depth-3 score**, after which the player's own static score falls no further than usual. They occur after 7.0% of such pairs, against about 1.2% when both searches have the same depth. And inside the tree, the engine compares moves that end on different sides' turns. Section 4 returns to that.
+Two consequences. Tools that read score changes from game records will be misled: **45% of apparent 300-point collapses are simply a depth-4 score followed by a depth-3 score**, after which the player's own static score falls no further than usual. They occur after 7.0% of such pairs, against about 1.2% when both searches have the same depth. And inside the tree, moves searched one ply shallower are compared with moves whose lines end on the other side's turn. Section 4 opens with the cause and a possible cure.
 
 ### 2.5 Both players think they are winning
 
@@ -223,15 +223,96 @@ I agree with the review's two other main themes: quiescence as the boundary of c
 
 ### Before any of them: make scores comparable
 
-**The idea.** Alpha–beta assumes that two scores measure the same thing. Ours differ by who moves last, by how far a move was reduced, by which quiescence gates opened, and by which iteration finished.
+**Summary.** Our scores swing because a leaf counts one capture by the side to move and nothing after it. I tested a leaf that counts the open threats of both sides, played out in turn, with no tuned number in it. It cut the median swing between depths 2 and 3 from 81 points to 17, and between depths 3 and 4 from 83 to 17. At equal depth it scored 55.7% over 96 fast games, which is not yet distinguishable from even. At equal time it lost badly, because my version rebuilds the whole threat list at every leaf and searches a ply less. Whether it can help depends on making that list cheap.
 
-The clearest case is late-move reduction. A quiet move in places 4 to 12 is searched one ply shallower than its rivals, so it is judged from the *opposite* side of the odd–even swing. From place 13 on, the reduction is two plies and the sides match again. The swing between neighbouring depths averages 60 to 100 points. The median position has four moves within 25 points of the best and seven within 50. **The bias is larger than the differences it is deciding.** Whether it changes many moves is not yet known.
+#### What goes wrong
 
-**Precedent.** The odd–even effect is familiar. Chess engines soften it with a [bonus for the side to move](https://www.chessprogramming.org/Tempo), and one text suggests [extending and reducing in multiples of two](https://arxiv.org/pdf/2610.17391). Chess engines can mostly ignore it because at depth 20 the last ply is a small part of the story. At depth 3 or 4 it is a quarter to a third of the line.
+**The cause.** The static score hardly depends on whose turn it is: flipping the turn changed it by a median of 15 points over 60 positions. Quiescence at depth one then lets the side to move make its best capture, and stops. The answer to that capture is not counted, and neither are the captures the opponent already had waiting. With this many pieces in contact, both sides usually have something to take, so a position scores well for whoever is to move. One more ply changes who that is.
 
-**What could defeat it.** The offset may be mostly uniform across siblings, in which case it cancels in comparisons and only the displayed score is wrong. That is the first thing to check, and it is cheap.
+**A direct test.** If a leaf score were right, a position's score would equal the best score one move later. The gap between the two can be measured without a deeper search and without a reference engine.
 
-**Why it comes first.** It is a small check, and the answer affects aspiration windows, reductions, partial iterations, time management, and any training label taken from search.
+| Leaf score, 60 positions, every legal move | Median gap, signed | Median gap, size (95% interval) | Within 25 points |
+|---|---:|---:|---:|
+| Static score only | +179 | 179 [116, 215] | 5% |
+| **Engine today**: one capture, no answer | −105 | 147 [90, 188] | 13% |
+| Quiescence two plies deep | +31 | 40 [26, 55] | 37% |
+| **Both sides' threats, played in turn** | +6 | **26 [16, 41]** | **50%** |
+
+Quiescence four plies deep gave 36 on the 48 positions it finished in time, against 27 for the threat rule on the same ones. Counting no capture and counting one capture err in opposite directions, and following exchanges further shrinks the error. That is what one would expect if unanswered captures are the cause.
+
+**Most of the swing cancels between moves.** In 28 positions I compared every legal move at child depths one and two, 21,131 moves in all. In the average position, 73% of moves shifted by the same amount as a pass, to within 15 points, and 81% to within 50. So moves searched to the *same* depth are mostly compared fairly.
+
+**It does not cancel for moves searched one ply shallower.** At the root these are the quiet moves in places 4 to 12, plus some later ones that history protects. For the rest, from place 13 on, the reduction is two plies and both scores are on the same side of the swing. Counts are from the third iteration, 60 positions:
+
+| Score compared with the previous iteration | Positions | Reduced one ply: given a full search | Reduced two plies: given a full search |
+|---|---:|---:|---:|
+| Fell by 50 or more | 32 | 83% of 783 | 0.5% of 19,091 |
+| Within 50 | 21 | 4% of 272 | 3% of 15,218 |
+| Rose by 50 or more | 7 | 0% of 82 | 0% of 5,412 |
+
+When the score falls, almost every one of these moves gets a second look. When it rises, none does. A fall can also be real, and then a second look is right, so not all of the 83% is waste. The rule does affect the choice of move. Reducing every late quiet move by two plies instead changed the engine's move in 10% of positions at depth 3 and 20% at depth 4. It visited 14% fewer positions at depth 3, in the typical case, and as many at depth 4. The swing itself stayed the same size, since the leaves are still scored the old way.
+
+#### How others have handled it
+
+| Approach | Who | What they report | What our data says |
+|---|---|---|---|
+| Search only odd or only even depths | [BeBe](https://www.chessprogramming.org/Bebe) deepened two plies at a time, on odd depths only | Meant to stop the best move flip-flopping. [Heinz](https://people.csail.mit.edu/heinz/dt/node54.html) put such flips at 24.4% on average for DarkThought and 26.5% for Crafty | Too coarse at depth 3 or 4, where each ply costs five to eight times the last |
+| Compare with the score two plies earlier | [Plaat](https://people.csail.mit.edu/plaat/mtdf.html), as the first guess for MTD(f) | Advice for programs with a strong odd–even oscillation | The score two plies back predicts depth 3 to within a median of 20 points, against 87 for the previous one. At depth 4 it is 16 against 90. Useful for aspiration windows, but it leaves the tree as it is |
+| Fixed bonus for having the move | [Common in chess](https://www.chessprogramming.org/Tempo). Stockfish had one for about ten years | [Removed in 2021](https://nextchessmove.com/dev-builds/754fc8a8b5ca7466926d54465eeb1df4d4a481ac), since the network already knows whose turn it is | The swing changes direction between positions: depth 2 scored above both its neighbours in 60% and below both in 25%. A constant fitted to the same data only brought 87 down to 78. An offset measured in each position brought it to 22, but that hides the error after the fact and leaves every leaf as wrong as before |
+| Average neighbouring depths | [Suggested for GNU Backgammon](https://lists.gnu.org/archive/html/bug-gnubg/2003-06/msg00163.html), whose odd plies read about 0.05 lower | A critic on the same list called it treating the symptom | Averaging the leaf over both turns gave the *worst* gap of all, 571 points (48 positions), because it counts a threat at half its value even when it can simply be parried |
+| Compare only depths of equal parity | [Multi-ProbCut in chess](https://www.cs.ubc.ca/~jiang/papers/mpc_main.pdf) uses depth pairs such as (2,6), (3,7) and (4,8) | Every published pair I found differs by an even number. I found no stated reason | Consistent with the table above |
+| Damp the effect | [Mongoose, a Hex program, 2003](https://icga.org/icga/games/hex/report-2003.pdf) | Its weak early play was blamed on the effect. Once it was muted, Mongoose "played a convincing game". The extract does not say how | |
+| **Resolve all exchanges at the leaf** | [SUPER-SOMA](https://aifactory.co.uk/downloads/SUPER-SOMA.doc), in the shogi program Shotest | The side to play takes the highest-priority exchange, the table of exchanges is updated, and this repeats until both sides pass. The motive was that shogi has too many threats for a capture search | The closest precedent for what I tested |
+| **Train the evaluator to agree with search** | [TreeStrap](https://papers.nips.cc/paper/3722-bootstrapping-from-game-tree-search) moves the static score of every node toward its searched value | Good weights from self-play alone, in chess | Not tested. Our network is 1% of the score, too small to absorb a 100-point swing |
+
+The last two rows change the leaf score itself. The others work around it. That can be enough in chess, where the last ply is a small part of the line, although [Guid and Bratko](https://doi.org/10.1007/978-3-319-71649-7_10) find that even there scores from different depths are not directly comparable.
+
+#### A score that means the same thing whoever moves
+
+A leaf score should say what the position is worth *given whose turn it is*. The rule I tested:
+
+1. List every capture and major promotion open to either side, with its net gain after one recapture.
+2. The side to move deals with the largest one. If it is its own, it takes it. If it is the opponent's, it parries it.
+3. The other side does the same with what is left, and so on until the list is empty.
+4. The leaf score is the static score plus everything taken.
+
+*Example.* I threaten to win 37 points and my opponent threatens to win 22. If I am to move, I take 37 and they take 22, so the leaf is worth +15 to me. If they are to move, they parry the 37 and I parry the 22, so it is worth 0. Our engine would say +37 and −22 for the same position. The two answers differ by 59 points today and by 15 with the rule. If those are the only two threats, 15 is what having the move is worth.
+
+This is the standard treatment of a sum of [switches](https://arxiv.org/pdf/1908.08471) in combinatorial game theory, where playing the largest one first is optimal. I checked the rule against exhaustive play on 3,000 random sets of up to four threats a side, and it was exact every time. It is exact only while threats are independent and one move parries one threat. On a real board they interact. The prototype handles three interactions: a captured attacker loses its threat, a piece that moves away is no longer a target, and one attacker makes one capture. It ignores pins, forks, second attackers and threats that cannot be parried.
+
+#### What happened in search
+
+Same 60 positions, `BROAD1`, counting only positions that finished the depth with every method.
+
+| | Engine today | Threats in turn | Quiescence two plies deep at every leaf |
+|---|---:|---:|---:|
+| Median swing, depth 2 to 3 (59 positions) | 81 [53, 116] | **17 [12, 32]** | 42 [27, 56] |
+| Median swing, depth 3 to 4 (51 positions) | 83 [44, 113] | **17 [13, 36]** | 31 [21, 55] |
+| Positions visited to depth 3, typical ratio | 1 | **0.36** | 2.5 |
+| Time to depth 3, typical ratio | 1 | 3.7 | 2.5 |
+| Root moves reduced by one ply that got a full search at iteration 3 | 58% | 2% | 1% |
+| Same move as the engine at depth 3 | – | 19% | 51% |
+
+Ratios are geometric means over positions. Two things follow. The re-search problem disappears without touching the reduction rule, because a reduced score now means the same as a full one. And the rule changes most of the engine's choices, so it has to be judged by games.
+
+| Match, `BROAD1` on both sides, only the leaf differs | Games | Won / drawn / lost | Score (95% interval over opening pairs) | Mean depth |
+|---|---:|---:|---:|---:|
+| Both at depth 2 | 96 | 36 / 35 / 25 | 55.7% [48.0, 63.5] | 2.0 v 2.0 |
+| Both at 400 ms a move | 64 | 3 / 14 / 47 | 15.6% [8.8, 22.5] | 1.5 v 2.6 |
+
+Each pair of games started from a tournament position at plies 20 to 60, with colours swapped, and stopped after 100 further plies. The side ahead by 700 on the shared static score, averaged over the last eight plies, got the win. Most games ended that way, so "drawn" mostly means unfinished and close.
+
+An earlier version of the rule left out promotions. It stood at 7 won, 16 drawn and 12 lost at depth 2 when I stopped it to add them. I made no other change to the rule after seeing results.
+
+#### What I would do with this
+
+1. **Keep the one-move-later gap as a standing check** for any change to the leaf, quiescence or evaluator. It needs no games and takes about a minute on 60 positions. A small gap does not prove a leaf is good, since a leaf that always returned zero would have none. It can rule candidates out before the tournament sees them.
+2. **Make the threat list cheap.** The median position has 48 open threats. A quiet move changes a median of 3 entries, and 35% of quiet moves change none, yet the prototype rebuilds the whole list. Captures change most of it. At depth 3 it needs to run about four times faster just to match today's time. The same list is what directions 1 and 3 below ask for, so it could be built once for all three.
+3. **Only then test it for strength**, at equal time, as one agent against `BROAD1`.
+4. **Leave the reduction rule alone for now.** Forcing even reductions did not shrink the swing, and the leaf rule removes the reason for it.
+5. **Later, let the network learn the remainder.** Pins, forks and threats that cannot be parried are what the rule misses. A network that is told whose turn it is, and trained toward searched scores, could supply them.
+
+**What could defeat it.** Threats on this board may interact too much for the simple rule. The list may not get cheap enough, especially after captures. And a more consistent score may turn out no stronger, which the depth-2 match does not yet rule out.
 
 ### 4.1 Reason about sets of moves, not single moves
 
@@ -291,7 +372,7 @@ There are two ways to use this. At the root, search the few leading moves deeper
 
 Korf and Chickering's result is the closest to our case: the method won at shallow depths and lost at deeper ones. We reach 3 to 4 plies, so its failure in deep chess searches is weak evidence against it here.
 
-**What could defeat it.** Best-first search keeps exploring whatever currently scores highest, so it is exposed to the inflated scores described in sections 2.3 to 2.5. I would settle the odd–even question first.
+**What could defeat it.** Best-first search keeps exploring whatever currently scores highest, so it is exposed to the inflated scores described in sections 2.3 to 2.5. I would fix the leaf score first.
 
 ### 4.3 Build a tactical core around the pieces that hold the value
 
@@ -397,7 +478,7 @@ A position hash cannot carry this knowledge, because every move changes the hash
 Moving from 1+1 to 15+5 gives roughly five times the increment and fifteen times the bank. Each extra ply currently costs a factor of five to eight, so that buys about one ply, perhaps a little more. I measured nothing at 15+5. These are expectations from the results above.
 
 - **Sets of moves and memory (4.1, 4.6) probably gain**, since a larger tree repeats more of the same work.
-- **Comparable scores stay important.** One more ply flips the odd–even swing instead of removing it.
+- **Comparable scores stay important.** One more ply flips the odd–even swing instead of removing it, and depths 3 and 4 still differ by a median of 83 points today.
 - **Uneven effort (4.2) probably gains.** There is more time to move from easy positions to hard ones.
 - **Royal danger (4.4) keeps its value.** The main search sees one ply further. The warning signs come dozens of plies before that.
 - **Learned comparison (4.5) can use a larger network**, at the root and near it.
@@ -413,8 +494,9 @@ Moving from 1+1 to 15+5 gives roughly five times the increment and fifteen times
 | `residual-scale.csv` | 2.3 |
 | `opening.csv` | 2.6 |
 | `royal-danger.csv` | 2.7 |
+| `leaf-consistency.csv`, `score-swing.csv`, `offset-between-moves.csv`, `threat-list-changes.csv` | The opening part of section 4, on comparable scores. `score-swing.csv` also holds the all-minus-two reduction and the per-position offset |
 | `convergence.csv` | 2.8 and 4.2. It also shows the swing in 2.4, with means of −22, +38, −40 and +55, because this run had the bound from 4.1 switched on |
-| `mini-matches.csv` | 2.8 and 4.1 |
+| `mini-matches.csv` | 2.8, 4.1 and the opening part of section 4 (`turn_d2`, `turn_t400`) |
 | `frontier-bound.csv`, `network-cost.csv` | 4.1 |
 
 The remaining game statistics can be recomputed from the PR 320 games. The scores after every quiet move, and the turn-to-turn comparison in 4.6, are summarised here but not stored.
@@ -425,7 +507,8 @@ The remaining game statistics can be recomputed from the PR 320 games. The score
 
 - **The engine is its own judge.** "Best move" means best according to a deeper search by the same engine. Where the evaluator is blind, so are these tests. Nothing here measures playing strength in a way that could replace the tournament.
 - **Fixed-depth time savings are not Elo.** The bound in section 4.1 saved 40% of the time and did not measurably change results in 96 fast games.
-- **The two mini-matches are rough.** They used 100 to 400 ms a move, started from tournament positions at plies 20 to 60, and were cut off at 120 or 160 plies. A side leading by 700 on the average of both engines' scores was given the win.
+- **The mini-matches are rough.** The two in 2.8 and 4.1 used 100 to 400 ms a move, started from tournament positions at plies 20 to 60, and were cut off at 120 or 160 plies. A side leading by 700 on the average of both engines' scores was given the win. The two in the comparable-scores part are described there.
+- **The threat rule was tested at shallow depth.** Its equal-depth match was at depth 2 only. The leaf-consistency test uses the engine's own values and prices, so it measures agreement with itself, not truth.
 - **Royal danger was found by looking.** I chose the 21-to-61-ply window and the "three or more" cut after seeing the sequences. The contrast with the control games is large, but it should be confirmed on games not used here.
 - **The solver follows direct attacks only.** It cannot see wins that begin with a quiet move. "No forced loss" means none of that kind.
 - **Self-flattery and rating share the same games**, and many agents are close relatives. The correlation is a lead.
@@ -440,6 +523,7 @@ Links are given where each source is used. The ones that shaped the argument mos
 - **One argument for many moves:** [Kaissa's method of analogy](https://link.springer.com/chapter/10.1007/978-1-4612-3796-9_3), [CAPS-II refutation descriptions](https://chessprogrammingwiki.netlify.app/caps), [lambda search](https://content.iospress.com/articles/icga-journal/icg23402), [Connect6 relevance zones](https://ir.lib.nycu.edu.tw/bitstream/11536/32262/1/000295471600004.pdf), [relevance zones for Go](https://ojs.aaai.org/index.php/AAAI/article/view/21278).
 - **Maximum over noisy estimates:** [Double Q-learning](https://arxiv.org/abs/1509.06461v1), [the optimizer's curse](https://statmodeling.stat.columbia.edu/2026/07/01/the-optimizers-curse/).
 - **Uneven effort:** [Russell and Wefald](https://ijcai.org/proceedings/1989/53), [Korf and Chickering](https://www.microsoft.com/en-us/research/?p=342491), [Cohen-Solal and Cazenave](https://arxiv.org/abs/2012.10700v2).
+- **Comparable scores:** [SUPER-SOMA](https://aifactory.co.uk/downloads/SUPER-SOMA.doc), [Plaat on MTD(f)](https://people.csail.mit.edu/plaat/mtdf.html), [Heinz on odd–even instability](https://people.csail.mit.edu/heinz/dt/node54.html), [sums of switches](https://arxiv.org/pdf/1908.08471), [TreeStrap](https://papers.nips.cc/paper/3722-bootstrapping-from-game-tree-search).
 - **Large shogi variants:** [H. G. Muller on Inferno](https://talkchess.com/viewtopic.php?p=708477) and [on attack maps at Taikyoku size](https://talkchess.com/viewtopic.php?p=833059).
 - **Learning from comparisons and small data:** [comparison training](https://arxiv.org/pdf/1801.07411), [Wu's Arimaa thesis](https://econcs.seas.harvard.edu/resource/dwuthesispdf), [Coulom's Go patterns](https://www.remi-coulom.fr/Amsterdam2007/icgaj.pdf).
 - **Endgame danger:** [proof-number search for tsume shogi](https://content.iospress.com/articles/icga-journal/icg24405), [dual lambda search](https://www.springerprofessional.de/dual-lambda-search-and-shogi-endgames/1276038).
