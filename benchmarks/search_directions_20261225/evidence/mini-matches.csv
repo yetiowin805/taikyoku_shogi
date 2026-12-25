@@ -1,0 +1,153 @@
+match,side_a,side_b,start,a_colour,a_score,plies,ending,a_mean_depth,b_mean_depth
+dt4,400 ms,100 ms,17283-40,black,0.0,160,maxply,2.27,1.61
+dt4,400 ms,100 ms,17283-40,white,1.0,40,adj,2.1,1.4
+dt4,400 ms,100 ms,17287-23,black,1.0,160,maxply,2.8,1.98
+dt4,400 ms,100 ms,17287-23,white,0.5,160,maxply,2.35,1.93
+dt4,400 ms,100 ms,17264-28,black,1.0,160,maxply,2.35,1.84
+dt4,400 ms,100 ms,17264-28,white,0.5,160,maxply,1.69,1.2
+dt4,400 ms,100 ms,17428-47,black,1.0,160,maxply,2.05,1.55
+dt4,400 ms,100 ms,17428-47,white,1.0,154,adj,2.1,1.48
+dt4,400 ms,100 ms,17207-23,black,1.0,71,adj,2.58,1.8
+dt4,400 ms,100 ms,17207-23,white,1.0,160,maxply,2.25,1.73
+dt4,400 ms,100 ms,17237-53,black,1.0,160,maxply,2.15,1.31
+dt4,400 ms,100 ms,17237-53,white,1.0,160,maxply,2.06,1.44
+dt4,400 ms,100 ms,17212-53,black,1.0,91,adj,2.54,1.84
+dt4,400 ms,100 ms,17212-53,white,1.0,160,maxply,2.21,1.57
+dt4,400 ms,100 ms,17346-44,black,1.0,160,maxply,2.35,1.75
+dt4,400 ms,100 ms,17346-44,white,1.0,160,maxply,2.61,1.77
+dt4,400 ms,100 ms,17426-23,black,1.0,160,maxply,2.17,1.88
+dt4,400 ms,100 ms,17426-23,white,1.0,160,maxply,2.08,1.71
+dt4,400 ms,100 ms,17442-51,black,1.0,160,maxply,3.16,2.09
+dt4,400 ms,100 ms,17442-51,white,0.5,160,maxply,2.95,2.09
+dt4,400 ms,100 ms,17299-26,black,0.5,160,maxply,2.0,1.31
+dt4,400 ms,100 ms,17299-26,white,0.0,160,maxply,2.01,1.36
+dt4,400 ms,100 ms,17432-56,black,0.5,160,maxply,2.02,1.45
+dt4,400 ms,100 ms,17432-56,white,0.5,160,maxply,2.14,1.62
+dt4,400 ms,100 ms,17353-37,black,0.5,160,maxply,2.36,1.61
+dt4,400 ms,100 ms,17353-37,white,1.0,160,maxply,2.17,1.54
+dt4,400 ms,100 ms,17226-26,black,1.0,112,adj,2.2,1.38
+dt4,400 ms,100 ms,17226-26,white,0.0,60,adj,2.23,1.97
+dt4,400 ms,100 ms,17253-41,black,1.0,160,maxply,2.21,1.3
+dt4,400 ms,100 ms,17253-41,white,0.5,160,maxply,1.5,1.12
+dt4,400 ms,100 ms,17284-26,black,1.0,160,maxply,2.19,1.62
+dt4,400 ms,100 ms,17284-26,white,0.5,160,maxply,2.05,1.21
+dt4,400 ms,100 ms,17378-29,black,1.0,160,maxply,2.86,1.98
+dt4,400 ms,100 ms,17378-29,white,1.0,146,adj,2.71,1.95
+dt4,400 ms,100 ms,17341-25,black,0.0,160,maxply,2.04,1.46
+dt4,400 ms,100 ms,17341-25,white,0.5,160,maxply,2.05,1.45
+dt4,400 ms,100 ms,17309-34,black,1.0,160,maxply,2.02,1.49
+dt4,400 ms,100 ms,17309-34,white,0.5,160,maxply,1.99,1.05
+dt4,400 ms,100 ms,17411-26,black,1.0,136,adj,2.04,1.37
+dt4,400 ms,100 ms,17411-26,white,0.5,160,maxply,2.14,1.38
+dt4,400 ms,100 ms,17425-29,black,1.0,157,adj,2.87,1.96
+dt4,400 ms,100 ms,17425-29,white,1.0,160,maxply,2.3,1.91
+dt4,400 ms,100 ms,17223-38,black,1.0,118,adj,2.73,1.81
+dt4,400 ms,100 ms,17223-38,white,1.0,67,adj,2.26,1.45
+dt4,400 ms,100 ms,17222-51,black,0.5,160,maxply,2.1,1.93
+dt4,400 ms,100 ms,17222-51,white,0.5,160,maxply,2.42,1.41
+dt4,400 ms,100 ms,17437-47,black,0.5,60,draw,2.9,3.77
+dt4,400 ms,100 ms,17437-47,white,1.0,148,adj,2.85,1.91
+dt4,400 ms,100 ms,17288-60,black,1.0,160,maxply,2.19,1.82
+dt4,400 ms,100 ms,17288-60,white,0.5,160,maxply,2.02,1.35
+dt4,400 ms,100 ms,17286-29,black,0.5,160,maxply,2.0,1.23
+dt4,400 ms,100 ms,17286-29,white,1.0,160,maxply,2.01,1.23
+dt4,400 ms,100 ms,17414-23,black,1.0,160,maxply,2.04,1.23
+dt4,400 ms,100 ms,17414-23,white,1.0,160,maxply,2.45,1.79
+dt4,400 ms,100 ms,17217-21,black,0.0,160,maxply,2.0,1.4
+dt4,400 ms,100 ms,17217-21,white,1.0,160,maxply,2.09,1.41
+dfut,200 ms with bound,200 ms,17283-40,black,0.0,120,maxply,1.73,1.7
+dfut,200 ms with bound,200 ms,17283-40,white,0.5,120,maxply,1.48,1.4
+dfut,200 ms with bound,200 ms,17287-23,black,0.5,120,maxply,1.78,1.77
+dfut,200 ms with bound,200 ms,17287-23,white,0.5,120,maxply,1.82,1.62
+dfut,200 ms with bound,200 ms,17264-28,black,0.5,120,maxply,1.98,2.03
+dfut,200 ms with bound,200 ms,17264-28,white,0.5,120,maxply,2.0,2.0
+dfut,200 ms with bound,200 ms,17428-47,black,0.5,120,maxply,2.02,1.9
+dfut,200 ms with bound,200 ms,17428-47,white,0.5,120,maxply,2.03,1.98
+dfut,200 ms with bound,200 ms,17207-23,black,1.0,120,maxply,2.5,2.18
+dfut,200 ms with bound,200 ms,17207-23,white,0.5,120,maxply,2.23,2.3
+dfut,200 ms with bound,200 ms,17237-53,black,1.0,120,maxply,2.17,2.15
+dfut,200 ms with bound,200 ms,17237-53,white,0.0,120,maxply,2.23,2.15
+dfut,200 ms with bound,200 ms,17212-53,black,0.0,120,maxply,2.23,2.2
+dfut,200 ms with bound,200 ms,17212-53,white,0.5,120,maxply,2.08,2.02
+dfut,200 ms with bound,200 ms,17359-39,black,0.5,120,maxply,2.28,2.13
+dfut,200 ms with bound,200 ms,17359-39,white,0.5,120,maxply,2.07,2.07
+dfut,200 ms with bound,200 ms,17387-45,black,1.0,120,maxply,2.25,1.93
+dfut,200 ms with bound,200 ms,17387-45,white,0.0,120,maxply,1.98,1.95
+dfut,200 ms with bound,200 ms,17427-34,black,0.5,120,maxply,1.95,1.43
+dfut,200 ms with bound,200 ms,17427-34,white,0.5,120,maxply,2.25,2.12
+dfut,200 ms with bound,200 ms,17260-45,black,0.0,120,maxply,1.78,2.07
+dfut,200 ms with bound,200 ms,17260-45,white,1.0,120,maxply,2.07,1.75
+dfut,200 ms with bound,200 ms,17401-27,black,0.5,120,maxply,2.0,2.0
+dfut,200 ms with bound,200 ms,17401-27,white,0.5,120,maxply,2.1,2.0
+dfut,200 ms with bound,200 ms,17346-44,black,0.5,120,maxply,1.53,1.42
+dfut,200 ms with bound,200 ms,17346-44,white,0.5,120,maxply,2.12,1.95
+dfut,200 ms with bound,200 ms,17426-23,black,0.5,120,maxply,1.82,1.85
+dfut,200 ms with bound,200 ms,17426-23,white,0.5,120,maxply,1.87,1.85
+dfut,200 ms with bound,200 ms,17442-51,black,0.5,120,maxply,2.35,2.3
+dfut,200 ms with bound,200 ms,17442-51,white,0.5,105,draw,2.42,2.17
+dfut,200 ms with bound,200 ms,17299-26,black,0.5,120,maxply,2.03,2.0
+dfut,200 ms with bound,200 ms,17299-26,white,0.5,120,maxply,2.02,2.0
+dfut,200 ms with bound,200 ms,17432-56,black,0.0,120,maxply,2.1,2.02
+dfut,200 ms with bound,200 ms,17432-56,white,1.0,120,maxply,2.08,1.83
+dfut,200 ms with bound,200 ms,17353-37,black,0.5,120,maxply,2.27,2.03
+dfut,200 ms with bound,200 ms,17353-37,white,0.5,120,maxply,2.12,2.1
+dfut,200 ms with bound,200 ms,17226-26,black,1.0,120,maxply,2.2,2.02
+dfut,200 ms with bound,200 ms,17226-26,white,0.0,120,maxply,2.12,2.05
+dfut,200 ms with bound,200 ms,17345-37,black,0.5,56,draw,2.61,2.61
+dfut,200 ms with bound,200 ms,17345-37,white,0.5,56,draw,2.71,2.36
+dfut,200 ms with bound,200 ms,17213-28,black,0.5,120,maxply,2.22,2.03
+dfut,200 ms with bound,200 ms,17213-28,white,0.5,120,maxply,2.02,2.02
+dfut,200 ms with bound,200 ms,17397-22,black,0.5,120,maxply,2.08,2.0
+dfut,200 ms with bound,200 ms,17397-22,white,0.5,120,maxply,2.02,2.02
+dfut,200 ms with bound,200 ms,17374-25,black,0.0,98,adj,2.04,2.02
+dfut,200 ms with bound,200 ms,17374-25,white,1.0,98,adj,2.04,2.04
+dfut,200 ms with bound,200 ms,17384-22,black,0.5,120,maxply,2.22,2.02
+dfut,200 ms with bound,200 ms,17384-22,white,1.0,120,maxply,2.58,2.38
+dfut,200 ms with bound,200 ms,17253-41,black,0.5,120,maxply,1.22,1.15
+dfut,200 ms with bound,200 ms,17253-41,white,0.5,120,maxply,1.15,1.22
+dfut,200 ms with bound,200 ms,17284-26,black,0.5,120,maxply,1.63,1.77
+dfut,200 ms with bound,200 ms,17284-26,white,1.0,120,maxply,1.9,1.85
+dfut,200 ms with bound,200 ms,17378-29,black,0.5,120,maxply,2.2,2.03
+dfut,200 ms with bound,200 ms,17378-29,white,0.0,120,maxply,2.02,2.18
+dfut,200 ms with bound,200 ms,17341-25,black,1.0,120,maxply,1.95,1.92
+dfut,200 ms with bound,200 ms,17341-25,white,0.5,120,maxply,2.03,2.0
+dfut,200 ms with bound,200 ms,17309-34,black,0.5,120,maxply,2.08,2.0
+dfut,200 ms with bound,200 ms,17309-34,white,0.5,120,maxply,2.0,2.02
+dfut,200 ms with bound,200 ms,17411-26,black,1.0,108,adj,2.09,1.91
+dfut,200 ms with bound,200 ms,17411-26,white,0.5,120,maxply,1.9,2.02
+dfut,200 ms with bound,200 ms,17425-29,black,1.0,120,maxply,2.58,2.03
+dfut,200 ms with bound,200 ms,17425-29,white,0.0,120,maxply,2.03,2.13
+dfut,200 ms with bound,200 ms,17380-47,black,0.5,120,maxply,2.02,1.98
+dfut,200 ms with bound,200 ms,17380-47,white,0.0,120,maxply,2.08,1.98
+dfut,200 ms with bound,200 ms,17402-51,black,0.5,120,maxply,2.12,2.08
+dfut,200 ms with bound,200 ms,17402-51,white,0.5,120,maxply,2.15,2.07
+dfut,200 ms with bound,200 ms,17350-51,black,0.5,120,maxply,2.05,1.97
+dfut,200 ms with bound,200 ms,17350-51,white,1.0,120,maxply,2.1,2.05
+dfut,200 ms with bound,200 ms,17305-59,black,1.0,120,maxply,2.03,2.0
+dfut,200 ms with bound,200 ms,17305-59,white,0.0,99,royal,2.0,2.22
+dfut,200 ms with bound,200 ms,17248-36,black,1.0,120,maxply,2.28,2.05
+dfut,200 ms with bound,200 ms,17248-36,white,0.0,120,maxply,2.12,2.08
+dfut,200 ms with bound,200 ms,17223-38,black,0.0,120,maxply,1.9,1.4
+dfut,200 ms with bound,200 ms,17223-38,white,0.5,120,maxply,1.85,1.73
+dfut,200 ms with bound,200 ms,17222-51,black,0.5,120,maxply,1.93,1.97
+dfut,200 ms with bound,200 ms,17222-51,white,0.5,71,draw,3.06,1.72
+dfut,200 ms with bound,200 ms,17437-47,black,0.5,120,maxply,1.93,1.85
+dfut,200 ms with bound,200 ms,17437-47,white,0.5,79,draw,3.51,2.35
+dfut,200 ms with bound,200 ms,17288-60,black,0.5,120,maxply,1.88,1.95
+dfut,200 ms with bound,200 ms,17288-60,white,0.5,120,maxply,1.93,1.87
+dfut,200 ms with bound,200 ms,17286-29,black,0.5,120,maxply,1.97,2.0
+dfut,200 ms with bound,200 ms,17286-29,white,0.5,120,maxply,1.98,1.92
+dfut,200 ms with bound,200 ms,17414-23,black,0.5,120,maxply,2.3,2.05
+dfut,200 ms with bound,200 ms,17414-23,white,0.5,120,maxply,2.08,2.32
+dfut,200 ms with bound,200 ms,17217-21,black,0.5,120,maxply,1.97,1.83
+dfut,200 ms with bound,200 ms,17217-21,white,1.0,120,maxply,2.07,2.05
+dfut,200 ms with bound,200 ms,17307-56,black,1.0,66,adj,2.21,2.0
+dfut,200 ms with bound,200 ms,17307-56,white,0.0,120,maxply,2.35,2.07
+dfut,200 ms with bound,200 ms,17311-29,black,0.5,120,maxply,2.05,2.0
+dfut,200 ms with bound,200 ms,17311-29,white,0.5,120,maxply,2.05,2.02
+dfut,200 ms with bound,200 ms,17280-31,black,1.0,120,maxply,2.05,1.97
+dfut,200 ms with bound,200 ms,17280-31,white,0.0,120,maxply,2.1,2.08
+dfut,200 ms with bound,200 ms,17254-21,black,0.5,120,maxply,1.97,2.02
+dfut,200 ms with bound,200 ms,17254-21,white,0.5,120,maxply,2.03,1.97
+dfut,200 ms with bound,200 ms,17285-47,black,0.0,120,maxply,1.97,1.93
+dfut,200 ms with bound,200 ms,17285-47,white,1.0,120,maxply,1.93,1.97
