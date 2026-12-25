@@ -2,7 +2,7 @@
 
 **Ultimate Shogi · 25 December 2026**
 
-This report asks what information our search should exploit, where its computation is worth most, and which assumptions deserve to be dropped. It is independent of the [24 December review](../search_review_20261224/README.md), and adds two things that review did not have: small experiments on an instrumented scratch copy of the engine, and an analysis of the 240 complete recent 1+1 games in [PR 320](https://github.com/yetiowin805/taikyoku_shogi/pull/320). No production code, agent or tournament setting was changed.
+This report asks what information our search should exploit, where its computation is worth most, and which assumptions deserve to be dropped. It is independent of the [24 December review](../search_review_20261224/README.md), and adds two things that review did not have: small experiments on an instrumented scratch copy of the engine, and an analysis of the 240 complete recent 1+1 games in the [game corpus](../search_review_20261224/corpus/README.md). No production code, agent or tournament setting was changed.
 
 I separate three kinds of claim throughout. **Measured** means measured here, with the sample given. **Published** means a linked source. **Hypothesis** means my interpretation. For the published work I could read only abstracts and search extracts, because most paper hosts are blocked from this environment. Section 8 lists what that affects.
 
@@ -13,8 +13,8 @@ I separate three kinds of claim throughout. **Measured** means measured here, wi
 What follows from that, and the other main findings:
 
 - **About 88% of quiet moves neither meet nor make a visible threat.** Keeping the rest, the captures and one "do nothing" option leaves about 117 moves of 706 at the median. That set covers the best known move in 57 of 60 positions, to within 15 points.
-- **Leaving most quiet moves out won matches, the clearest gain of anything I tried.** At 400 ms a move, a version that keeps about 30 quiet moves per position, and another built around passing, each scored 66% against today's search over 64 games (95% ranges 58 to 74 and 60 to 73). The match between the two was level (51%). These are short games on a scratch engine, so the tournament has to confirm it. It also has a known blind spot (section 4.1).
-- **Which quiet moves are kept mattered much less than I expected.** Two plies above the leaves, a better rule kept 94% of the gain that quiet moves offer, where the current move order keeps 13%. It still did not win more games. The likely reason is that the opponent's best quiet reply is mostly the same whichever move we play, so missing it rarely changes our choice.
+- **Leaving most quiet moves out won matches, the clearest gain of anything I tried.** At 400 ms a move, a version that keeps about 50 quiet moves per position, and another built around passing, each scored 66% against today's search over 64 games (95% ranges 58 to 74 and 60 to 73). The match between the two was level (51%). These are short games on a scratch engine, so the tournament has to confirm it. It also has a known blind spot (section 4.1).
+- **Which quiet moves are kept mattered much less than I expected.** Two plies above the leaves, a better rule kept 94% of the gain that quiet moves offer, where the simple cap that won matches keeps about 20%. It still did not win more games. The likely reason is that the opponent's best quiet reply is mostly the same whichever move we play, so missing it rarely changes our choice.
 - **Most quiet moves are worth the same as passing.** In the average position 71% of them are within 15 points of a pass (a Gold is 9, a Rook 37).
 - **Knowing where to think longer would be worth a lot, and the obvious signs do not tell us.** An oracle could match depth-3 quality in 15% of the time. Simple warning signs, such as a change of preferred move, did no better than spending time evenly.
 - **The 1% network could be skipped at most leaves.** It takes nearly half the time per position, yet at about three quarters of leaves it could not change the answer. One static bound near the leaves cut total time by about 40%. In 96 very fast games it made no visible difference to results (51%).
@@ -253,7 +253,7 @@ The 15 positions in the last row looked like a problem, so I valued a pass in ea
 
 - *Pass and rescues*: value a pass first, then try only moves of the pieces that the opponent's answer to the pass would capture, at most three of them. When both sides pass in turn, the static score stands. If passing loses the last royal, every move is searched as before.
 - *Pass only*: the same without the rescues.
-- *First 30*: no pass. Keep the first 30 quiet moves in the engine's existing order and drop the rest.
+- *First 30*: no pass. The engine generates ordinary quiet moves and two-step quiet moves as separate lists. Keep the first 30 of each, in the engine's existing order, and drop the rest. That leaves about 50 quiet moves in all where nothing causes a cutoff.
 
 | Time relative to the current search, runs made back to back | Depth 2 | Depth 3 | Depth 4 |
 |---|---:|---:|---:|
@@ -321,6 +321,7 @@ Two more results bear on this. An [Amazons thesis](https://project.dke.maastrich
 |---|---:|---:|---:|
 | Random quiet moves | 20% | 10% | 28% (21–36) |
 | The engine's existing order | 87% | 10% | 13% (4–23) |
+| *First 30* as matched: 30 from each list, 46 moves at the median | 87% | – | 20% (10–32) |
 | Rescues: move the piece the opponent takes after a pass, or block the line to it | 83% | 14% | 34% (23–47) |
 | Threat: the most valuable piece the moved piece would attack from its new square, less its own value if that piece is protected | 51% | 54% | 90% (80–97) |
 | Threat plus rescues | 38% | 56% | 94% (88–98) |
@@ -331,7 +332,7 @@ Two more results bear on this. An [Amazons thesis](https://project.dke.maastrich
 The first column rests on only 22 positions with a useful quiet move, so its ranges are wide (56% to 99% for the existing order). The rows with sibling replies are a ceiling, because they assume that the good replies in the siblings have already been found.
 
 - **What to keep depends on how much search is left.** One ply above the leaves the search stops before a new threat can pay off, so rescues are what counts. Two plies up, threats are nearly everything.
-- **The existing move order works only at the last level.** Two plies up it does worse than picking at random. Its history table knows only 13% of quiet moves at the last level and 7% one level up, and the rest come in the order they were generated. My earlier reading, that the first-30 result shows this order to be good enough to prune with, was wrong.
+- **The existing move order works only at the last level.** Two plies up it does no better than picking at random: the *First 30* rule kept 20% there, against 38% (30–46) for 54 random moves. Its history table knows only 13% of quiet moves at the last level and 7% one level up, and the rest come in the order they were generated. My earlier reading, that the first-30 result shows this order to be good enough to prune with, was wrong.
 - **Threats barely change between neighbouring positions.** They can be computed once per search, by piece type and square, and looked up afterwards. Scored that way the threat-plus-rescues rule still keeps 90% at 30 moves. Without the table, choosing made the search almost four times slower per position. With it, the time to depth 3 was level with the first-30 rule.
 - **A learned ranking did not beat this yet.** Trained on the same 47 positions and tested on held-out ones, it kept 78% to 79% at 30 moves without lookahead. That is very little data. It says only that a model has a strong, simple rule to beat.
 
@@ -344,7 +345,7 @@ The first column rests on only 22 positions with a useful quiet move, so its ran
 | Two-level rule | Pass and rescues | 400 ms | 64 | 7 / 48 / 9 | 48.4% (44.0–52.8) |
 | Two-level rule | Pass and rescues | 1 s | 40 | 8 / 26 / 6 | 52.5% (43.9–61.1) |
 
-The two-level rule uses pass and rescues one ply above the leaves, and adds 30 moves by threats and rescues higher up. None of these results can be told apart from level. Even random choice loses little, if anything. **At this speed the gain comes from dropping moves, not from choosing well.**
+The two-level rule uses pass and rescues one ply above the leaves, and adds 30 moves by threats and rescues higher up. None of these results can be told apart from level. The threat and random sides kept 30 quiet moves in total, so they kept fewer than the *First 30* side. Even random choice loses little, if anything. **At this speed the gain comes from dropping moves, not from choosing well.**
 
 The likely reason is that the yardstick measures the wrong thing for us. The opponent's good quiet reply is usually the same move whichever move we play. Where two sibling positions both had a quiet reply worth 40 or more, the best one of the first kept 83% of the gain in the second, on average. If the search misses it, all our moves look too good by a similar amount and the choice between them stays the same. I compared three moves in each position, valued with and without quiet replies. Between the two serious candidates the choice changed in 0 of 47 positions. Against a random third move it changed in 3 of 94 pairs. Three moves are few, and a search over 700 may be more sensitive.
 
@@ -712,7 +713,7 @@ Moving from 1+1 to 15+5 gives roughly five times the increment and fifteen times
 
 ## 8. Method and limits
 
-**Engine and games.** Experiments used a scratch copy of the engine at `d082f9e` with counters and switches added, built in release mode and run on a 4-core cloud machine. None of that code is in the repository. The games are the 240 recent 1+1 games (slots 17204–17445) among the 247 in PR 320, at commit `61ab855f`. The search agent was `BROAD1` with the Wide Balanced 1% network unless a table says otherwise. Per-position results are in [`evidence/`](evidence/).
+**Engine and games.** Experiments used a scratch copy of the engine at `d082f9e` with counters and switches added, built in release mode and run on a 4-core cloud machine. That code is not in the repository. The [handoff note](../../research/selective-search.md) gives the simplest rule as a short patch. The games are the 240 recent 1+1 games (slots 17204–17445) among the 247 in the [game corpus](../search_review_20261224/corpus/README.md). The search agent was `BROAD1` with the Wide Balanced 1% network unless a table says otherwise. Per-position results are in [`evidence/`](evidence/).
 
 | File in `evidence/` | Supports |
 |---|---|
@@ -726,11 +727,11 @@ Moving from 1+1 to 15+5 gives roughly five times the increment and fifteen times
 | `mini-matches.csv` | 2.8, 4.1 (`sel_*`, `pick_*`), 4.6 (`keep_*`) and 4.9 (`turn_*`) |
 | `frontier-bound.csv`, `network-cost.csv` | The static bound in 4.1 |
 | `selective-search.csv`, `move-kinds.csv` | 4.1 |
-| `quiet-choice.csv`, `shared-replies.csv` | 4.1, choosing the moves to keep |
+| `quiet-choice.csv`, `first-30-rule.csv`, `shared-replies.csv` | 4.1, choosing the moves to keep |
 | `leaf-versus-deep.csv` | 4.3 |
 | `pair-additivity.csv` | 4.5 |
 
-The remaining game statistics can be recomputed from the PR 320 games. The scores after every quiet move, the turn-to-turn comparison in 4.6, and in 4.1 the learned ranking, the cached threat scores and the history-table counts are summarised here but not stored.
+The remaining game statistics can be recomputed from the game corpus. The scores after every quiet move, the turn-to-turn comparison in 4.6, and in 4.1 the learned ranking, the cached threat scores and the history-table counts are summarised here but not stored.
 
 **Positions.** The tree, bound, residual and convergence experiments share 60 positions drawn from different games and stages. The slower "every quiet move" experiment used 30 of them. I stopped one that ran far too long and dropped one with a mate score, which leaves 28. Two of the 60 are missing from the residual-scale table. In 3 to 6 of the 60, the depth-4 search did not finish within its 30 to 40 seconds, and the partial work is counted. For those experiments the position is the unit, and a few large positions dominate the totals, so I give medians as well.
 
