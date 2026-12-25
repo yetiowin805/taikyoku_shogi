@@ -8,13 +8,13 @@ I separate three kinds of claim throughout. **Measured** means measured here, wi
 
 ## 1. The short version
 
-**At our depths, search is mostly not looking for good moves. It is proving, one move at a time, that hundreds of irrelevant moves do not help.** In 60 positions searched to depth 4, 90% of all moves were made one ply above the leaves, and 93% of those at positions where nothing worked and every move had to be tried. Better move ordering helps, but even perfect ordering would leave roughly 60% of the total work, and 80% in the median position.
+**At our depths, most of the search goes into showing, one move at a time, that hundreds of irrelevant moves do not help.** In 60 positions searched to depth 4, 90% of all moves were made one ply above the leaves, and 93% of those at positions where nothing worked and every move had to be tried. Better move ordering helps, but even perfect ordering would leave roughly 60% of the total work, and 80% in the median position.
 
 What follows from that, and the other main findings:
 
-- **Most quiet moves are one move.** In the average position 71% of them are worth the same as passing, to within 15 points (a Gold is 9, a Rook 37).
-- **The 1% network changed what search may skip, and the search has not caught up.** The network takes nearly half the time per position, yet at about three quarters of leaves it could not change the answer. One static bound near the leaves cut total time by about 40% and kept the same move in 57 of 60 positions at depth 3 and 54 of 60 at depth 4. In 96 very fast games it made no visible difference to results (51%), so treat it as a map of where time goes, not as a proven gain.
-- **Shrinking the network probably worked because search takes a maximum.** The best of 650 noisy numbers is mostly noise. This suggests learning to *compare* moves, not to score positions.
+- **Most quiet moves are worth the same as passing.** In the average position 71% of them are within 15 points of a pass (a Gold is 9, a Rook 37).
+- **The 1% network could be skipped at most leaves.** It takes nearly half the time per position, yet at about three quarters of leaves it could not change the answer. One static bound near the leaves cut total time by about 40% and kept the same move in 57 of 60 positions at depth 3 and 54 of 60 at depth 4. In 96 very fast games it made no visible difference to results (51%), so it is not a proven gain.
+- **Shrinking the network probably worked because search takes a maximum.** With 650 moves to choose from, the top score tends to go to the move with the largest network error. At full strength that error could be hundreds of points. At 1% it is under ten. This is my interpretation, not a measurement.
 - **Scores are not comparable across depths.** They swing by 60 to 100 points between odd and even depths. Of the apparent 300-point collapses in game records, 45% are this swing.
 - **One game in eight is overturned by an attack on the last royal.** In about half of the upsets, that royal had been attacked repeatedly, from dozens of plies out, while the leader's score still read as winning.
 - **More thinking pays, but very unevenly.** Four times the time scored 76% in a small match. Yet the fourth ply improved the average choice by only about 5 points, because a tenth of positions held 64% of the loss.
@@ -23,8 +23,8 @@ What follows from that, and the other main findings:
 
 - **What information should search exploit that it does not?** What the opponent threatens if we pass, and which moves touch that threat. Which valuable pieces are attacked and by whom. Whether the last royal keeps being attacked. What was already established last turn.
 - **Where is computation most valuable?** In the one position in ten where the choice is unsettled, and in choosing the first reply two or more plies above the leaves. It is least valuable in evaluating the network at leaves far from the bound.
-- **What are the fundamental limits?** Proving that nothing works costs five to eight times more per ply, whatever the ordering. And at every stage of the game, the searched score predicts the winner no better than the static score, so depth alone does not cure the evaluator's blind spots.
-- **Could another paradigm help?** Best-first minimax is the most plausible, because it does well in exactly the shallow regime we are stuck in. A specialist solver for royal attacks is worth having beside the main search. Neural Monte Carlo search is out of reach on this budget. Splitting the board into separate fights is a long shot with a cheap test.
+- **What are the fundamental limits?** Each extra ply costs five to eight times the last, and perfect move ordering would not remove most of that. At the depths we reach, the searched score also predicts the winner no better than the static score does.
+- **Could another paradigm help?** Best-first minimax is the most plausible, because it has beaten alpha–beta at shallow depths in Othello. A specialist solver for royal attacks is worth having beside the main search. Neural Monte Carlo search is out of reach on this budget. Splitting the board into separate fights is a long shot with a cheap test.
 
 ### The six directions I would fund, in order
 
@@ -68,7 +68,7 @@ Depth 4 looks the same. That ply holds 90% of all moves made inside the tree, 93
 
 That is a rough ceiling for perfect ordering. It is substantial at depth 4, and it is concentrated in a minority of positions. It also says where a costly ordering aid could be afforded. Across all 60 depth-4 searches there were only about a thousand cutoffs three plies above the leaves, against 260,000 one ply above.
 
-This matches what is known about mature engines. [Plaat and colleagues](https://arxiv.org/abs/1404.1518v1) report that chess, checkers and Othello programs already build trees close to the theoretical minimum for alpha–beta. The minimum itself is the problem. With perfect ordering a uniform tree still needs [about b^(d/2) leaves](https://arxiv.org/pdf/2403.13705), and our b is around 650.
+This matches what is known about mature engines. [Plaat and colleagues](https://arxiv.org/abs/1404.1518v1) report that chess, checkers and Othello programs already build trees close to the theoretical minimum for alpha–beta. That minimum is still large here. With perfect ordering a uniform tree needs [about b^(d/2) leaves](https://arxiv.org/pdf/2403.13705), and our b is around 650.
 
 **What follows.** Better ordering high in the tree is worth having, but it leaves most of the work untouched. A further ply has to come from one of three places: dismissing many moves with one argument, deciding not to look at them, or making each dismissal nearly free.
 
@@ -86,11 +86,11 @@ If hundreds of moves fail for the same reason, a search that examines them separ
 
 A Gold is worth 9 points here, a Rook 37 and a Great General 855, so 15 points is small.
 
-When the best reply is the same as after a pass, the value is within 15 points of the pass 89% of the time. When the reply differs, that falls to 25%. **So the reply, not the move, identifies the class.**
+When the best reply is the same as after a pass, the value is within 15 points of the pass 89% of the time. When the reply differs, that falls to 25%. So an unchanged best reply is a good sign that a move is equivalent to passing.
 
 The exceptions have structure. Moving the piece that the pass-reply would capture beats passing by more than 30 points 57% of the time. For quiet moves with no obvious connection to that reply the figure is 2.4%. The moves that are *worse* than a pass (about a fifth) mostly uncover something. They matter less than they seem to, because a search only needs to know that they are not better.
 
-**Hypothesis.** A position in this game has perhaps ten to fifty distinct options, not 650. The rest are one option written many ways.
+**Hypothesis.** Only a median of 8.5 quiet moves (mean 43) beat a pass by more than 30 points. Adding the captures, I would guess that most positions offer tens of distinct options, not 650.
 
 ### 2.3 Why shrinking the network helped
 
@@ -108,7 +108,7 @@ That variation is not pure noise, so 840 is an upper illustration and not a meas
 
 It explains an awkward fact: the full residual was *better* at predicting winners across positions (fresh-game error 0.163 against 0.178 for one family) while making the agent much weaker. Cross-position accuracy and sibling accuracy are different properties, and we have trained and selected for the first.
 
-It also has a second consequence that I have not seen discussed. **Shrinking the residual changed which search shortcuts are safe.** With quiet moves worth up to ±2,000, no static bound on them was possible. With quiet moves worth at most about 16 points of gain, many bounds become nearly exact. The search was designed for the old evaluator.
+It also has a second consequence that I have not seen discussed. **Shrinking the residual changed which search shortcuts are safe.** With quiet moves worth up to ±2,000, no static bound on them was possible. At 1% a quiet move rarely gains more than about 10 points, so such bounds become nearly exact.
 
 Turning the same network up and down inside one engine shows the effect directly.
 
@@ -120,7 +120,7 @@ Turning the same network up and down inside one engine shows the effect directly
 | Chosen move is a capture | 48% | 43% | 24% | 21% | 41% |
 | Same move as the 1% version | 43% | – | 38% | 12% | 43% |
 
-**Measured.** At full scale, the opponent's best of several hundred replies drags the score down by a median 410 points where the 1% version moves 35. The search costs about twice as much, and captures are chosen half as often. The last row has a second message. Even at 1%, the network picks the move in more than half of all positions, because so many moves are otherwise nearly equal.
+**Measured.** At full scale, the opponent's best of several hundred replies drags the score down by a median 410 points where the 1% version moves 35. The search costs about twice as much, and captures are chosen half as often. Switching the 1% network off changes the chosen move in 57% of positions. So does replacing it with random noise of similar size. Many moves are that close in value.
 
 ### 2.4 The score depends on who moves last
 
@@ -140,9 +140,9 @@ At even depths the line ends with the mover about to play, so the mover's last t
 | 3 | 30,743 | −54 [−60, −49] | +18 [+11, +24] |
 | 4 | 32,063 | +123 [+116, +130] | −94 [−99, −88] |
 
-A depth-4 search promises a gain and three quarters of it never arrives. Depth 4 is reached in easier positions, so the two rows are not like for like, but the fixed-position table shows the same alternation.
+On average, three quarters of the gain a depth-4 search reports has not appeared in the player's own static score two plies later. Depth 4 is reached in easier positions, so the two rows are not like for like, but the fixed-position table shows the same alternation.
 
-Two consequences. Any tool that reads score changes from game records is contaminated: **45% of apparent 300-point collapses are simply a depth-4 score followed by a depth-3 score**, after which the player's own static score falls no further than usual. They occur after 7.0% of such pairs, against about 1.2% when both searches have the same depth. And inside the tree, the engine compares moves that end on different sides' turns. Section 4 returns to that.
+Two consequences. Tools that read score changes from game records will be misled: **45% of apparent 300-point collapses are simply a depth-4 score followed by a depth-3 score**, after which the player's own static score falls no further than usual. They occur after 7.0% of such pairs, against about 1.2% when both searches have the same depth. And inside the tree, the engine compares moves that end on different sides' turns. Section 4 returns to that.
 
 ### 2.5 Both players think they are winning
 
@@ -150,19 +150,19 @@ Each player's record contains its own static score, so two different evaluators 
 
 **Hypothesis.** This is the optimizer's curse at the scale of a game. An agent steers toward positions its evaluator overprices, trade after trade, and the error accumulates.
 
-The size of this *self-flattery* appears to track strength. Across 98 agents with at least two games, its rank correlation with rating is −0.46. Treat that as a lead, not a finding. Losing players fall behind on both evaluators, agents share relatives, and ratings use the same games. It is still interesting because it costs nothing to compute and does not need a result to be informative.
+The size of this *self-flattery* appears to track strength. Across 98 agents with at least two games, its rank correlation with rating is −0.46. Treat that as a lead, not a finding. Losing players fall behind on both evaluators, agents share relatives, and ratings use the same games. Section 6 suggests a cleaner test.
 
 ### 2.6 Where games are decided
 
-**The opening is a brawl.** 18% of all material is gone after 10 plies and 30% after 50. The first move is the same in 221 of 240 games, and 183 games still share their first five plies with another game. The engine's own median score goes +1,168, +1,077, +428, +231, +636, +6 over the first six plies (positive favours Black). It is re-calculating the same unresolved sequence every game on a one-second clock and getting a different answer each ply. I searched the first ten positions of the most common line for up to 45 seconds each. The swing is real and not only a shortage of time. From the first position, the score at depths 2 to 6 reads +1,543, +11, +1,402, +258, +431. The first three of those reappear one ply later in the line, each one depth earlier. At the deepest search completed, the first eight positions still range from −421 to +847. Only from the ninth position do successive depths roughly agree, at about +200 to +300 for Black.
+**Much of the material goes early.** 18% of all material is gone after 10 plies and 30% after 50. The first move is the same in 221 of 240 games, and 183 games still share their first five plies with another game. The engine's own median score goes +1,168, +1,077, +428, +231, +636, +6 over the first six plies (positive favours Black). It is re-calculating the same unresolved sequence every game on a one-second clock and getting a different answer each ply. I searched the first ten positions of the most common line for up to 45 seconds each. The swing is real and not only a shortage of time. From the first position, the score at depths 2 to 6 reads +1,543, +11, +1,402, +258, +431. The first three of those reappear one ply later in the line, each one depth earlier. At the deepest search completed, the first eight positions still range from −421 to +847. Only from the ninth position do successive depths roughly agree, at about +200 to +300 for Black.
 
-**Medium swings decide games.** Up to ply 100, changes of 100 to 800 points supply about 69% of the eventual winner's net gain and changes above 800 about 21%. Between plies 101 and 300 the medium share is about 79%. Slow accumulation (changes of 50 or less) is under 10% until after ply 300. The strategic knowledge that matters most early is therefore knowledge about exchanges.
+**Medium swings decide games.** Up to ply 100, changes of 100 to 800 points supply about 69% of the eventual winner's net gain and changes above 800 about 21%. Between plies 101 and 300 the medium share is about 79%. Slow accumulation (changes of 50 or less) is under 10% until after ply 300.
 
 **Value is concentrated.** The ten most valuable pieces on each side hold 41% of its material, and that share barely moves during the game. Hauls of 800 or more are under 5% of captures but 45% of captured value.
 
-**An early lead means little.** A searched advantage of 1,000 to 2,000, up to a Hook Mover, wins 63% before ply 50, 75% at plies 101–200, 85% at 301–500 and 98% after 1,200. The winner's last losing score comes at ply 190 in the median game.
+**An early lead is weak evidence.** A searched advantage of 1,000 to 2,000, up to a Hook Mover, wins 63% before ply 50, 75% at plies 101–200, 85% at 301–500 and 98% after 1,200. The winner's last losing score comes at ply 190 in the median game.
 
-**Searching does not make the score a better predictor.** At every stage the static score predicts the winner as well as the searched score does (area under the curve 0.67 for both at ply 50, 0.80 at ply 200, 0.93 at ply 1,000). Search is making better moves, but its number carries no extra information about who is ahead.
+**Searching does not make the score a better predictor.** At every stage the static score predicts the winner as well as the searched score does (area under the curve 0.67 for both at ply 50, 0.80 at ply 200, 0.93 at ply 1,000).
 
 ### 2.7 One game in eight is overturned by an attack on the last royal
 
@@ -170,7 +170,7 @@ In 19 of the 216 decisive games, the eventual winner was *behind* in material te
 
 Draws have the same cause. Of 24 draws, ten ended with one side at least 700 points ahead. I searched all ten near the end. In nine, the leader had only one or two moves that did not lose at once, each stepping its last royal out of a perpetual attack. The tenth still had better options three turns before the end.
 
-Together that is 29 of 240 games, or 12%, where royal danger overturned the material verdict.
+Together that is 29 of 240 games, or 12%, where the side ahead in material failed to win because of its last royal.
 
 **The danger is visible long before the search sees it.** I went back through each of these games and asked, at every turn of the player about to be overturned, whether its last royal was under attack.
 
@@ -180,7 +180,7 @@ Together that is 29 of 240 games, or 12%, where royal danger overturned the mate
 | The 10 draws | 167 | 27% | 3 of 10 |
 | Leaders who went on to win, windows of the same length ending at random late points, 30 games | 630 | 0.8% | 0 of 30 |
 
-In about half of the upsets the leader had to answer attacks on its last royal repeatedly, from dozens of plies out, while its score read as winning. In nine of those ten games its median score over the window was between +370 and +1,740. The other nine upsets came with little or no such warning. A leader in ordinary play is almost never attacked like this. The evaluator has a word for losing a royal and no word for this.
+In about half of the upsets the leader had to answer attacks on its last royal repeatedly, from dozens of plies out, while its score read as winning. In nine of those ten games its median score over the window was between +370 and +1,740. The other nine upsets came with little or no such warning. A leader in ordinary play is almost never attacked like this. The evaluator does not price it: the last-royal and royal-attack terms it has are set to zero in `BROAD1`.
 
 I also wrote a small solver that follows only attacks on the last royal.
 
@@ -227,19 +227,19 @@ I agree with the review's two other main themes: quiescence as the boundary of c
 
 The clearest case is late-move reduction. A quiet move in places 4 to 12 is searched one ply shallower than its rivals, so it is judged from the *opposite* side of the odd–even swing. From place 13 on, the reduction is two plies and the sides match again. The swing between neighbouring depths averages 60 to 100 points. The median position has four moves within 25 points of the best and seven within 50. **The bias is larger than the differences it is deciding.** Whether it changes many moves is not yet known.
 
-**Precedent.** The odd–even effect is familiar. Chess engines soften it with a [bonus for the side to move](https://www.chessprogramming.org/Tempo), and one text suggests [extending and reducing in multiples of two](https://arxiv.org/pdf/2610.17391). Chess engines can mostly ignore it because at depth 20 the last ply is a small part of the story. At depth 3 or 4 it is a third of it.
+**Precedent.** The odd–even effect is familiar. Chess engines soften it with a [bonus for the side to move](https://www.chessprogramming.org/Tempo), and one text suggests [extending and reducing in multiples of two](https://arxiv.org/pdf/2610.17391). Chess engines can mostly ignore it because at depth 20 the last ply is a small part of the story. At depth 3 or 4 it is a quarter to a third of the line.
 
 **What could defeat it.** The offset may be mostly uniform across siblings, in which case it cancels in comparisons and only the displayed score is wrong. That is the first thing to check, and it is cheap.
 
-**Why it comes first.** It is a check, not a project, and everything else rests on it: aspiration windows, reductions, partial iterations, time management, and any training label taken from search.
+**Why it comes first.** It is a small check, and the answer affects aspiration windows, reductions, partial iterations, time management, and any training label taken from search.
 
 ### 4.1 Reason about sets of moves, not single moves
 
-**The idea.** Ask first what the opponent threatens if we do nothing. Everything that does not touch that threat is one move, and can be judged once. Only moves that answer the threat, make a bigger one, or capture something deserve individual search.
+**The idea.** Ask first what the opponent threatens if we do nothing. Moves that do not affect that threat can be judged together, using the pass. Only moves that answer the threat, make a bigger one, or capture something deserve individual search.
 
 This is a family of techniques running from nearly exact to speculative.
 
-1. **Static bounds.** If no quiet move can gain more than a few points, none of them can rescue a position that is 500 short. At depth 1 this is ordinary [futility pruning](https://www.chessprogramming.org/Futility_Pruning). In chess it is a gamble with a margin. Here, with a 1% residual, it is close to arithmetic.
+1. **Static bounds.** If no quiet move can gain more than a few points, none of them can rescue a position that is 500 short. At depth 1 this is ordinary [futility pruning](https://www.chessprogramming.org/Futility_Pruning). Chess needs a wide safety margin because a quiet move can change the evaluation a lot. Here a quiet move changes it only through the 1% residual. In the depth-4 searches, 43 of 7.4 million quiet moves that looked hopeless by more than 10 points turned out not to be.
 2. **The pass as representative.** Search the pass properly. Its value stands for the class, and its best reply is tried first against every other quiet move.
 3. **Threat-relative generation.** Generate only the moves that interact with the refutation: move the target, block the path, remove or pin the attacker, counterattack.
 4. **Transferable refutations.** Store *why* a move failed, as squares and lines that must stay unchanged, so that the conclusion carries to other moves and other turns.
@@ -262,13 +262,13 @@ That matters because the network is expensive. The same search with and without 
 
 **It did not show up as strength.** In 96 short games at 200 ms a move, the version with the bound scored 51% against the one without (19 wins, 60 draws, 17 losses, 95% range about −18 to +32 Elo). It completed depth 2.08 on average against 1.98. At that speed most searches end around depth 2, where the bound saves little. Most games were also called drawn at 120 plies because neither side led by 700. So this experiment shows where time goes. It does not show that this bound wins games, and only the tournament at 1+1 can settle that.
 
-**Precedent.** This is an old idea that chess outgrew because chess has 35 moves. Kaissa's authors proposed a [method of analogy](https://link.springer.com/chapter/10.1007/978-1-4612-3796-9_3) in the 1970s to reuse one refutation across similar positions. Berliner's CAPS-II carried a [refutation description](https://chessprogrammingwiki.netlify.app/caps) up the tree so that only relevant replies were tried. The games with very large boards went furthest. [Thomsen's lambda search](https://content.iospress.com/articles/icga-journal/icg23402) builds on passes and threat orders, and [relevance-zone search](https://ir.lib.nycu.edu.tw/bitstream/11536/32262/1/000295471600004.pdf) in Connect6 passes first, then derives the region where the defender must play. A Go solver using relevance zones [solved 68 of 106 life-and-death problems where the earlier solver solved 11](https://ojs.aaai.org/index.php/AAAI/article/view/21278). Those are proof problems with yes-or-no goals. Ours have scores, so zones would guide and reduce, not prove.
+**Precedent.** The idea is old. Kaissa's authors proposed a [method of analogy](https://link.springer.com/chapter/10.1007/978-1-4612-3796-9_3) in the 1970s to reuse one refutation across similar positions. Berliner's CAPS-II carried a [refutation description](https://chessprogrammingwiki.netlify.app/caps) up the tree so that only relevant replies were tried. It has gone further in games with large boards. [Thomsen's lambda search](https://content.iospress.com/articles/icga-journal/icg23402) builds on passes and threat orders, and [relevance-zone search](https://ir.lib.nycu.edu.tw/bitstream/11536/32262/1/000295471600004.pdf) in Connect6 passes first, then derives the region where the defender must play. A Go solver using relevance zones [solved 68 of 106 life-and-death problems where the earlier solver solved 11](https://ojs.aaai.org/index.php/AAAI/article/view/21278). Those are proof problems with yes-or-no goals. Ours have scores, so zones would guide and reduce, not prove.
 
-**What could defeat it.** Range captures and clearances make "touches the threat" hard to define: a move far away can open a line. Two simultaneous threats break the single-representative picture. In 3 of 28 positions the pass was so bad that between 131 and 387 quiet moves beat it. Quiet moves that *create* threats are the ones most at risk of being lumped with the pass, and they are also how a stronger player wins.
+**What could defeat it.** Range captures and clearances make "touches the threat" hard to define: a move far away can open a line. Two simultaneous threats break the single-representative picture. In 3 of 28 positions the pass was so bad that between 131 and 387 quiet moves beat it. Quiet moves that *create* threats are the ones most at risk of being wrongly treated as a pass.
 
-**A first answer, and it is a warning.** I checked how often the move chosen by the deepest search available (depth 4 to 7) had looked the same as a pass earlier. After two plies it had in 19 of 59 positions, and after three plies in 5 of 28. Some of these will be near-ties, so the true share is lower. Even so, the class must not be *deleted*. It can share one proof, receive a cheap check with the known refutation, and wait its turn. The gain has to come from cheaper failure, not from fewer candidates.
+**A first answer, and it is a warning.** I checked how often the move chosen by the deepest search available (depth 4 to 7) had looked the same as a pass earlier. After two plies it had in 19 of 59 positions, and after three plies in 5 of 28. Some of these will be near-ties, so the true share is lower. Even so, these moves cannot simply be left out. They could be tried last, each against the reply that refuted the pass, and searched in full only when that reply fails.
 
-**The question to answer next.** What did those moves do that a pass does not? If most of them create a threat, "creates a threat" is the missing category, and it leads directly to 4.3.
+**The question to answer next.** What did those moves do that a pass does not? If most of them create a threat, then threat-creating moves need their own search, and detecting them needs the threat map in 4.3.
 
 ### 4.2 Spend effort where the decision is unsettled
 
@@ -285,27 +285,27 @@ The fourth ply takes about four times as long to reach as the third and improves
 
 Those positions give warnings. The mean loss at depth 3 was 43 where the choice had just changed and 11 where it had not. It was 45 where the score had just moved by 100 or more and 14 elsewhere. Those are small groups (34 against 25 positions, and 29 against 30), and the reference only judges moves some iteration proposed. Moves that no iteration considered are invisible to this test.
 
-This suggests two contests, not one tree. *Among root moves*, a few finalists deserve deep, equal and parity-matched examination while hundreds get none. *Among positions*, one in ten deserves several times the clock, and most deserve less than they get.
+There are two ways to use this. At the root, search the few leading moves deeper, all to the same depth, and stop searching the hundreds that are far behind. Across a game, spend several times the usual clock on the roughly one position in ten that shows a warning sign, and less on the rest.
 
-**Precedent.** This has the richest literature and a mixed record. [Russell and Wefald](https://ijcai.org/proceedings/1989/53) chose computations by expected value and beat alpha–beta at Othello with far fewer nodes. [Korf and Chickering's](https://www.microsoft.com/en-us/research/?p=342491) best-first minimax beat alpha–beta at shallow depths with equal computation, then lost at deeper ones, with a hybrid better than both. [McAllester's conspiracy numbers](https://portal.mardi4nfdi.de/wiki/Item:Q1102218) and [Berliner's B*](https://content.iospress.com/articles/icga-journal/icg25103) are elegant and [did not displace alpha–beta in chess](https://www.scitepress.org/Papers/2016/57530/57530.pdf). Recently, [Cohen-Solal and Cazenave](https://arxiv.org/abs/2012.10700v2) report unbounded best-first minimax beating a strong AlphaZero-style system on several games with much less hardware.
+**Precedent.** This has the richest literature and a mixed record. [Russell and Wefald](https://ijcai.org/proceedings/1989/53) chose computations by expected value and beat alpha–beta at Othello with far fewer nodes. [Korf and Chickering's](https://www.microsoft.com/en-us/research/?p=342491) best-first minimax beat alpha–beta at shallow depths with equal computation, then lost at deeper ones, with a hybrid better than both. [McAllester's conspiracy numbers](https://portal.mardi4nfdi.de/wiki/Item:Q1102218) and [Berliner's B*](https://content.iospress.com/articles/icga-journal/icg25103) [did not displace alpha–beta in chess](https://www.scitepress.org/Papers/2016/57530/57530.pdf). Recently, [Cohen-Solal and Cazenave](https://arxiv.org/abs/2012.10700v2) report unbounded best-first minimax beating a strong AlphaZero-style system on several games with much less hardware.
 
-The pattern I take from this: **selective minimax methods do well when search is shallow, and we are permanently shallow.** Chess left that regime decades ago, so chess's verdict on them says little about us.
+Korf and Chickering's result is the closest to our case: the method won at shallow depths and lost at deeper ones. We reach 3 to 4 plies, so its failure in deep chess searches is weak evidence against it here.
 
-**What could defeat it.** Best-first search follows optimism, and sections 2.3 to 2.5 describe three sources of false optimism. I would not start here until the odd–even effect is understood. Otherwise the search will chase it.
+**What could defeat it.** Best-first search keeps exploring whatever currently scores highest, so it is exposed to the inflated scores described in sections 2.3 to 2.5. I would settle the odd–even question first.
 
 ### 4.3 Build a tactical core around the pieces that hold the value
 
 **The idea.** Maintain, move by move, which valuable pieces are attacked, defended, trapped or about to be uncovered. Let search, quiescence, reductions and time allocation all read from it.
 
-**Why here.** Games turn on 100-to-800-point exchanges. Ten pieces a side hold 41% of the material. Yet each part of the engine rediscovers threats separately, with different approximations: the leaf gate, the hanging test, the capture filter, the top-two quota. The earlier speed work and the later attack-query memos all point at the same missing object.
+**Why here.** Games turn on 100-to-800-point exchanges. Ten pieces a side hold 41% of the material. Yet each part of the engine rediscovers threats separately, with different approximations: the leaf gate, the hanging test, the capture filter, the top-two quota.
 
-The goal is not a faster attack test. It is to answer questions the engine cannot ask at present:
+With such a map the engine could answer questions it cannot answer now:
 
 - *How many exchanges are unresolved, and what are they worth together?* Quiescence follows one square. With three majors loose, the static score is wrong by whatever the side to move can take and the opponent cannot answer.
 - *Who is overloaded?* One defender guarding two majors is invisible to a per-square test.
-- *What does this clearance change?* On this board the answer often lies 20 squares away.
+- *What does this clearance change?* A range capture can open a line onto a piece 20 squares away.
 
-**Precedent.** H. G. Muller, whose engines play the closest relatives of this game, came to the same conclusion. The Tenjiku engine Inferno [keeps an incremental attack map as its core](https://talkchess.com/viewtopic.php?p=708477), choosing tactical moves from it. Muller described the alternative, rebuilding the map in each node, as [very slow for a game as large as Taikyoku](https://talkchess.com/viewtopic.php?p=833059). Stockfish 18 reached a related place from the other side by [adding threat inputs to its network](https://stockfishchess.org/blog/2026/stockfish-18/), in a release reported as up to 46 Elo stronger overall.
+**Precedent.** H. G. Muller, whose engines play the closest relatives of this game, uses the same idea. The Tenjiku engine Inferno [keeps an incremental attack map as its core](https://talkchess.com/viewtopic.php?p=708477), choosing tactical moves from it. Muller described the alternative, rebuilding the map in each node, as [very slow for a game as large as Taikyoku](https://talkchess.com/viewtopic.php?p=833059). Stockfish 18 reached a related place from the other side by [adding threat inputs to its network](https://stockfishchess.org/blog/2026/stockfish-18/), in a release reported as up to 46 Elo stronger overall.
 
 **What could defeat it.** Keeping a full map incrementally may cost more than it saves when one range capture disturbs dozens of lines. Restricting it to the top 20 or 30 pieces a side is my suggested escape, and an untested one.
 
@@ -315,21 +315,21 @@ The goal is not a faster attack test. It is to answer questions the engine canno
 
 **The idea.** Material answers "who is ahead". It cannot answer "is the leader's royal safe", and 12% of games turn on the second question. Two tools are missing: a measure of danger that acts dozens of plies early, and a narrow solver for the last ten.
 
-**Why here.** Section 2.7. The early signal is remarkably clean: in the half of upsets that give warning, the leader's royal is attacked again and again, and in ordinary won games almost never. That makes it a cheap trigger. When it fires, search and evaluation should change their priorities. Spend more time, prefer trades that remove attackers, and count a safe royal as worth material.
+**Why here.** Section 2.7. The early signal separates the two groups well. In the upsets the last royal was under attack at 31% of the earlier turns, against 0.8% in ordinary won games. Counting recent attacks is cheap, so it could serve as a trigger. When it fires, the engine could spend more time, prefer trades that remove attackers, and give up some material for safety.
 
 The solver has a natural defensive use too, borrowed from 4.1: ask whether *passing* would lose by force. If it would not, the whole class of quiet moves is safe from that threat at once. If it would, only the moves that meet the threat need attention. Ask before playing the chosen move, not at every leaf.
 
-**Precedent.** Shogi treats the endgame as a separate discipline. Its [proof-number solvers](https://content.iospress.com/articles/icga-journal/icg24405) find mates hundreds of plies long. It also has names for what we lack: a *threatmate*, where the opponent will mate if you pass, and a *brinkmate*, a threatmate with no defence. [Dual lambda search](https://www.springerprofessional.de/dual-lambda-search-and-shogi-endgames/1276038) was designed for shogi endgames.
+**Precedent.** Shogi treats the endgame as a separate discipline. Its [proof-number solvers](https://content.iospress.com/articles/icga-journal/icg24405) find mates hundreds of plies long. It also distinguishes a *threatmate*, where the opponent will mate if you pass, from a *brinkmate*, a threatmate with no defence. [Dual lambda search](https://www.springerprofessional.de/dual-lambda-search-and-shogi-endgames/1276038) was designed for shogi endgames.
 
 **What could defeat it.** The ceiling is limited, at my estimate of 35 Elo for perfect defence. Being attacked often may be a symptom of a position already beyond saving. Earlier work in this repository found that a two-millisecond mate probe [returned no answer on real positions](../royal_eval_smoke/README.md), and that penalties for a cramped royal cost 5% to 10% of speed. In the ratings snapshot, the agents carrying different royal terms average 607 to 677, three to five agents per term, which shows no clear winner. My data suggests a different signal from either: a history of repeated attack.
 
-**The question to answer first.** In the ten upsets with early warning, take the position when the third attack arrives. Can a much longer search still hold it? If yes, the prize is real. If no, look earlier still, at how the leader came to have one exposed royal.
+**The question to answer first.** In the ten upsets with early warning, take the position when the third attack arrives. Can a much longer search still hold it? If yes, an alarm at that point is worth building. If no, it comes too late, and the evaluator needs to charge for an exposed last royal before the attacks begin.
 
 ### 4.5 Give learning a comparative job
 
-**The idea.** Ask a network which of these siblings is better, not what this position is worth. Bound how much it can say. Judge it by the moves it changes.
+**The idea.** Ask a network which of these siblings is better, not what this position is worth. Cap its effect at a few points, as the 1% scaling does now, and test it by whether the moves it changes hold up in a deeper search.
 
-Section 2.3 suggests why this could succeed where a value residual failed. It also implies four testable predictions, and they are more useful than any one architecture:
+Section 2.3 suggests why this could succeed where a value residual failed. If the explanation there is right, four things should follow, and each can be tested:
 
 1. A residual *centred within each sibling group* should tolerate a larger scale.
 2. The harm from a large residual should grow with the number of alternatives, so it should be milder in recapture sequences.
@@ -338,7 +338,7 @@ Section 2.3 suggests why this could succeed where a value residual failed. It al
 
 Section 2.1 also suggests where such a network could work inside the tree. A depth-4 search has about 18 cutoffs three plies above the leaves, and only 68% of them come from the first move tried. A millisecond of thought at each of those would cost almost nothing, and each correction saves a whole subtree.
 
-**Precedent.** Training on comparisons is well established. Tesauro introduced it and used it on part of Deep Blue's evaluator, and Hoki's version drove Bonanza and then [most top shogi programs](https://arxiv.org/pdf/1801.07411). David Wu's Arimaa program, facing thousands of moves a turn, [learned a move ranking from expert games and pruned hard with it](https://econcs.seas.harvard.edu/resource/dwuthesispdf), and won the challenge that Arimaa was designed to withhold from computers. Coulom reached [34.9% move prediction in Go from 652 games](https://www.remi-coulom.fr/Amsterdam2007/icgaj.pdf) with a small pattern model. We have far more games, although ours are played by the engine we want to surpass.
+**Precedent.** Training on comparisons is well established. Tesauro introduced it and used it on part of Deep Blue's evaluator, and Hoki's version drove Bonanza and then [most top shogi programs](https://arxiv.org/pdf/1801.07411). David Wu's Arimaa program, facing thousands of moves a turn, [learned a move ranking from expert games and pruned hard with it](https://econcs.seas.harvard.edu/resource/dwuthesispdf), and won the Arimaa Challenge against human players. Coulom reached [34.9% move prediction in Go from 652 games](https://www.remi-coulom.fr/Amsterdam2007/icgaj.pdf) with a small pattern model. We have far more games, but our own agents played them, so a network trained on them would learn their habits.
 
 **What could defeat it.** Labels. Our own depth-4 choices are unsettled (section 2.8), so imitating them has a low ceiling. Labels from searches 10 to 50 times longer are affordable on the existing CPUs in modest quantity. Training fits the $50 GPU budget, since the network needed is small.
 
@@ -356,52 +356,51 @@ Section 2.1 also suggests where such a network could work inside the tree. A dep
 | Same, when ranked by static score instead | 200 |
 | New best move found in the previous turn's top 30 | 78% |
 
-These are two-ply values, so this is a statement about shallow conclusions. Those are cheap to recompute: the first two iterations take about 80 ms. Carrying over a move ranking would therefore save little by itself. The larger prize is in the deeper conclusions, where proofs cost seconds and, if this pattern holds, more than nine in ten are untouched by the last two moves. **Think of it as incremental computation: find what the last two moves invalidated, and re-derive only that.**
+These are two-ply values, so this is a statement about shallow conclusions. Those are cheap to recompute: the first two iterations take about 80 ms. Carrying over a move ranking would therefore save little by itself. The larger prize is in the deeper conclusions, where proofs cost seconds and, if this pattern holds, more than nine in ten are untouched by the last two moves. The aim would be to work out which conclusions the last two moves affect and recompute only those.
 
-A position hash cannot carry this knowledge, because every move changes the hash. The things worth remembering are smaller: this reply punishes doing nothing, this major is trapped, this line opens if that pawn moves. That is the same object as the transferable refutation in 4.1, used across time instead of across siblings.
+A position hash cannot carry this knowledge, because every move changes the hash. The things worth remembering are smaller: this reply punishes doing nothing, this major is trapped, this line opens if that pawn moves. These are the stored refutations of 4.1, reused on the next turn.
 
 **Precedent.** Strong chess engines keep their transposition table and age their histories between moves, and tree-search programs keep the subtree under the move played. The incremental version proposed here, which works out what a move invalidated, is closer to Kaissa's analogy method than to anything in current engines.
 
-**What could defeat it.** Stale conclusions. Remembering where to look is safe. Remembering what the answer was is not, and it interacts badly with repetition.
+**What could defeat it.** A stored score can be wrong once the position has changed, and the repetition rule makes that more likely. A stored move is safer, because it only decides what to try first.
 
 ## 5. More ideas worth keeping alive
 
 **Speculative, high upside**
 
 - **Fight-by-fight search.** Distant exchanges may be nearly independent, so values might add. Go endgames gained enormously from this in [Müller's decomposition search](https://ijcai.org/proceedings/1999/83), which handled solutions over 60 moves long where alpha–beta failed at about 15 remaining moves. Our sliders cross the whole board, so independence is doubtful. A cheap test: take pairs of distant captures and measure how often their joint value equals the sum. In these games 24–27% of moves in the first 300 plies land within five squares of the previous move, against 8.5% for random pairs, so play is local but not strictly so.
-- **Random evaluation as an instrument.** [Beal and Smith](https://people.csail.mit.edu/heinz/iccaj_db/node7.html) found that purely random leaf values make chess search stronger with depth, because having more options raises the maximum. The selection effect that hurts us through a noisy residual is therefore also a crude mobility term. Knowing which of the two dominates tells you what the residual is really contributing.
-- **Plans as moves.** After ply 600 about 60% of the winner's gain comes from changes of 100 points or less. No search we can afford sees a 20-move redeployment. Searching over goals ("bring this piece to that sector") with cheap move-level execution is a different paradigm, and the late game is where it would matter.
+- **Is the 1% network better than noise?** [Beal and Smith](https://people.csail.mit.edu/heinz/iccaj_db/node7.html) found that purely random leaf values make chess search stronger with depth, because having more options raises the maximum. So part of what the 1% network adds could be the same effect. To test it, play the 1% network against random noise of the same size. If they score alike, the network is only breaking ties.
+- **Plans as moves.** After ply 600 about 60% of the winner's gain comes from changes of 100 points or less. No search we can afford sees a 20-move redeployment. Searching over goals ("bring this piece to that sector") with cheap move-level execution might. I have no evidence for or against it.
 
 **Established, narrower**
 
-- **An opening reference set.** Section 2.6 shows the same few positions met in most games, at the hardest moment. A few hours of offline search on the first dozen plies would give trustworthy answers to calibrate against, whether or not you ever want a book.
-- **Clock use.** The median bank falls from 57 seconds to about 12 by plies 200–300, so spending is already front-loaded. The unanswered question is which *positions* deserve it, not which plies.
+- **An opening reference set.** Section 2.6 shows the same few positions met in most games, at the hardest moment. A few hours of offline search on the first dozen plies would give better reference answers than the tournament searches do, and those could be used to test other changes.
+- **Clock use.** The median bank falls from 57 seconds to about 12 by plies 200–300, so spending is already front-loaded. Allocating it by position instead, using the warning signs in 4.2, is untested.
 
 **Where I would not go next**
 
 - **Neural Monte Carlo search.** One network evaluation per simulation, hundreds of children to rank, and no strong prior to start from. It needs hardware well beyond the stated budget and a policy that does not exist. Revisit it if 4.5 produces one.
-- **Larger value networks trained on the same outcomes.** Section 2.3 predicts more of the same failure.
-- **Further refinement of ordering near the leaves.** The ceiling is 2% to 5%. Two or more plies higher it is a different story (section 2.1).
+- **Larger value networks trained on the same outcomes.** If section 2.3 is right, they will fail for the same reason.
+- **Further refinement of ordering near the leaves.** Perfect ordering there would save 2% to 5% of the moves (section 2.1).
 
 ## 6. Questions you may not have asked
 
-1. **How much of a game's result is decided by ply 50, or ply 200?** Replay the same position 20 times between equal agents. If the results split evenly, early evaluation errors are nearly free and the first 100 plies deserve less attention than they get. If they do not, the evaluator's 0.67 there is leaving a lot unexplained. This sets the ceiling for every evaluation project.
-2. **Is our best agent's evaluator good, or just hard to exploit by its own search?** Strength needs an evaluator that stays honest when something is searching for its mistakes. Accuracy on ordinary positions does not test that. Self-flattery does.
-3. **What would a perfect 2-ply player look like?** If our depth-3 mistakes are mostly things a complete 2-ply search would see, width is worth more than depth. That is testable in the lab.
-4. **Which knowledge in the material table is about search depth?** Prices were fitted for engines that see three or four plies. A Hook Mover may be worth 1,624 partly because nobody can see far enough to trap it. Prices may need to change as the search improves, so evaluator and search experiments are not independent.
-5. **Could tournament games end sooner?** In these 240 games, stopping when both players agreed on a 2,000-point lead for 20 consecutive plies would have ended 128 games early and saved 29% of thinking time. It would have changed the winner in 6 and cut off 3 draws. I am not recommending a tournament change. It does show how much of your experimental budget goes into finished games.
-6. **What does an agent believe that its opponents do not?** Every game already holds two evaluators' opinions on the same positions. Where they disagree and the result decides, you have a labelled example at no cost.
+1. **How much is already decided at ply 50?** The static score at ply 50 predicts the winner with an area under the curve of 0.67. We do not know how high that number could go. To find out, take about 50 positions from ply 50 and play each one 20 times between two copies of the same agent. If most positions give lopsided results, a better evaluator has a lot to gain there. If most split evenly, 0.67 may be near the limit, and evaluation work should target later positions.
+2. **Do evaluators fail mostly on positions their own search chooses?** Ordinary validation error has already misled us once: the full-strength network predicted results better than the 1% version and played much worse. A more relevant test is to measure each evaluator's error twice, on positions from its own games and on positions from games between other agents. If the gap between the two tracks rating better than ordinary error does, it could be used to choose networks before spending tournament games on them.
+3. **Do our reductions and pruning cost more than the ply they buy?** Compare the normal depth-3 search with a depth-2 search that has no reductions or pruning, and score both sets of moves with the longer reference from section 4.2. If the plain depth-2 choices are as good, the shortcuts are too aggressive.
+4. **Do piece prices depend on search depth?** Prices were fitted on games between agents that see three or four plies. A Hook Mover may be worth 1,624 partly because opponents cannot see far enough to trap it. Refit the prices on longer-time games only and check whether the range capturers move relative to the rest. If they do, prices need refitting after each large search improvement.
+5. **Could tournament games end sooner?** In these 240 games I tested stopping once both players had agreed on the same leader for 20 consecutive plies. With a 2,000-point threshold, 128 games end early and 29% of thinking time is saved, but 6 games get the wrong winner and 3 draws are lost. With 3,000 points, 68 games end early, 12% is saved and 3 get the wrong winner.
+6. **When two agents disagree about a position, which one is right?** Every game record holds both players' static scores. Take the positions where they differ most, see which side the result favoured, and group them by the pieces on the board. That would show which piece prices are most likely wrong, using games we already have.
 
 ## 7. If the target becomes 15+5
 
-Moving from 1+1 to 15+5 gives roughly five times the increment and fifteen times the bank. Each extra ply currently costs a factor of five to eight, so that buys one ply, perhaps a little more, not a different regime.
+Moving from 1+1 to 15+5 gives roughly five times the increment and fifteen times the bank. Each extra ply currently costs a factor of five to eight, so that buys about one ply, perhaps a little more. I measured nothing at 15+5. These are expectations from the results above.
 
-- **Sets of moves and memory (4.1, 4.6) gain value**, since a larger tree contains more repeated proofs.
+- **Sets of moves and memory (4.1, 4.6) probably gain**, since a larger tree repeats more of the same work.
 - **Comparable scores stay important.** One more ply flips the odd–even swing instead of removing it.
-- **Uneven effort (4.2) gains the most.** Best-first methods need enough budget to correct a bad first impression.
+- **Uneven effort (4.2) probably gains.** There is more time to move from easy positions to hard ones.
 - **Royal danger (4.4) keeps its value.** The main search sees one ply further. The warning signs come dozens of plies before that.
-- **Learned comparison (4.5) changes shape.** More expensive guidance becomes affordable at the root and near it.
-- **Simple speed work loses value** relative to all of these.
+- **Learned comparison (4.5) can use a larger network**, at the root and near it.
 
 ## 8. Method and limits
 
