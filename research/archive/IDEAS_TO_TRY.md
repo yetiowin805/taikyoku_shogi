@@ -1,6 +1,6 @@
 # Ideas to try (search, quiescence, eval)
 
-Notes from knockout games. **A+B are default search** (dest MultiLeg / dest PathClear hang-q). Pick one remaining experiment, measure it, then bake. Do not stack C–J in one patch.
+Archived knockout notes. See [open research questions](../README.md) for current priorities. **A+B are default search** (dest MultiLeg / dest PathClear hang-q). Pick one remaining experiment, measure it, then bake. Do not stack C–J in one patch.
 
 A **major eval or search-behavior change** (new term, new hang-q rule that changes move choice under the same time/depth) needs a `kind: logic` history freeze on the parent of the merge — see `AGENTS.md`. Tests, scripts, and this file do not.
 

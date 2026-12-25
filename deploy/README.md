@@ -245,7 +245,7 @@ cd /opt/taikyoku_shogi
 # re-print: ./deploy/run_top11_texel_fits.sh --compare-only
 ```
 
-Do **not** bake onto `models/ab-seed.json`. This is the look-at-deltas step before a large-piece transplant / 22-agent knockout (see [`FUTURE_NOTES.md`](../FUTURE_NOTES.md)).
+Do **not** bake onto `models/ab-seed.json`. This is the look-at-deltas step before a large-piece transplant / 22-agent knockout (see [`FUTURE_NOTES.md`](../research/archive/FUTURE_NOTES.md#top-11-texel-twins-22-agent-knockout)).
 
 ### Top-11 + C2 history knockout
 

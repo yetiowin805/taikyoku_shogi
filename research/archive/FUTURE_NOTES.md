@@ -1,6 +1,6 @@
-# Future notes
+# Collected follow-ups
 
-Ideas parked after a knockout, not the next patch. Search / eval experiments that are ready to measure still live in [`IDEAS_TO_TRY.md`](IDEAS_TO_TRY.md).
+Archived notes. See [open research questions](../README.md) for current priorities.
 
 ## Let tournament games survive coordinator restarts
 
@@ -49,7 +49,7 @@ when the pawn capture was verified at the root. The actual failure was the
 cutoff after White's sweep. The Lion Dog itself survived regular search.
 Ply 40 is a second position worth checking. Its Flying Eagle pawn capture also
 reproduces at depth 2 and disappears at depth 3. Its internal branch remains
-untraced. [Leaf depth policy](src/search.rs#L4155)
+untraced. [Leaf depth policy](https://github.com/yetiowin805/taikyoku_shogi/blob/8db21394c4a0e2b9678c51ec29245b8831a33c9d/src/search.rs#L4155)
 
 ### Experiments to revisit
 
@@ -60,8 +60,8 @@ untraced. [Leaf depth policy](src/search.rs#L4155)
    Compare the existing experiment first. Its trigger and candidate set may
    differ from a dedicated single-square pass. Reuse the directed generator,
    preserve stand pat where legal, and keep extended quiescence cache entries
-   distinct by remaining budget and policy. [Existing extension](src/search.rs#L4315)
-   · [Directed generator](src/search.rs#L2243)
+   distinct by remaining budget and policy. [Existing extension](https://github.com/yetiowin805/taikyoku_shogi/blob/8db21394c4a0e2b9678c51ec29245b8831a33c9d/src/search.rs#L4315)
+   · [Directed generator](https://github.com/yetiowin805/taikyoku_shogi/blob/8db21394c4a0e2b9678c51ec29245b8831a33c9d/src/search.rs#L2243)
 2. **Verify close tactical replies selectively.** Recheck replies near the
    decision window when their scores depend on a large capture at the final
    quiescence ply. The Lion Dog scored only 54 points below the Bishop General
@@ -84,7 +84,7 @@ needed to judge the strength tradeoff.
 
 These questions came from v6_search games. We have no verified diagnosis of
 recurring mistakes by the December v8 and v9 leaders. Use the [complete games and
-ratings](benchmarks/search_review_20261224/corpus/README.md) to form an independent
+ratings](../../benchmarks/search_review_20261224/corpus/README.md) to form an independent
 view before using the older examples below.
 
 Start with a small fresh sample as well as the extreme examples below. Record
@@ -223,8 +223,8 @@ they were independent assessments of one identical position.
   does not change engine behavior.
 
 Related: [last-royal flight and tropism ideas](IDEAS_TO_TRY.md#l--last-royal-flight-penalty),
-[NNUE data/mate roadmap](training/nnue/DATA_ROADMAP.md), and
-[v6 collection and training research](training/nnue/V6_RESEARCH.md).
+[NNUE data/mate roadmap](../../training/nnue/DATA_ROADMAP.md), and
+[v6 collection and training research](../../training/nnue/V6_RESEARCH.md).
 
 ## Search performance follow-ups (2026-09-12)
 

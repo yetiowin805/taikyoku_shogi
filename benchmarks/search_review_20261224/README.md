@@ -126,7 +126,7 @@ This suggests a hierarchy of increasingly general notions of tactical continuity
 
 The wider concepts explain more tactics but are harder to recognize cheaply. A search that treats every attacked piece as unfinished business on a board with hundreds of pieces may never consider a position quiet.
 
-[Slot 7773 at ply 44](../../FUTURE_NOTES.md#L17-L52) remains a particularly good illustration. The ordinary search saw the Lion Dog recapture. The continuation then included a Vice General sweep and promotion, and ended before the new Great General could be taken. The apparent mistake at the beginning of the line arose from where calculation stopped later. In slot 10358 around plies 1135–1139, the suspected Great General diversion and threatened Tengu illustrate the harder two-target version. That interpretation is still a hypothesis.
+[Slot 7773 at ply 44](../../research/archive/FUTURE_NOTES.md#quiescence-can-stop-one-move-before-a-major-recapture) remains a particularly good illustration. The ordinary search saw the Lion Dog recapture. The continuation then included a Vice General sweep and promotion, and ended before the new Great General could be taken. The apparent mistake at the beginning of the line arose from where calculation stopped later. In slot 10358 around plies 1135–1139, the suspected Great General diversion and threatened Tengu illustrate the harder two-target version. That interpretation is still a hypothesis.
 
 ### Tactical breadth and tactical depth are different kinds of insurance
 
