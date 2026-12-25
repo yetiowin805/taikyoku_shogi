@@ -14,11 +14,13 @@ earlier proposals, including experiments that have since run.
 
 ## Search
 
-- **Which quiet moves can we safely skip below the root?** Compare a short
-  list from the existing move order with moves that answer a threat after
-  a hypothetical pass. Check missed repetitions, defenses and long quiet
-  middlegames in full games. The [preliminary study](https://github.com/yetiowin805/taikyoku_shogi/blob/6c2a74b13177b6a9b0f34c9669b57b8a4dd1598c/benchmarks/search_directions_20261225/README.md#L251-L308)
-  used shortened matches.
+- [Can the search keep fewer quiet moves below the root?](selective-search.md)
+  **Ready to build.** Dropping most quiet moves scored about 66% against
+  today's search in short scratch matches. The note has the smallest version,
+  how to test it and what to watch for in full games.
+- **Which direction comes after that?** The
+  [search directions report](../benchmarks/search_directions_20261225/README.md#the-directions-ranked-by-how-far-they-could-go)
+  ranks nine by potential, with the evidence and the main risk for each.
 - **Which recaptures deserve another ply?** RetD and RetX already exist.
   Compare their [destination and route rules](../src/search/v8x3.rs) on fresh
   games. [Slot 7773](archive/FUTURE_NOTES.md#quiescence-can-stop-one-move-before-a-major-recapture)

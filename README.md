@@ -70,6 +70,7 @@ CLI usage: `cargo run --` with no args that match a subcommand, or any bad flag,
 | [`deploy/README.md`](deploy/README.md) | Cloud workers, systemd, VPS |
 | [`AGENTS.md`](AGENTS.md) | Git branches, eval/search history freeze |
 | [Search review](benchmarks/search_review_20261224/README.md) and [offline lab](benchmarks/search_review_20261224/lab/README.md) | Compare nine agents on 79 saved positions and explore shallow search in Ultimate Shogi |
+| [Search directions](benchmarks/search_directions_20261225/README.md) and [next step](research/selective-search.md) | Nine search directions ranked by potential, and a handoff note for the first |
 | [Open research questions](research/README.md) | [Material fitting before v10](research/material-outcomes.md), search ideas, tournament questions and the [archive](research/archive/README.md) |
 
 The [complete games, ratings and v7.5–v8 study](benchmarks/search_review_20261224/corpus/README.md) provide a starting dataset.

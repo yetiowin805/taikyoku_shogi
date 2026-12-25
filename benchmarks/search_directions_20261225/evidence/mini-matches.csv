@@ -1,0 +1,913 @@
+match,side_a,side_b,start,a_colour,a_score,plies,ending,a_mean_depth,b_mean_depth
+dt4,400 ms,100 ms,17283-40,black,0.0,160,maxply,2.27,1.61
+dt4,400 ms,100 ms,17283-40,white,1.0,40,adj,2.1,1.4
+dt4,400 ms,100 ms,17287-23,black,1.0,160,maxply,2.8,1.98
+dt4,400 ms,100 ms,17287-23,white,0.5,160,maxply,2.35,1.93
+dt4,400 ms,100 ms,17264-28,black,1.0,160,maxply,2.35,1.84
+dt4,400 ms,100 ms,17264-28,white,0.5,160,maxply,1.69,1.2
+dt4,400 ms,100 ms,17428-47,black,1.0,160,maxply,2.05,1.55
+dt4,400 ms,100 ms,17428-47,white,1.0,154,adj,2.1,1.48
+dt4,400 ms,100 ms,17207-23,black,1.0,71,adj,2.58,1.8
+dt4,400 ms,100 ms,17207-23,white,1.0,160,maxply,2.25,1.73
+dt4,400 ms,100 ms,17237-53,black,1.0,160,maxply,2.15,1.31
+dt4,400 ms,100 ms,17237-53,white,1.0,160,maxply,2.06,1.44
+dt4,400 ms,100 ms,17212-53,black,1.0,91,adj,2.54,1.84
+dt4,400 ms,100 ms,17212-53,white,1.0,160,maxply,2.21,1.57
+dt4,400 ms,100 ms,17346-44,black,1.0,160,maxply,2.35,1.75
+dt4,400 ms,100 ms,17346-44,white,1.0,160,maxply,2.61,1.77
+dt4,400 ms,100 ms,17426-23,black,1.0,160,maxply,2.17,1.88
+dt4,400 ms,100 ms,17426-23,white,1.0,160,maxply,2.08,1.71
+dt4,400 ms,100 ms,17442-51,black,1.0,160,maxply,3.16,2.09
+dt4,400 ms,100 ms,17442-51,white,0.5,160,maxply,2.95,2.09
+dt4,400 ms,100 ms,17299-26,black,0.5,160,maxply,2.0,1.31
+dt4,400 ms,100 ms,17299-26,white,0.0,160,maxply,2.01,1.36
+dt4,400 ms,100 ms,17432-56,black,0.5,160,maxply,2.02,1.45
+dt4,400 ms,100 ms,17432-56,white,0.5,160,maxply,2.14,1.62
+dt4,400 ms,100 ms,17353-37,black,0.5,160,maxply,2.36,1.61
+dt4,400 ms,100 ms,17353-37,white,1.0,160,maxply,2.17,1.54
+dt4,400 ms,100 ms,17226-26,black,1.0,112,adj,2.2,1.38
+dt4,400 ms,100 ms,17226-26,white,0.0,60,adj,2.23,1.97
+dt4,400 ms,100 ms,17253-41,black,1.0,160,maxply,2.21,1.3
+dt4,400 ms,100 ms,17253-41,white,0.5,160,maxply,1.5,1.12
+dt4,400 ms,100 ms,17284-26,black,1.0,160,maxply,2.19,1.62
+dt4,400 ms,100 ms,17284-26,white,0.5,160,maxply,2.05,1.21
+dt4,400 ms,100 ms,17378-29,black,1.0,160,maxply,2.86,1.98
+dt4,400 ms,100 ms,17378-29,white,1.0,146,adj,2.71,1.95
+dt4,400 ms,100 ms,17341-25,black,0.0,160,maxply,2.04,1.46
+dt4,400 ms,100 ms,17341-25,white,0.5,160,maxply,2.05,1.45
+dt4,400 ms,100 ms,17309-34,black,1.0,160,maxply,2.02,1.49
+dt4,400 ms,100 ms,17309-34,white,0.5,160,maxply,1.99,1.05
+dt4,400 ms,100 ms,17411-26,black,1.0,136,adj,2.04,1.37
+dt4,400 ms,100 ms,17411-26,white,0.5,160,maxply,2.14,1.38
+dt4,400 ms,100 ms,17425-29,black,1.0,157,adj,2.87,1.96
+dt4,400 ms,100 ms,17425-29,white,1.0,160,maxply,2.3,1.91
+dt4,400 ms,100 ms,17223-38,black,1.0,118,adj,2.73,1.81
+dt4,400 ms,100 ms,17223-38,white,1.0,67,adj,2.26,1.45
+dt4,400 ms,100 ms,17222-51,black,0.5,160,maxply,2.1,1.93
+dt4,400 ms,100 ms,17222-51,white,0.5,160,maxply,2.42,1.41
+dt4,400 ms,100 ms,17437-47,black,0.5,60,draw,2.9,3.77
+dt4,400 ms,100 ms,17437-47,white,1.0,148,adj,2.85,1.91
+dt4,400 ms,100 ms,17288-60,black,1.0,160,maxply,2.19,1.82
+dt4,400 ms,100 ms,17288-60,white,0.5,160,maxply,2.02,1.35
+dt4,400 ms,100 ms,17286-29,black,0.5,160,maxply,2.0,1.23
+dt4,400 ms,100 ms,17286-29,white,1.0,160,maxply,2.01,1.23
+dt4,400 ms,100 ms,17414-23,black,1.0,160,maxply,2.04,1.23
+dt4,400 ms,100 ms,17414-23,white,1.0,160,maxply,2.45,1.79
+dt4,400 ms,100 ms,17217-21,black,0.0,160,maxply,2.0,1.4
+dt4,400 ms,100 ms,17217-21,white,1.0,160,maxply,2.09,1.41
+dfut,200 ms with bound,200 ms,17283-40,black,0.0,120,maxply,1.73,1.7
+dfut,200 ms with bound,200 ms,17283-40,white,0.5,120,maxply,1.48,1.4
+dfut,200 ms with bound,200 ms,17287-23,black,0.5,120,maxply,1.78,1.77
+dfut,200 ms with bound,200 ms,17287-23,white,0.5,120,maxply,1.82,1.62
+dfut,200 ms with bound,200 ms,17264-28,black,0.5,120,maxply,1.98,2.03
+dfut,200 ms with bound,200 ms,17264-28,white,0.5,120,maxply,2.0,2.0
+dfut,200 ms with bound,200 ms,17428-47,black,0.5,120,maxply,2.02,1.9
+dfut,200 ms with bound,200 ms,17428-47,white,0.5,120,maxply,2.03,1.98
+dfut,200 ms with bound,200 ms,17207-23,black,1.0,120,maxply,2.5,2.18
+dfut,200 ms with bound,200 ms,17207-23,white,0.5,120,maxply,2.23,2.3
+dfut,200 ms with bound,200 ms,17237-53,black,1.0,120,maxply,2.17,2.15
+dfut,200 ms with bound,200 ms,17237-53,white,0.0,120,maxply,2.23,2.15
+dfut,200 ms with bound,200 ms,17212-53,black,0.0,120,maxply,2.23,2.2
+dfut,200 ms with bound,200 ms,17212-53,white,0.5,120,maxply,2.08,2.02
+dfut,200 ms with bound,200 ms,17359-39,black,0.5,120,maxply,2.28,2.13
+dfut,200 ms with bound,200 ms,17359-39,white,0.5,120,maxply,2.07,2.07
+dfut,200 ms with bound,200 ms,17387-45,black,1.0,120,maxply,2.25,1.93
+dfut,200 ms with bound,200 ms,17387-45,white,0.0,120,maxply,1.98,1.95
+dfut,200 ms with bound,200 ms,17427-34,black,0.5,120,maxply,1.95,1.43
+dfut,200 ms with bound,200 ms,17427-34,white,0.5,120,maxply,2.25,2.12
+dfut,200 ms with bound,200 ms,17260-45,black,0.0,120,maxply,1.78,2.07
+dfut,200 ms with bound,200 ms,17260-45,white,1.0,120,maxply,2.07,1.75
+dfut,200 ms with bound,200 ms,17401-27,black,0.5,120,maxply,2.0,2.0
+dfut,200 ms with bound,200 ms,17401-27,white,0.5,120,maxply,2.1,2.0
+dfut,200 ms with bound,200 ms,17346-44,black,0.5,120,maxply,1.53,1.42
+dfut,200 ms with bound,200 ms,17346-44,white,0.5,120,maxply,2.12,1.95
+dfut,200 ms with bound,200 ms,17426-23,black,0.5,120,maxply,1.82,1.85
+dfut,200 ms with bound,200 ms,17426-23,white,0.5,120,maxply,1.87,1.85
+dfut,200 ms with bound,200 ms,17442-51,black,0.5,120,maxply,2.35,2.3
+dfut,200 ms with bound,200 ms,17442-51,white,0.5,105,draw,2.42,2.17
+dfut,200 ms with bound,200 ms,17299-26,black,0.5,120,maxply,2.03,2.0
+dfut,200 ms with bound,200 ms,17299-26,white,0.5,120,maxply,2.02,2.0
+dfut,200 ms with bound,200 ms,17432-56,black,0.0,120,maxply,2.1,2.02
+dfut,200 ms with bound,200 ms,17432-56,white,1.0,120,maxply,2.08,1.83
+dfut,200 ms with bound,200 ms,17353-37,black,0.5,120,maxply,2.27,2.03
+dfut,200 ms with bound,200 ms,17353-37,white,0.5,120,maxply,2.12,2.1
+dfut,200 ms with bound,200 ms,17226-26,black,1.0,120,maxply,2.2,2.02
+dfut,200 ms with bound,200 ms,17226-26,white,0.0,120,maxply,2.12,2.05
+dfut,200 ms with bound,200 ms,17345-37,black,0.5,56,draw,2.61,2.61
+dfut,200 ms with bound,200 ms,17345-37,white,0.5,56,draw,2.71,2.36
+dfut,200 ms with bound,200 ms,17213-28,black,0.5,120,maxply,2.22,2.03
+dfut,200 ms with bound,200 ms,17213-28,white,0.5,120,maxply,2.02,2.02
+dfut,200 ms with bound,200 ms,17397-22,black,0.5,120,maxply,2.08,2.0
+dfut,200 ms with bound,200 ms,17397-22,white,0.5,120,maxply,2.02,2.02
+dfut,200 ms with bound,200 ms,17374-25,black,0.0,98,adj,2.04,2.02
+dfut,200 ms with bound,200 ms,17374-25,white,1.0,98,adj,2.04,2.04
+dfut,200 ms with bound,200 ms,17384-22,black,0.5,120,maxply,2.22,2.02
+dfut,200 ms with bound,200 ms,17384-22,white,1.0,120,maxply,2.58,2.38
+dfut,200 ms with bound,200 ms,17253-41,black,0.5,120,maxply,1.22,1.15
+dfut,200 ms with bound,200 ms,17253-41,white,0.5,120,maxply,1.15,1.22
+dfut,200 ms with bound,200 ms,17284-26,black,0.5,120,maxply,1.63,1.77
+dfut,200 ms with bound,200 ms,17284-26,white,1.0,120,maxply,1.9,1.85
+dfut,200 ms with bound,200 ms,17378-29,black,0.5,120,maxply,2.2,2.03
+dfut,200 ms with bound,200 ms,17378-29,white,0.0,120,maxply,2.02,2.18
+dfut,200 ms with bound,200 ms,17341-25,black,1.0,120,maxply,1.95,1.92
+dfut,200 ms with bound,200 ms,17341-25,white,0.5,120,maxply,2.03,2.0
+dfut,200 ms with bound,200 ms,17309-34,black,0.5,120,maxply,2.08,2.0
+dfut,200 ms with bound,200 ms,17309-34,white,0.5,120,maxply,2.0,2.02
+dfut,200 ms with bound,200 ms,17411-26,black,1.0,108,adj,2.09,1.91
+dfut,200 ms with bound,200 ms,17411-26,white,0.5,120,maxply,1.9,2.02
+dfut,200 ms with bound,200 ms,17425-29,black,1.0,120,maxply,2.58,2.03
+dfut,200 ms with bound,200 ms,17425-29,white,0.0,120,maxply,2.03,2.13
+dfut,200 ms with bound,200 ms,17380-47,black,0.5,120,maxply,2.02,1.98
+dfut,200 ms with bound,200 ms,17380-47,white,0.0,120,maxply,2.08,1.98
+dfut,200 ms with bound,200 ms,17402-51,black,0.5,120,maxply,2.12,2.08
+dfut,200 ms with bound,200 ms,17402-51,white,0.5,120,maxply,2.15,2.07
+dfut,200 ms with bound,200 ms,17350-51,black,0.5,120,maxply,2.05,1.97
+dfut,200 ms with bound,200 ms,17350-51,white,1.0,120,maxply,2.1,2.05
+dfut,200 ms with bound,200 ms,17305-59,black,1.0,120,maxply,2.03,2.0
+dfut,200 ms with bound,200 ms,17305-59,white,0.0,99,royal,2.0,2.22
+dfut,200 ms with bound,200 ms,17248-36,black,1.0,120,maxply,2.28,2.05
+dfut,200 ms with bound,200 ms,17248-36,white,0.0,120,maxply,2.12,2.08
+dfut,200 ms with bound,200 ms,17223-38,black,0.0,120,maxply,1.9,1.4
+dfut,200 ms with bound,200 ms,17223-38,white,0.5,120,maxply,1.85,1.73
+dfut,200 ms with bound,200 ms,17222-51,black,0.5,120,maxply,1.93,1.97
+dfut,200 ms with bound,200 ms,17222-51,white,0.5,71,draw,3.06,1.72
+dfut,200 ms with bound,200 ms,17437-47,black,0.5,120,maxply,1.93,1.85
+dfut,200 ms with bound,200 ms,17437-47,white,0.5,79,draw,3.51,2.35
+dfut,200 ms with bound,200 ms,17288-60,black,0.5,120,maxply,1.88,1.95
+dfut,200 ms with bound,200 ms,17288-60,white,0.5,120,maxply,1.93,1.87
+dfut,200 ms with bound,200 ms,17286-29,black,0.5,120,maxply,1.97,2.0
+dfut,200 ms with bound,200 ms,17286-29,white,0.5,120,maxply,1.98,1.92
+dfut,200 ms with bound,200 ms,17414-23,black,0.5,120,maxply,2.3,2.05
+dfut,200 ms with bound,200 ms,17414-23,white,0.5,120,maxply,2.08,2.32
+dfut,200 ms with bound,200 ms,17217-21,black,0.5,120,maxply,1.97,1.83
+dfut,200 ms with bound,200 ms,17217-21,white,1.0,120,maxply,2.07,2.05
+dfut,200 ms with bound,200 ms,17307-56,black,1.0,66,adj,2.21,2.0
+dfut,200 ms with bound,200 ms,17307-56,white,0.0,120,maxply,2.35,2.07
+dfut,200 ms with bound,200 ms,17311-29,black,0.5,120,maxply,2.05,2.0
+dfut,200 ms with bound,200 ms,17311-29,white,0.5,120,maxply,2.05,2.02
+dfut,200 ms with bound,200 ms,17280-31,black,1.0,120,maxply,2.05,1.97
+dfut,200 ms with bound,200 ms,17280-31,white,0.0,120,maxply,2.1,2.08
+dfut,200 ms with bound,200 ms,17254-21,black,0.5,120,maxply,1.97,2.02
+dfut,200 ms with bound,200 ms,17254-21,white,0.5,120,maxply,2.03,1.97
+dfut,200 ms with bound,200 ms,17285-47,black,0.0,120,maxply,1.97,1.93
+dfut,200 ms with bound,200 ms,17285-47,white,1.0,120,maxply,1.93,1.97
+turn_d2,threats in turn depth 2,engine leaf depth 2,17283-40,black,0.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17283-40,white,0.5,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17287-23,black,0.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17287-23,white,0.5,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17264-28,black,1.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17264-28,white,0.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17428-47,black,0.5,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17428-47,white,0.5,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17207-23,black,1.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17207-23,white,1.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17237-53,black,1.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17237-53,white,1.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17212-53,black,1.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17212-53,white,0.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17359-39,black,0.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17359-39,white,0.5,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17387-45,black,1.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17387-45,white,0.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17427-34,black,0.5,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17427-34,white,0.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17260-45,black,0.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17260-45,white,1.0,77,adj,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17401-27,black,0.5,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17401-27,white,0.5,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17346-44,black,0.5,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17346-44,white,0.5,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17426-23,black,1.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17426-23,white,0.5,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17442-51,black,0.5,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17442-51,white,1.0,81,adj,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17299-26,black,1.0,39,adj,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17299-26,white,1.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17432-56,black,0.5,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17432-56,white,0.5,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17353-37,black,1.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17353-37,white,1.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17226-26,black,1.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17226-26,white,0.5,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17345-37,black,0.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17345-37,white,1.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17213-28,black,0.5,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17213-28,white,0.5,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17397-22,black,0.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17397-22,white,0.5,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17374-25,black,1.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17374-25,white,1.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17384-22,black,1.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17384-22,white,0.5,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17253-41,black,0.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17253-41,white,0.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17284-26,black,1.0,55,adj,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17284-26,white,0.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17378-29,black,1.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17378-29,white,0.5,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17341-25,black,1.0,56,adj,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17341-25,white,0.5,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17309-34,black,1.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17309-34,white,0.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17411-26,black,1.0,59,adj,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17411-26,white,0.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17425-29,black,0.5,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17425-29,white,0.5,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17380-47,black,0.5,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17380-47,white,0.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17402-51,black,0.5,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17402-51,white,0.0,82,adj,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17350-51,black,1.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17350-51,white,1.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17305-59,black,0.0,87,adj,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17305-59,white,0.5,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17248-36,black,1.0,19,adj,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17248-36,white,1.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17223-38,black,0.5,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17223-38,white,0.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17222-51,black,0.5,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17222-51,white,0.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17437-47,black,1.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17437-47,white,0.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17288-60,black,0.5,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17288-60,white,1.0,46,adj,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17286-29,black,0.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17286-29,white,1.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17414-23,black,0.5,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17414-23,white,0.5,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17217-21,black,0.5,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17217-21,white,0.5,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17307-56,black,1.0,27,adj,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17307-56,white,0.5,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17311-29,black,0.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17311-29,white,0.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17280-31,black,0.5,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17280-31,white,1.0,63,adj,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17254-21,black,0.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17254-21,white,1.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17285-47,black,1.0,100,maxply,2.0,2.0
+turn_d2,threats in turn depth 2,engine leaf depth 2,17285-47,white,1.0,100,maxply,2.0,2.0
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17283-40,black,0.0,74,adj,1.65,2.68
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17283-40,white,0.0,85,adj,1.51,2.38
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17287-23,black,0.5,100,maxply,1.6,2.42
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17287-23,white,0.5,100,maxply,1.34,2.2
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17264-28,black,0.0,100,maxply,1.88,2.74
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17264-28,white,0.0,49,adj,1.4,2.46
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17428-47,black,0.0,100,maxply,1.56,2.7
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17428-47,white,0.0,100,maxply,1.5,2.42
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17207-23,black,0.5,100,maxply,1.38,2.24
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17207-23,white,0.0,100,maxply,1.54,2.74
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17237-53,black,0.0,89,adj,1.22,2.34
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17237-53,white,0.0,100,maxply,1.6,2.74
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17212-53,black,0.5,100,maxply,1.62,2.46
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17212-53,white,0.5,100,maxply,1.54,2.8
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17359-39,black,0.0,91,adj,1.54,2.76
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17359-39,white,0.5,100,maxply,1.32,2.2
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17346-44,black,0.0,100,maxply,1.66,2.66
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17346-44,white,0.0,67,adj,1.26,2.55
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17426-23,black,0.0,87,adj,1.52,2.77
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17426-23,white,0.0,44,adj,1.68,2.73
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17442-51,black,0.5,100,maxply,1.82,2.3
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17442-51,white,0.0,56,adj,1.75,2.86
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17299-26,black,0.0,58,adj,1.38,2.66
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17299-26,white,0.0,100,maxply,1.4,2.4
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17432-56,black,0.0,100,maxply,1.16,2.12
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17432-56,white,0.5,100,maxply,1.5,2.42
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17353-37,black,0.5,100,maxply,1.74,3.14
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17353-37,white,0.5,100,maxply,1.86,2.32
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17226-26,black,0.0,100,maxply,1.44,2.62
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17226-26,white,0.5,100,maxply,1.54,2.62
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17345-37,black,0.0,100,maxply,1.66,2.72
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17345-37,white,0.5,100,maxply,1.9,3.12
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17253-41,black,0.0,53,adj,1.41,3.04
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17253-41,white,0.0,100,maxply,1.36,2.88
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17284-26,black,0.0,100,maxply,1.72,2.82
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17284-26,white,0.0,100,maxply,1.74,2.48
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17378-29,black,0.0,100,maxply,1.7,2.4
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17378-29,white,0.0,78,adj,1.51,2.62
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17341-25,black,0.0,100,maxply,1.38,2.64
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17341-25,white,0.0,100,maxply,1.66,2.54
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17309-34,black,0.0,100,maxply,1.58,2.7
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17309-34,white,0.0,37,adj,1.47,2.72
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17411-26,black,0.0,100,maxply,1.7,2.64
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17411-26,white,0.0,100,maxply,1.54,2.18
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17425-29,black,0.0,67,adj,1.12,2.06
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17425-29,white,0.0,59,adj,1.34,2.57
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17380-47,black,0.0,71,adj,1.19,2.17
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17380-47,white,0.5,100,maxply,1.46,2.48
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17223-38,black,0.5,100,maxply,2.32,3.38
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17223-38,white,0.0,100,maxply,1.74,2.88
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17222-51,black,1.0,20,adj,1.8,2.3
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17222-51,white,0.0,100,maxply,1.72,2.58
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17437-47,black,0.0,65,adj,1.61,2.84
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17437-47,white,0.0,21,royal,2.4,3.82
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17288-60,black,0.0,100,maxply,1.48,2.54
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17288-60,white,0.0,47,adj,1.62,2.7
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17286-29,black,0.0,23,adj,1.0,2.45
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17286-29,white,0.0,100,maxply,1.36,2.58
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17414-23,black,0.0,29,adj,1.47,2.57
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17414-23,white,1.0,100,maxply,1.7,2.32
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17217-21,black,0.0,27,adj,1.21,2.69
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17217-21,white,0.0,61,adj,1.3,2.42
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17307-56,black,1.0,100,maxply,1.3,2.36
+turn_t400,threats in turn 400 ms,engine leaf 400 ms,17307-56,white,0.0,99,adj,1.6,2.39
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17283-40,black,0.0,28,adj,2.79,2.5
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17283-40,white,1.0,100,maxply,2.92,2.14
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17287-23,black,1.0,100,maxply,2.84,2.12
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17287-23,white,0.0,100,maxply,3.38,2.66
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17264-28,black,1.0,100,maxply,2.88,2.16
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17264-28,white,0.0,100,maxply,2.9,2.12
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17428-47,black,1.0,100,maxply,3.0,2.18
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17428-47,white,0.5,100,maxply,2.66,2.0
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17207-23,black,0.5,100,maxply,2.48,2.04
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17207-23,white,0.5,100,maxply,2.68,2.0
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17237-53,black,0.5,100,maxply,2.98,2.1
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17237-53,white,1.0,100,maxply,2.88,2.2
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17212-53,black,1.0,100,maxply,2.68,2.08
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17212-53,white,0.5,100,maxply,2.88,2.3
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17359-39,black,0.5,100,maxply,2.9,2.26
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17359-39,white,1.0,100,maxply,2.78,2.08
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17346-44,black,0.5,100,maxply,3.02,2.24
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17346-44,white,0.5,100,maxply,3.1,2.36
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17426-23,black,0.5,100,maxply,2.7,2.04
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17426-23,white,0.5,100,maxply,2.5,2.04
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17442-51,black,1.0,100,maxply,3.72,2.5
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17442-51,white,1.0,100,maxply,3.84,2.9
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17299-26,black,0.5,100,maxply,2.42,2.0
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17299-26,white,0.5,100,maxply,2.46,2.08
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17432-56,black,0.0,100,maxply,2.16,1.78
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17432-56,white,1.0,100,maxply,2.64,2.06
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17353-37,black,0.5,100,maxply,2.84,2.06
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17353-37,white,1.0,100,maxply,2.58,2.02
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17226-26,black,1.0,100,maxply,2.86,2.04
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17226-26,white,1.0,90,adj,3.27,2.42
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17345-37,black,0.5,100,maxply,3.4,2.18
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17345-37,white,1.0,100,maxply,3.22,2.5
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17253-41,black,0.5,100,maxply,3.92,2.64
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17253-41,white,1.0,100,maxply,4.02,2.52
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17284-26,black,1.0,100,maxply,2.7,2.08
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17284-26,white,1.0,100,maxply,2.38,1.98
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17378-29,black,1.0,80,adj,3.02,2.02
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17378-29,white,1.0,100,maxply,3.32,2.54
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17341-25,black,0.5,100,maxply,2.58,2.04
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17341-25,white,0.5,100,maxply,2.8,2.08
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17309-34,black,0.5,100,maxply,2.3,1.84
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17309-34,white,0.5,100,maxply,2.5,1.74
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17411-26,black,1.0,100,maxply,2.52,2.0
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17411-26,white,0.5,100,maxply,2.56,2.04
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17425-29,black,1.0,100,maxply,3.08,2.42
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17425-29,white,0.5,100,maxply,2.96,2.5
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17380-47,black,1.0,100,maxply,2.62,2.02
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17380-47,white,0.5,100,maxply,2.96,2.02
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17223-38,black,0.5,100,maxply,2.86,2.08
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17223-38,white,0.5,100,maxply,3.04,2.24
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17222-51,black,0.5,100,maxply,2.92,2.26
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17222-51,white,0.5,100,maxply,2.52,2.08
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17437-47,black,0.5,100,maxply,2.8,2.7
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17437-47,white,0.5,100,maxply,3.48,2.86
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17288-60,black,0.5,100,maxply,2.3,2.0
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17288-60,white,1.0,58,adj,2.72,2.03
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17286-29,black,0.0,100,maxply,1.98,2.0
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17286-29,white,0.5,100,maxply,2.12,1.94
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17414-23,black,0.5,100,maxply,2.98,2.3
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17414-23,white,1.0,100,maxply,2.82,2.3
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17217-21,black,0.5,100,maxply,2.72,2.0
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17217-21,white,1.0,100,maxply,2.58,2.04
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17307-56,black,1.0,100,maxply,3.16,2.18
+sel_rescues_400,selective with rescues 400 ms,engine 400 ms,17307-56,white,0.5,100,maxply,3.08,2.46
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17283-40,black,0.5,100,maxply,3.34,2.5
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17283-40,white,0.5,100,maxply,2.46,2.02
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17287-23,black,1.0,54,adj,2.44,2.04
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17287-23,white,0.5,100,maxply,2.92,2.26
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17264-28,black,1.0,100,maxply,2.5,2.06
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17264-28,white,0.0,100,maxply,2.94,2.16
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17428-47,black,0.5,100,maxply,2.7,2.02
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17428-47,white,0.5,100,maxply,2.54,2.02
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17207-23,black,0.0,100,maxply,2.96,2.14
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17207-23,white,0.5,100,maxply,3.18,2.54
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17237-53,black,0.5,100,maxply,3.06,2.58
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17237-53,white,0.5,100,maxply,2.94,2.28
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17212-53,black,1.0,100,maxply,3.0,2.3
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17212-53,white,0.5,100,maxply,3.02,2.08
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17359-39,black,0.5,100,maxply,3.04,2.44
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17359-39,white,0.5,100,maxply,3.04,2.7
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17346-44,black,0.5,100,maxply,3.04,2.34
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17346-44,white,0.5,100,maxply,2.48,1.74
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17426-23,black,0.5,100,maxply,2.06,2.0
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17426-23,white,0.5,100,maxply,2.64,1.98
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17442-51,black,1.0,100,maxply,3.04,2.06
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17442-51,white,1.0,100,maxply,4.0,2.68
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17299-26,black,0.5,100,maxply,2.62,2.0
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17299-26,white,0.5,100,maxply,2.76,2.02
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17432-56,black,1.0,100,maxply,3.0,2.12
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17432-56,white,0.5,100,maxply,3.0,2.36
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17353-37,black,0.5,100,maxply,3.14,2.6
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17353-37,white,0.5,100,maxply,2.9,2.12
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17226-26,black,1.0,100,maxply,3.1,2.62
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17226-26,white,0.5,96,draw,2.94,2.88
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17345-37,black,1.0,100,maxply,3.38,2.52
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17345-37,white,1.0,100,maxply,3.54,2.76
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17253-41,black,0.5,100,maxply,3.44,2.28
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17253-41,white,1.0,100,maxply,3.62,1.08
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17284-26,black,1.0,100,maxply,2.12,2.08
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17284-26,white,0.5,100,maxply,2.58,1.98
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17378-29,black,1.0,100,maxply,2.96,2.24
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17378-29,white,1.0,69,adj,3.35,2.23
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17341-25,black,0.5,100,maxply,2.66,2.02
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17341-25,white,0.0,56,adj,2.43,2.39
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17309-34,black,0.5,100,maxply,2.64,2.16
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17309-34,white,0.5,100,maxply,2.92,2.04
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17411-26,black,0.5,100,maxply,2.7,2.1
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17411-26,white,0.5,100,maxply,3.0,2.14
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17425-29,black,0.5,100,maxply,3.18,2.52
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17425-29,white,1.0,100,maxply,3.08,2.7
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17380-47,black,0.5,100,maxply,3.02,2.3
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17380-47,white,0.5,100,maxply,3.02,2.14
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17223-38,black,0.5,100,maxply,2.94,2.16
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17223-38,white,1.0,100,maxply,2.8,2.1
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17222-51,black,0.5,100,maxply,2.36,2.04
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17222-51,white,0.0,100,maxply,2.78,2.04
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17437-47,black,1.0,95,royal,2.77,3.57
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17437-47,white,0.0,29,royal,2.79,3.67
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17288-60,black,0.5,100,maxply,2.78,2.16
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17288-60,white,0.5,100,maxply,2.5,2.02
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17286-29,black,0.5,100,maxply,2.4,2.02
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17286-29,white,1.0,100,maxply,2.6,2.04
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17414-23,black,0.5,100,maxply,3.5,2.4
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17414-23,white,1.0,100,maxply,2.86,2.22
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17217-21,black,0.5,100,maxply,3.04,2.14
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17217-21,white,0.5,100,maxply,2.92,2.18
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17307-56,black,1.0,100,maxply,3.1,2.1
+sel_pass_400,selective pass only 400 ms,engine 400 ms,17307-56,white,0.0,100,maxply,3.08,2.26
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17283-40,black,0.0,100,maxply,2.88,2.76
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17283-40,white,1.0,94,adj,3.09,2.38
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17287-23,black,1.0,100,maxply,3.36,2.4
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17287-23,white,0.5,100,maxply,3.0,2.1
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17264-28,black,1.0,100,maxply,3.3,2.48
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17264-28,white,1.0,100,maxply,3.1,2.32
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17428-47,black,1.0,88,adj,3.0,1.95
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17428-47,white,0.5,100,maxply,3.0,2.02
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17207-23,black,1.0,100,maxply,3.18,2.36
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17207-23,white,0.5,100,maxply,2.96,2.68
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17237-53,black,1.0,100,maxply,2.98,2.24
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17237-53,white,0.5,100,maxply,2.9,2.1
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17212-53,black,0.5,100,maxply,3.16,2.4
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17212-53,white,0.5,100,maxply,3.02,2.16
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17359-39,black,0.5,100,maxply,3.0,2.24
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17359-39,white,0.5,100,maxply,2.98,2.46
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17346-44,black,0.0,100,maxply,2.64,2.42
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17346-44,white,0.5,100,maxply,3.04,2.16
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17426-23,black,1.0,100,maxply,3.18,2.12
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17426-23,white,0.5,100,maxply,3.06,2.1
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17442-51,black,0.5,100,maxply,3.72,2.84
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17442-51,white,0.5,97,draw,4.06,3.12
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17299-26,black,0.0,100,maxply,2.82,2.18
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17299-26,white,1.0,100,maxply,2.94,2.12
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17432-56,black,0.0,100,maxply,2.86,2.16
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17432-56,white,0.5,100,maxply,3.0,2.4
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17353-37,black,1.0,100,maxply,3.1,2.24
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17353-37,white,1.0,100,maxply,3.32,2.6
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17226-26,black,1.0,100,maxply,3.68,2.8
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17226-26,white,1.0,100,maxply,3.14,2.66
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17345-37,black,1.0,100,maxply,3.32,2.38
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17345-37,white,1.0,100,maxply,3.14,2.64
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17253-41,black,0.5,100,maxply,2.98,2.8
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17253-41,white,0.5,100,maxply,3.06,2.26
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17284-26,black,0.0,100,maxply,2.96,2.44
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17284-26,white,0.5,100,maxply,2.64,2.08
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17378-29,black,1.0,100,maxply,3.18,2.18
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17378-29,white,1.0,100,maxply,3.0,2.26
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17341-25,black,0.5,100,maxply,3.42,2.58
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17341-25,white,0.5,43,draw,3.14,2.36
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17309-34,black,0.5,100,maxply,2.82,2.06
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17309-34,white,0.5,100,maxply,2.98,2.04
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17411-26,black,0.5,100,maxply,2.82,2.08
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17411-26,white,0.5,100,maxply,2.92,2.04
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17425-29,black,1.0,100,maxply,3.28,2.1
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17425-29,white,1.0,100,maxply,3.04,2.36
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17380-47,black,0.5,100,maxply,3.0,2.08
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17380-47,white,1.0,100,maxply,3.18,2.2
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17223-38,black,0.5,100,maxply,3.04,2.2
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17223-38,white,1.0,100,maxply,3.16,2.26
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17222-51,black,1.0,100,maxply,3.06,2.32
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17222-51,white,1.0,100,maxply,3.06,2.2
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17437-47,black,0.5,19,draw,3.0,5.56
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17437-47,white,0.5,100,maxply,3.48,2.84
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17288-60,black,0.5,100,maxply,2.86,2.02
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17288-60,white,1.0,100,maxply,2.98,2.1
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17286-29,black,0.0,100,maxply,2.98,2.18
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17286-29,white,1.0,100,maxply,2.7,2.02
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17414-23,black,0.5,100,maxply,3.3,2.64
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17414-23,white,1.0,100,maxply,3.76,2.88
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17217-21,black,0.5,100,maxply,3.06,2.3
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17217-21,white,0.5,100,maxply,2.78,2.16
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17307-56,black,1.0,99,adj,3.1,2.32
+sel_top30_400,first 30 quiets 400 ms,engine 400 ms,17307-56,white,0.0,100,maxply,3.0,2.16
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17283-40,black,0.5,100,maxply,2.96,2.86
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17283-40,white,0.5,100,maxply,3.02,3.06
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17287-23,black,0.5,100,maxply,2.56,3.26
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17287-23,white,0.0,100,maxply,2.96,3.18
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17264-28,black,0.0,100,maxply,2.86,2.92
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17264-28,white,0.5,100,maxply,3.08,2.96
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17428-47,black,0.5,100,maxply,2.94,2.96
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17428-47,white,0.5,100,maxply,2.9,2.98
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17207-23,black,0.5,100,maxply,3.0,3.12
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17207-23,white,0.5,100,maxply,3.02,2.86
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17237-53,black,0.5,100,maxply,2.96,2.66
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17237-53,white,1.0,100,maxply,3.52,3.44
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17212-53,black,0.5,52,draw,2.92,3.27
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17212-53,white,0.0,100,maxply,3.08,3.06
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17359-39,black,0.5,100,maxply,3.04,3.12
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17359-39,white,0.5,100,maxply,3.0,3.04
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17346-44,black,1.0,100,maxply,3.2,2.92
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17346-44,white,1.0,100,maxply,2.5,2.46
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17426-23,black,0.5,100,maxply,3.0,3.02
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17426-23,white,0.5,100,maxply,2.88,2.86
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17442-51,black,0.0,86,royal,4.07,4.21
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17442-51,white,1.0,100,maxply,4.22,4.0
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17299-26,black,0.0,100,maxply,2.94,2.82
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17299-26,white,1.0,100,maxply,3.0,3.02
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17432-56,black,0.5,100,maxply,3.0,3.06
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17432-56,white,1.0,100,maxply,2.78,3.0
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17353-37,black,0.0,100,maxply,3.08,2.94
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17353-37,white,0.5,100,maxply,3.38,3.5
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17226-26,black,1.0,100,maxply,3.06,2.94
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17226-26,white,0.0,100,maxply,3.16,3.3
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17345-37,black,0.5,100,maxply,3.28,2.84
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17345-37,white,0.5,100,maxply,2.86,3.28
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17253-41,black,0.5,100,maxply,3.92,2.88
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17253-41,white,0.5,100,maxply,3.92,2.92
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17284-26,black,0.5,100,maxply,2.88,2.92
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17284-26,white,0.5,100,maxply,2.5,2.6
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17378-29,black,0.5,100,maxply,3.4,3.12
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17378-29,white,0.0,100,maxply,2.86,3.06
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17341-25,black,0.5,100,maxply,2.94,3.0
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17341-25,white,0.5,100,maxply,2.98,3.0
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17309-34,black,0.5,100,maxply,3.0,3.04
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17309-34,white,0.5,100,maxply,3.0,2.9
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17411-26,black,0.5,100,maxply,3.0,3.06
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17411-26,white,0.0,100,maxply,3.08,3.18
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17425-29,black,0.5,49,draw,3.2,3.25
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17425-29,white,1.0,100,maxply,3.14,3.14
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17380-47,black,1.0,100,maxply,3.02,3.14
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17380-47,white,0.5,100,maxply,2.96,3.12
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17223-38,black,0.5,100,maxply,3.34,3.12
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17223-38,white,0.5,100,maxply,3.38,3.0
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17222-51,black,0.5,100,maxply,3.0,3.02
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17222-51,white,1.0,100,maxply,3.24,3.02
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17437-47,black,0.5,19,draw,2.9,6.22
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17437-47,white,0.5,21,draw,5.7,3.0
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17288-60,black,0.5,100,maxply,2.88,2.88
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17288-60,white,0.5,36,draw,3.0,3.0
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17286-29,black,0.0,100,maxply,2.72,2.66
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17286-29,white,0.5,100,maxply,2.32,2.52
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17414-23,black,0.0,100,maxply,3.36,3.14
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17414-23,white,1.0,100,maxply,3.1,3.06
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17217-21,black,0.5,43,draw,2.95,3.29
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17217-21,white,0.5,49,draw,2.96,3.0
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17307-56,black,1.0,75,adj,3.08,2.95
+sel_rescues_v_top30,selective with rescues 400 ms,first 30 quiets 400 ms,17307-56,white,0.5,42,draw,3.0,3.0
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17283-40,black,0.5,100,maxply,3.9,3.06
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17283-40,white,1.0,74,adj,3.86,2.89
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17287-23,black,0.5,100,maxply,3.18,2.82
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17287-23,white,0.5,100,maxply,3.5,2.78
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17264-28,black,1.0,100,maxply,3.82,3.0
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17264-28,white,0.5,100,maxply,3.08,3.02
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17428-47,black,1.0,100,maxply,3.2,2.54
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17428-47,white,0.5,100,maxply,3.1,2.92
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17207-23,black,0.5,100,maxply,3.32,2.4
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17207-23,white,0.0,100,maxply,3.6,2.98
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17237-53,black,1.0,100,maxply,3.44,2.7
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17237-53,white,0.5,100,maxply,3.2,2.76
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17346-44,black,1.0,100,maxply,3.56,2.88
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17346-44,white,0.5,100,maxply,3.68,2.72
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17426-23,black,0.5,100,maxply,3.44,3.0
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17426-23,white,1.0,100,maxply,3.44,2.8
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17442-51,black,0.5,100,maxply,4.48,3.36
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17442-51,white,1.0,100,maxply,5.22,2.94
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17299-26,black,0.5,73,draw,3.0,2.97
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17299-26,white,0.5,51,draw,3.15,3.0
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17432-56,black,0.5,100,maxply,3.4,2.82
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17432-56,white,1.0,100,maxply,3.72,2.94
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17353-37,black,0.5,100,maxply,3.64,2.98
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17353-37,white,1.0,100,maxply,3.44,3.0
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17253-41,black,0.5,100,maxply,4.08,3.04
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17253-41,white,0.5,100,maxply,3.86,2.94
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17284-26,black,0.5,100,maxply,3.22,2.72
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17284-26,white,0.5,100,maxply,3.1,2.98
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17378-29,black,1.0,100,maxply,3.78,2.58
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17378-29,white,0.5,100,maxply,3.08,3.0
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17341-25,black,1.0,100,maxply,3.22,2.96
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17341-25,white,0.5,100,maxply,3.4,2.9
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17309-34,black,0.5,100,maxply,3.1,2.92
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17309-34,white,0.5,100,maxply,3.08,2.86
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17411-26,black,0.5,100,maxply,3.38,2.76
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17411-26,white,0.0,100,maxply,3.46,2.82
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17223-38,black,0.5,100,maxply,3.64,3.02
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17223-38,white,0.5,100,maxply,3.82,3.06
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17222-51,black,0.5,100,maxply,3.04,2.92
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17222-51,white,1.0,100,maxply,3.5,3.02
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17437-47,black,0.5,19,draw,3.0,6.22
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17437-47,white,0.5,100,maxply,3.68,3.46
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17288-60,black,0.5,100,maxply,3.0,2.94
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17288-60,white,0.5,61,draw,3.03,2.77
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17286-29,black,0.5,100,maxply,2.98,2.66
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17286-29,white,0.5,100,maxply,3.18,2.76
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17414-23,black,0.5,100,maxply,3.54,2.86
+sel_rescues_1000,selective with rescues 1000 ms,engine 1000 ms,17414-23,white,1.0,93,adj,3.54,2.66
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17283-40,black,0.0,39,adj,2.63,2.95
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17283-40,white,1.0,100,maxply,2.62,2.5
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17287-23,black,0.5,100,maxply,2.7,2.66
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17287-23,white,0.0,100,maxply,2.7,2.8
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17264-28,black,0.5,100,maxply,2.12,2.14
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17264-28,white,0.0,100,maxply,2.3,2.26
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17428-47,black,0.5,100,maxply,2.04,2.12
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17428-47,white,0.5,100,maxply,2.06,2.02
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17207-23,black,0.5,100,maxply,2.42,2.22
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17207-23,white,0.5,100,maxply,2.16,2.48
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17237-53,black,0.0,100,maxply,2.22,2.1
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17237-53,white,0.5,100,maxply,2.06,2.52
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17212-53,black,1.0,34,adj,3.12,2.65
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17212-53,white,0.0,34,adj,2.65,3.0
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17359-39,black,0.0,100,maxply,2.58,2.66
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17359-39,white,1.0,100,maxply,2.64,2.8
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17346-44,black,0.5,100,maxply,2.5,2.42
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17346-44,white,0.5,100,maxply,2.14,2.02
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17426-23,black,0.5,100,maxply,2.28,2.04
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17426-23,white,1.0,100,maxply,2.4,2.18
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17442-51,black,0.5,100,maxply,2.84,2.52
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17442-51,white,0.5,100,maxply,2.86,2.98
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17299-26,black,1.0,100,maxply,2.18,2.02
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17299-26,white,0.5,100,maxply,2.1,2.06
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17432-56,black,0.5,100,maxply,2.32,2.28
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17432-56,white,0.0,100,maxply,2.68,2.54
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17353-37,black,1.0,100,maxply,2.74,2.54
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17353-37,white,0.5,100,maxply,2.44,2.48
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17226-26,black,1.0,53,adj,2.65,2.44
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17226-26,white,0.0,100,maxply,2.72,2.78
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17345-37,black,0.0,100,maxply,2.72,2.54
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17345-37,white,1.0,86,royal,2.93,2.72
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17253-41,black,0.5,100,maxply,2.82,2.92
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17253-41,white,0.5,100,maxply,2.92,2.78
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17284-26,black,0.0,100,maxply,2.56,2.66
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17284-26,white,0.5,100,maxply,2.38,2.34
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17378-29,black,1.0,100,maxply,2.8,2.64
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17378-29,white,0.5,100,maxply,2.3,2.38
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17341-25,black,0.5,100,maxply,2.06,2.02
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17341-25,white,0.5,100,maxply,2.04,2.06
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17309-34,black,1.0,100,maxply,2.36,2.3
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17309-34,white,0.0,100,maxply,2.2,2.28
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17411-26,black,1.0,100,maxply,2.18,2.18
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17411-26,white,0.5,100,maxply,2.06,2.06
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17425-29,black,1.0,100,maxply,2.8,2.64
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17425-29,white,0.5,100,maxply,2.22,2.38
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17380-47,black,0.5,100,maxply,2.24,2.12
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17380-47,white,0.5,100,maxply,2.28,2.48
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17223-38,black,0.5,100,maxply,2.46,2.52
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17223-38,white,0.0,100,maxply,2.38,2.38
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17222-51,black,1.0,92,adj,2.3,2.3
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17222-51,white,1.0,87,adj,2.42,2.2
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17437-47,black,0.5,100,maxply,2.88,3.14
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17437-47,white,0.5,73,draw,4.08,2.95
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17288-60,black,0.5,100,maxply,2.06,2.04
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17288-60,white,1.0,100,maxply,2.24,2.0
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17286-29,black,0.5,100,maxply,2.08,2.06
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17286-29,white,1.0,100,maxply,2.14,2.06
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17414-23,black,0.5,100,maxply,2.66,2.2
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17414-23,white,0.5,100,maxply,2.48,2.48
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17217-21,black,0.5,100,maxply,2.44,2.08
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17217-21,white,1.0,100,maxply,2.32,2.4
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17307-56,black,1.0,49,adj,2.67,2.4
+keep_tables_400,tables kept between moves 400 ms,engine 400 ms,17307-56,white,0.0,49,adj,2.36,2.71
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17283-40,black,0.5,100,maxply,3.02,3.54
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17283-40,white,0.0,53,adj,3.04,3.27
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17287-23,black,1.0,72,adj,3.28,3.5
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17287-23,white,0.0,100,maxply,2.92,3.36
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17264-28,black,0.5,100,maxply,3.1,2.98
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17264-28,white,0.0,100,maxply,2.96,3.38
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17428-47,black,0.5,100,maxply,2.96,3.04
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17428-47,white,0.5,100,maxply,2.86,2.72
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17207-23,black,0.5,100,maxply,2.92,3.02
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17207-23,white,1.0,100,maxply,2.98,2.98
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17237-53,black,0.0,100,maxply,3.38,3.34
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17237-53,white,1.0,100,maxply,3.08,3.2
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17212-53,black,0.5,100,maxply,2.64,2.96
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17212-53,white,0.5,100,maxply,3.1,3.12
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17359-39,black,0.0,75,adj,2.97,3.16
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17359-39,white,0.5,100,maxply,3.0,3.08
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17346-44,black,0.5,100,maxply,2.88,2.92
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17346-44,white,1.0,100,maxply,3.02,2.84
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17426-23,black,0.5,100,maxply,3.04,3.16
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17426-23,white,0.5,100,maxply,3.16,2.96
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17442-51,black,0.0,100,maxply,3.58,3.88
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17442-51,white,0.5,100,maxply,4.04,3.98
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17299-26,black,0.0,100,maxply,2.76,2.86
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17299-26,white,0.0,55,adj,2.61,2.78
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17432-56,black,0.0,100,maxply,2.86,2.98
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17432-56,white,1.0,100,maxply,2.92,2.9
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17353-37,black,0.0,100,maxply,3.56,3.22
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17353-37,white,1.0,100,maxply,3.42,3.1
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17226-26,black,0.5,100,maxply,3.46,3.06
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17226-26,white,0.0,100,maxply,3.0,3.24
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17345-37,black,0.5,100,maxply,3.5,3.52
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17345-37,white,1.0,55,adj,3.7,3.29
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17253-41,black,0.5,100,maxply,2.96,2.84
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17253-41,white,0.5,100,maxply,3.12,3.0
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17284-26,black,1.0,91,adj,2.8,2.5
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17284-26,white,0.0,100,maxply,2.68,2.74
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17378-29,black,1.0,100,maxply,3.16,3.0
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17378-29,white,0.5,100,maxply,2.88,3.0
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17341-25,black,1.0,100,maxply,2.8,2.84
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17341-25,white,0.5,100,maxply,2.74,2.74
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17309-34,black,0.5,100,maxply,2.82,2.72
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17309-34,white,0.5,100,maxply,2.68,2.82
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17411-26,black,1.0,100,maxply,3.24,2.94
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17411-26,white,0.0,100,maxply,3.26,3.66
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17425-29,black,0.5,100,maxply,3.28,2.98
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17425-29,white,0.5,100,maxply,3.34,3.56
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17380-47,black,1.0,100,maxply,3.0,2.94
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17380-47,white,0.0,100,maxply,3.06,3.06
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17223-38,black,1.0,100,maxply,3.42,3.24
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17223-38,white,0.5,100,maxply,3.2,2.94
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17222-51,black,0.5,86,draw,2.93,3.19
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17222-51,white,0.5,95,draw,2.91,3.71
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17437-47,black,0.5,30,draw,3.13,5.6
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17437-47,white,0.5,21,draw,5.9,3.0
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17288-60,black,0.5,100,maxply,2.92,2.96
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17288-60,white,0.5,100,maxply,2.98,3.0
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17286-29,black,0.5,100,maxply,2.82,2.62
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17286-29,white,1.0,100,maxply,2.54,2.62
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17414-23,black,0.5,100,maxply,3.24,3.12
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17414-23,white,1.0,100,maxply,3.04,2.96
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17217-21,black,0.0,100,maxply,2.74,2.76
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17217-21,white,1.0,100,maxply,3.5,2.94
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17307-56,black,0.5,100,maxply,3.38,3.16
+pick_threats_v_first30,threat table 30 quiets 400 ms,first 30 quiets 400 ms,17307-56,white,0.0,100,maxply,2.98,3.18
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17283-40,black,0.5,73,draw,2.92,2.95
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17283-40,white,0.5,100,maxply,2.88,2.94
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17287-23,black,1.0,100,maxply,2.94,2.96
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17287-23,white,0.0,100,maxply,3.08,3.06
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17264-28,black,0.0,100,maxply,2.66,2.96
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17264-28,white,1.0,100,maxply,3.0,2.62
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17428-47,black,0.5,100,maxply,3.0,3.0
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17428-47,white,0.5,100,maxply,3.0,3.0
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17207-23,black,0.5,100,maxply,3.04,2.86
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17207-23,white,0.0,100,maxply,3.14,3.12
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17237-53,black,1.0,100,maxply,2.88,2.98
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17237-53,white,0.5,100,maxply,2.96,2.84
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17212-53,black,0.5,100,maxply,2.7,3.0
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17212-53,white,0.5,100,maxply,2.72,2.96
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17359-39,black,1.0,59,royal,3.33,2.86
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17359-39,white,0.5,100,maxply,2.98,3.04
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17346-44,black,0.5,100,maxply,2.74,2.8
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17346-44,white,0.5,100,maxply,2.8,2.86
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17426-23,black,0.5,100,maxply,3.0,3.0
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17426-23,white,0.5,100,maxply,3.0,3.0
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17442-51,black,0.5,48,draw,4.5,4.33
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17442-51,white,0.5,51,draw,3.92,4.5
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17299-26,black,0.5,100,maxply,3.0,3.0
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17299-26,white,0.5,100,maxply,3.0,3.0
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17432-56,black,0.5,100,maxply,3.0,2.98
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17432-56,white,0.5,100,maxply,2.98,3.0
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17353-37,black,0.0,100,maxply,3.04,3.0
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17353-37,white,0.5,100,maxply,2.82,2.82
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17226-26,black,0.5,100,maxply,2.94,3.02
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17226-26,white,0.5,100,maxply,2.98,2.66
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17345-37,black,0.0,100,maxply,2.84,3.14
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17345-37,white,0.5,100,maxply,2.62,3.38
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17253-41,black,0.5,100,maxply,3.34,3.86
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17253-41,white,0.5,100,maxply,3.7,3.82
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17284-26,black,1.0,100,maxply,2.8,2.82
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17284-26,white,0.0,100,maxply,2.64,2.84
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17378-29,black,0.5,100,maxply,3.16,3.34
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17378-29,white,0.5,100,maxply,3.12,3.14
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17341-25,black,0.5,100,maxply,3.0,3.0
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17341-25,white,0.5,100,maxply,3.0,3.0
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17309-34,black,0.5,100,maxply,2.9,2.96
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17309-34,white,1.0,99,adj,2.94,2.88
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17411-26,black,0.5,100,maxply,2.94,2.92
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17411-26,white,0.5,100,maxply,2.96,2.94
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17425-29,black,0.5,100,maxply,2.92,2.94
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17425-29,white,0.5,100,maxply,3.12,3.22
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17380-47,black,0.5,100,maxply,3.0,2.98
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17380-47,white,0.5,73,draw,3.14,3.03
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17223-38,black,0.5,100,maxply,3.02,3.5
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17223-38,white,0.5,100,maxply,2.68,3.1
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17222-51,black,0.0,100,maxply,2.98,2.96
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17222-51,white,0.5,100,maxply,3.0,3.0
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17437-47,black,1.0,15,royal,4.25,4.14
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17437-47,white,0.0,15,royal,3.71,4.12
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17288-60,black,0.5,58,draw,3.0,3.0
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17288-60,white,0.5,58,draw,3.0,3.0
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17286-29,black,0.5,100,maxply,2.86,2.8
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17286-29,white,0.5,100,maxply,2.74,2.9
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17414-23,black,0.0,100,maxply,3.04,3.02
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17414-23,white,0.5,100,maxply,3.02,3.26
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17217-21,black,0.5,100,maxply,2.74,2.78
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17217-21,white,0.5,67,draw,3.09,3.0
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17307-56,black,0.5,100,maxply,2.56,2.72
+pick_two_level_v_rescues,two-level rule 400 ms,selective with rescues 400 ms,17307-56,white,0.5,100,maxply,2.5,2.66
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17283-40,black,0.5,100,maxply,2.86,3.06
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17283-40,white,0.5,100,maxply,3.3,3.24
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17287-23,black,1.0,100,maxply,3.48,3.34
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17287-23,white,0.0,100,maxply,3.1,3.18
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17264-28,black,0.0,100,maxply,3.04,2.96
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17264-28,white,0.5,100,maxply,3.0,3.2
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17428-47,black,0.5,100,maxply,2.98,2.94
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17428-47,white,0.5,100,maxply,2.82,3.0
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17207-23,black,0.5,100,maxply,3.02,3.08
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17207-23,white,0.5,100,maxply,3.02,3.04
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17237-53,black,0.5,100,maxply,2.98,3.2
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17237-53,white,0.5,100,maxply,3.04,3.04
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17212-53,black,1.0,100,maxply,3.8,3.46
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17212-53,white,0.0,100,maxply,3.1,3.18
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17359-39,black,0.0,100,maxply,3.18,3.12
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17359-39,white,0.5,100,maxply,3.0,3.16
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17346-44,black,0.5,100,maxply,3.26,3.3
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17346-44,white,0.5,100,maxply,2.92,2.82
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17426-23,black,0.5,100,maxply,3.02,3.12
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17426-23,white,0.5,100,maxply,3.18,3.0
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17442-51,black,0.0,100,maxply,3.94,3.84
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17442-51,white,1.0,100,maxply,4.78,4.2
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17299-26,black,0.5,100,maxply,2.98,2.98
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17299-26,white,0.5,39,draw,3.0,3.0
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17432-56,black,0.5,100,maxply,3.08,3.16
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17432-56,white,1.0,100,maxply,3.48,3.22
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17353-37,black,0.0,100,maxply,3.18,3.14
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17353-37,white,1.0,100,maxply,3.24,3.44
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17226-26,black,0.5,100,maxply,3.74,3.2
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17226-26,white,0.0,100,maxply,3.1,3.68
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17345-37,black,0.5,83,draw,3.64,3.07
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17345-37,white,0.5,100,maxply,3.78,3.64
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17253-41,black,0.5,100,maxply,2.94,2.96
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17253-41,white,0.5,100,maxply,3.18,2.96
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17284-26,black,1.0,52,adj,2.88,2.62
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17284-26,white,0.0,100,maxply,2.74,2.64
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17378-29,black,0.0,100,maxply,2.78,2.94
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17378-29,white,0.0,100,maxply,2.94,3.28
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17341-25,black,0.5,100,maxply,2.92,2.94
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17341-25,white,0.5,100,maxply,3.18,3.0
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17309-34,black,0.5,100,maxply,3.0,3.08
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17309-34,white,0.0,100,maxply,2.92,2.92
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17411-26,black,0.5,100,maxply,2.94,2.94
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17411-26,white,0.0,100,maxply,3.06,3.1
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17425-29,black,1.0,100,maxply,3.52,2.96
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17425-29,white,0.5,100,maxply,3.48,3.4
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17380-47,black,1.0,100,maxply,3.12,2.98
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17380-47,white,0.0,100,maxply,3.0,3.06
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17223-38,black,0.5,100,maxply,3.0,3.16
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17223-38,white,0.0,100,maxply,3.24,3.0
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17222-51,black,1.0,100,maxply,3.0,3.0
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17222-51,white,0.5,100,maxply,3.02,3.0
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17437-47,black,0.5,19,draw,3.0,6.22
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17437-47,white,0.5,21,draw,5.9,3.0
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17288-60,black,0.5,19,draw,3.0,3.0
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17288-60,white,1.0,100,maxply,2.98,2.76
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17286-29,black,0.0,100,maxply,2.92,2.96
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17286-29,white,1.0,100,maxply,2.96,2.92
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17414-23,black,0.0,100,maxply,3.48,3.52
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17414-23,white,1.0,100,maxply,3.3,3.1
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17217-21,black,0.5,36,draw,2.94,2.89
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17217-21,white,0.5,100,maxply,2.94,2.3
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17307-56,black,0.5,50,draw,3.48,4.04
+pick_random30_v_first30,random 30 quiets 400 ms,first 30 quiets 400 ms,17307-56,white,0.0,100,maxply,3.28,3.52
+pick_two_level_v_rescues_1000,two-level rule 1000 ms,selective with rescues 1000 ms,17283-40,black,0.0,100,maxply,3.26,3.96
+pick_two_level_v_rescues_1000,two-level rule 1000 ms,selective with rescues 1000 ms,17283-40,white,0.5,78,draw,4.15,3.41
+pick_two_level_v_rescues_1000,two-level rule 1000 ms,selective with rescues 1000 ms,17287-23,black,0.5,100,maxply,3.66,3.66
+pick_two_level_v_rescues_1000,two-level rule 1000 ms,selective with rescues 1000 ms,17287-23,white,0.0,100,maxply,3.58,3.46
+pick_two_level_v_rescues_1000,two-level rule 1000 ms,selective with rescues 1000 ms,17264-28,black,0.5,100,maxply,3.42,3.08
+pick_two_level_v_rescues_1000,two-level rule 1000 ms,selective with rescues 1000 ms,17264-28,white,0.5,100,maxply,3.28,3.82
+pick_two_level_v_rescues_1000,two-level rule 1000 ms,selective with rescues 1000 ms,17428-47,black,0.5,100,maxply,3.16,3.16
+pick_two_level_v_rescues_1000,two-level rule 1000 ms,selective with rescues 1000 ms,17428-47,white,0.5,100,maxply,3.2,3.38
+pick_two_level_v_rescues_1000,two-level rule 1000 ms,selective with rescues 1000 ms,17207-23,black,1.0,100,maxply,3.42,3.28
+pick_two_level_v_rescues_1000,two-level rule 1000 ms,selective with rescues 1000 ms,17207-23,white,0.5,100,maxply,3.26,3.38
+pick_two_level_v_rescues_1000,two-level rule 1000 ms,selective with rescues 1000 ms,17346-44,black,0.5,100,maxply,3.32,3.78
+pick_two_level_v_rescues_1000,two-level rule 1000 ms,selective with rescues 1000 ms,17346-44,white,1.0,88,adj,4.05,3.5
+pick_two_level_v_rescues_1000,two-level rule 1000 ms,selective with rescues 1000 ms,17426-23,black,0.5,100,maxply,3.26,3.52
+pick_two_level_v_rescues_1000,two-level rule 1000 ms,selective with rescues 1000 ms,17426-23,white,0.5,100,maxply,3.7,3.68
+pick_two_level_v_rescues_1000,two-level rule 1000 ms,selective with rescues 1000 ms,17442-51,black,0.5,100,maxply,4.38,5.12
+pick_two_level_v_rescues_1000,two-level rule 1000 ms,selective with rescues 1000 ms,17442-51,white,0.5,100,maxply,4.72,5.3
+pick_two_level_v_rescues_1000,two-level rule 1000 ms,selective with rescues 1000 ms,17299-26,black,0.5,100,maxply,3.0,3.0
+pick_two_level_v_rescues_1000,two-level rule 1000 ms,selective with rescues 1000 ms,17299-26,white,0.5,100,maxply,3.06,3.0
+pick_two_level_v_rescues_1000,two-level rule 1000 ms,selective with rescues 1000 ms,17432-56,black,0.5,41,draw,3.75,3.67
+pick_two_level_v_rescues_1000,two-level rule 1000 ms,selective with rescues 1000 ms,17432-56,white,0.5,100,maxply,3.52,3.6
+pick_two_level_v_rescues_1000,two-level rule 1000 ms,selective with rescues 1000 ms,17253-41,black,0.5,100,maxply,3.64,4.16
+pick_two_level_v_rescues_1000,two-level rule 1000 ms,selective with rescues 1000 ms,17253-41,white,0.5,100,maxply,4.04,4.66
+pick_two_level_v_rescues_1000,two-level rule 1000 ms,selective with rescues 1000 ms,17284-26,black,0.5,100,maxply,3.24,3.2
+pick_two_level_v_rescues_1000,two-level rule 1000 ms,selective with rescues 1000 ms,17284-26,white,0.5,100,maxply,2.94,3.26
+pick_two_level_v_rescues_1000,two-level rule 1000 ms,selective with rescues 1000 ms,17378-29,black,0.0,100,maxply,3.38,3.3
+pick_two_level_v_rescues_1000,two-level rule 1000 ms,selective with rescues 1000 ms,17378-29,white,0.5,100,maxply,3.56,3.38
+pick_two_level_v_rescues_1000,two-level rule 1000 ms,selective with rescues 1000 ms,17341-25,black,0.5,100,maxply,3.2,3.66
+pick_two_level_v_rescues_1000,two-level rule 1000 ms,selective with rescues 1000 ms,17341-25,white,0.0,100,maxply,3.6,3.32
+pick_two_level_v_rescues_1000,two-level rule 1000 ms,selective with rescues 1000 ms,17309-34,black,1.0,100,maxply,3.12,3.08
+pick_two_level_v_rescues_1000,two-level rule 1000 ms,selective with rescues 1000 ms,17309-34,white,1.0,100,maxply,3.32,3.24
+pick_two_level_v_rescues_1000,two-level rule 1000 ms,selective with rescues 1000 ms,17223-38,black,0.5,100,maxply,3.42,3.8
+pick_two_level_v_rescues_1000,two-level rule 1000 ms,selective with rescues 1000 ms,17223-38,white,0.5,100,maxply,3.62,3.58
+pick_two_level_v_rescues_1000,two-level rule 1000 ms,selective with rescues 1000 ms,17222-51,black,1.0,100,maxply,3.22,3.4
+pick_two_level_v_rescues_1000,two-level rule 1000 ms,selective with rescues 1000 ms,17222-51,white,0.5,44,draw,5.05,3.68
+pick_two_level_v_rescues_1000,two-level rule 1000 ms,selective with rescues 1000 ms,17437-47,black,1.0,15,royal,4.25,4.14
+pick_two_level_v_rescues_1000,two-level rule 1000 ms,selective with rescues 1000 ms,17437-47,white,0.0,15,royal,4.57,4.25
+pick_two_level_v_rescues_1000,two-level rule 1000 ms,selective with rescues 1000 ms,17288-60,black,0.0,100,maxply,3.4,3.36
+pick_two_level_v_rescues_1000,two-level rule 1000 ms,selective with rescues 1000 ms,17288-60,white,1.0,98,adj,3.22,3.24
+pick_two_level_v_rescues_1000,two-level rule 1000 ms,selective with rescues 1000 ms,17286-29,black,0.5,100,maxply,3.02,3.2
+pick_two_level_v_rescues_1000,two-level rule 1000 ms,selective with rescues 1000 ms,17286-29,white,1.0,100,maxply,3.04,2.96
