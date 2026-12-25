@@ -2220,7 +2220,7 @@ pub fn search_with_progress(
             let mut root_searched = 0usize;
             let mut exact_root_lines = Vec::new();
             // Do not let endpoint aliases select a different two-leg route as the incumbent.
-            if ctx.experiments.trial == SearchTrial::PartialRoot && actual_completed_depth > 0 {
+            if ctx.experiments.trial.partial_root() && actual_completed_depth > 0 {
                 if let Some(index) = moves.iter().position(|mv| mv == &completed_best) {
                     let incumbent = moves.remove(index);
                     moves.insert(0, incumbent);
@@ -2424,7 +2424,7 @@ pub fn search_with_progress(
                 if let Some(k) = wipe_key {
                     sib_reps.entry(k).or_insert((score, e_i));
                 }
-                if ctx.experiments.trial == SearchTrial::PartialRoot
+                if ctx.experiments.trial.partial_root()
                     && root_verified
                     && score > candidate_start_alpha
                     && score < beta
@@ -2464,7 +2464,7 @@ pub fn search_with_progress(
                     elapsed_us: iteration_started.elapsed().as_micros() as u64,
                     completed: false,
                 });
-                if ctx.experiments.trial == SearchTrial::PartialRoot && actual_completed_depth > 0 {
+                if ctx.experiments.trial.partial_root() && actual_completed_depth > 0 {
                     if let Some((mv, score)) =
                         partial_root_improvement(&completed_best, &exact_root_lines)
                     {
@@ -3185,6 +3185,7 @@ fn search_move_list(
     let skip_hang = stm_last_royal_in_check(state);
     let mut searched = Vec::new();
     let mut actually_searched = 0usize;
+    let mut quiets_left = ctx.experiments.trial.quiet_cap(depth);
 
     let quiet_threats = std::cell::OnceCell::new();
     for (i, mv) in moves.iter().enumerate() {
@@ -3194,6 +3195,15 @@ fn search_move_list(
         let mv_key = move_tt_key(mv);
         let is_capture = move_captures_enemy(state, mv);
         let is_loud_promo = loud_promo(state, mv, ctx.experiments.trial.shi_lmr());
+        // Root search has its own loop. Keep every last-royal evasion here.
+        if let Some(left) = &mut quiets_left {
+            if !skip_hang && !is_capture && !is_loud_promo {
+                if *left == 0 {
+                    continue;
+                }
+                *left -= 1;
+            }
+        }
         let sacrifice = is_capture
             && !skip_hang
             && capture_hangs_high_value_piece(state, weights, mv, false, &mut hang_cache);

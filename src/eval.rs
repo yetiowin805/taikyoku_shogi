@@ -1170,6 +1170,16 @@ pub enum SearchTrial {
     MajorThreatLmr,
     QRefillHistory,
     PvsPromote,
+    /// v7 S2E transfer: compose the major-threat LMR and PVSPV trials.
+    MajorThreatPvsPromote,
+    /// v7 search wave 2: combine ATK with guarded partial-root selection.
+    MajorThreatPartialRoot,
+    /// v7 search wave 2: spend ATK verification only on higher-value victims.
+    MajorThreatHighValue,
+    // Wave-two combinations retain each component’s existing search behavior.
+    HighValuePartialRoot,
+    HighValueRefillHistory,
+    PromotePartialRoot,
     GrowthAware,
     PostCaptureSafety,
     // v8_experiments_3: independent of the G3 context-retry policy.
@@ -1181,11 +1191,17 @@ pub enum SearchTrial {
     Retry2,
     Sweep,
     ShiRetX,
+    // v8_experiments_4: cap quiet moves per list in the interior search.
+    QuietCap10,
+    QuietCap30,
+    QuietCap100,
+    QuietCapDepth,
+    QuietCapLeaf,
 }
 
 impl SearchTrial {
     /// Engine admission probes reject checkpoints requiring an unsupported trial.
-    pub const ALL: [Self; 22] = [
+    pub const ALL: [Self; 33] = [
         Self::None,
         Self::ContextRetry,
         Self::QRefill,
@@ -1198,6 +1214,12 @@ impl SearchTrial {
         Self::MajorThreatLmr,
         Self::QRefillHistory,
         Self::PvsPromote,
+        Self::MajorThreatPvsPromote,
+        Self::MajorThreatPartialRoot,
+        Self::MajorThreatHighValue,
+        Self::HighValuePartialRoot,
+        Self::HighValueRefillHistory,
+        Self::PromotePartialRoot,
         Self::GrowthAware,
         Self::PostCaptureSafety,
         Self::ShiL,
@@ -1208,6 +1230,11 @@ impl SearchTrial {
         Self::Retry2,
         Self::Sweep,
         Self::ShiRetX,
+        Self::QuietCap10,
+        Self::QuietCap30,
+        Self::QuietCap100,
+        Self::QuietCapDepth,
+        Self::QuietCapLeaf,
     ];
 }
 

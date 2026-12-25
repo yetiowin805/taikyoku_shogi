@@ -1,6 +1,6 @@
 # Keep fewer quiet moves below the root
 
-Open work · 25 December 2026 · Not started in the production engine
+Trial wave v8_experiments_4 · 25 December 2026 · Awaiting full-game results
 
 Below the root, the search tries every quiet move, about 600 of them, wherever
 no earlier move causes a cutoff. Leaving most of them out was the clearest gain found in the
@@ -27,60 +27,29 @@ after 100 plies.
   tested at the 1+1 clock.
 - Full games, long quiet middlegames and endings are untested.
 
-## Build this first
+## Tournament trials
 
-Cap the quiet moves in `search_move_list` ([`src/search.rs`](../src/search.rs)).
-Captures, valuable promotions, every root move and every answer to an attack on
-the last royal stay. This is the whole rule:
+[Generate the roster](../deploy/v8_experiments_3.py) with
+`python3 deploy/v8_experiments_3.py RUN_DIR OUTPUT_DIR --wave 4`. The
+default remains wave 3. Each of BalAoB1, Sett235B1 and Bal240B1 keeps its
+original BROAD1 search configuration and weights, changing only the trial.
 
-```rust
-// before the loop
-let mut quiets_kept = 0usize;
+| Trial | Quiet moves kept per list below the root |
+|---|---|
+| QC10 | 10 |
+| QC30 | 30, the setting tested above |
+| QC100 | 100 |
+| QCD | 30 at one ply remaining, 100 at two, unrestricted deeper |
+| QCLeaf | 30 at one ply remaining, unrestricted deeper |
 
-// in the loop, after `is_loud_promo`
-if ctx.experiments.trial == SearchTrial::QuietCap
-    && !is_capture
-    && !is_loud_promo
-    && !skip_hang
-{
-    if quiets_kept == 30 {
-        continue;
-    }
-    quiets_kept += 1;
-}
-```
+[Interior search](../src/search.rs) counts ordinary moves and two-step moves
+separately, so QC30 kept 46 quiet moves at the median in the study. Captures
+and loud promotions do not consume quota. Root moves and replies to an
+attack on the last royal are exempt. All five trials leave context retry off.
 
-It also needs the `QuietCap` variant in `SearchTrial` and in `SearchTrial::ALL`
-([`src/eval.rs`](../src/eval.rs)).
-
-I applied this to `e1142c9`. Clippy passes. In the scratch engine it gave the
-same nodes, score and move as the measured version in 30 of 30 positions at
-depth 3. The patch is not in the engine.
-
-Two details matter for reproducing the result:
-
-- **The cap applies to each generated list.** `alphabeta_impl` searches ordinary
-  quiet moves first and two-step quiet moves second, through separate calls. A
-  position without a cutoff therefore keeps about 50 quiet moves, not 30.
-- **Add the variant to the exclusions in `SearchTrial::restores_incoming`**
-  ([`src/search/experiments.rs`](../src/search/experiments.rs)). Any trial not
-  listed there also switches on context retry, which would mix two changes.
-
-## Test it
-
-1. **Unchanged agents stay unchanged.** With `trial: none`, fixed-depth searches
-   must give the same nodes, score and move as before.
-2. **Tournament at 1+1.** Pair each parent with a copy that differs only in
-   `trial`. [`deploy/v8_experiments_3.py`](../deploy/v8_experiments_3.py) shows
-   how the last cohort was derived. Agree the parents and the timing with the
-   owner before admitting anything to the live run.
-3. **Read some games.** Look for long quiet stretches without progress, missed
-   repetitions, and a last royal lost to a quiet move.
-
-Follow the experiment and history-freeze rules in [`AGENTS.md`](../AGENTS.md).
-
-I suggest 30 and one larger cap, such as 100. Only 30 has been tried. If the
-larger cap scores as well, prefer it, since it drops less.
+Compare against the unchanged parents at equal time. In particular, compare
+QCLeaf with QC30 to isolate the cost of pruning away from the frontier.
+Inspect repetitions, long quiet stretches and missed threats to the last royal.
 
 ## Watch for
 

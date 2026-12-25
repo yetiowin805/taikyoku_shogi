@@ -1,7 +1,7 @@
-"""Build the v8x3 search cohort from the live tournament's frozen v8x parents.
+"""Build the v8x3 or v8x4 search cohort from the live tournament's frozen v8x parents.
 
-Run with RUN_DIR OUTPUT_DIR, then use training_admission.admit_checkpoints
-with generation=GENERATION on the checkpoint directories in roster.json.
+Run with RUN_DIR OUTPUT_DIR [--wave 4], then use training_admission.admit_checkpoints
+with the generation from roster.json on the checkpoint directories in roster.json.
 """
 
 import argparse
@@ -26,11 +26,29 @@ TRIALS = {
     "ShiRetX": "shi_ret_x",
 }
 
+QUIET_PARENTS = {
+    "BalAoB1": PARENTS["BalAoB1"],
+    "Sett235B1": PARENTS["Sett235B1"],
+    "Bal240B1": "v8x_wide_balanced_Q240_v6Cm_P01_BROAD1",
+}
+QUIET_TRIALS = {
+    "QC10": "quiet_cap10",
+    "QC30": "quiet_cap30",
+    "QC100": "quiet_cap100",
+    "QCD": "quiet_cap_depth",
+    "QCLeaf": "quiet_cap_leaf",
+}
+WAVES = {
+    3: (GENERATION, PARENTS, TRIALS),
+    4: ("v8_experiments_4", QUIET_PARENTS, QUIET_TRIALS),
+}
 
-def cohort(run):
+
+def cohort(run, wave=3):
+    _, parents, trials = WAVES[wave]
     entrants = json.loads((run / "state.json").read_text())["entrants"]
     models = {entry["id"]: Path(entry["model"]) for entry in entrants}
-    for label, parent in PARENTS.items():
+    for label, parent in parents.items():
         path = run / models[parent]
         model = json.loads(path.read_text())
         search = model["search_defaults"]
@@ -38,9 +56,9 @@ def cohort(run):
             raise ValueError(f"Expected an unmodified search parent for {parent}")
         nnue = model["weights"]["nnue"]
         nnue["file"] = str((path.parent / nnue["file"]).resolve(strict=True))
-        for suffix, trial in TRIALS.items():
+        for suffix, trial in trials.items():
             child = copy.deepcopy(model)
-            child["name"] = f"v8x3_{label}_{suffix}"
+            child["name"] = f"v8x{wave}_{label}_{suffix}"
             child["search_defaults"]["trial"] = trial
             yield child
 
@@ -49,9 +67,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--wave", type=int, choices=WAVES, default=3)
     args = parser.parse_args()
+    generation, _, _ = WAVES[args.wave]
     roster = []
-    for model in cohort(args.run):
+    for model in cohort(args.run, args.wave):
         name = model["name"]
         dest = args.output / name / "model.json"
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -59,7 +79,7 @@ def main():
             raise ValueError(f"Refusing to replace a different checkpoint at {dest}")
         dest.write_text(json.dumps(model, indent=2) + "\n")
         roster.append(name)
-    (args.output / "roster.json").write_text(json.dumps({GENERATION: roster}, indent=2) + "\n")
+    (args.output / "roster.json").write_text(json.dumps({generation: roster}, indent=2) + "\n")
 
 
 if __name__ == "__main__":
