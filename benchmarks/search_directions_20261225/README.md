@@ -14,6 +14,7 @@ What follows from that, and the other main findings:
 
 - **About 88% of quiet moves neither meet nor make a visible threat.** Keeping the rest, the captures and one "do nothing" option leaves about 117 moves of 706 at the median. That set covers the best known move in 57 of 60 positions, to within 15 points.
 - **Leaving most quiet moves out won matches, the clearest gain of anything I tried.** At 400 ms a move, a version that keeps about 30 quiet moves per position, and another built around passing, each scored 66% against today's search over 64 games (95% ranges 58 to 74 and 60 to 73). The match between the two was level (51%). These are short games on a scratch engine, so the tournament has to confirm it. It also has a known blind spot (section 4.1).
+- **Which quiet moves are kept mattered much less than I expected.** Two plies above the leaves, a better rule kept 94% of the gain that quiet moves offer, where the current move order keeps 13%. It still did not win more games. The likely reason is that the opponent's best quiet reply is mostly the same whichever move we play, so missing it rarely changes our choice.
 - **Most quiet moves are worth the same as passing.** In the average position 71% of them are within 15 points of a pass (a Gold is 9, a Rook 37).
 - **Knowing where to think longer would be worth a lot, and the obvious signs do not tell us.** An oracle could match depth-3 quality in 15% of the time. Simple warning signs, such as a change of preferred move, did no better than spending time evenly.
 - **The 1% network could be skipped at most leaves.** It takes nearly half the time per position, yet at about three quarters of leaves it could not change the answer. One static bound near the leaves cut total time by about 40%. In 96 very fast games it made no visible difference to results (51%).
@@ -31,7 +32,7 @@ What follows from that, and the other main findings:
 
 | | Direction | If it worked fully | What it would open up | A practical version, and what I know about it |
 |---|---|---|---|---|
-| 1 | [**Search only the moves that matter**](#41-search-only-the-moves-that-matter) | Up to a ply now, and more if the choice of moves improves | Real depth. Time for a better evaluator. A place for learned pruning | Scored 60% to 66% in four short matches. How best to choose the moves is open |
+| 1 | [**Search only the moves that matter**](#41-search-only-the-moves-that-matter) | Up to a ply now. More at longer time, if the choice of moves is right | Real depth. Time for a better evaluator. A place for learned pruning | Scored 60% to 66% in four short matches. Which moves it kept made no measurable difference |
 | 2 | [**Learned judgement that holds up under search**](#42-learned-judgement-that-holds-up-under-search) | Highest limit of all, and the furthest away | Better pruning as data accumulates, better play in quiet positions | Learn which quiet moves to keep. That is how it paid off in Arimaa, and it can start now. Our labels are weak |
 | 3 | [**A live map of threats**](#43-a-live-map-of-threats) | Little by itself | Precision for 1, inputs for 2, and the basis of 5 and 6 | Track only the 20 to 30 most valuable pieces a side. Cost of upkeep is the open question |
 | 4 | [**Uneven effort**](#44-uneven-effort) | Up to 6 times the speed with an oracle | Long forcing lines, best-first search | Simple warning signs gained nothing. Needs a better signal |
@@ -41,7 +42,7 @@ What follows from that, and the other main findings:
 | 8 | [**Plans as moves**](#48-plans-as-moves) | Unknown | The long middle part of the game | Scripts that propose moves. No evidence here yet |
 | 9 | [**Comparable scores**](#49-comparable-scores-parked) | Modest | Matters more if 4 succeeds | Parked. A flat side-to-move bonus is a cheap parameter to try |
 
-The first is where I would put most of the effort, because it is the only one that has already shown a gain and because it changes the conditions for the others. The second then has a concrete first task: to choose better than the current move order which quiet moves to keep.
+The first is where I would put most of the effort, because it is the only one that has already shown a gain and because it changes the conditions for the others. The second then has a concrete first task: to rank quiet moves three or more plies above the leaves better than a simple threat rule does.
 
 ## 2. What the engine is spending its time on
 
@@ -213,7 +214,7 @@ More thinking does win games. In a small match between identical agents, the sid
 
 | Earlier view | What I found | What changes |
 |---|---|---|
-| Better ordering and refutation prediction are the best fit for our resources ([review](../search_review_20261224/README.md), headline and §2) | Half right. Near the leaves, perfect ordering saves 2% to 5% of the moves. Higher up it could save much more, but in the median depth-4 position about four fifths of the work is beyond its reach. The existing order is already good enough to *prune* with (4.1) | Aim first at leaving moves out (4.1). Spend ordering effort only two or more plies above the leaves |
+| Better ordering and refutation prediction are the best fit for our resources ([review](../search_review_20261224/README.md), headline and §2) | Half right. Near the leaves, perfect ordering saves 2% to 5% of the moves. Higher up it could save much more, but in the median depth-4 position about four fifths of the work is beyond its reach. Two plies above the leaves the existing order is worse than random at finding useful quiet moves (4.1) | Aim first at leaving moves out (4.1). Spend ordering effort only two or more plies above the leaves |
 | Lazy move generation has a strong case (§2) | Generating and sorting at the ply above the leaves took 12% to 15% of time | A useful cleanup with a low ceiling. Generating *only captures* where quiets cannot matter is the valuable version |
 | A learned policy is the strongest case for machine learning (§8) | One cheap search ply is already a strong policy. Trying only its top 30 moves costs nothing at the median position and 20 points on average (27 positions) | A policy must beat a 70 ms search at the root. Its better use is inside the tree, to choose which quiet moves to keep (4.2) |
 | The large residual failed through a particular balance of correction, material and compute (summary) | Its variation among siblings exceeded the value of any piece | The failure was probably about *selection*. If so, more data for the same target will not fix it |
@@ -278,15 +279,15 @@ Both sides used `BROAD1`. The rules are those of the other mini-matches (section
 Three readings:
 
 - **Leaving most quiet moves out wins, whichever of these rules picks them.** 66% is about 120 Elo at this speed. It is the first search change in this study that shows clearly in results.
-- **How to pick them is open.** The pass rule and the existing move order came out level.
+- **Which ones are kept has not mattered so far.** The pass rule and the existing move order came out level, and so did everything else I tried. The part on choosing moves below explains why.
 - **The gain does not visibly grow with time.** It was no larger at one second a move than at 400 ms.
 
 **What it opens up.**
 
 - **Depth.** Between half a ply and a full ply at the speeds tested. The time saved is about the same at depths 3 and 4, so I expect a steady advantage and not one that widens.
 - **A more expensive evaluator.** At equal depth the search takes about a third of the time. That time could pay for an evaluator several times slower, which has not been affordable so far.
-- **A series of clean experiments.** Each kind of move can be added or removed by itself: rescues, blocks, threats, moves that uncover a line. Each answers whether that kind earns its cost. Both pass versions ignore quiet moves that *make* threats at every position below the root, although such moves were the best known choice in 22 of the 60 positions. That is the first thing to add and measure.
-- **Learning.** The rule for what to keep is something a model can learn (4.2). The first-30 result says that the existing hand-made order is already good enough to prune with, so a better order now has a direct way to become strength. Used only for ordering, it did not (section 2.1).
+- **A series of clean experiments.** Each kind of move can be added or removed by itself: rescues, blocks, threats, moves that uncover a line. Each answers whether that kind earns its cost. Both pass versions ignore quiet moves that *make* threats at every position below the root, although such moves were the best known choice in 22 of the 60 positions. I added them afterwards, with no gain in matches (below).
+- **Learning.** The rule for what to keep is something a model can learn (4.2). It has a strong simple rule to beat, described below.
 
 **How others did it.** Whether to search everything or only plausible moves is one of the oldest questions in the field. [Shannon described both in 1949](https://www.chessprogramming.org/Type_B_Strategy). Early chess programs picked a handful of plausible moves, seven in [Bernstein's of 1957](https://www.computerhistory.org/chess/early-theorists/), and overlooked good ones. In the 1970s full-width programs replaced them. Today's chess engines search every move, but reduce most of them heavily.
 
@@ -299,6 +300,65 @@ Games with more moves went the other way:
 The early chess failures are a warning for the first-30 rule, which drops a move because it looks unpromising. The pass rule drops a move because nothing visible distinguishes it from doing nothing, and the value of doing nothing has been searched. That should make it safer. My tests are too small to show whether it is.
 
 Two older ideas are close relatives. Kaissa's authors proposed a [method of analogy](https://link.springer.com/chapter/10.1007/978-1-4612-3796-9_3) in the 1970s to reuse one refutation across similar positions. Berliner's CAPS-II carried a [refutation description](https://chessprogrammingwiki.netlify.app/caps) up the tree so that only relevant replies were tried. [Thomsen's lambda search](https://content.iospress.com/articles/icga-journal/icg23402) builds on passes and orders of threats.
+
+#### How to choose the moves to keep
+
+**What others do.**
+
+| Program or game | How it chooses quiet moves inside the tree | Reported result | Does it carry over? |
+|---|---|---|---|
+| **Arimaa**, Wu's Challenge-winning program ([2015 paper](https://icosahedral.net/downloads/djwu2015arimaa.pdf)) | Hand-written *tactical move generators*: defend a weak trap, push a piece next to a trap, freeze a piece, threaten a goal. The rest is searched at reduced depth. His learned ranking took about 0.1 s a position, so he used it only at the root | The generators produce about 3% of legal moves and capture about 97% of the gain of expert moves over passing. Adding them was worth 80 Elo in self-play | Yes, the closest match. So is the yardstick, with a warning below |
+| **Chess**, Stockfish ([an older version](https://cdn.jsdelivr.net/npm/react-native-stockfish-android@0.3.0/cpp/stockfish/src/search.cpp)) | Orders quiet moves by how often they worked before, alone and after the previous moves. Adds a large bonus for moving a valuable piece away from a cheaper attacker. Keeps about 3 + depth² of them, or half that unless the position is improving | Comments in the code put skipping late quiet moves at about 7 Elo, and all pruning at shallow depth at about 98 | The escape bonus and the growing number do. The history tables mostly do not |
+| **Chess**, [threat history in Lunar](https://talkchess.com/viewtopic.php?p=980580) | Asks what the opponent would do after a pass, then prefers quiet moves that answered that same threat before | About 7 Elo in its author's own test | Yes, once a pass is searched anyway |
+| **Shogi**, [realization probability](https://www.nactem.ac.uk/tsuruoka/papers/icga02.pdf) | Sorts moves into categories and takes from expert games how often each is played. Unlikely moves use up the depth budget faster | A Lines of Action program needed a [repaired version](https://dke.maastrichtuniversity.nl/m.winands/documents/ERPS.pdf): it solved 215 test positions, against 186 for normal search and 130 for the original method | Partly. It never drops a move for good. It needs good games to learn from |
+| **Large shogi variants**, HaChu ([package source](http://archive.ubuntu.com/ubuntu/pool/universe/h/hachu/)) | Does not choose. Searches every quiet move, killers first and the rest as generated, with late ones one ply shallower | – | Nothing to take over |
+
+Two more results bear on this. An [Amazons thesis](https://project.dke.maastrichtuniversity.nl/games/files/msc/Hensgens_thesis.pdf) found that history tables and killer moves did not help, and blamed the narrow search that so many moves force. In Go, a version of MuZero that looks at [only 50 of 362 moves](https://arxiv.org/pdf/2104.06303), drawn from its learned policy, came close to the one that looks at all.
+
+**Which signals find the useful quiet moves here.** I applied Wu's yardstick. I took tournament positions and stepped one move forward in three ways: the engine's best move, one of its top 20, and a random one. In each resulting position I valued a pass, every capture and every quiet move. Then I asked how much of the gain from quiet moves, beyond passing and the best capture, each rule keeps. Gains are capped at 160 points.
+
+| Share of the gain kept | One ply above the leaves, first 30 | Two plies above, first 5 | Two plies above, first 30 (95% range) |
+|---|---:|---:|---:|
+| Random quiet moves | 20% | 10% | 28% (21–36) |
+| The engine's existing order | 87% | 10% | 13% (4–23) |
+| Rescues: move the piece the opponent takes after a pass, or block the line to it | 83% | 14% | 34% (23–47) |
+| Threat: the most valuable piece the moved piece would attack from its new square, less its own value if that piece is protected | 51% | 54% | 90% (80–97) |
+| Threat plus rescues | 38% | 56% | 94% (88–98) |
+| Replies that worked in the two sibling positions | 97% | 84% | 91% (84–97) |
+| **Those replies first, then threat plus rescues** | 79% | **95%** | **99% (97–100)** |
+| *Positions sampled, and where a quiet move gains 10 or more* | *120, 18%* | *141, 69%* | *141, 69%* |
+
+The first column rests on only 22 positions with a useful quiet move, so its ranges are wide (56% to 99% for the existing order). The rows with sibling replies are a ceiling, because they assume that the good replies in the siblings have already been found.
+
+- **What to keep depends on how much search is left.** One ply above the leaves the search stops before a new threat can pay off, so rescues are what counts. Two plies up, threats are nearly everything.
+- **The existing move order works only at the last level.** Two plies up it does worse than picking at random. Its history table knows only 13% of quiet moves at the last level and 7% one level up, and the rest come in the order they were generated. My earlier reading, that the first-30 result shows this order to be good enough to prune with, was wrong.
+- **Threats barely change between neighbouring positions.** They can be computed once per search, by piece type and square, and looked up afterwards. Scored that way the threat-plus-rescues rule still keeps 90% at 30 moves. Without the table, choosing made the search almost four times slower per position. With it, the time to depth 3 was level with the first-30 rule.
+- **A learned ranking did not beat this yet.** Trained on the same 47 positions and tested on held-out ones, it kept 78% to 79% at 30 moves without lookahead. That is very little data. It says only that a model has a strong, simple rule to beat.
+
+**Keeping the useful moves did not win games.** I played the rules against each other at equal time.
+
+| Side A keeps below the root | Side B keeps | Time a move | Games | A won / drawn / lost | A's score (95% range) |
+|---|---|---:|---:|---:|---:|
+| 30 quiet moves by threat table | First 30 in existing order | 400 ms | 64 | 16 / 32 / 16 | 50.0% (43.4–56.6) |
+| 30 **random** quiet moves | First 30 in existing order | 400 ms | 64 | 12 / 35 / 17 | 46.1% (40.2–52.0) |
+| Two-level rule | Pass and rescues | 400 ms | 64 | 7 / 48 / 9 | 48.4% (44.0–52.8) |
+| Two-level rule | Pass and rescues | 1 s | 40 | 8 / 26 / 6 | 52.5% (43.9–61.1) |
+
+The two-level rule uses pass and rescues one ply above the leaves, and adds 30 moves by threats and rescues higher up. None of these results can be told apart from level. Even random choice loses little, if anything. **At this speed the gain comes from dropping moves, not from choosing well.**
+
+The likely reason is that the yardstick measures the wrong thing for us. The opponent's good quiet reply is usually the same move whichever move we play. Where two sibling positions both had a quiet reply worth 40 or more, the best one of the first kept 83% of the gain in the second, on average. If the search misses it, all our moves look too good by a similar amount and the choice between them stays the same. I compared three moves in each position, valued with and without quiet replies. Between the two serious candidates the choice changed in 0 of 47 positions. Against a random third move it changed in 3 of 94 pairs. Three moves are few, and a search over 700 may be more sensitive.
+
+**So a better yardstick is whether leaving a move out changes the choice above it.** Most threats fail that test, because they were there before. What passes it is a reply that *our last move* made possible, or a threat that our last move failed to meet.
+
+**How I would port this**, simplest first:
+
+1. **Take the plain version to the tournament.** Dropping most quiet moves is where the 66% came from. Which ones are kept has made no measurable difference so far, so nothing is gained by waiting for a better rule.
+2. **Share replies between sibling positions.** The engine remembers two killer moves per ply, and only those that caused a cutoff. Remember about eight, including the best quiet reply where nothing caused a cutoff. Search the first move's replies widely and the siblings' narrowly. This is the killer idea taken further. In the table, five moves chosen this way do the work of 30.
+3. **Make the rule depend on the remaining depth.** Pass, captures and rescues one ply above the leaves. Shared replies and the threat table higher up, with a number that grows with depth as in chess.
+4. **Judge new rules by changed choices**, not by gain kept.
+5. **Learn the ranking last**, for positions three or more plies above the leaves, where there is time for a model and where a missed move costs most.
+
+Steps 2 to 5 should matter more with longer thinking time, where more of the tree lies above the last two plies. I have not shown that.
 
 **What could defeat it.** First, what it already gets wrong. Judged by the deeper reference of 4.4, at equal time the pass rule chose a better move than the current search in 10 of 60 positions and a worse one in 4 at 0.4 seconds, and 7 and 7 at 2.5 seconds. For the first-30 rule the counts were 10 and 4, then 6 and 14. So the matches look better than this yardstick does, and I cannot fully explain the difference. The yardstick is itself a full search by the same engine, which may favour its own choices.
 
@@ -383,7 +443,7 @@ It would also let the engine ask things it cannot ask now: how many exchanges ar
 
 **The practical version.** A full map of every attack may cost more to maintain than it saves, since one range capture disturbs dozens of lines. Two facts suggest a smaller one could work. Ten pieces a side hold 41% of the material, so tracking the 20 or 30 most valuable pieces covers most of what can be lost. And a quiet move changes a median of 3 of the 48 open threats, and none at all 35% of the time.
 
-**What could defeat it.** Knowing more about threats may not help enough. In 4.1 the pass rule, which uses a little of this knowledge, only drew level with the plain move order. Then there is the upkeep. Captures change most of the list. If it cannot be updated in a few microseconds, 4.1 is better served by the much cheaper trick it uses now, asking what the opponent would do after a pass.
+**What could defeat it.** Knowing more about threats may not help enough. In 4.1 the rules that use this knowledge only drew level with the plain move order. Then there is the upkeep. Captures change most of the list. If it cannot be updated in a few microseconds, 4.1 is better served by the much cheaper trick it uses now, asking what the opponent would do after a pass.
 
 ### 4.4 Uneven effort
 
@@ -663,13 +723,14 @@ Moving from 1+1 to 15+5 gives roughly five times the increment and fifteen times
 | `royal-danger.csv` | 2.7 |
 | `leaf-consistency.csv`, `score-swing.csv`, `offset-between-moves.csv`, `threat-list-changes.csv` | 4.9. `score-swing.csv` also holds the all-minus-two reduction and the per-position offset |
 | `convergence.csv` | 2.8 and 4.4. The oracle in 4.4 picks a depth from 1 to 4 for each position to minimise total loss for a given total time. The file also shows the swing in 2.4, with means of −22, +38, −40 and +55, because this run had the static bound from 4.1 switched on |
-| `mini-matches.csv` | 2.8, 4.1 (`sel_*`), 4.6 (`keep_*`) and 4.9 (`turn_*`) |
+| `mini-matches.csv` | 2.8, 4.1 (`sel_*`, `pick_*`), 4.6 (`keep_*`) and 4.9 (`turn_*`) |
 | `frontier-bound.csv`, `network-cost.csv` | The static bound in 4.1 |
 | `selective-search.csv`, `move-kinds.csv` | 4.1 |
+| `quiet-choice.csv`, `shared-replies.csv` | 4.1, choosing the moves to keep |
 | `leaf-versus-deep.csv` | 4.3 |
 | `pair-additivity.csv` | 4.5 |
 
-The remaining game statistics can be recomputed from the PR 320 games. The scores after every quiet move, and the turn-to-turn comparison in 4.6, are summarised here but not stored.
+The remaining game statistics can be recomputed from the PR 320 games. The scores after every quiet move, the turn-to-turn comparison in 4.6, and in 4.1 the learned ranking, the cached threat scores and the history-table counts are summarised here but not stored.
 
 **Positions.** The tree, bound, residual and convergence experiments share 60 positions drawn from different games and stages. The slower "every quiet move" experiment used 30 of them. I stopped one that ran far too long and dropped one with a mate score, which leaves 28. Two of the 60 are missing from the residual-scale table. In 3 to 6 of the 60, the depth-4 search did not finish within its 30 to 40 seconds, and the partial work is counted. For those experiments the position is the unit, and a few large positions dominate the totals, so I give medians as well.
 
@@ -680,6 +741,7 @@ The remaining game statistics can be recomputed from the PR 320 games. The score
 - **The mini-matches are rough.** They used 100 ms to 1 second a move, started from tournament positions at plies 20 to 60, and were cut off at 120 or 160 plies. A side leading by 700 on the average of both engines' scores was given the win. The later ones used one shared evaluator for this, averaged over the last eight plies, and stopped after 100 plies. No match says anything about long games.
 - **The selective search was measured by its own family.** It uses the same evaluator, prices and leaf as the engine it beat, on one agent (`BROAD1`). A gain in self-play against a close relative usually shrinks against varied opponents.
 - **"Meets" and "makes" a threat are one-ply notions.** They come from depth-one searches and a cut at 15 points, and the quiet shares come from about 25 sampled quiet moves per position.
+- **The signals for useful quiet moves were judged at one or two plies.** Each quiet move was valued by a search one or two plies deep from its position, on 40 and 47 tournament positions with three neighbours each. Useful moves that need longer to show are not counted. These searches do not count a repetition across a pass, because some pieces can step out and back in one move, and the engine otherwise scores that as a draw.
 - **The threat rule was tested at shallow depth.** Its equal-depth match was at depth 2 only. The leaf-consistency test uses the engine's own values and prices, so it measures agreement with itself, not truth.
 - **Royal danger was found by looking.** I chose the 21-to-61-ply window and the "three or more" cut after seeing the sequences. The contrast with the control games is large, but it should be confirmed on games not used here.
 - **The solver follows direct attacks only.** It cannot see wins that begin with a quiet move. "No forced loss" means none of that kind.
@@ -692,7 +754,7 @@ The remaining game statistics can be recomputed from the PR 320 games. The score
 Links are given where each source is used. The ones that shaped the argument most:
 
 - **Size of the minimal tree:** [Plaat and colleagues on chess, checkers and Othello](https://arxiv.org/abs/1404.1518v1).
-- **Searching only some moves:** [Shannon's two types](https://www.chessprogramming.org/Type_B_Strategy), [Wu's Arimaa thesis](http://arimaa.com/arimaa/papers/DavidWu/djwuthesis.pdf), [selective search in Amazons](https://bvbvf1.bib-bvb.de/vufind/PrimoRecord/cdi_pascalfrancis_primary_15692268), [realization probability in shogi](https://content.iospress.com/articles/icga-journal/icg25304).
+- **Searching only some moves:** [Shannon's two types](https://www.chessprogramming.org/Type_B_Strategy), [Wu's Arimaa thesis](http://arimaa.com/arimaa/papers/DavidWu/djwuthesis.pdf), [tactical move generators in Arimaa](https://icosahedral.net/downloads/djwu2015arimaa.pdf), [threat history](https://talkchess.com/viewtopic.php?p=980580), [sampled MuZero](https://arxiv.org/pdf/2104.06303), [selective search in Amazons](https://bvbvf1.bib-bvb.de/vufind/PrimoRecord/cdi_pascalfrancis_primary_15692268), [realization probability in shogi](https://content.iospress.com/articles/icga-journal/icg25304).
 - **One argument for many moves:** [Kaissa's method of analogy](https://link.springer.com/chapter/10.1007/978-1-4612-3796-9_3), [CAPS-II refutation descriptions](https://chessprogrammingwiki.netlify.app/caps), [lambda search](https://content.iospress.com/articles/icga-journal/icg23402), [Connect6 relevance zones](https://ir.lib.nycu.edu.tw/bitstream/11536/32262/1/000295471600004.pdf), [relevance zones for Go](https://ojs.aaai.org/index.php/AAAI/article/view/21278).
 - **Maximum over noisy estimates:** [Double Q-learning](https://arxiv.org/abs/1509.06461v1), [the optimizer's curse](https://statmodeling.stat.columbia.edu/2026/07/01/the-optimizers-curse/).
 - **Uneven effort:** [Russell and Wefald](https://ijcai.org/proceedings/1989/53), [Korf and Chickering](https://www.microsoft.com/en-us/research/?p=342491), [Cohen-Solal and Cazenave](https://arxiv.org/abs/2012.10700v2).
