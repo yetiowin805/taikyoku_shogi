@@ -204,6 +204,12 @@
       "git": "de2571b75dcd775b8d924e8a19086df56dbc7447",
       "kind": "logic",
       "summary": "Before opt-in v8_experiments_3 Shitennou promotion handling, terminal recaptures and limited root sacrifice retries."
+    },
+    {
+      "id": "LOGIC_PRE_V8X4",
+      "git": "7eb9b8bf725d44eb0dc4594b5f3ea158b6389c67",
+      "kind": "logic",
+      "summary": "Before v8_experiments_4 opt-in per-list quiet-move caps below the root on three BROAD1 parents."
     }
   ]
 }

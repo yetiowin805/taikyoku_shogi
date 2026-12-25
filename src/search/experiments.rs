@@ -60,6 +60,18 @@ impl SearchExperiment {
 }
 
 impl SearchTrial {
+    // v8_experiments_4 counts ordinary and two-step quiet lists separately.
+    pub(super) fn quiet_cap(self, depth: u32) -> Option<usize> {
+        match self {
+            Self::QuietCap10 => Some(10),
+            Self::QuietCap30 => Some(30),
+            Self::QuietCap100 => Some(100),
+            Self::QuietCapDepth | Self::QuietCapLeaf if depth == 1 => Some(30),
+            Self::QuietCapDepth if depth == 2 => Some(100),
+            _ => None,
+        }
+    }
+
     pub(super) fn restores_incoming(self) -> bool {
         // Only the original G3 family combined every trial with context retry.
         !matches!(
@@ -73,19 +85,59 @@ impl SearchTrial {
                 | Self::RetX
                 | Self::Retry2
                 | Self::Sweep
+                | Self::QuietCap10
+                | Self::QuietCap30
+                | Self::QuietCap100
+                | Self::QuietCapDepth
+                | Self::QuietCapLeaf
         )
     }
     pub(super) fn q_refill(self) -> bool {
-        matches!(self, Self::QRefill | Self::QRefillHistory)
+        matches!(
+            self,
+            Self::QRefill | Self::QRefillHistory | Self::HighValueRefillHistory
+        )
     }
     pub(super) fn q_history(self) -> bool {
-        matches!(self, Self::QHistory | Self::QRefillHistory)
+        matches!(
+            self,
+            Self::QHistory | Self::QRefillHistory | Self::HighValueRefillHistory
+        )
     }
     pub(super) fn internal_pvs(self) -> bool {
-        matches!(self, Self::InternalPvs | Self::PvsPromote)
+        matches!(
+            self,
+            Self::InternalPvs | Self::PvsPromote | Self::MajorThreatPvsPromote
+        )
     }
     pub(super) fn promote_pv(self) -> bool {
-        matches!(self, Self::PromotePv | Self::PvsPromote)
+        matches!(
+            self,
+            Self::PromotePv
+                | Self::PvsPromote
+                | Self::MajorThreatPvsPromote
+                | Self::PromotePartialRoot
+        )
+    }
+    pub(super) fn major_threat_lmr(self) -> bool {
+        matches!(
+            self,
+            Self::MajorThreatLmr
+                | Self::MajorThreatPvsPromote
+                | Self::MajorThreatPartialRoot
+                | Self::MajorThreatHighValue
+                | Self::HighValuePartialRoot
+                | Self::HighValueRefillHistory
+        )
+    }
+    pub(super) fn partial_root(self) -> bool {
+        matches!(
+            self,
+            Self::PartialRoot
+                | Self::MajorThreatPartialRoot
+                | Self::HighValuePartialRoot
+                | Self::PromotePartialRoot
+        )
     }
 }
 
@@ -401,7 +453,7 @@ pub(super) struct QuietThreats {
 }
 
 fn protects_major_threats(trial: SearchTrial, weights: &EvalWeights) -> bool {
-    trial == SearchTrial::MajorThreatLmr
+    trial.major_threat_lmr()
         || (trial == SearchTrial::PartialRoot && weights.v8_threat_floor.is_some())
 }
 
@@ -455,6 +507,13 @@ impl QuietThreats {
                         && weights.v8_threat_floor.is_none_or(|floor| {
                             material_piece_value(p, weights) >= f32::from(floor.get())
                         })
+                        && (!matches!(
+                            trial,
+                            SearchTrial::MajorThreatHighValue
+                                | SearchTrial::HighValuePartialRoot
+                                | SearchTrial::HighValueRefillHistory
+                        ) || material_piece_value(p, weights)
+                            >= 2.0 * min_quiescence_enemy_material())
                         && !attacked_memo(state, p.position, us)
                 })
                 .map(|p| p.position)
@@ -558,6 +617,24 @@ mod tests {
             r#"{"depth":2,"max_time_ms":null,"experiment":"typo"}"#
         )
         .is_err());
+    }
+
+    #[test]
+    fn quiet_caps_are_opt_in_and_depth_limited() {
+        for trial in SearchTrial::ALL {
+            if trial.quiet_cap(1).is_some() {
+                assert!(!trial.restores_incoming());
+            }
+        }
+        assert_eq!(SearchTrial::QuietCapDepth.quiet_cap(1), Some(30));
+        assert_eq!(SearchTrial::QuietCapDepth.quiet_cap(2), Some(100));
+        assert_eq!(SearchTrial::QuietCapDepth.quiet_cap(3), None);
+        assert_eq!(SearchTrial::QuietCapLeaf.quiet_cap(2), None);
+        assert_eq!(SearchTrial::HighValueRefillHistory.quiet_cap(1), None);
+        assert!(SearchTrial::HighValueRefillHistory.q_refill());
+        assert!(SearchTrial::HighValueRefillHistory.q_history());
+        assert!(SearchTrial::MajorThreatPartialRoot.major_threat_lmr());
+        assert!(SearchTrial::MajorThreatPartialRoot.partial_root());
     }
 
     #[test]
