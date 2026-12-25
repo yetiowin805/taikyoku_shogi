@@ -68,7 +68,7 @@ fn run() -> Result<(), String> {
             ),
             "tournament-search-trials" => println!(
                 "{}",
-                serde_json::to_string(&taikyoku_shogi::eval::SearchTrial::ALL).unwrap()
+                serde_json::to_string(taikyoku_shogi::eval::SearchTrial::ALL.as_slice()).unwrap()
             ),
             "--validate-models" => taikyoku_shogi::training::game_process::validate_models()?,
             "tournament-game-validate" => {
