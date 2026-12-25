@@ -414,7 +414,7 @@ Moving from 1+1 to 15+5 gives roughly five times the increment and fifteen times
 | `residual-scale.csv` | 2.3 |
 | `opening.csv` | 2.6 |
 | `royal-danger.csv` | 2.7 |
-| `convergence.csv` | 2.4 (fixed positions), 2.8 and 4.2 |
+| `convergence.csv` | 2.8 and 4.2. It also shows the swing in 2.4, with means of −22, +38, −40 and +55, because this run had the bound from 4.1 switched on |
 | `mini-matches.csv` | 2.8 and 4.1 |
 | `frontier-bound.csv`, `network-cost.csv` | 4.1 |
 
