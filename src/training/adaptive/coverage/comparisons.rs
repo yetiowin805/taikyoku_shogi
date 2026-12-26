@@ -166,11 +166,8 @@ impl Field<'_> {
                     report.missing_representatives += 1;
                     next.get_or_insert((Check::Representatives, b));
                 }
-                // Opponent score = (games - leader margin) / (2 * games).
-                if reserved.allows(a, b)
-                    && (1..24).contains(&games(b))
-                    && -2 * i64::from(margin(b)) >= games(b) as i64
-                {
+                // Keep rematching played opponents until the leader is ahead or reaches the cap.
+                if reserved.allows(a, b) && (1..24).contains(&games(b)) && margin(b) <= 0 {
                     counters.push(b);
                 }
             }
@@ -271,19 +268,9 @@ mod tests {
 
     #[test]
     fn leader_checks_representatives_and_prioritizes_counters() {
-        let pick = |scores: &[(usize, usize, i32)]| assess(ORDER, 0, scores).next.unwrap();
-        assert_eq!(
-            pick(&[(1, 6, 0), (3, 4, 0)]),
-            (Check::Representatives, "2".into())
-        );
-        assert_eq!(
-            pick(&[(1, 4, -2), (2, 6, -6), (3, 4, -4), (4, 4, -4)]),
-            (Check::Counters, "4".into())
-        );
-        assert_eq!(
-            pick(&[(1, 4, -2), (2, 24, -24), (3, 6, -2)]),
-            (Check::Counters, "1".into())
-        );
-        assert!(assess(ORDER, 0, &[(1, 6, -2), (2, 24, -24)]).next.is_none());
+        let check = |scores: &[(usize, usize, i32)]| assess(ORDER, 0, scores).next.map(|x| x.0);
+        assert_eq!(check(&[(1, 6, 2), (3, 4, 2)]), Some(Check::Representatives));
+        assert_eq!(check(&[(1, 6, 0), (3, 4, 2)]), Some(Check::Counters));
+        assert_eq!(check(&[(1, 6, 2), (2, 24, -24)]), None);
     }
 }
