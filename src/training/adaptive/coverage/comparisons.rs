@@ -44,6 +44,26 @@ pub(super) struct Field<'a> {
     pub representatives: BTreeSet<usize>,
 }
 
+// Head-to-head performance of the agent seeking credit. With g games and
+// margin m, the score fraction is (g+m)/(2g). A perfect record gives +∞.
+fn record_priority(games: usize, margin: i32, opponent_elo: f64) -> (u8, Reverse<usize>, f64) {
+    // The candidate list already runs strongest first. Equal keys retain that order.
+    if games == 0 {
+        return (0, Reverse(0), 0.);
+    }
+    if margin == 0 {
+        return (1, Reverse(0), 0.);
+    }
+    let n = games as f64;
+    let m = f64::from(margin);
+    let performance = opponent_elo + 400. * ((n + m) / (n - m)).log10();
+    if margin == 1 {
+        (2, Reverse(0), performance)
+    } else {
+        (3, Reverse(games), -performance)
+    }
+}
+
 impl Field<'_> {
     fn nearby(&self, place: usize) -> Vec<usize> {
         let a = self.rank[place];
@@ -103,14 +123,19 @@ impl Field<'_> {
                     report.credits += 1;
                 }
             }
-            if report.credits < report.required {
+            let limit = if place == 1 { 1 } else { 2 };
+            let in_flight = reserved.record_pairs.get(&a).copied().unwrap_or(0);
+            if report.credits < report.required && in_flight < limit {
+                let key = |b: usize| record_priority(games(b), margin(b), self.ratings[b]);
                 let candidate = above
                     .iter()
                     .copied()
                     .filter(|&b| (higher(b) || place == 1) && !credited(b) && reserved.allows(a, b))
-                    // Stable min keeps the highest rating on ties. A fresh
-                    // opponent precedes even a nearly completed series.
-                    .min_by_key(|&b| (games(b) > 0, Reverse(games(b))));
+                    .min_by(|&i, &j| {
+                        let (ti, ni, pi) = key(i);
+                        let (tj, nj, pj) = key(j);
+                        (ti, ni).cmp(&(tj, nj)).then_with(|| pi.total_cmp(&pj))
+                    });
                 if let Some(b) = candidate {
                     next = Some((Check::Records, b));
                 }
@@ -193,15 +218,6 @@ mod tests {
 
     #[test]
     fn records_recheck_rank_without_generation_restrictions() {
-        let next =
-            |place, scores: &[(usize, usize, i32)]| assess(ORDER, place, scores).next.unwrap().1;
-        assert_eq!(next(4, &[(0, 22, 0), (1, 4, 0)]), "2");
-        assert_eq!(
-            next(4, &[(0, 12, 0), (1, 20, 0), (2, 20, 0), (3, 4, 0)]),
-            "1"
-        );
-        assert_eq!(next(4, &[(0, 24, 0)]), "1");
-        assert_eq!(next(5, &[(0, 24, 0)]), "1");
         let both = assess(ORDER, 5, &[(0, 24, -2), (1, 4, -2)]);
         assert_eq!(both.credits, 2);
         assert!(!both.external_missing);
@@ -212,7 +228,7 @@ mod tests {
         assert!(!mixed.external_missing);
         let changed = assess(&[1, 2, 3, 4, 0, 5], 3, &[(0, 24, 0), (5, 2, -2)]);
         assert_eq!(changed.credits, 1);
-        assert_eq!(changed.next.unwrap().1, "1");
+        assert_eq!(changed.next.unwrap().0, Check::Records);
         let second = assess(ORDER, 1, &[(2, 24, -4)]);
         assert!(!second.external_missing);
         assert_eq!(second.next.unwrap().1, "0");

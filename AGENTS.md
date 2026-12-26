@@ -57,6 +57,14 @@ Do **not** freeze pairing/Swiss, deploy scripts, crash fixes, notation-only, or 
 
 Fail **loud**. A wrapper must exit non-zero and print on stderr what step died (pull, build, freeze, grid gen, lock) and that the tourney **did not start**. Do not detach, write a pid, or look successful if a prerequisite failed. A missing `data/run/*.log` / `*.pid` after `./deploy/pull_build_*.sh` means it never launched — do not leave the operator to discover that via `tail: no such file`. Stale git worktrees, missing manifests, and `set -e` mid-freeze are not silent skips.
 
+## What to test
+
+Write regression tests for core behavior and lasting invariants. Do not add
+tests for non-core behavior likely to change, such as experimental thresholds,
+ranking heuristics, or the exact opponent a scheduling policy picks. For those
+changes, use a lightweight one-off check if needed. For example, protect against
+booking the same matchup twice without fixing the order of future matchups.
+
 ## Before pushing
 
 CI (`.github/workflows/ci.yml`) runs these; run them yourself first:
