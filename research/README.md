@@ -6,17 +6,18 @@ earlier proposals, including experiments that have since run.
 ## Evaluation
 
 - [Which material values survive a change of playing style?](material-outcomes.md)
-  Check for opening bias and poorly determined exchange values before v10.
-  [Handicap games](../benchmarks/after_the_cap_20261226/README.md#3-test-a-price-with-handicap-games-before-building-an-agent)
-  confirmed one fitted price and rejected another in about 15 minutes each.
+  In [4,146 self-play games](../benchmarks/piece_prices_20261226/README.md) from randomly
+  altered positions, the current prices held at 100 ms a move. The same test at 15 ms was
+  misleading. Still open: opening bias, and whether the prices hold at one second.
 - [Should slow pieces get credit for walking to promotion?](promotion-walks.md)
   **Ready to build.** Agents leave pieces priced at 4 to 6 at home that could
   become Hook Movers and Great Generals. Crediting the walk scored 59%
-  over 144 scratch games at 200 and 400 ms a move, and 70% at 50 ms. The note has the term, the tests and the risks.
+  over 144 scratch games at 200 and 400 ms a move, and 70% at 50 ms. The note
+  has the term, the tests and the risks.
 - **What is a spare royal worth?** About 900 points in
   [handicap games](../benchmarks/after_the_cap_20261226/README.md#2-the-spare-royal-is-worth-much-more-than-its-price),
-  against a price of 235. Raising it by 750 won nothing in a small match. Try a
-  smaller increase.
+  against a price of 235, at both 50 and 200 ms a move. Raising it by 750 won
+  nothing in a small match. Try a smaller increase.
 - **Can the evaluator rank alternatives from the same position?** Collect
   continuations where agents disagree on a sacrifice. Check whether a model
   that predicts game outcomes better also chooses the better move. Keep these

@@ -70,17 +70,20 @@ No side ever regained a spare: the Drunken Elephant would have to walk 24 ranks.
 spare may simply have been playing better. So I removed pieces from balanced
 positions and played them out. One side starts without its Prince. The other
 starts without middling pieces (30 to 300 points each) adding up to a chosen
-price. Both sides use the same agent at 50 ms a move.
+price. Both sides use the same agent.
 
-| One side starts without | The other starts without | Games | Score of the first side (95% range) |
-|---|---|---:|---:|
-| Prince, priced 235 | 5 middling pieces worth 236 | 96 | 32.3% (25.5–39.1) |
-| Prince, priced 235 | 18 middling pieces worth 898 | 96 | 49.0% (39.8–58.2) |
-| 1 or 2 major pieces worth 837 | 78 small pieces worth 820 | 96 | 56.2% (48.3–64.1) |
+| One side starts without | The other starts without | Time a move | Games | Score of the first side (95% range) |
+|---|---|---:|---:|---:|
+| Prince, priced 235 | 5 middling pieces worth 236 | 50 ms | 96 | 32.3% (25.5–39.1) |
+| Prince, priced 235 | 18 middling pieces worth 898 | 50 ms | 96 | 49.0% (39.8–58.2) |
+| Prince, priced 235 | The same, from the same starts | 200 ms | 96 | 49.0% (40.8–57.2) |
+| 1 or 2 major pieces worth 837 | 78 small pieces worth 820 | 50 ms | 96 | 56.2% (48.3–64.1) |
 
 The Prince balances about 900 points of middling pieces, so the spare royal is
 worth nearly four times its price at the start of these games. That agrees
-with the outcome fit: 235 plus 764 is 999, and 235 plus 406 is 641.
+with the outcome fit: 235 plus 764 is 999, and 235 plus 406 is 641. It also holds
+at 200 ms. On boards with half of the pieces removed at random the Prince is
+[worth less](../piece_prices_20261226/README.md#3-the-spare-prince).
 
 **Raising the price did not win games.** An agent that valued the spare 750 points
 higher scored 50.8% ± 9.5 over 64 games at 100 ms. It did change its play: it still
@@ -112,6 +115,9 @@ Handicap games answer the causal question directly. H. G. Muller has long
 measured piece values for chess variants this way. In [comments on chessvariants.org](https://www.chessvariants.org/index/listcomments.php?id=20006) he
 reports that the results depend little on the prices the engine itself uses. I only saw
 search extracts, because the site was blocked. One comparison took 96 games and about 15 minutes on four cores.
+
+**Run the test at two speeds.** At 15 ms a move, self-play put the
+Hook Mover at 1.8 times its price. At 100 ms [that disappeared](../piece_prices_20261226/README.md#1-prices-at-two-speeds).
 
 A practical routine for v10: fit prices as before, list the largest disagreements
 with the current table, and run one handicap match for each. Keep a new price only

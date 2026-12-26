@@ -7,9 +7,10 @@ up usually got something for it. So I took positions from tournament games, remo
 pieces at random from both sides, and played them out with `BROAD1` on both
 sides: 3,746 games at 15 ms a move, then 400 of the same starts at 100 ms.
 
-**At 100 ms I found no clear error in the current price table.** At 15 ms it had looked
-badly wrong, with the Hook Mover and the spare royals far too cheap. Those errors
-came from the shallow search, not from the table.
+**At 100 ms the current price table holds, except for the spare Prince.** At 15 ms it had
+looked badly wrong, with the Hook Mover far too cheap. That came from the shallow search,
+not from the table. The Prince is different: a direct test puts it at about 900 points against a
+price of 235, both at 50 ms and at 200 ms.
 
 ## Results
 
@@ -29,8 +30,10 @@ randomised games, chosen at random, both sides also credited slow pieces for wal
 
 ## What to do with this
 
-1. **Start v10 from the current prices.** Nothing here justifies moving a royal or a
-   major by a large factor.
+1. **Start v10 from the current prices, and treat the spare royal separately.** Nothing here
+   justifies moving a major by a large factor. The spare Prince is underpriced, but
+   [raising its price by 750 won nothing](../after_the_cap_20261226/README.md#2-the-spare-royal-is-worth-much-more-than-its-price),
+   so try a smaller increase.
 2. **Test the Great General first.** It is the only major that still looks underpriced at 100 ms, at
    1.71 ± 0.57 times its 855 points. It is one of 13 groups, so this could be chance.
 3. **Measure prices at 100 ms or more, and repeat any finding at a second speed.** At
@@ -120,18 +123,22 @@ rarely sees a way to trap it. I did not test that reading separately.
 ## 3. The spare Prince
 
 The [earlier study](../after_the_cap_20261226/README.md#2-the-spare-royal-is-worth-much-more-than-its-price)
-put the spare Prince at about 900 points, against a price of 235. I repeated that kind of
-handicap game on boards with half the pieces removed.
+put the spare Prince at about 900 points, against a price of 235, from games at 50 ms. I played the
+same starts again at 200 ms, to see whether this was another effect of shallow search. It was not.
 
-| Board | Time a move | The other side starts without | Games | Score of the side without its Prince |
-|---|---:|---|---:|---:|
-| Full (earlier study) | 50 ms | 18 middling pieces worth 898 | 96 | 49.0% ± 9.2 |
-| Half the pieces removed | 15 ms | middling pieces worth 798 | 140 | 54.3% ± 8.5 |
-| Half the pieces removed | 100 ms | middling pieces worth 798 | 140 | 60.0% ± 7.1 |
+| Board | Time a move | Depth completed | The other side starts without | Games | Score of the side without its Prince |
+|---|---:|---:|---|---:|---:|
+| Ordinary, about 620 pieces | 50 ms | 2.5 | 18 middling pieces worth 898 | 96 | 49.0% ± 9.2 |
+| The same starts | 200 ms | 3.3 | the same pieces | 96 | 49.0% ± 8.2 |
+| Half the pieces removed, about 376 left | 15 ms | 1.0 | middling pieces worth 798 | 140 | 54.3% ± 8.5 |
+| The same starts | 100 ms | 2.8 | the same pieces | 140 | 60.0% ± 7.1 |
 
-An even score would mean that the Prince is worth what the other side gave up. At
-100 ms it is worth clearly less than 798. My rough estimate is 100 to 300 points, and at most
-about 650, which fits the current price.
+An even score means that the Prince is worth what the other side gave up. **On ordinary
+boards that is about 900 points at both speeds.** On the thinned boards it is clearly less than
+798. Boards with half of the pieces removed at random never occur in play, so I trust the ordinary ones.
+
+The randomised games in section 1 do not contradict this. Their 100 ms range for the Prince
+goes up to about 1,040 points, because only 99 of the 400 starts had a Prince missing on one side.
 
 ## 4. Level positions have no lasting favourite at 100 ms
 
