@@ -34,9 +34,11 @@ below differed. Starts were mirrored. Games ran to the end, or until one side le
 | 40% of the gain | None | Plies 100 to 500, near-even score | 50 ms | 96 | 69.8% (61.8–77.8) |
 | 40% | None | Plies 21 to 60 | 50 ms | 96 | 70.8% (62.1–79.5) |
 | 40% | None | Plies 21 to 60 | 200 ms | 48 | 60.4% (50.2–70.6) |
+| 40% | None | Plies 21 to 60 | 400 ms | 96 | 58.3% (50.5–66.1) |
 | 100% | 40% | Plies 100 to 500, near-even score | 50 ms | 96 | 50.0% (42.7–57.3) |
 
-The three matches against no credit average 68.3% ± 5.1 over 240 games. Every game is
+The gain shrinks with more time. The two 50 ms matches average 70.3% ± 5.9, and the 200 and
+400 ms matches 59.0% (53.0 to 65.4) over 144 games. Expect a 1+1 gain nearer 59%. Every game is
 in [matches.csv](../benchmarks/after_the_cap_20261226/evidence/matches.csv).
 
 In the first match the walking side promoted 42% of the Serpents, 40% of the Fire
@@ -72,7 +74,7 @@ nobody has tested them with the credit included.
 
 Make it an opt-in weight, off by default, on the three quiet-cap parents and
 their QC30 versions. Compare each with its parent at equal time. A strength test
-needs full games: the median first promotion came 127 to 178 plies after the start.
+needs full games: the median first promotion came 127 to 188 plies after the start.
 If it becomes a default, it changes evaluation and needs a `logic` entry in the
 [history manifest](../models/history/manifest.json).
 

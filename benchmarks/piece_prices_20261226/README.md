@@ -1,0 +1,228 @@
+# What the pieces are worth, measured by self-play
+
+26 December 2026 · Scratch experiments, no engine changes
+
+Recorded games cannot settle what a piece is worth, because a side that gives one
+up usually got something for it. So I took positions from tournament games, removed
+pieces at random from both sides, and played them out with `BROAD1` on both
+sides: 3,746 games at 15 ms a move, then 400 of the same starts at 100 ms.
+
+**At 100 ms I found no clear error in the current price table.** At 15 ms it had looked
+badly wrong, with the Hook Mover and the spare royals far too cheap. Those errors
+came from the shallow search, not from the table.
+
+## Results
+
+| | 15 ms a move | 100 ms a move |
+|---|---:|---:|
+| Average depth completed | 1.5 plies | 2.7 plies |
+| [Hook Mover, as a multiple of its price](#1-prices-at-two-speeds) | 1.77 ± 0.23 | **1.01 ± 0.48** |
+| [Spare King, as a multiple of its price](#1-prices-at-two-speeds) | 3.51 ± 0.49 | **1.79 ± 1.29** |
+| [Prediction error of a table fitted at 15 ms, minus the current table's](#1-prices-at-two-speeds) | −0.038 ± 0.022 | **+0.003 ± 0.014** |
+| [Score without a Hook Mover, against a side without range-capturers of equal price](#2-one-exchange-tested-directly) | 29.5% ± 5.4 | **46.4% ± 6.5** |
+| [Share of the result decided by a level position itself](#4-level-positions-have-no-lasting-favourite-at-100-ms) | 26% (15 to 36) | **2% (−9 to 13)** |
+
+All ranges are 95% intervals. "The current table" is `BROAD1`'s. Both sides used the
+30-move quiet cap from the [search directions report](../search_directions_20261225/README.md),
+in an instrumented scratch copy of the engine based on `d082f9e`. In half of the
+randomised games, chosen at random, both sides also credited slow pieces for walking to promotion.
+
+## What to do with this
+
+1. **Start v10 from the current prices.** Nothing here justifies moving a royal or a
+   major by a large factor.
+2. **Test the Great General first.** It is the only major that still looks underpriced at 100 ms, at
+   1.71 ± 0.57 times its 855 points. It is one of 13 groups, so this could be chance.
+3. **Measure prices at 100 ms or more, and repeat any finding at a second speed.** At
+   15 ms the search finishes one or two plies, and its three main findings did not hold at 100 ms.
+4. **Do not label training positions with very fast replays.** They mostly measure
+   what a one-ply search does with the position.
+
+## 1. Prices at two speeds
+
+Each start is a position from ply 12 to 310 of a recorded game. I removed a random share of
+each side's royals, majors and smaller pieces, promoted some at random, and kept
+the start if the two sides were within 900 points at current prices and neither could win much at once. Because I chose
+the differences at random, they cannot be a side effect of better play earlier in the game.
+
+The table shows the price that best explains the results, as a multiple of today's price.
+
+| Pieces (current price) | 15 ms, 3,746 games | 100 ms, 400 games | Change |
+|---|---:|---:|---:|
+| Hook Mover (1,624) | 1.77 ± 0.23 | 1.01 ± 0.48 | **−0.76 ± 0.53** |
+| Great General (855) | 1.29 ± 0.24 | 1.71 ± 0.57 | +0.42 ± 0.62 |
+| Free King (691) | 1.01 ± 0.27 | 1.05 ± 0.64 | +0.04 ± 0.69 |
+| Shitennou (600) | 0.45 ± 0.45 | 1.28 ± 0.96 | +0.83 ± 1.06 |
+| Spare King (420) | 3.51 ± 0.49 | 1.79 ± 1.29 | **−1.73 ± 1.38** |
+| Spare Prince (235) | 4.46 ± 1.00 | 1.82 ± 2.59 | −2.65 ± 2.77 |
+| Capricorn, Tengu, Peacock | 1.24 ± 0.25 | 0.78 ± 0.58 | −0.46 ± 0.64 |
+| Five range-capturers | 0.50 ± 0.26 | 0.77 ± 0.60 | +0.27 ± 0.66 |
+| Priced 100 to 300 | 0.51 ± 0.48 | 0.46 ± 1.00 | −0.05 ± 1.11 |
+| Priced 60 to 100 | 0.66 ± 0.44 | 1.06 ± 0.96 | +0.40 ± 1.06 |
+| Priced 30 to 60 | 0.96 ± 0.33 | 1.15 ± 0.75 | +0.19 ± 0.82 |
+| Priced 15 to 30 | 1.06 ± 0.62 | 1.21 ± 1.06 | +0.16 ± 1.23 |
+| Priced under 15 | 2.35 ± 0.93 | 0.93 ± 1.25 | −1.42 ± 1.56 |
+
+The range-capturers are the Vice, Flying and Bishop Generals, the Fierce Dragon and the Flying Crocodile.
+The fit starts from today's prices and moves away only as far as the games
+require (assumed spread 0.7, or 2.5 for the royals). With almost no such
+assumption, the Hook Mover comes out at 1.82 ± 0.26 and 1.11 ± 0.71.
+
+**Whole tables tell the same story.** I scored each table by how well it predicts the 400
+results at 100 ms. The figures are log loss minus the current table's, so negative is better.
+
+| Table | 15 ms, 3,746 games | 100 ms, 400 games |
+|---|---:|---:|
+| Fitted to the 15 ms games | −0.047 ± 0.009 | +0.003 ± 0.014 |
+| v9 Density | +0.009 ± 0.003 | −0.005 ± 0.011 |
+| v9 Phase | −0.001 ± 0.001 | −0.003 ± 0.003 |
+| Seed (`models/ab-seed.json`) | +0.004 ± 0.004 | +0.012 ± 0.014 |
+
+At 100 ms none of them differs clearly from the current table.
+
+**The ply limit did not cause this.** Games stopped at 1,500 plies, or when a side led by 5,000 points for
+eight plies. In games that ended with the capture of the last royal, the Hook Mover still came out at
+1.88 ± 0.27 at 15 ms (2,827 games) and 0.96 ± 0.51 at 100 ms (335 games).
+
+**What a tighter answer would cost.** A 100 ms game took 51 seconds on one core. About 3,200
+games, or 11 hours on four cores, would bring the Hook Mover's range down to about ± 0.25.
+The spare Prince and the cheapest pieces would need several times more.
+
+## 2. One exchange, tested directly
+
+One side starts without its Hook Mover. The other starts without about five range-capturers that cost the
+same in total. Each start is played twice with the sides swapped.
+
+| Board | 15 ms | 100 ms |
+|---|---:|---:|
+| Full, about 758 pieces | 49.3% ± 8.4 (70 games) | 55.7% ± 8.8 (70) |
+| Half the pieces removed, about 381 left | 29.5% ± 5.4 (210) | 46.4% ± 6.5 (210) |
+
+The figures are the scores of the side without the Hook Mover. An even score means the current
+prices are right for this exchange. On the thinner boards, more search
+improved that side's score by 16.9 points (± 8.4). Two separate sets of random boards agreed: 29.3% and
+30.0% at 15 ms, then 45.7% and 47.9% at 100 ms.
+
+On full boards at 15 ms, 55 of the 70 games reached the ply limit, so that figure says little.
+
+**Why depth matters here.** I logged captures in 70 games at each speed.
+
+| | 15 ms | 100 ms |
+|---|---:|---:|
+| Points captured by the Hook Mover | 2,256 ± 340 | 1,817 ± 347 |
+| Games where it survives to the end | 70% | 40% |
+| Points captured by the other side's range-capturers | 850 ± 145 | 1,113 ± 150 |
+
+The Hook Mover is lost more often when the opponent looks further ahead. My reading is that
+a one-ply search leaves pieces where the Hook Mover can take them and
+rarely sees a way to trap it. I did not test that reading separately.
+
+## 3. The spare Prince
+
+The [earlier study](../after_the_cap_20261226/README.md#2-the-spare-royal-is-worth-much-more-than-its-price)
+put the spare Prince at about 900 points, against a price of 235. I repeated that kind of
+handicap game on boards with half the pieces removed.
+
+| Board | Time a move | The other side starts without | Games | Score of the side without its Prince |
+|---|---:|---|---:|---:|
+| Full (earlier study) | 50 ms | 18 middling pieces worth 898 | 96 | 49.0% ± 9.2 |
+| Half the pieces removed | 15 ms | middling pieces worth 798 | 140 | 54.3% ± 8.5 |
+| Half the pieces removed | 100 ms | middling pieces worth 798 | 140 | 60.0% ± 7.1 |
+
+An even score would mean that the Prince is worth what the other side gave up. At
+100 ms it is worth clearly less than 798. My rough estimate is 100 to 300 points, and at most
+about 650, which fits the current price.
+
+## 4. Level positions have no lasting favourite at 100 ms
+
+If the evaluator misses a lasting advantage, repeated games from the same position
+should keep favouring the same side. I took 62 positions from recorded games, within
+900 points, and replayed each eight times at 15 ms and four times at 100 ms.
+
+| | 15 ms | 100 ms |
+|---|---:|---:|
+| Games | 481 | 248 |
+| Share of the result decided by the position | 26% (15 to 36) | 2% (−9 to 13) |
+| The same, only games that ended with the last royal's capture | 35% (14 to 54) | −3% (−17 to 11) |
+
+At 15 ms material explained only a sixth of what repeated. I took the rest for a large advantage that the evaluator
+could not see. At 100 ms there is nothing left to explain. The 26 positions that strongly favoured
+one side at 15 ms scored 60.6% ± 10.8 for that side at 100 ms, so a small tendency may remain.
+
+The fast replays did not predict the recorded 1+1 results of the same games either
+(correlation −0.05, range −0.32 to 0.23).
+
+**What this means for training.** Between equal agents, the result of one game says very
+little about an early level position. At the top of the range (13%), a perfect evaluator would
+correlate 0.36 with single results. At the central estimate it would correlate 0.14. A fit on such
+positions needs thousands of games to learn anything beyond material. Later or
+less level positions carry more information per game.
+
+## 5. A lead is worth more on an emptier board
+
+This one does hold at tournament speed. In 247 recorded 1+1 games, sampled every 50
+plies and with the rating difference taken into account:
+
+| Pieces on the board | Games | Value of a 1,000-point lead (log-odds) | Win chance from a 1,000-point lead |
+|---|---:|---:|---:|
+| 650 or more | 161 | 0.33 (−0.10 to 0.81) | 58% |
+| 550 to 650 | 230 | 0.58 (0.31 to 0.95) | 64% |
+| 450 to 550 | 229 | 1.05 (0.78 to 1.41) | 74% |
+| 350 to 450 | 209 | 1.11 (0.73 to 1.69) | 75% |
+| Under 350 | 172 | 1.61 (1.19 to 2.17) | 83% |
+
+The value of a lead grows roughly in proportion to one over the number of pieces. The 15 ms games gave the same
+pattern. Fewer pieces also means a later stage of the game, and these data cannot separate the two.
+
+If the cause is the number of pieces, the side ahead should prefer even trades and the side behind should
+avoid them. The effect on one trade is small: with a 1,000-point lead and 480 pieces, removing one
+piece from each side is worth about 4 points.
+
+## 6. Smaller findings
+
+- **Removing pieces at random gave the same prices as the differences already in the recorded games**
+  (Hook Mover 1.83 against 1.80, no group clearly different), when both were played out at 15 ms.
+  That argues against hidden compensation as the main reason why fitted prices fail to
+  transfer. Depth of play is the better suspect.
+- **Mobility on its own is a poor price.** The Hook Mover reaches about 20 squares with 600 or more pieces on the board and
+  168 with 200 to 400. The range-capturers go from about 30 to 34–61. Prices derived from mobility
+  alone predicted results barely better than counting royals.
+- **Placement, 15 ms only.** In 1,903 games with rearranged pieces, only the depth of the royals mattered: about
+  145 points lost for every rank forward. Centre, edge and forward placement showed nothing larger than about
+  250 points. I would not act on this before repeating it at 100 ms.
+- **Having the move** was worth 92 ± 230 points at 15 ms, so I cannot say whether a flat bonus would help.
+
+## What other people do
+
+I read search extracts for these, not the full pages.
+
+- H. G. Muller prices chess-variant pieces with matches between armies that differ by a few pieces
+  ([one comment](https://www.chessvariants.org/index/listcomments.php?id=20006),
+  [another](https://chessvariants.org/index/listcomments.php?id=19686)). The mirrored handicap games here follow that method.
+- [Tomašev and others](https://arxiv.org/pdf/2009.04374) fit piece values for chess variants from
+  self-play by a strong engine.
+- [Pav](https://arxiv.org/html/2509.04691v2) uses randomised positions to stop earlier play from biasing chess piece values.
+- Chess engines blend [middlegame and endgame values](https://en.wikipedia.org/wiki/Chess_piece_relative_value), which allows a
+  piece's price to change as the board empties.
+
+I found no earlier work that prices many pieces at once from randomised handicaps, and none
+that compares prices across search depths for a game this large.
+
+## Limits
+
+- One agent, `BROAD1`, played both sides. Agents that use pieces differently could
+  give different prices.
+- 1+1 games allow about a second a move. I stopped at 100 ms, so a further shift
+  between 100 ms and a second is possible.
+- The ranges at 100 ms are wide. They rule out a Hook Mover worth 1.5 times its price, and not much
+  more. For pieces under 300 points they rule out almost nothing.
+- Randomly thinned armies are not positions that play would reach.
+
+## Evidence
+
+- [randomised-games.csv](evidence/randomised-games.csv): every randomised game at both speeds, with the piece differences
+- [family-prices.csv](evidence/family-prices.csv): the fitted prices in section 1
+- [handicap-games.csv](evidence/handicap-games.csv): the Hook Mover and Prince exchanges, with captures
+- [repeated-positions.csv](evidence/repeated-positions.csv): the replays of recorded positions
+- [recorded-games-by-ply.csv](evidence/recorded-games-by-ply.csv): pieces, material lead and result of the recorded games
+- [mobility.csv](evidence/mobility.csv): average destinations and captures by number of pieces

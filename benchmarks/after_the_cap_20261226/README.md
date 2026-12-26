@@ -11,7 +11,7 @@ study assumes that the cap works, and asks what to try next.
 
 | | Direction | Result | Suggested next step |
 |---|---|---|---|
-| 1 | [Credit slow pieces for walking to promotion](#1-walk-slow-pieces-to-promotion) | **68.3% ± 5.1 over 240 full games** | Build it first ([build note](../../research/promotion-walks.md)) |
+| 1 | [Credit slow pieces for walking to promotion](#1-walk-slow-pieces-to-promotion) | **59% (53 to 65) over 144 full games at 200 and 400 ms**, 70.3% ± 5.9 over 192 at 50 ms | Build it first ([build note](../../research/promotion-walks.md)) |
 | 2 | [A cheaper last ply under the cap](#4-a-cheaper-last-ply) | 57.8% ± 6.0 over 64 games | Build it once the cap is confirmed |
 | 3 | [Test prices with handicap games](#3-test-a-price-with-handicap-games-before-building-an-agent) | Confirmed one price error and rejected another | Use it to screen v10 prices |
 | 4 | [Raise the price of the spare royal](#2-the-spare-royal-is-worth-much-more-than-its-price) | Worth about 900 points, priced 235. Raising it by 750 won nothing: 50.8% ± 9.5 | One agent with a smaller increase |
@@ -39,11 +39,17 @@ I credited each with 40% of its promotion gain in proportion to the distance wal
 | 40% of the gain | None | Plies 100 to 500, near-even score | 50 ms | 96 | 69.8% (61.8–77.8) |
 | 40% | None | Plies 21 to 60 | 50 ms | 96 | 70.8% (62.1–79.5) |
 | 40% | None | Plies 21 to 60 | 200 ms | 48 | 60.4% (50.2–70.6) |
+| 40% | None | Plies 21 to 60 | 400 ms | 96 | 58.3% (50.5–66.1) |
 | 100% | 40% | Plies 100 to 500, near-even score | 50 ms | 96 | 50.0% (42.7–57.3) |
 
-The three matches against no credit average 68.3% ± 5.1 over 240 games. In the
-first, 42% of the Serpents and 40% of the Fire Generals promoted. The longer time
-control may shrink the gain, but the ranges overlap.
+**The gain shrinks with more time but does not vanish.** The two 50 ms matches average
+70.3% ± 5.9. The 200 and 400 ms matches average 59.0% (53.0 to 65.4). From the same 48 starts, 400 ms
+scored 12.5 points less than 50 ms (± 10.5). Expect a 1+1 gain nearer 59% than 70%.
+
+The pieces promoted about as often: 0.56 Serpents a game at 400 ms against 0.58 at 50 ms
+from the same starts. In the first match, 42% of the Serpents and 40% of the Fire Generals got there. The promoted pieces
+may simply be worth less against a deeper search, as the Hook Mover is
+[between 15 and 100 ms](../piece_prices_20261226/README.md). I did not test that.
 
 **Refitting prices could not have found this.** The recorded games contain almost no
 such walks, so no fit or network trained on them can learn what an advanced
@@ -194,7 +200,7 @@ clearly (5 points, ± 15.6), and I did not test whether more thinking time for t
 
 ## Limits
 
-- Fast scratch matches. The walking and handicap games ran at 50 to 200 ms a move and complete about two to three plies.
+- Fast scratch matches. The walking and handicap games ran at 50 to 400 ms a move and completed about two to four plies.
 - One agent, `BROAD1`, on both sides. Results against the wider field may differ.
 - Handicap games start from artificial positions. Removing 78 small pieces at once
   opens lines that no real exchange would open.

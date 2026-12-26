@@ -11,8 +11,8 @@ earlier proposals, including experiments that have since run.
   confirmed one fitted price and rejected another in about 15 minutes each.
 - [Should slow pieces get credit for walking to promotion?](promotion-walks.md)
   **Ready to build.** Agents leave pieces priced at 4 to 6 at home that could
-  become Hook Movers and Great Generals. Crediting the walk scored about 68%
-  over 240 scratch games. The note has the term, the tests and the risks.
+  become Hook Movers and Great Generals. Crediting the walk scored 59%
+  over 144 scratch games at 200 and 400 ms a move, and 70% at 50 ms. The note has the term, the tests and the risks.
 - **What is a spare royal worth?** About 900 points in
   [handicap games](../benchmarks/after_the_cap_20261226/README.md#2-the-spare-royal-is-worth-much-more-than-its-price),
   against a price of 235. Raising it by 750 won nothing in a small match. Try a
