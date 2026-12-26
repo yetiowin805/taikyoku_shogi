@@ -7,8 +7,9 @@ earlier proposals, including experiments that have since run.
 
 - [Which material values survive a change of playing style?](material-outcomes.md)
   In [4,146 self-play games](../benchmarks/piece_prices_20261226/README.md) from randomly
-  altered positions, the current prices held at 100 ms a move. The same test at 15 ms was
-  misleading. Still open: opening bias, and whether the prices hold at one second.
+  altered positions, the current prices held at 100 ms a move, except that the Great General
+  looks too cheap. The same test at 15 ms was misleading. Still open: opening bias, and
+  whether the prices hold at one second.
 - [Should slow pieces get credit for walking to promotion?](promotion-walks.md)
   **Ready to build.** Agents leave pieces priced at 4 to 6 at home that could
   become Hook Movers and Great Generals. Crediting the walk scored 59%

@@ -21,8 +21,16 @@ answers part of this:
   got the same prices as differences I made at random. That test starts after ply 12
   and says nothing about attacks planned from the opening.
 
-What is left is whether the prices hold at one second a move, and the Great
-General, which came out at 1.71 ± 0.57 times its price at 100 ms.
+- **The Great General is an exception.** It came out at 1.71 ± 0.57 times its price in the fit. In
+  [160 handicap games](../benchmarks/piece_prices_20261226/README.md#the-great-general) at 100 ms, the side without it scored
+  27.8% ± 7.0 against a side without middling pieces of the same price.
+- **An interaction term can reward losing a piece.** A term that raised a lead's value as pieces left
+  the board made the leader give away small pieces, and scored
+  [24.0% ± 6.7](../benchmarks/piece_prices_20261226/README.md#trading-when-ahead). Removing each own piece in turn
+  from a few hundred positions finds this in minutes.
+
+What is left is whether the prices hold at one second a move, and how much the Great
+General is worth.
 
 ## Why check now?
 

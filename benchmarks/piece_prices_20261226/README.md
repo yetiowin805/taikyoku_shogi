@@ -7,10 +7,13 @@ up usually got something for it. So I took positions from tournament games, remo
 pieces at random from both sides, and played them out with `BROAD1` on both
 sides: 3,746 games at 15 ms a move, then 400 of the same starts at 100 ms.
 
-**At 100 ms the current price table holds, except for the spare Prince.** At 15 ms it had
-looked badly wrong, with the Hook Mover far too cheap. That came from the shallow search,
-not from the table. The Prince is different: a direct test puts it at about 900 points against a
-price of 235, both at 50 ms and at 200 ms.
+**At 100 ms the current price table holds, with two exceptions: the spare Prince and the Great
+General.** At 15 ms it had looked badly wrong, with the Hook Mover far too cheap. That came from the
+shallow search, not from the table. The exceptions come from direct tests:
+
+- The Prince balances about 900 points of middling pieces against a price of 235, both at 50 ms and at 200 ms.
+- The side without its Great General (855 points) scores 27.8% ± 7.0 against a side without middling
+  pieces of the same price. I have this at 100 ms only.
 
 ## Results
 
@@ -21,6 +24,7 @@ price of 235, both at 50 ms and at 200 ms.
 | [Spare King, as a multiple of its price](#1-prices-at-two-speeds) | 3.51 ± 0.49 | **1.79 ± 1.29** |
 | [Prediction error of a table fitted at 15 ms, minus the current table's](#1-prices-at-two-speeds) | −0.038 ± 0.022 | **+0.003 ± 0.014** |
 | [Score without a Hook Mover, against a side without range-capturers of equal price](#2-one-exchange-tested-directly) | 29.5% ± 5.4 | **46.4% ± 6.5** |
+| [Score without the Great General, against a side without middling pieces of equal price](#the-great-general) | – | **27.8% ± 7.0** |
 | [Share of the result decided by a level position itself](#4-level-positions-have-no-lasting-favourite-at-100-ms) | 26% (15 to 36) | **2% (−9 to 13)** |
 
 All ranges are 95% intervals. "The current table" is `BROAD1`'s. Both sides used the
@@ -30,16 +34,18 @@ randomised games, chosen at random, both sides also credited slow pieces for wal
 
 ## What to do with this
 
-1. **Start v10 from the current prices, and treat the spare royal separately.** Nothing here
-   justifies moving a major by a large factor. The spare Prince is underpriced, but
+1. **Start v10 from the current prices, and treat the spare royal separately.** Apart from the Great
+   General, nothing here justifies moving a major by a large factor. The spare Prince is underpriced, but
    [raising its price by 750 won nothing](../after_the_cap_20261226/README.md#2-the-spare-royal-is-worth-much-more-than-its-price),
    so try a smaller increase.
-2. **Test the Great General first.** It is the only major that still looks underpriced at 100 ms, at
-   1.71 ± 0.57 times its 855 points. It is one of 13 groups, so this could be chance.
+2. **Raise the price of the Great General.** Two separate tests at 100 ms say that 855 points is
+   too low, and v9 Density and Phase went the wrong way, to 737 and 808.
 3. **Measure prices at 100 ms or more, and repeat any finding at a second speed.** At
    15 ms the search finishes one or two plies, and its three main findings did not hold at 100 ms.
 4. **Do not label training positions with very fast replays.** They mostly measure
    what a one-ply search does with the position.
+5. **Before an agent enters, check that losing a piece never raises its own score.** An evaluation
+   term that looked reasonable [failed this check and lost badly](#trading-when-ahead). The check takes a couple of minutes.
 
 ## 1. Prices at two speeds
 
@@ -120,6 +126,23 @@ The Hook Mover is lost more often when the opponent looks further ahead. My read
 a one-ply search leaves pieces where the Hook Mover can take them and
 rarely sees a way to trap it. I did not test that reading separately.
 
+### The Great General
+
+The fit in section 1 puts the Great General at 1.71 ± 0.57 times its price at 100 ms, but it is one of 13
+groups, so that could be chance. I tested it directly on ordinary boards: 80 positions from plies 50 to 275 of recorded
+games, each played twice, about 651 pieces left. One side starts without its Great
+General (855 points), the other without about 17 pieces priced 30 to 300 (853 points).
+
+**The side without the Great General scored 27.8% ± 7.0** (36 wins, 17 draws, 107 losses). An even score would
+mean that the price is right. At 1.71 times the price I expected about 41%. The result was the
+same early and late:
+
+| Position taken from | Start positions | Score without the Great General |
+|---|---:|---:|
+| Ply 50 or 75 | 49 | 29.1% ± 9.6 |
+| Ply 100 to 150 | 23 | 29.3% ± 11.8 |
+| Ply 175 to 275 | 8 | 15.6% ± 15.9 |
+
 ## 3. The spare Prince
 
 The [earlier study](../after_the_cap_20261226/README.md#2-the-spare-royal-is-worth-much-more-than-its-price)
@@ -132,13 +155,20 @@ same starts again at 200 ms, to see whether this was another effect of shallow s
 | The same starts | 200 ms | 3.3 | the same pieces | 96 | 49.0% ± 8.2 |
 | Half the pieces removed, about 376 left | 15 ms | 1.0 | middling pieces worth 798 | 140 | 54.3% ± 8.5 |
 | The same starts | 100 ms | 2.8 | the same pieces | 140 | 60.0% ± 7.1 |
+| The ordinary starts with half the pieces removed, about 328 left | 100 ms | 3.0 | middling pieces worth 894 | 96 | 65.6% ± 8.8 |
 
 An even score means that the Prince is worth what the other side gave up. **On ordinary
-boards that is about 900 points at both speeds.** On the thinned boards it is clearly less than
-798. Boards with half of the pieces removed at random never occur in play, so I trust the ordinary ones.
+boards that is about 900 points at both speeds.**
 
-The randomised games in section 1 do not contradict this. Their 100 ms range for the Prince
-goes up to about 1,040 points, because only 99 of the 400 starts had a Prince missing on one side.
+**With half of the pieces gone, the Prince is worth less.** The last row uses the 48 starting positions of
+the first two rows. Thinning them raised the score of the side without its Prince by 16.7 points (± 10.4). At the lead
+values in [section 5](#5-a-lead-is-worth-more-on-an-emptier-board), the thinned tests put
+the Prince at very roughly 400 to 550 points there. The randomised games in section 1 also had thinned boards,
+and their estimate, 1.82 times 235, is 428 points with a wide range.
+
+A likely reason is that middling pieces have more open lines on a thinner board, so each is worth more
+beside a royal. I did not test that. Boards thinned at random never occur in play, and real
+endgames may differ.
 
 ## 4. Level positions have no lasting favourite at 100 ms
 
@@ -181,9 +211,35 @@ plies and with the rating difference taken into account:
 The value of a lead grows roughly in proportion to one over the number of pieces. The 15 ms games gave the same
 pattern. Fewer pieces also means a later stage of the game, and these data cannot separate the two.
 
+### Trading when ahead
+
 If the cause is the number of pieces, the side ahead should prefer even trades and the side behind should
 avoid them. The effect on one trade is small: with a 1,000-point lead and 480 pieces, removing one
 piece from each side is worth about 4 points.
+
+**Crediting it did not help.** I gave one side an evaluation term for this, at five times the measured strength so that a
+match could show an effect. Both versions played 96 games at 100 ms against `BROAD1` without it, from the same 48 positions at plies
+100 to 500.
+
+| The lead grows with | Score with the term |
+|---|---:|
+| Every piece that leaves the board | **24.0% ± 6.7** |
+| Pieces the leader captures | 46.4% ± 9.5 |
+
+The first version had a flaw: it also rewards the leader for losing its own small pieces. That side captured 97
+pieces a game and lost 119. I checked 726 recorded positions by removing each own piece in turn, 220,274 removals in all:
+
+| Term | Own piece kinds priced under 15 whose loss raises the score, at a lead of 500 to 1,500 | At a lead of 1,500 to 3,000 |
+|---|---:|---:|
+| First version, five times the strength | 71% | 100% |
+| First version, measured strength | 5% | 27% |
+
+The current evaluators pass the same check: none of the removals raised the score of `BROAD1` or v9 Phase, and three raised v9
+Density's. In an earlier check, `MatchHi` gave the Bishop General a negative value in
+[915 of 3,730 positions](https://github.com/yetiowin805/taikyoku_shogi/pull/316).
+
+The second version removes the flaw and gains nothing measurable. At the true strength the effect would be a fifth
+as large, so I would not build this.
 
 ## 6. Smaller findings
 
@@ -221,6 +277,8 @@ that compares prices across search depths for a game this large.
   give different prices.
 - 1+1 games allow about a second a move. I stopped at 100 ms, so a further shift
   between 100 ms and a second is possible.
+- The Great General handicap has one speed and one kind of opposing material. If middling pieces are
+  overpriced on full boards, both it and the Prince would look dearer than they are.
 - The ranges at 100 ms are wide. They rule out a Hook Mover worth 1.5 times its price, and not much
   more. For pieces under 300 points they rule out almost nothing.
 - Randomly thinned armies are not positions that play would reach.
@@ -229,7 +287,8 @@ that compares prices across search depths for a game this large.
 
 - [randomised-games.csv](evidence/randomised-games.csv): every randomised game at both speeds, with the piece differences
 - [family-prices.csv](evidence/family-prices.csv): the fitted prices in section 1
-- [handicap-games.csv](evidence/handicap-games.csv): the Hook Mover and Prince exchanges, with captures
+- [handicap-games.csv](evidence/handicap-games.csv): the Hook Mover, Great General and Prince exchanges
+- [matches.csv](evidence/matches.csv): the matches on trading when ahead
 - [repeated-positions.csv](evidence/repeated-positions.csv): the replays of recorded positions
 - [recorded-games-by-ply.csv](evidence/recorded-games-by-ply.csv): pieces, material lead and result of the recorded games
 - [mobility.csv](evidence/mobility.csv): average destinations and captures by number of pieces
