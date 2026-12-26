@@ -82,11 +82,16 @@ pub(super) fn records(
 /// Only unfinished matchups are exclusive. Either orientation and either clock
 /// reserve the same pair, without blocking either player's other opponents.
 #[derive(Default)]
-pub(super) struct Reservations(BTreeSet<(usize, usize)>);
+pub(super) struct Reservations {
+    matchups: BTreeSet<(usize, usize)>,
+    // Count each source's record probes once, even with both legs in flight.
+    record_pairs: BTreeMap<usize, usize>,
+}
 
 impl Reservations {
     fn new(s: &TourneyState, names: &[String]) -> Result<Self, String> {
         let mut pairs = Self::default();
+        let mut open = BTreeSet::new();
         let index = |id: &String| {
             names
                 .binary_search(id)
@@ -96,14 +101,25 @@ impl Reservations {
             if matches!(slot.status, SlotStatus::Running | SlotStatus::Pending) {
                 let a = index(&slot.model_a)?;
                 let b = index(&slot.model_b)?;
-                pairs.0.insert((a.min(b), a.max(b)));
+                pairs.matchups.insert((a.min(b), a.max(b)));
+                open.insert(slot.id);
+            }
+        }
+        if let Some(scheduler) = &s.adaptive {
+            for pair in &scheduler.pairs {
+                if pair.reason == comparisons::Check::Records.reason()
+                    && pair.slot_ids.iter().any(|id| open.contains(id))
+                {
+                    let source = index(&pair.agents[0])?;
+                    *pairs.record_pairs.entry(source).or_default() += 1;
+                }
             }
         }
         Ok(pairs)
     }
 
     fn allows(&self, a: usize, b: usize) -> bool {
-        a != b && !self.0.contains(&(a.min(b), a.max(b)))
+        a != b && !self.matchups.contains(&(a.min(b), a.max(b)))
     }
 }
 
@@ -465,7 +481,8 @@ pub(super) fn select(
                 .copied()
                 .filter(|&i| actual[i][0].fast_ready())
                 .collect();
-            sources.shuffle(&mut rng);
+            // Match assess_all's combined ranking, including the ID tiebreak.
+            sources.sort_by(|&a, &b| elo(b).total_cmp(&elo(a)).then(a.cmp(&b)));
             for a in sources {
                 if let Some((check, opponent)) = comparisons[&p.names[a]].next.as_ref() {
                     let b = p
@@ -528,6 +545,38 @@ pub(super) fn select(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unfinished_record_pairs_limit_only_the_source() {
+        let mut s = super::super::tests::fixture(5);
+        s.adaptive = Some(Default::default());
+        let names: Vec<_> = s.entrants.iter().map(|e| e.id.clone()).collect();
+        let field = comparisons::Field {
+            names: &names,
+            ratings: &[1600., 1550., 1500., 1450., 1400.],
+            rank: &[0, 1, 2, 3, 4],
+            representatives: BTreeSet::new(),
+        };
+        for b in [0, 1] {
+            commit_pair(
+                &mut s,
+                [names[3].clone(), names[b].clone()],
+                "fast_records".into(),
+                SlotStartMode::Light,
+                None,
+            );
+        }
+        s.slots[0].status = SlotStatus::Done;
+        let reserved = Reservations::new(&s, &names).unwrap();
+        assert_eq!(reserved.record_pairs, BTreeMap::from([(3, 2)]));
+        assert!(!reserved.allows(0, 3));
+        let next = |r: &Reservations| field.assess(3, &Record::default(), r).next.unwrap().0;
+        assert_eq!(next(&reserved), comparisons::Check::Nearby);
+        s.slots[1].status = SlotStatus::Done;
+        let reserved = Reservations::new(&s, &names).unwrap();
+        assert_eq!(next(&reserved), comparisons::Check::Records);
+    }
+
     #[test]
     fn leader_coverage_tracks_rank_and_counts_only_fast_games() {
         let labels = [Some("a"), Some("a"), Some("b")];
@@ -547,7 +596,10 @@ mod tests {
             ),
             Some((1, 2))
         );
-        let occupied = Reservations(BTreeSet::from([(1, 2)]));
+        let occupied = Reservations {
+            matchups: BTreeSet::from([(1, 2)]),
+            ..Default::default()
+        };
         assert_eq!(
             leader_pair(&targets, &records, &[true; 3], &ratings, &occupied),
             Some((1, 0))

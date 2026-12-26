@@ -393,16 +393,25 @@ establish connectivity. Recheck after every result.
 
 Current combined ratings determine rank (ID breaks exact ties). Completed fast
 games within the existing coverage component supply evidence, one game per leg.
-Recompute after each result. Pick a random source with outstanding comparisons. For scheduling only,
-count reserved fast games toward volume and skip reserved opponents. A
-pending result cannot establish a win or a loss.
+Recompute after each result. Work down the ranking, taking the first available
+comparison for each agent. The leader checks counters, then nearby opponents,
+then generation representatives before moving on to second place. Everyone
+else checks records before nearby opponents. Count reserved fast games toward
+volume for scheduling only. Skip matchups with either leg pending or running.
+A pending result cannot establish a win or a loss.
 
 * Below second place, earn credit against two distinct opponents. A losing
   head-to-head record earns credit at any rating, as do 24 games against a
   currently higher-rated opponent. Both credits can come from any generation,
-  including the agent’s own. Pick the strongest unplayed higher-rated
-  opponent first, then the longest unfinished series, then the higher rating.
-  Second place needs only the leader, even in a rating tie.
+  including the agent’s own. Seek new credits only against stronger opponents,
+  with at most two record pairs in flight per requesting agent. Second place
+  needs only the leader, one pair at a time, even in a rating tie.
+* For ranks three and below, prefer the strongest unplayed opponent, then the
+  strongest with an even record. With a one-win lead, prefer the lowest
+  head-to-head performance rating of the requesting agent. With a larger lead,
+  prefer the most games, then the highest such performance. For score fraction
+  `s`, performance is `opponent Elo + 400 log10(s / (1 - s))`. A perfect score
+  gives positive infinity. Remaining ties favor the higher-ranked opponent.
 * Everyone needs at least ten completed 1+1 games in total against at least
   two distinct rivals within 100 Elo. A single completed game counts toward
   both totals, so a 9–1 split qualifies. If short of rivals, add the neighbor
