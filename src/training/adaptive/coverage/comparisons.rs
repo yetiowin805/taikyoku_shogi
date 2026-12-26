@@ -44,8 +44,14 @@ pub(super) struct Field<'a> {
     pub representatives: BTreeSet<usize>,
 }
 
-// Head-to-head performance of the agent seeking credit. With g games and
-// margin m, the score fraction is (g+m)/(2g). A perfect record gives +∞.
+// For a played series the score fraction is (n+m)/(2n). Scores of 0% and
+// 100% give negative and positive infinity respectively.
+fn performance_rating(games: usize, margin: i32, opponent_elo: f64) -> f64 {
+    let n = games as f64;
+    let m = f64::from(margin);
+    opponent_elo + 400. * ((n + m) / (n - m)).log10()
+}
+
 fn record_priority(games: usize, margin: i32, opponent_elo: f64) -> (u8, Reverse<usize>, f64) {
     // The candidate list already runs strongest first. Equal keys retain that order.
     if games == 0 {
@@ -54,9 +60,7 @@ fn record_priority(games: usize, margin: i32, opponent_elo: f64) -> (u8, Reverse
     if margin == 0 {
         return (1, Reverse(0), 0.);
     }
-    let n = games as f64;
-    let m = f64::from(margin);
-    let performance = opponent_elo + 400. * ((n + m) / (n - m)).log10();
+    let performance = performance_rating(games, margin, opponent_elo);
     if margin == 1 {
         (2, Reverse(0), performance)
     } else {
@@ -172,14 +176,14 @@ impl Field<'_> {
                 }
             }
             report.counters = counters.len();
+            let performance = |b: usize| performance_rating(games(b), margin(b), self.ratings[b]);
             if let Some(&b) = counters.iter().min_by(|&&i, &&j| {
-                (i64::from(margin(i)) * games(j) as i64)
-                    .cmp(&(i64::from(margin(j)) * games(i) as i64))
+                performance(i)
+                    .total_cmp(&performance(j))
                     .then_with(|| games(i).cmp(&games(j)))
                     .then_with(|| self.ratings[i].total_cmp(&self.ratings[j]))
             }) {
-                // Take the strongest counter first, including when that opponent
-                // also satisfies the leader's other requirements.
+                // Rematches take precedence over nearby and representative games.
                 next = Some((Check::Counters, b));
             }
         }
