@@ -1,0 +1,289 @@
+match,side_a_starts_without,side_b_starts_without,start,a_plays,a_missing_points,a_missing_pieces,b_missing_points,b_missing_pieces,a_score,plies,ended_by
+h_prmid,Prince,"middle pieces, same price",17442-230,black,235,1,240,5,0.0,281,royal
+h_prmid,Prince,"middle pieces, same price",17442-230,white,235,1,239,6,1.0,1035,royal
+h_prmid,Prince,"middle pieces, same price",17236-192,black,235,1,240,5,0.0,835,royal
+h_prmid,Prince,"middle pieces, same price",17236-192,white,235,1,233,4,1.0,457,royal
+h_prmid,Prince,"middle pieces, same price",17276-111,black,235,1,239,4,0.0,238,royal
+h_prmid,Prince,"middle pieces, same price",17276-111,white,235,1,237,3,1.0,424,royal
+h_prmid,Prince,"middle pieces, same price",17234-60,black,235,1,241,6,1.0,301,adj
+h_prmid,Prince,"middle pieces, same price",17234-60,white,235,1,238,6,0.0,952,royal
+h_prmid,Prince,"middle pieces, same price",17254-116,black,235,1,234,5,1.0,850,royal
+h_prmid,Prince,"middle pieces, same price",17254-116,white,235,1,240,6,0.0,64,royal
+h_prmid,Prince,"middle pieces, same price",17317-120,black,235,1,230,4,0.0,1500,maxply
+h_prmid,Prince,"middle pieces, same price",17317-120,white,235,1,238,6,0.5,1500,maxply
+h_prmid,Prince,"middle pieces, same price",17420-152,black,235,1,231,5,0.0,619,royal
+h_prmid,Prince,"middle pieces, same price",17420-152,white,235,1,234,6,0.5,74,draw
+h_prmid,Prince,"middle pieces, same price",17408-230,black,235,1,234,6,0.0,387,royal
+h_prmid,Prince,"middle pieces, same price",17408-230,white,235,1,232,4,1.0,841,royal
+h_prmid,Prince,"middle pieces, same price",17272-202,black,235,1,238,5,1.0,1028,royal
+h_prmid,Prince,"middle pieces, same price",17272-202,white,235,1,240,5,0.0,388,royal
+h_prmid,Prince,"middle pieces, same price",17405-86,black,235,1,232,5,0.0,941,royal
+h_prmid,Prince,"middle pieces, same price",17405-86,white,235,1,232,6,0.0,646,royal
+h_prmid,Prince,"middle pieces, same price",17430-234,black,235,1,241,6,0.0,175,royal
+h_prmid,Prince,"middle pieces, same price",17430-234,white,235,1,240,5,0.5,1500,maxply
+h_prmid,Prince,"middle pieces, same price",17421-95,black,235,1,231,5,0.0,434,royal
+h_prmid,Prince,"middle pieces, same price",17421-95,white,235,1,232,5,0.0,933,royal
+h_prmid,Prince,"middle pieces, same price",17396-276,black,235,1,241,5,0.0,343,royal
+h_prmid,Prince,"middle pieces, same price",17396-276,white,235,1,232,6,0.0,442,royal
+h_prmid,Prince,"middle pieces, same price",17350-84,black,235,1,240,6,0.0,319,royal
+h_prmid,Prince,"middle pieces, same price",17350-84,white,235,1,233,4,1.0,609,royal
+h_prmid,Prince,"middle pieces, same price",17344-112,black,235,1,238,6,1.0,574,royal
+h_prmid,Prince,"middle pieces, same price",17344-112,white,235,1,241,4,0.0,712,royal
+h_prmid,Prince,"middle pieces, same price",17423-83,black,235,1,238,5,1.0,760,adj
+h_prmid,Prince,"middle pieces, same price",17423-83,white,235,1,230,4,0.0,1123,royal
+h_prmid,Prince,"middle pieces, same price",17377-105,black,235,1,238,6,0.0,1480,royal
+h_prmid,Prince,"middle pieces, same price",17377-105,white,235,1,239,6,0.0,1039,royal
+h_prmid,Prince,"middle pieces, same price",17230-270,black,235,1,240,5,0.0,329,royal
+h_prmid,Prince,"middle pieces, same price",17230-270,white,235,1,241,6,0.0,1062,royal
+h_prmid,Prince,"middle pieces, same price",17391-208,black,235,1,229,5,1.0,986,royal
+h_prmid,Prince,"middle pieces, same price",17391-208,white,235,1,230,5,0.0,742,royal
+h_prmid,Prince,"middle pieces, same price",17352-204,black,235,1,241,5,0.0,1171,royal
+h_prmid,Prince,"middle pieces, same price",17352-204,white,235,1,232,5,0.0,1274,royal
+h_prmid,Prince,"middle pieces, same price",17385-155,black,235,1,229,5,0.5,152,draw
+h_prmid,Prince,"middle pieces, same price",17385-155,white,235,1,241,5,0.0,887,royal
+h_prmid,Prince,"middle pieces, same price",17365-94,black,235,1,234,6,0.0,1500,maxply
+h_prmid,Prince,"middle pieces, same price",17365-94,white,235,1,240,7,0.5,259,draw
+h_prmid,Prince,"middle pieces, same price",17265-156,black,235,1,239,6,0.5,1500,maxply
+h_prmid,Prince,"middle pieces, same price",17265-156,white,235,1,228,5,0.5,1500,maxply
+h_prmid,Prince,"middle pieces, same price",17237-166,black,235,1,235,5,0.5,777,draw
+h_prmid,Prince,"middle pieces, same price",17237-166,white,235,1,239,6,0.5,52,draw
+h_prmid,Prince,"middle pieces, same price",17300-157,black,235,1,229,5,1.0,1119,royal
+h_prmid,Prince,"middle pieces, same price",17300-157,white,235,1,233,5,0.0,965,royal
+h_prmid,Prince,"middle pieces, same price",17286-79,black,235,1,233,4,0.0,882,royal
+h_prmid,Prince,"middle pieces, same price",17286-79,white,235,1,232,5,0.0,977,royal
+h_prmid,Prince,"middle pieces, same price",17321-292,black,235,1,238,3,0.0,917,royal
+h_prmid,Prince,"middle pieces, same price",17321-292,white,235,1,233,6,0.5,1277,draw
+h_prmid,Prince,"middle pieces, same price",17428-101,black,235,1,228,4,0.5,1500,maxply
+h_prmid,Prince,"middle pieces, same price",17428-101,white,235,1,241,5,0.0,671,royal
+h_prmid,Prince,"middle pieces, same price",17217-79,black,235,1,228,4,1.0,1011,royal
+h_prmid,Prince,"middle pieces, same price",17217-79,white,235,1,229,5,0.0,981,royal
+h_prmid,Prince,"middle pieces, same price",17226-92,black,235,1,238,6,1.0,1226,royal
+h_prmid,Prince,"middle pieces, same price",17226-92,white,235,1,239,5,0.0,698,royal
+h_prmid,Prince,"middle pieces, same price",17395-61,black,235,1,242,6,1.0,1500,maxply
+h_prmid,Prince,"middle pieces, same price",17395-61,white,235,1,233,6,0.0,1489,royal
+h_prmid,Prince,"middle pieces, same price",17211-148,black,235,1,239,5,0.0,1500,maxply
+h_prmid,Prince,"middle pieces, same price",17211-148,white,235,1,229,5,0.0,1148,royal
+h_prmid,Prince,"middle pieces, same price",17228-67,black,235,1,240,7,0.0,110,royal
+h_prmid,Prince,"middle pieces, same price",17228-67,white,235,1,238,5,0.0,133,royal
+h_prmid,Prince,"middle pieces, same price",17225-269,black,235,1,234,5,0.0,759,adj
+h_prmid,Prince,"middle pieces, same price",17225-269,white,235,1,228,5,0.0,711,royal
+h_prmid,Prince,"middle pieces, same price",17323-75,black,235,1,240,6,0.0,470,royal
+h_prmid,Prince,"middle pieces, same price",17323-75,white,235,1,232,6,1.0,236,royal
+h_prmid,Prince,"middle pieces, same price",17299-203,black,235,1,240,6,0.0,1236,royal
+h_prmid,Prince,"middle pieces, same price",17299-203,white,235,1,233,5,0.0,593,royal
+h_prmid,Prince,"middle pieces, same price",17399-106,black,235,1,239,6,0.0,767,royal
+h_prmid,Prince,"middle pieces, same price",17399-106,white,235,1,237,5,0.0,662,royal
+h_prmid,Prince,"middle pieces, same price",17253-62,black,235,1,236,5,1.0,826,royal
+h_prmid,Prince,"middle pieces, same price",17253-62,white,235,1,239,6,1.0,741,royal
+h_prmid,Prince,"middle pieces, same price",17339-94,black,235,1,235,5,0.0,475,royal
+h_prmid,Prince,"middle pieces, same price",17339-94,white,235,1,231,6,1.0,1149,royal
+h_prmid,Prince,"middle pieces, same price",17386-186,black,235,1,239,5,1.0,1400,royal
+h_prmid,Prince,"middle pieces, same price",17386-186,white,235,1,232,6,0.0,996,royal
+h_prmid,Prince,"middle pieces, same price",17400-73,black,235,1,228,5,0.5,46,draw
+h_prmid,Prince,"middle pieces, same price",17400-73,white,235,1,230,6,0.0,341,royal
+h_prmid,Prince,"middle pieces, same price",17330-248,black,235,1,235,5,0.0,1,royal
+h_prmid,Prince,"middle pieces, same price",17330-248,white,235,1,241,6,1.0,985,royal
+h_prmid,Prince,"middle pieces, same price",17358-92,black,235,1,241,6,0.0,1211,royal
+h_prmid,Prince,"middle pieces, same price",17358-92,white,235,1,237,6,0.0,812,royal
+h_prmid,Prince,"middle pieces, same price",17289-61,black,235,1,241,6,0.0,1500,maxply
+h_prmid,Prince,"middle pieces, same price",17289-61,white,235,1,230,3,1.0,1392,royal
+h_prmid,Prince,"middle pieces, same price",17425-175,black,235,1,237,5,1.0,531,royal
+h_prmid,Prince,"middle pieces, same price",17425-175,white,235,1,237,5,0.0,1081,royal
+h_prmid,Prince,"middle pieces, same price",17298-169,black,235,1,241,6,0.0,834,royal
+h_prmid,Prince,"middle pieces, same price",17298-169,white,235,1,234,6,0.0,1367,royal
+h_prmid,Prince,"middle pieces, same price",17266-69,black,235,1,239,6,0.0,1500,maxply
+h_prmid,Prince,"middle pieces, same price",17266-69,white,235,1,235,6,1.0,866,royal
+h_prmid,Prince,"middle pieces, same price",17416-293,black,235,1,233,6,0.0,40,royal
+h_prmid,Prince,"middle pieces, same price",17416-293,white,235,1,234,6,1.0,30,royal
+h_pr900,Prince,middle pieces worth 900,17442-230,black,235,1,895,18,0.5,1500,maxply
+h_pr900,Prince,middle pieces worth 900,17442-230,white,235,1,898,19,1.0,945,royal
+h_pr900,Prince,middle pieces worth 900,17236-192,black,235,1,903,18,0.0,399,royal
+h_pr900,Prince,middle pieces worth 900,17236-192,white,235,1,903,19,0.5,86,draw
+h_pr900,Prince,middle pieces worth 900,17276-111,black,235,1,890,17,1.0,809,royal
+h_pr900,Prince,middle pieces worth 900,17276-111,white,235,1,910,16,0.0,431,royal
+h_pr900,Prince,middle pieces worth 900,17234-60,black,235,1,899,21,1.0,1122,royal
+h_pr900,Prince,middle pieces worth 900,17234-60,white,235,1,907,19,0.0,86,royal
+h_pr900,Prince,middle pieces worth 900,17254-116,black,235,1,921,19,0.0,535,royal
+h_pr900,Prince,middle pieces worth 900,17254-116,white,235,1,891,16,1.0,1303,royal
+h_pr900,Prince,middle pieces worth 900,17317-120,black,235,1,888,9,0.0,1317,royal
+h_pr900,Prince,middle pieces worth 900,17317-120,white,235,1,891,14,1.0,1500,maxply
+h_pr900,Prince,middle pieces worth 900,17420-152,black,235,1,919,17,0.0,691,royal
+h_pr900,Prince,middle pieces worth 900,17420-152,white,235,1,882,21,0.5,1500,maxply
+h_pr900,Prince,middle pieces worth 900,17408-230,black,235,1,903,18,0.0,701,royal
+h_pr900,Prince,middle pieces worth 900,17408-230,white,235,1,878,18,1.0,893,royal
+h_pr900,Prince,middle pieces worth 900,17272-202,black,235,1,915,21,0.0,543,royal
+h_pr900,Prince,middle pieces worth 900,17272-202,white,235,1,902,20,0.5,399,draw
+h_pr900,Prince,middle pieces worth 900,17405-86,black,235,1,880,17,0.0,1500,maxply
+h_pr900,Prince,middle pieces worth 900,17405-86,white,235,1,924,22,0.0,1500,maxply
+h_pr900,Prince,middle pieces worth 900,17430-234,black,235,1,915,20,0.0,1151,royal
+h_pr900,Prince,middle pieces worth 900,17430-234,white,235,1,895,20,1.0,1047,royal
+h_pr900,Prince,middle pieces worth 900,17421-95,black,235,1,903,22,1.0,747,royal
+h_pr900,Prince,middle pieces worth 900,17421-95,white,235,1,889,17,1.0,568,royal
+h_pr900,Prince,middle pieces worth 900,17396-276,black,235,1,905,15,0.0,63,royal
+h_pr900,Prince,middle pieces worth 900,17396-276,white,235,1,907,21,0.0,570,royal
+h_pr900,Prince,middle pieces worth 900,17350-84,black,235,1,912,20,0.0,623,royal
+h_pr900,Prince,middle pieces worth 900,17350-84,white,235,1,904,19,0.0,904,royal
+h_pr900,Prince,middle pieces worth 900,17344-112,black,235,1,910,20,1.0,594,royal
+h_pr900,Prince,middle pieces worth 900,17344-112,white,235,1,878,15,1.0,599,royal
+h_pr900,Prince,middle pieces worth 900,17423-83,black,235,1,882,20,1.0,279,royal
+h_pr900,Prince,middle pieces worth 900,17423-83,white,235,1,881,13,0.5,22,draw
+h_pr900,Prince,middle pieces worth 900,17377-105,black,235,1,895,14,1.0,1447,royal
+h_pr900,Prince,middle pieces worth 900,17377-105,white,235,1,876,13,0.5,721,draw
+h_pr900,Prince,middle pieces worth 900,17230-270,black,235,1,901,19,0.0,165,royal
+h_pr900,Prince,middle pieces worth 900,17230-270,white,235,1,884,20,0.0,488,royal
+h_pr900,Prince,middle pieces worth 900,17391-208,black,235,1,879,14,1.0,1500,maxply
+h_pr900,Prince,middle pieces worth 900,17391-208,white,235,1,876,20,0.0,1230,royal
+h_pr900,Prince,middle pieces worth 900,17352-204,black,235,1,885,18,0.0,673,royal
+h_pr900,Prince,middle pieces worth 900,17352-204,white,235,1,917,21,1.0,1295,royal
+h_pr900,Prince,middle pieces worth 900,17385-155,black,235,1,916,15,1.0,1411,royal
+h_pr900,Prince,middle pieces worth 900,17385-155,white,235,1,891,19,1.0,1120,royal
+h_pr900,Prince,middle pieces worth 900,17365-94,black,235,1,893,16,0.0,1233,royal
+h_pr900,Prince,middle pieces worth 900,17365-94,white,235,1,897,15,0.0,1386,royal
+h_pr900,Prince,middle pieces worth 900,17265-156,black,235,1,887,19,1.0,38,royal
+h_pr900,Prince,middle pieces worth 900,17265-156,white,235,1,899,19,0.0,1356,royal
+h_pr900,Prince,middle pieces worth 900,17237-166,black,235,1,919,15,0.0,753,royal
+h_pr900,Prince,middle pieces worth 900,17237-166,white,235,1,895,20,1.0,573,royal
+h_pr900,Prince,middle pieces worth 900,17300-157,black,235,1,885,19,0.0,1462,royal
+h_pr900,Prince,middle pieces worth 900,17300-157,white,235,1,907,15,0.0,653,royal
+h_pr900,Prince,middle pieces worth 900,17286-79,black,235,1,878,16,0.5,100,draw
+h_pr900,Prince,middle pieces worth 900,17286-79,white,235,1,879,21,0.5,34,draw
+h_pr900,Prince,middle pieces worth 900,17321-292,black,235,1,925,20,0.0,613,royal
+h_pr900,Prince,middle pieces worth 900,17321-292,white,235,1,925,21,1.0,483,royal
+h_pr900,Prince,middle pieces worth 900,17428-101,black,235,1,900,18,1.0,803,royal
+h_pr900,Prince,middle pieces worth 900,17428-101,white,235,1,902,14,0.0,775,royal
+h_pr900,Prince,middle pieces worth 900,17217-79,black,235,1,890,16,0.5,116,draw
+h_pr900,Prince,middle pieces worth 900,17217-79,white,235,1,888,19,0.5,105,draw
+h_pr900,Prince,middle pieces worth 900,17226-92,black,235,1,887,19,0.0,627,royal
+h_pr900,Prince,middle pieces worth 900,17226-92,white,235,1,900,20,1.0,277,royal
+h_pr900,Prince,middle pieces worth 900,17395-61,black,235,1,905,18,1.0,356,adj
+h_pr900,Prince,middle pieces worth 900,17395-61,white,235,1,924,19,1.0,1298,royal
+h_pr900,Prince,middle pieces worth 900,17211-148,black,235,1,889,17,0.0,735,royal
+h_pr900,Prince,middle pieces worth 900,17211-148,white,235,1,886,18,1.0,457,royal
+h_pr900,Prince,middle pieces worth 900,17228-67,black,235,1,886,18,0.0,236,royal
+h_pr900,Prince,middle pieces worth 900,17228-67,white,235,1,887,18,0.0,747,royal
+h_pr900,Prince,middle pieces worth 900,17225-269,black,235,1,904,19,1.0,859,royal
+h_pr900,Prince,middle pieces worth 900,17225-269,white,235,1,905,20,1.0,1500,maxply
+h_pr900,Prince,middle pieces worth 900,17323-75,black,235,1,884,19,0.0,1500,maxply
+h_pr900,Prince,middle pieces worth 900,17323-75,white,235,1,890,20,1.0,450,royal
+h_pr900,Prince,middle pieces worth 900,17299-203,black,235,1,874,18,0.0,914,royal
+h_pr900,Prince,middle pieces worth 900,17299-203,white,235,1,909,20,0.0,227,royal
+h_pr900,Prince,middle pieces worth 900,17399-106,black,235,1,888,15,1.0,1500,maxply
+h_pr900,Prince,middle pieces worth 900,17399-106,white,235,1,906,17,0.0,1500,maxply
+h_pr900,Prince,middle pieces worth 900,17253-62,black,235,1,917,19,1.0,842,royal
+h_pr900,Prince,middle pieces worth 900,17253-62,white,235,1,920,20,1.0,977,royal
+h_pr900,Prince,middle pieces worth 900,17339-94,black,235,1,881,20,1.0,1220,royal
+h_pr900,Prince,middle pieces worth 900,17339-94,white,235,1,890,18,1.0,833,royal
+h_pr900,Prince,middle pieces worth 900,17386-186,black,235,1,896,18,1.0,402,royal
+h_pr900,Prince,middle pieces worth 900,17386-186,white,235,1,917,16,0.0,518,royal
+h_pr900,Prince,middle pieces worth 900,17400-73,black,235,1,898,18,1.0,401,royal
+h_pr900,Prince,middle pieces worth 900,17400-73,white,235,1,916,19,0.5,60,draw
+h_pr900,Prince,middle pieces worth 900,17330-248,black,235,1,899,21,0.0,1,royal
+h_pr900,Prince,middle pieces worth 900,17330-248,white,235,1,919,20,0.5,68,draw
+h_pr900,Prince,middle pieces worth 900,17358-92,black,235,1,917,20,0.5,353,draw
+h_pr900,Prince,middle pieces worth 900,17358-92,white,235,1,899,15,0.0,858,royal
+h_pr900,Prince,middle pieces worth 900,17289-61,black,235,1,919,20,0.0,1420,royal
+h_pr900,Prince,middle pieces worth 900,17289-61,white,235,1,915,16,0.0,917,royal
+h_pr900,Prince,middle pieces worth 900,17425-175,black,235,1,879,14,0.5,169,draw
+h_pr900,Prince,middle pieces worth 900,17425-175,white,235,1,875,15,0.0,1500,maxply
+h_pr900,Prince,middle pieces worth 900,17298-169,black,235,1,884,18,1.0,1500,maxply
+h_pr900,Prince,middle pieces worth 900,17298-169,white,235,1,880,21,0.5,625,draw
+h_pr900,Prince,middle pieces worth 900,17266-69,black,235,1,884,16,1.0,727,royal
+h_pr900,Prince,middle pieces worth 900,17266-69,white,235,1,906,19,0.5,220,draw
+h_pr900,Prince,middle pieces worth 900,17416-293,black,235,1,923,14,1.0,565,royal
+h_pr900,Prince,middle pieces worth 900,17416-293,white,235,1,898,19,1.0,830,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17442-230,black,863,2,839,74,1.0,1056,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17442-230,white,863,2,844,81,0.0,188,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17236-192,black,844,2,835,64,0.0,1243,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17236-192,white,766,2,748,72,1.0,211,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17276-111,black,855,1,832,79,0.0,582,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17276-111,white,855,1,833,88,1.0,612,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17234-60,black,863,2,845,80,1.0,1186,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17234-60,white,855,1,830,82,0.0,574,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17254-116,black,844,2,822,85,0.5,1500,maxply
+h_majsm,major pieces worth 850,"small pieces, same price",17254-116,white,863,2,842,77,1.0,563,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17317-120,black,855,1,833,77,0.0,1001,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17317-120,white,855,1,830,72,1.0,1001,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17420-152,black,855,1,830,82,0.5,175,draw
+h_majsm,major pieces worth 850,"small pieces, same price",17420-152,white,855,1,836,81,0.5,243,draw
+h_majsm,major pieces worth 850,"small pieces, same price",17408-230,black,855,1,833,76,1.0,794,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17408-230,white,855,1,846,87,1.0,939,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17272-202,black,704,2,708,66,1.0,1348,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17272-202,white,863,2,839,67,1.0,1500,maxply
+h_majsm,major pieces worth 850,"small pieces, same price",17405-86,black,863,2,856,73,0.0,1127,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17405-86,white,863,2,854,79,1.0,228,adj
+h_majsm,major pieces worth 850,"small pieces, same price",17430-234,black,855,1,854,78,0.5,131,draw
+h_majsm,major pieces worth 850,"small pieces, same price",17430-234,white,763,2,742,69,1.0,389,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17421-95,black,863,2,852,81,1.0,459,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17421-95,white,855,1,830,79,1.0,730,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17396-276,black,855,1,849,72,0.0,677,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17396-276,white,844,2,820,78,1.0,775,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17350-84,black,863,2,839,78,0.0,783,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17350-84,white,844,2,821,84,1.0,807,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17344-112,black,844,2,824,74,0.5,245,draw
+h_majsm,major pieces worth 850,"small pieces, same price",17344-112,white,844,2,830,86,1.0,387,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17423-83,black,844,2,821,83,1.0,1371,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17423-83,white,844,2,824,71,0.0,421,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17377-105,black,863,2,849,85,0.0,586,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17377-105,white,855,1,840,85,1.0,1414,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17230-270,black,863,2,845,67,0.0,223,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17230-270,white,855,1,856,73,1.0,365,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17391-208,black,863,2,847,85,1.0,188,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17391-208,white,844,2,819,79,0.0,1500,maxply
+h_majsm,major pieces worth 850,"small pieces, same price",17352-204,black,685,2,676,58,0.5,1500,maxply
+h_majsm,major pieces worth 850,"small pieces, same price",17352-204,white,383,1,385,41,0.0,968,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17385-155,black,844,2,833,74,1.0,1053,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17385-155,white,855,1,829,82,1.0,1308,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17365-94,black,855,1,835,84,1.0,640,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17365-94,white,863,2,848,77,0.0,1078,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17265-156,black,461,1,463,38,1.0,732,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17265-156,white,855,1,832,72,0.0,1500,maxply
+h_majsm,major pieces worth 850,"small pieces, same price",17237-166,black,855,1,831,73,0.0,433,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17237-166,white,844,2,836,77,1.0,731,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17300-157,black,855,1,830,83,0.5,739,draw
+h_majsm,major pieces worth 850,"small pieces, same price",17300-157,white,863,2,841,80,1.0,1074,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17286-79,black,863,2,845,80,0.0,644,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17286-79,white,844,2,835,76,0.0,829,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17321-292,black,804,2,790,75,1.0,756,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17321-292,white,855,1,838,68,1.0,659,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17428-101,black,855,1,838,71,0.0,1394,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17428-101,white,855,1,842,84,0.0,410,adj
+h_majsm,major pieces worth 850,"small pieces, same price",17217-79,black,863,2,842,87,0.0,172,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17217-79,white,855,1,839,93,0.0,531,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17226-92,black,855,1,830,80,1.0,884,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17226-92,white,863,2,866,74,0.0,852,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17395-61,black,863,2,848,92,1.0,867,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17395-61,white,855,1,842,81,1.0,762,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17211-148,black,855,1,840,85,1.0,1500,maxply
+h_majsm,major pieces worth 850,"small pieces, same price",17211-148,white,855,1,841,81,0.0,1058,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17228-67,black,855,1,846,90,1.0,457,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17228-67,white,844,2,825,87,0.0,773,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17225-269,black,804,2,794,86,1.0,623,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17225-269,white,855,1,847,89,0.0,951,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17323-75,black,855,1,836,74,0.0,568,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17323-75,white,863,2,848,80,0.0,697,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17299-203,black,863,2,857,79,0.0,1050,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17299-203,white,844,2,830,78,0.0,827,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17399-106,black,855,1,838,91,0.5,197,draw
+h_majsm,major pieces worth 850,"small pieces, same price",17399-106,white,855,1,836,73,1.0,585,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17253-62,black,855,1,835,76,0.0,1500,maxply
+h_majsm,major pieces worth 850,"small pieces, same price",17253-62,white,855,1,834,82,1.0,1003,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17339-94,black,844,2,821,69,0.0,705,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17339-94,white,844,2,844,68,1.0,843,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17386-186,black,855,1,832,69,1.0,610,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17386-186,white,844,2,819,93,1.0,1001,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17400-73,black,855,1,833,81,1.0,389,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17400-73,white,804,2,780,83,0.0,483,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17330-248,black,863,2,850,89,1.0,1110,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17330-248,white,785,2,762,69,1.0,1500,maxply
+h_majsm,major pieces worth 850,"small pieces, same price",17358-92,black,844,2,821,76,1.0,393,adj
+h_majsm,major pieces worth 850,"small pieces, same price",17358-92,white,863,2,840,84,0.0,830,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17289-61,black,844,2,828,82,0.0,466,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17289-61,white,844,2,822,77,1.0,1128,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17425-175,black,855,1,848,78,1.0,979,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17425-175,white,844,2,828,80,0.0,1365,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17298-169,black,855,1,839,78,0.0,1500,maxply
+h_majsm,major pieces worth 850,"small pieces, same price",17298-169,white,785,2,767,81,1.0,238,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17266-69,black,855,1,830,80,0.0,438,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17266-69,white,863,2,841,78,1.0,998,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17416-293,black,844,2,823,71,1.0,585,royal
+h_majsm,major pieces worth 850,"small pieces, same price",17416-293,white,844,2,823,80,1.0,68,royal
