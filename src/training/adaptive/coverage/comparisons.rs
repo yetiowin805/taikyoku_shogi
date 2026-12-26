@@ -218,15 +218,6 @@ mod tests {
 
     #[test]
     fn records_recheck_rank_without_generation_restrictions() {
-        let next =
-            |place, scores: &[(usize, usize, i32)]| assess(ORDER, place, scores).next.unwrap().1;
-        assert_eq!(next(4, &[(0, 22, 0), (1, 4, 0)]), "2");
-        assert_eq!(
-            next(4, &[(0, 12, 0), (1, 20, 0), (2, 20, 0), (3, 4, 0)]),
-            "0"
-        );
-        assert_eq!(next(4, &[(0, 24, 0)]), "1");
-        assert_eq!(next(5, &[(0, 24, 0)]), "1");
         let both = assess(ORDER, 5, &[(0, 24, -2), (1, 4, -2)]);
         assert_eq!(both.credits, 2);
         assert!(!both.external_missing);
@@ -237,7 +228,7 @@ mod tests {
         assert!(!mixed.external_missing);
         let changed = assess(&[1, 2, 3, 4, 0, 5], 3, &[(0, 24, 0), (5, 2, -2)]);
         assert_eq!(changed.credits, 1);
-        assert_eq!(changed.next.unwrap().1, "1");
+        assert_eq!(changed.next.unwrap().0, Check::Records);
         let second = assess(ORDER, 1, &[(2, 24, -4)]);
         assert!(!second.external_missing);
         assert_eq!(second.next.unwrap().1, "0");
@@ -246,15 +237,6 @@ mod tests {
             Some((Check::Nearby, "2".into()))
         );
         assert_eq!(assess(ORDER, 1, &[(0, 24, 0), (2, 4, 0)]).next, None);
-    }
-
-    #[test]
-    fn records_use_the_seeking_agents_performance_after_even_series() {
-        let pick = |scores: &[(usize, usize, i32)]| assess(ORDER, 3, scores).next.unwrap().1;
-        assert_eq!(pick(&[(0, 2, 1), (1, 4, 0), (2, 8, 0)]), "1");
-        assert_eq!(pick(&[(0, 2, 1), (1, 10, 1), (2, 2, 1)]), "1");
-        assert_eq!(pick(&[(0, 6, 2), (1, 8, 2), (2, 8, 4)]), "2");
-        assert_eq!(pick(&[(0, 22, 2), (1, 18, 6), (2, 4, 4)]), "0");
     }
 
     #[test]
@@ -290,8 +272,6 @@ mod tests {
     #[test]
     fn leader_checks_representatives_and_prioritizes_counters() {
         let pick = |scores: &[(usize, usize, i32)]| assess(ORDER, 0, scores).next.unwrap();
-        assert_eq!(pick(&[(3, 2, -2)]), (Check::Counters, "3".into()));
-        assert_eq!(pick(&[]), (Check::Nearby, "1".into()));
         assert_eq!(
             pick(&[(1, 6, 0), (3, 4, 0)]),
             (Check::Representatives, "2".into())

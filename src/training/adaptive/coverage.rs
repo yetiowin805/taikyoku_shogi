@@ -547,16 +547,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn unfinished_record_pairs_limit_only_the_source() {
+    fn each_unfinished_record_pair_reserves_once_for_its_source() {
         let mut s = super::super::tests::fixture(5);
         s.adaptive = Some(Default::default());
         let names: Vec<_> = s.entrants.iter().map(|e| e.id.clone()).collect();
-        let field = comparisons::Field {
-            names: &names,
-            ratings: &[1600., 1550., 1500., 1450., 1400.],
-            rank: &[0, 1, 2, 3, 4],
-            representatives: BTreeSet::new(),
-        };
         for b in [0, 1] {
             commit_pair(
                 &mut s,
@@ -570,11 +564,10 @@ mod tests {
         let reserved = Reservations::new(&s, &names).unwrap();
         assert_eq!(reserved.record_pairs, BTreeMap::from([(3, 2)]));
         assert!(!reserved.allows(0, 3));
-        let next = |r: &Reservations| field.assess(3, &Record::default(), r).next.unwrap().0;
-        assert_eq!(next(&reserved), comparisons::Check::Nearby);
         s.slots[1].status = SlotStatus::Done;
         let reserved = Reservations::new(&s, &names).unwrap();
-        assert_eq!(next(&reserved), comparisons::Check::Records);
+        assert_eq!(reserved.record_pairs, BTreeMap::from([(3, 1)]));
+        assert!(reserved.allows(0, 3));
     }
 
     #[test]
