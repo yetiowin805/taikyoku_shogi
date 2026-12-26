@@ -11,6 +11,7 @@ pub struct Comparisons {
     /// Always false on refresh. Older rolling coordinators require this field.
     pub external_missing: bool,
     pub nearby_games: usize,
+    /// Informational only. All nearby games may be against the same rival.
     pub nearby_opponents: usize,
     pub missing_representatives: usize,
     pub counters: usize,
@@ -148,12 +149,11 @@ impl Field<'_> {
         let peers = self.nearby(place);
         report.nearby_games = peers.iter().map(|&b| games(b)).sum();
         report.nearby_opponents = peers.iter().filter(|&&b| games(b) > 0).count();
-        if next.is_none() && (report.nearby_games < 10 || report.nearby_opponents < 2) {
-            // Fewest games first also picks a new rival if only one has been faced.
+        if next.is_none() && report.nearby_games < 4 {
             let gap = |n: usize| (self.ratings[a] - self.ratings[n]).abs();
             let target = peers
                 .into_iter()
-                .filter(|&b| reserved.allows(a, b) && (report.nearby_games < 10 || games(b) == 0))
+                .filter(|&b| reserved.allows(a, b))
                 .min_by(|&i, &j| {
                     games(i)
                         .cmp(&games(j))
@@ -233,11 +233,8 @@ mod tests {
         let second = assess(ORDER, 1, &[(2, 24, -4)]);
         assert!(!second.external_missing);
         assert_eq!(second.next.unwrap().1, "0");
-        assert_eq!(
-            assess(ORDER, 1, &[(0, 24, 0)]).next,
-            Some((Check::Nearby, "2".into()))
-        );
-        assert_eq!(assess(ORDER, 1, &[(0, 24, 0), (2, 4, 0)]).next, None);
+        // The leader series can also cover all of second place’s nearby games.
+        assert_eq!(assess(ORDER, 1, &[(0, 24, 0)]).next, None);
     }
 
     #[test]
@@ -255,19 +252,6 @@ mod tests {
         assert_eq!(f.nearby(3), [2, 4]);
         assert_eq!(f.nearby(5), [4, 3]);
         assert_eq!(assess(ORDER, 3, &[(0, 4, -2), (1, 4, -2)]).nearby_games, 8);
-        assert!(assess(ORDER, 3, &[(0, 4, -2), (1, 4, -2)]).next.is_some());
-        assert!(assess(ORDER, 3, &[(0, 6, -2), (1, 4, -2)]).next.is_none());
-    }
-
-    #[test]
-    fn nearby_counts_distinct_rivals_without_a_per_rival_minimum() {
-        for split in [1, 2, 5] {
-            let c = assess(ORDER, 3, &[(0, 10 - split, -1), (1, split, -1)]);
-            assert_eq!((c.nearby_games, c.nearby_opponents), (10, 2));
-            assert_eq!(c.next, None);
-        }
-        let short = assess(ORDER, 3, &[(0, 8, -2), (1, 1, -1)]);
-        assert_eq!(short.next, Some((Check::Nearby, "2".into())));
     }
 
     #[test]

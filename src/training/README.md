@@ -412,9 +412,9 @@ A pending result cannot establish a win or a loss.
   prefer the most games, then the highest such performance. For score fraction
   `s`, performance is `opponent Elo + 400 log10(s / (1 - s))`. A perfect score
   gives positive infinity. Remaining ties favor the higher-ranked opponent.
-* Everyone needs at least ten completed 1+1 games in total against at least
-  two distinct rivals within 100 Elo. A single completed game counts toward
-  both totals, so a 9–1 split qualifies. If short of rivals, add the neighbor
+* Everyone needs four completed 1+1 games in total against nearby rivals.
+  All four may come from one opponent. Rivals within 100 Elo qualify. If
+  fewer than two are in range, expand the eligible pool with the neighbor
   on the missing side or walk inward at the ends of the ranking. Prefer fewer
   meetings, breaking ties by rating distance.
 * The leader must play four games against each other generation representative.
