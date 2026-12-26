@@ -1,0 +1,121 @@
+search,position,depth,move,score,nodes,ms
+cap,17294-33,3,"5,15-10,15",-1051,29906,630.5
+cap,17240-33,3,"29,0-31,2-13,20",-500,8286,158.6
+cap,17212-39,3,"20,7-19,6",12,27351,464.7
+cap,17209-48,3,"24,26-24,16",294,35614,990.6
+cap,17423-14,3,"17,32-4,19",-154,45734,1297.3
+cap,17265-47,3,"4,20-4,23-7,23",971,157115,2115.9
+cap,17393-16,3,"18,32-17,32",-1071,11301,294.7
+cap,17321-35,3,"28,1-28,0",-263,19332,438.7
+cap,17363-137,3,"6,4-5,5",-152,27172,319.6
+cap,17381-80,3,"15,29-15,30",960,22392,553.0
+cap,17389-109,3,"5,2-5,16",-1284,21971,400.7
+cap,17297-107,3,"5,3-5,12",-1703,11414,110.4
+cap,17314-101,3,"16,5-17,6-19,4",-273,14080,199.6
+cap,17370-140,3,"14,33-15,34",556,22069,324.8
+cap,17243-122,3,"10,33-7,30",301,16320,288.3
+cap,17403-161,3,"20,4-34,18",573,112433,2939.8
+cap,17285-254,3,"25,12-29,16",-702,8913,103.3
+cap,17352-162,3,"5,33-5,18",65,19311,339.1
+cap,17239-221,3,"0,13-0,35",757,8245,81.6
+cap,17366-215,3,"19,0-18,0",-919,2141,50.3
+cap,17244-209,3,"9,9-8,10",996,5953,64.3
+cap,17328-265,3,"19,2-18,3-17,2",1049,55871,440.6
+cap,17300-153,3,"13,4-13,26+",305,10178,146.3
+cap,17238-464,3,"16,30-16,34",-1048,15186,326.3
+cap,17387-303,3,"6,10-6,11",337,83183,1041.5
+cap,17402-326,3,"13,24-35,24",1271,21323,162.0
+cap,17261-359,3,"17,3-3,17",-1120,8591,138.0
+cap,17219-315,3,"29,2-30,3",-582,11368,154.1
+cap,17307-405,3,"19,26-20,27-31,16+",-532,21006,226.4
+cap,17278-343,3,"33,23-27,23-27,27",-1626,188400,1236.2
+cap; captures listed first,17294-33,3,"11,20-8,17",-1002,19462,301.6
+cap; captures listed first,17240-33,3,"29,0-31,2-13,20",-500,8181,127.2
+cap; captures listed first,17212-39,3,"30,4-33,4",11,30236,490.4
+cap; captures listed first,17209-48,3,"24,26-24,16",294,35309,802.1
+cap; captures listed first,17423-14,3,"17,32-4,19",-154,42582,834.7
+cap; captures listed first,17265-47,3,"4,20-4,23-7,23",971,157947,1682.7
+cap; captures listed first,17393-16,3,"18,32-17,32",-1071,11266,198.1
+cap; captures listed first,17321-35,3,"28,1-28,0",-263,19445,310.4
+cap; captures listed first,17363-137,3,"6,4-5,5",-152,27080,229.6
+cap; captures listed first,17381-80,3,"15,29-15,30",960,23175,510.7
+cap; captures listed first,17389-109,3,"5,2-5,16",-1284,21720,309.8
+cap; captures listed first,17297-107,3,"5,3-5,12",-1703,11439,72.4
+cap; captures listed first,17314-101,3,"16,5-18,7-20,5",-245,12867,110.0
+cap; captures listed first,17370-140,3,"14,33-15,34",556,21950,235.2
+cap; captures listed first,17243-122,3,"10,33-7,30",303,16009,286.7
+cap; captures listed first,17403-161,3,"20,4-34,18",573,108930,2093.5
+cap; captures listed first,17285-254,3,"25,12-29,16",-702,8915,70.7
+cap; captures listed first,17352-162,3,"5,33-5,18",65,19278,206.7
+cap; captures listed first,17239-221,3,"0,13-0,35",757,8980,74.7
+cap; captures listed first,17366-215,3,"19,0-18,0",-919,2141,32.0
+cap; captures listed first,17244-209,3,"9,9-8,10",996,5954,63.8
+cap; captures listed first,17328-265,3,"19,2-18,3-17,2",1049,56115,571.0
+cap; captures listed first,17300-153,3,"13,4-13,26+",305,10408,130.8
+cap; captures listed first,17238-464,3,"16,30-16,34",-1048,15168,501.4
+cap; captures listed first,17387-303,3,"6,10-6,11",337,82909,1378.7
+cap; captures listed first,17402-326,3,"13,24-35,24",1271,21130,280.2
+cap; captures listed first,17261-359,3,"17,3-3,17",-1120,8591,94.9
+cap; captures listed first,17219-315,3,"29,2-30,3",-582,11382,124.5
+cap; captures listed first,17307-405,3,"19,26-20,27-31,16+",-532,20959,278.9
+cap; captures listed first,17278-343,3,"33,23-27,23-27,27",-1626,185001,2210.1
+cap; captures listed first; quiet bound,17294-33,3,"11,20-8,17",-1002,19394,348.1
+cap; captures listed first; quiet bound,17240-33,3,"29,0-31,2-13,20",-524,8179,127.5
+cap; captures listed first; quiet bound,17212-39,3,"6,7-5,8",228,16117,249.3
+cap; captures listed first; quiet bound,17209-48,3,"24,26-24,16",294,34362,950.3
+cap; captures listed first; quiet bound,17423-14,3,"17,32-4,19",-154,38330,1015.7
+cap; captures listed first; quiet bound,17265-47,3,"4,20-4,23-7,23",971,143978,1703.4
+cap; captures listed first; quiet bound,17393-16,3,"18,32-17,32",-1071,9786,240.7
+cap; captures listed first; quiet bound,17321-35,3,"28,1-28,0",-263,16566,349.8
+cap; captures listed first; quiet bound,17363-137,3,"6,4-5,5",-152,26156,279.5
+cap; captures listed first; quiet bound,17381-80,3,"15,29-15,30",960,20337,484.1
+cap; captures listed first; quiet bound,17389-109,3,"5,2-5,16",-1284,21563,368.6
+cap; captures listed first; quiet bound,17297-107,3,"5,3-5,12",-1703,10305,86.8
+cap; captures listed first; quiet bound,17314-101,3,"16,5-18,7-20,5",-245,12738,153.1
+cap; captures listed first; quiet bound,17370-140,3,"14,33-15,34",556,19588,264.3
+cap; captures listed first; quiet bound,17243-122,3,"10,33-7,30",303,14359,218.2
+cap; captures listed first; quiet bound,17403-161,3,"20,4-34,18",573,108685,2610.2
+cap; captures listed first; quiet bound,17285-254,3,"25,12-29,16",-702,8915,81.3
+cap; captures listed first; quiet bound,17352-162,3,"5,33-5,18",65,17331,287.1
+cap; captures listed first; quiet bound,17239-221,3,"0,13-0,35",757,8980,96.4
+cap; captures listed first; quiet bound,17366-215,3,"19,0-18,0",-919,2141,48.0
+cap; captures listed first; quiet bound,17244-209,3,"9,9-8,10",996,5921,80.6
+cap; captures listed first; quiet bound,17328-265,3,"19,2-18,3-17,2",1049,50527,520.0
+cap; captures listed first; quiet bound,17300-153,3,"13,4-13,26+",305,10210,126.7
+cap; captures listed first; quiet bound,17238-464,3,"16,30-16,34",-1048,15048,512.6
+cap; captures listed first; quiet bound,17387-303,3,"6,10-6,11",337,82909,1332.9
+cap; captures listed first; quiet bound,17402-326,3,"13,24-35,24",1271,19851,218.9
+cap; captures listed first; quiet bound,17261-359,3,"17,3-3,17",-1120,8591,96.1
+cap; captures listed first; quiet bound,17219-315,3,"29,2-30,3",-582,10959,127.9
+cap; captures listed first; quiet bound,17307-405,3,"19,26-20,27-31,16+",-532,20832,372.3
+cap; captures listed first; quiet bound,17278-343,3,"33,23-27,23-27,27",-1626,159577,1639.2
+cap; captures listed first; quiet bound; capture bound,17294-33,3,"11,20-8,17",-1002,19155,271.7
+cap; captures listed first; quiet bound; capture bound,17240-33,3,"29,0-31,2-13,20",-500,6616,82.7
+cap; captures listed first; quiet bound; capture bound,17212-39,3,"6,7-5,8",228,14848,199.9
+cap; captures listed first; quiet bound; capture bound,17209-48,3,"24,26-24,16",294,33752,702.6
+cap; captures listed first; quiet bound; capture bound,17423-14,3,"17,32-4,19",-154,30135,580.1
+cap; captures listed first; quiet bound; capture bound,17265-47,3,"4,20-4,23-7,23",971,211328,1898.1
+cap; captures listed first; quiet bound; capture bound,17393-16,3,"18,32-17,32",-1071,7851,134.0
+cap; captures listed first; quiet bound; capture bound,17321-35,3,"28,1-28,0",-263,11675,181.7
+cap; captures listed first; quiet bound; capture bound,17363-137,3,"6,4-5,5",-152,23605,170.3
+cap; captures listed first; quiet bound; capture bound,17381-80,3,"15,29-15,30",960,13950,217.0
+cap; captures listed first; quiet bound; capture bound,17389-109,3,"5,2-5,16",-1284,21364,246.9
+cap; captures listed first; quiet bound; capture bound,17297-107,3,"5,3-5,12",-1703,10060,58.2
+cap; captures listed first; quiet bound; capture bound,17314-101,3,"16,5-18,7-20,5",-245,12694,115.1
+cap; captures listed first; quiet bound; capture bound,17370-140,3,"14,33-15,34",556,14776,138.7
+cap; captures listed first; quiet bound; capture bound,17243-122,3,"10,33-7,30",303,10895,128.0
+cap; captures listed first; quiet bound; capture bound,17403-161,3,"20,4-34,18",573,108509,2296.0
+cap; captures listed first; quiet bound; capture bound,17285-254,3,"25,12-29,16",-702,8915,70.9
+cap; captures listed first; quiet bound; capture bound,17352-162,3,"5,33-5,18",65,15543,178.5
+cap; captures listed first; quiet bound; capture bound,17239-221,3,"0,13-0,35",757,8980,71.1
+cap; captures listed first; quiet bound; capture bound,17366-215,3,"19,0-18,0",-919,2141,38.0
+cap; captures listed first; quiet bound; capture bound,17244-209,3,"9,9-8,10",996,5799,50.8
+cap; captures listed first; quiet bound; capture bound,17328-265,3,"19,2-18,3-17,2",1049,44200,289.6
+cap; captures listed first; quiet bound; capture bound,17300-153,3,"13,4-13,26+",305,9972,88.0
+cap; captures listed first; quiet bound; capture bound,17238-464,3,"16,30-16,34",-1048,14847,334.9
+cap; captures listed first; quiet bound; capture bound,17387-303,3,"6,10-6,11",337,82909,1197.9
+cap; captures listed first; quiet bound; capture bound,17402-326,3,"13,24-35,24",1271,18066,177.0
+cap; captures listed first; quiet bound; capture bound,17261-359,3,"17,3-3,17",-1120,8591,95.9
+cap; captures listed first; quiet bound; capture bound,17219-315,3,"29,2-30,3",-582,10874,104.2
+cap; captures listed first; quiet bound; capture bound,17307-405,3,"19,26-20,27-31,16+",-532,20683,278.4
+cap; captures listed first; quiet bound; capture bound,17278-343,3,"33,23-27,23-27,27",-1626,129514,1415.4
