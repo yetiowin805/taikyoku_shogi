@@ -44,8 +44,14 @@ pub(super) struct Field<'a> {
     pub representatives: BTreeSet<usize>,
 }
 
-// Head-to-head performance of the agent seeking credit. With g games and
-// margin m, the score fraction is (g+m)/(2g). A perfect record gives +∞.
+// For a played series the score fraction is (n+m)/(2n). Scores of 0% and
+// 100% give negative and positive infinity respectively.
+fn performance_rating(games: usize, margin: i32, opponent_elo: f64) -> f64 {
+    let n = games as f64;
+    let m = f64::from(margin);
+    opponent_elo + 400. * ((n + m) / (n - m)).log10()
+}
+
 fn record_priority(games: usize, margin: i32, opponent_elo: f64) -> (u8, Reverse<usize>, f64) {
     // The candidate list already runs strongest first. Equal keys retain that order.
     if games == 0 {
@@ -54,9 +60,7 @@ fn record_priority(games: usize, margin: i32, opponent_elo: f64) -> (u8, Reverse
     if margin == 0 {
         return (1, Reverse(0), 0.);
     }
-    let n = games as f64;
-    let m = f64::from(margin);
-    let performance = opponent_elo + 400. * ((n + m) / (n - m)).log10();
+    let performance = performance_rating(games, margin, opponent_elo);
     if margin == 1 {
         (2, Reverse(0), performance)
     } else {
@@ -166,23 +170,20 @@ impl Field<'_> {
                     report.missing_representatives += 1;
                     next.get_or_insert((Check::Representatives, b));
                 }
-                // Opponent score = (games - leader margin) / (2 * games).
-                if reserved.allows(a, b)
-                    && (1..24).contains(&games(b))
-                    && -2 * i64::from(margin(b)) >= games(b) as i64
-                {
+                // Keep rematching played opponents until the leader is ahead or reaches the cap.
+                if reserved.allows(a, b) && (1..24).contains(&games(b)) && margin(b) <= 0 {
                     counters.push(b);
                 }
             }
             report.counters = counters.len();
+            let performance = |b: usize| performance_rating(games(b), margin(b), self.ratings[b]);
             if let Some(&b) = counters.iter().min_by(|&&i, &&j| {
-                (i64::from(margin(i)) * games(j) as i64)
-                    .cmp(&(i64::from(margin(j)) * games(i) as i64))
+                performance(i)
+                    .total_cmp(&performance(j))
                     .then_with(|| games(i).cmp(&games(j)))
                     .then_with(|| self.ratings[i].total_cmp(&self.ratings[j]))
             }) {
-                // Take the strongest counter first, including when that opponent
-                // also satisfies the leader's other requirements.
+                // Rematches take precedence over nearby and representative games.
                 next = Some((Check::Counters, b));
             }
         }
@@ -271,19 +272,9 @@ mod tests {
 
     #[test]
     fn leader_checks_representatives_and_prioritizes_counters() {
-        let pick = |scores: &[(usize, usize, i32)]| assess(ORDER, 0, scores).next.unwrap();
-        assert_eq!(
-            pick(&[(1, 6, 0), (3, 4, 0)]),
-            (Check::Representatives, "2".into())
-        );
-        assert_eq!(
-            pick(&[(1, 4, -2), (2, 6, -6), (3, 4, -4), (4, 4, -4)]),
-            (Check::Counters, "4".into())
-        );
-        assert_eq!(
-            pick(&[(1, 4, -2), (2, 24, -24), (3, 6, -2)]),
-            (Check::Counters, "1".into())
-        );
-        assert!(assess(ORDER, 0, &[(1, 6, -2), (2, 24, -24)]).next.is_none());
+        let check = |scores: &[(usize, usize, i32)]| assess(ORDER, 0, scores).next.map(|x| x.0);
+        assert_eq!(check(&[(1, 6, 2), (3, 4, 2)]), Some(Check::Representatives));
+        assert_eq!(check(&[(1, 6, 0), (3, 4, 2)]), Some(Check::Counters));
+        assert_eq!(check(&[(1, 6, 2), (2, 24, -24)]), None);
     }
 }

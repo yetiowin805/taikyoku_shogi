@@ -418,9 +418,11 @@ A pending result cannot establish a win or a loss.
   on the missing side or walk inward at the ends of the ranking. Prefer fewer
   meetings, breaking ties by rating distance.
 * The leader must play four games against each other generation representative.
-  An opponent scoring at least 75% against the leader gets priority until the
-  score falls below that mark or the series reaches 24 games. Prefer the highest
-  opposing score, then fewer meetings, then lower rating.
+  Prioritize rematches against each opponent the leader has faced at 1+1
+  until the leader has a winning record or they have played 24 games at 1+1.
+  Tied records qualify. Choose the opponent against whom the leader has the
+  lowest head-to-head performance rating using the formula above. Zero scores
+  give negative infinity. Break ties by fewer games, then lower opponent Elo.
 * The new reasons are `fast_records`, `fast_nearby`, `fast_representatives`
   and `fast_counters`. The saved comparisons describe the next needed matchup
   before checking worker availability. Neither clock retires agents.
