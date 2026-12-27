@@ -14,7 +14,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let pairs = &state.adaptive.as_ref().unwrap().pairs;
         if pairs.len() > start + next.len() {
             let p = pairs.last().unwrap();
-            next.push(serde_json::json!({"agents":p.agents,"stage":p.reason,"slots":p.slot_ids}));
+            next.push(serde_json::json!({
+                "agents": p.agents,
+                "stage": p.reason,
+                "slots": p.slot_ids,
+                "generation_min_score": adaptive::MIN_GENERATION_SCORE,
+            }));
         }
     }
     println!("{}", serde_json::to_string(&next)?);

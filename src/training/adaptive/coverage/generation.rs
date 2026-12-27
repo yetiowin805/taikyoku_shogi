@@ -1,5 +1,6 @@
 //! Internal win paths and undirected game counts between generations.
 use super::{fast_opponent_weight, slow, Graph, SlotStatus, TourneyState};
+use crate::training::adaptive::MIN_GENERATION_SCORE;
 use std::collections::BTreeMap;
 
 const LINK_GAMES: usize = 100;
@@ -37,6 +38,7 @@ pub(super) fn select(
     let n = generations.len();
     let mut wins = identity(names.len());
     let mut games = vec![vec![0usize; n]; n];
+    let mut points = vec![vec![0.0_f64; n]; n];
     // Rank the full roster, including agents already playing. A change in rank can reopen a link.
     let mut members = vec![Vec::new(); n];
     for (i, &g) in group.iter().enumerate() {
@@ -81,6 +83,11 @@ pub(super) fn select(
             against[j][g] += 1;
             games[g][h] += 1;
             games[h][g] += 1;
+            // Reservations count toward volume, but are not evidence of a close match.
+            if slot.status == SlotStatus::Done {
+                points[g][h] += score;
+                points[h][g] += 1.0 - score;
+            }
         }
     }
 
@@ -97,6 +104,11 @@ pub(super) fn select(
         }
     }
     let mut links = identity(n);
+    let competitive = |g: usize, h: usize| {
+        let (a, b) = (points[g][h], points[h][g]);
+        let total = a + b;
+        total == 0.0 || a.min(b) / total >= MIN_GENERATION_SCORE
+    };
     let covered = |g: usize, h: usize| {
         members[g]
             .iter()
@@ -104,7 +116,8 @@ pub(super) fn select(
     };
     for (g, row) in links.iter_mut().enumerate() {
         for (h, link) in row.iter_mut().enumerate() {
-            *link |= games[g][h] >= LINK_GAMES && covered(g, h) && covered(h, g);
+            *link |=
+                games[g][h] >= LINK_GAMES && competitive(g, h) && covered(g, h) && covered(h, g);
         }
     }
     let external = Graph::from_adjacency(links);
@@ -124,7 +137,7 @@ pub(super) fn select(
                 } else {
                     Priority::Internal
                 }
-            } else if external.component[g] != external.component[h] {
+            } else if external.component[g] != external.component[h] && competitive(g, h) {
                 // More games first naturally puts every 100+ repair ahead of
                 // volume work. Once full, only schedule useful endpoint games.
                 let progress = usize::from(endpoint[i] && against[i][h] < ENDPOINT_GAMES)
@@ -153,6 +166,34 @@ mod tests {
     use super::*;
     use crate::training::adaptive::tests::{fixture, result};
     use crate::training::clock::FischerControl;
+
+    #[test]
+    fn only_completed_scores_can_disqualify_or_restore_a_link() {
+        let mut s = fixture(3);
+        let names: Vec<_> = s.entrants.iter().map(|e| e.id.clone()).collect();
+        let labels = [Some("a"), Some("b"), Some("c")];
+        let pick = |s: &TourneyState| {
+            select(
+                s,
+                &names,
+                &labels,
+                &[true; 3],
+                &[1500.; 3],
+                &Default::default(),
+            )
+        };
+        for k in 0..100 {
+            result(&mut s, 0, 1, if k < 10 { 0.5 } else { 1.0 }, k);
+            result(&mut s, 1, 2, 0.5, k);
+        }
+        assert_eq!(pick(&s), None); // Exactly 95–5.
+        result(&mut s, 1, 0, 0.0, 100);
+        result(&mut s, 1, 0, 0.5, 101);
+        s.slots.last_mut().unwrap().status = SlotStatus::Running;
+        assert_eq!(pick(&s), Some((0, 2)));
+        s.slots.last_mut().unwrap().status = SlotStatus::Done;
+        assert_eq!(pick(&s), None);
+    }
 
     #[test]
     fn internal_paths_stay_local_and_external_links_can_be_indirect() {

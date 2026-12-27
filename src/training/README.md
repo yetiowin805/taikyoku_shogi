@@ -373,7 +373,12 @@ and checks the full registered rosters in two ways.
    component per generation. Prefer pairing a source SCC with a sink it can
    reach, so a reverse result closes a cycle. If necessary, connect other
    distinct SCCs with available players.
-2. Between generations, count one game per leg in either direction. Keep edges
+2. Between generations, count one game per leg in either direction. Each
+   generation must score at least 5% over their completed 1+1 games against
+   each other, with half a point per draw. Exactly 95–5 qualifies. More
+   lopsided links neither connect groups nor receive games in this stage.
+   Unplayed links may start, and results from other 1+1 stages can restore
+   eligibility. Unfinished games reserve volume but do not affect score.
    A link needs at least 100 games. The highest and lowest rated agents
    in each generation must each have at least four games against members of
    the other generation, in aggregate. Rank the full roster by descending
