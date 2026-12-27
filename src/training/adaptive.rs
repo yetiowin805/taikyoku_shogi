@@ -18,6 +18,8 @@ const TOP_K: usize = 5;
 
 pub(super) const MIN_FAST_GAMES: usize = 20;
 pub(super) const MIN_OUTSIDE: usize = 4;
+/// Minimum share of completed 1+1 points for each side of a generation link.
+pub const MIN_GENERATION_SCORE: f64 = 0.05;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Pair {
