@@ -21,9 +21,11 @@ answers part of this:
   got the same prices as differences I made at random. That test starts after ply 12
   and says nothing about attacks planned from the opening.
 
-- **The Great General is an exception.** It came out at 1.71 ± 0.57 times its price in the fit. In
-  [160 handicap games](../benchmarks/piece_prices_20261226/README.md#the-great-general) at 100 ms, the side without it scored
-  27.8% ± 7.0 against a side without middling pieces of the same price.
+- **The Great General is an exception.** In [handicap games](../benchmarks/piece_prices_20261226/README.md#the-great-general)
+  it balanced about 1,700 points of middling pieces at 100 ms against a price of 855, and was still clearly
+  underpriced at 400 ms. Middling pieces held their price against small ones.
+- **Raising a price to the measured value does not always win games.** The spare Prince balances 900 points, but
+  raising its price by 750 won nothing. Every new price needs its own match.
 - **An interaction term can reward losing a piece.** A term that raised a lead's value as pieces left
   the board made the leader give away small pieces, and scored
   [24.0% ± 6.7](../benchmarks/piece_prices_20261226/README.md#trading-when-ahead). Removing each own piece in turn

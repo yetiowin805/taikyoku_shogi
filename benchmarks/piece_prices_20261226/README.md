@@ -12,8 +12,8 @@ General.** At 15 ms it had looked badly wrong, with the Hook Mover far too cheap
 shallow search, not from the table. The exceptions come from direct tests:
 
 - The Prince balances about 900 points of middling pieces against a price of 235, both at 50 ms and at 200 ms.
-- The side without its Great General (855 points) scores 27.8% ± 7.0 against a side without middling
-  pieces of the same price. I have this at 100 ms only.
+- The Great General (855) balances about 1,700 points of middling pieces at 100 ms. At 400 ms it is still
+  clearly worth more than its price.
 
 ## Results
 
@@ -24,7 +24,7 @@ shallow search, not from the table. The exceptions come from direct tests:
 | [Spare King, as a multiple of its price](#1-prices-at-two-speeds) | 3.51 ± 0.49 | **1.79 ± 1.29** |
 | [Prediction error of a table fitted at 15 ms, minus the current table's](#1-prices-at-two-speeds) | −0.038 ± 0.022 | **+0.003 ± 0.014** |
 | [Score without a Hook Mover, against a side without range-capturers of equal price](#2-one-exchange-tested-directly) | 29.5% ± 5.4 | **46.4% ± 6.5** |
-| [Score without the Great General, against a side without middling pieces of equal price](#the-great-general) | – | **27.8% ± 7.0** |
+| [Score without the Great General, against a side without middling pieces of equal price](#the-great-general) | – | **27.8% ± 7.0** (36.2% ± 9.8 at 400 ms) |
 | [Share of the result decided by a level position itself](#4-level-positions-have-no-lasting-favourite-at-100-ms) | 26% (15 to 36) | **2% (−9 to 13)** |
 
 All ranges are 95% intervals. "The current table" is `BROAD1`'s. Both sides used the
@@ -38,8 +38,9 @@ randomised games, chosen at random, both sides also credited slow pieces for wal
    General, nothing here justifies moving a major by a large factor. The spare Prince is underpriced, but
    [raising its price by 750 won nothing](../after_the_cap_20261226/README.md#2-the-spare-royal-is-worth-much-more-than-its-price),
    so try a smaller increase.
-2. **Raise the price of the Great General.** Two separate tests at 100 ms say that 855 points is
-   too low, and v9 Density and Phase went the wrong way, to 737 and 808.
+2. **Try an agent with a dearer Great General.** Three handicap tests say that 855 points is
+   too low, and v9 Density and Phase went the wrong way, to 737 and 808. Doubling it
+   [scored 56.2% ± 6.7](#the-great-general) at 100 ms.
 3. **Measure prices at 100 ms or more, and repeat any finding at a second speed.** At
    15 ms the search finishes one or two plies, and its three main findings did not hold at 100 ms.
 4. **Do not label training positions with very fast replays.** They mostly measure
@@ -129,19 +130,44 @@ rarely sees a way to trap it. I did not test that reading separately.
 ### The Great General
 
 The fit in section 1 puts the Great General at 1.71 ± 0.57 times its price at 100 ms, but it is one of 13
-groups, so that could be chance. I tested it directly on ordinary boards: 80 positions from plies 50 to 275 of recorded
-games, each played twice, about 651 pieces left. One side starts without its Great
-General (855 points), the other without about 17 pieces priced 30 to 300 (853 points).
+groups, so that could be chance. I tested it directly on ordinary boards: up to 80 positions from plies 50 to 275 of recorded
+games, each played twice, about 650 pieces left. Middling pieces are those priced 30 to 300, small ones under 30.
 
-**The side without the Great General scored 27.8% ± 7.0** (36 wins, 17 draws, 107 losses). An even score would
-mean that the price is right. At 1.71 times the price I expected about 41%. The result was the
-same early and late:
+| One side starts without | The other starts without | Time a move | Depth completed | Games | Score of the first side |
+|---|---|---:|---:|---:|---:|
+| Great General (855) | 17 middling pieces (853) | 100 ms | 2.7 | 160 | **27.8% ± 7.0** |
+| Great General (855) | the same, from 40 of the same positions | 400 ms | 4.1 | 80 | **36.2% ± 9.8** |
+| Great General (855) | 33 middling pieces (1,685) | 100 ms | 3.0 | 120 | 47.9% ± 9.3 |
+| Free King (691) | 14 middling pieces (694) | 100 ms | 2.6 | 96 | 39.6% ± 9.3 |
+| 12 middling pieces (602) | 56 small pieces (592) | 100 ms | 2.8 | 96 | 47.4% ± 8.9 |
 
-| Position taken from | Start positions | Score without the Great General |
+**The Great General is worth clearly more than its price at both speeds.** At 100 ms it balances
+about 1,700 points of middling pieces. If points count for as much at 400 ms, the figure there is about 1,400
+(1,000 to 1,850). From the 40 shared positions, the score at 400 ms was 13.1 points higher
+(± 14.3), so the gap may shrink further with more search.
+
+**Middling pieces are not the reason.** They hold their price against small pieces. The Free King may be
+too cheap as well, but less so. The result for the Great General was the same early and late:
+
+| Position taken from | Start positions | Score without the Great General, 100 ms |
 |---|---:|---:|
 | Ply 50 or 75 | 49 | 29.1% ± 9.6 |
 | Ply 100 to 150 | 23 | 29.3% ± 11.8 |
 | Ply 175 to 275 | 8 | 15.6% ± 15.9 |
+
+I then played `BROAD1` with changed prices against `BROAD1` from the same positions, with no pieces removed.
+
+| Change | Time a move | Games | Score with the change |
+|---|---:|---:|---:|
+| Great General priced 1,710 | 100 ms | 120 | 56.2% ± 6.7 |
+| Every price from 30 to 300 halved | 100 ms | 120 | 46.7% ± 7.9 |
+
+The side with the dearer Great General still had one at the end of 61% of the games, against 22% for its opponent.
+Its lead is not clear of chance.
+
+**Raising a price to the measured value does not always win games.** The Prince balances 900 points, but raising its
+price by 750 [won nothing](../after_the_cap_20261226/README.md#2-the-spare-royal-is-worth-much-more-than-its-price). Use
+handicap games to find candidates, then play a match for each new price.
 
 ## 3. The spare Prince
 
@@ -277,8 +303,8 @@ that compares prices across search depths for a game this large.
   give different prices.
 - 1+1 games allow about a second a move. I stopped at 100 ms, so a further shift
   between 100 ms and a second is possible.
-- The Great General handicap has one speed and one kind of opposing material. If middling pieces are
-  overpriced on full boards, both it and the Prince would look dearer than they are.
+- The Hook Mover has only been compared with range-capturers. If all of these majors were too cheap
+  together, that exchange would not show it.
 - The ranges at 100 ms are wide. They rule out a Hook Mover worth 1.5 times its price, and not much
   more. For pieces under 300 points they rule out almost nothing.
 - Randomly thinned armies are not positions that play would reach.
@@ -287,8 +313,8 @@ that compares prices across search depths for a game this large.
 
 - [randomised-games.csv](evidence/randomised-games.csv): every randomised game at both speeds, with the piece differences
 - [family-prices.csv](evidence/family-prices.csv): the fitted prices in section 1
-- [handicap-games.csv](evidence/handicap-games.csv): the Hook Mover, Great General and Prince exchanges
-- [matches.csv](evidence/matches.csv): the matches on trading when ahead
+- [handicap-games.csv](evidence/handicap-games.csv): every handicap game in sections 2 and 3
+- [matches.csv](evidence/matches.csv): the matches on changed prices and on trading when ahead
 - [repeated-positions.csv](evidence/repeated-positions.csv): the replays of recorded positions
 - [recorded-games-by-ply.csv](evidence/recorded-games-by-ply.csv): pieces, material lead and result of the recorded games
 - [mobility.csv](evidence/mobility.csv): average destinations and captures by number of pieces
