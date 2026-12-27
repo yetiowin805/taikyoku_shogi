@@ -287,6 +287,10 @@ impl Accumulator {
         self.change_cached(p, sign);
     }
     pub fn residual(&self, stm: Color) -> i32 {
+        self.scaled_residual(stm, 1.)
+    }
+    // Scale the P01 output before integer rounding, keeping the shared network immutable.
+    pub(crate) fn scaled_residual(&self, stm: Color, multiplier: f32) -> i32 {
         let w = self.net.width;
         let first = usize::from(stm == Color::White);
         INPUT.with(|input| {
@@ -319,7 +323,9 @@ impl Accumulator {
                 result += ((sum + self.net.b2[j] + 32) / 64).clamp(0, 127) as f32 / 127.
                     * self.net.out[j];
             }
-            (result * 1000.).round().clamp(-100_000., 100_000.) as i32
+            (result * 1000. * multiplier)
+                .round()
+                .clamp(-100_000., 100_000.) as i32
         })
     }
     pub fn matches_rebuild(&self, board: &Board) -> bool {

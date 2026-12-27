@@ -1,6 +1,7 @@
 //! Static evaluation and versioned weight checkpoints for the alpha-beta agent.
 
 pub mod royal_probes;
+pub mod v10;
 pub mod v9;
 
 use crate::board::Board;
@@ -1354,6 +1355,9 @@ pub enum V8Hang {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct EvalWeights {
+    /// V10 and v8x5 trials on residual P01 checkpoints only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub v10: Option<v10::Trial>,
     /// V9 experiments: optional strategic evaluator. The ordinary piece table stays tactical.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub v9: Option<Box<v9::Model>>,
@@ -1669,6 +1673,7 @@ impl EvalWeights {
             nnue: None,
             nnue_runtime: None,
             v9: None,
+            v10: None,
             v8_hang: None,
             v8_threat_floor: None,
             q_capture_floor: None,
@@ -1776,6 +1781,16 @@ impl EvalCheckpoint {
         let text = fs::read_to_string(path.as_ref()).map_err(|e| e.to_string())?;
         let mut cp: Self = serde_json::from_str(&text).map_err(|e| e.to_string())?;
         cp.weights.rebuild_piece_value_table();
+        if cp.weights.v10.is_some()
+            && (cp.weights.v9.is_some()
+                || !cp
+                    .weights
+                    .nnue
+                    .as_ref()
+                    .is_some_and(|d| d.output_mode == crate::nnue::OutputMode::Residual))
+        {
+            return Err("v10 requires a residual P01 parent without v9 terms".into());
+        }
         if let Some(d) = &cp.weights.nnue {
             if cp.weights.v9.is_some() && d.output_mode != crate::nnue::OutputMode::Residual {
                 return Err("v9 requires a residual network or no network".into());
@@ -1815,6 +1830,7 @@ fn color_idx(color: Color) -> usize {
 #[derive(Debug, Clone, PartialEq)]
 pub struct EvalInc {
     v9: v9::Accumulator,
+    v10: [i32; 2],
     weight_seed: u64,
     mat: [f32; 2],
     pst: [f32; 2],
@@ -1823,11 +1839,20 @@ pub struct EvalInc {
     non_royals: [u16; 2],
 }
 
+fn neural_baseline_fresh(board: &Board, weights: &EvalWeights) -> f32 {
+    if weights.v10.is_some() {
+        EvalInc::from_board(board, weights).neural_baseline(board, weights)
+    } else {
+        crate::nnue::material(board, weights)
+    }
+}
+
 impl EvalInc {
     pub fn from_board(board: &Board, weights: &EvalWeights) -> Self {
         let mut inc = Self {
             weight_seed: weights.weight_seed,
             v9: v9::Accumulator::default(),
+            v10: [0; 2],
             mat: [0.0; 2],
             pst: [0.0; 2],
             undev: [0.0; 2],
@@ -1842,6 +1867,13 @@ impl EvalInc {
         inc
     }
 
+    fn neural_baseline(&self, board: &Board, weights: &EvalWeights) -> f32 {
+        self.mat[0] - self.mat[1]
+            + weights
+                .v10
+                .map_or(0., |t| t.score(board, weights, self.v10))
+    }
+
     pub fn matches(&self, weights: &EvalWeights) -> bool {
         self.weight_seed == weights.weight_seed
     }
@@ -1852,6 +1884,9 @@ impl EvalInc {
             return;
         }
         let i = color_idx(piece.color);
+        if let Some(trial) = weights.v10 {
+            self.v10[i] += trial.contribution(piece, weights);
+        }
         self.mat[i] += material_piece_value(piece, weights);
         self.pst[i] += rank_pst_excess(piece, weights);
         self.undev[i] += undeveloped_penalty_for_piece(piece, weights);
@@ -1868,6 +1903,9 @@ impl EvalInc {
             return;
         }
         let i = color_idx(piece.color);
+        if let Some(trial) = weights.v10 {
+            self.v10[i] -= trial.contribution(piece, weights);
+        }
         self.mat[i] -= material_piece_value(piece, weights);
         self.pst[i] -= rank_pst_excess(piece, weights);
         self.undev[i] -= undeveloped_penalty_for_piece(piece, weights);
@@ -1947,8 +1985,8 @@ pub fn evaluate_with_ply(state: &GameState, weights: &EvalWeights, ply: usize) -
         let material = state
             .eval_inc()
             .filter(|i| i.matches(weights))
-            .map(|i| i.mat[0] - i.mat[1])
-            .unwrap_or_else(|| crate::nnue::material(state.get_board(), weights));
+            .map(|i| i.neural_baseline(state.get_board(), weights))
+            .unwrap_or_else(|| neural_baseline_fresh(state.get_board(), weights));
         let signed = if net.output_mode == crate::nnue::OutputMode::Total {
             0.0
         } else if stm == Color::Black {
@@ -1956,8 +1994,9 @@ pub fn evaluate_with_ply(state: &GameState, weights: &EvalWeights, ply: usize) -
         } else {
             -material
         };
-        return (signed.round() as i32 + acc.residual(stm))
-            .clamp(-weights.mate_score / 2, weights.mate_score / 2);
+        return (signed.round() as i32
+            + acc.scaled_residual(stm, weights.v10.map_or(1., v10::Trial::residual_multiplier)))
+        .clamp(-weights.mate_score / 2, weights.mate_score / 2);
     }
     assert!(
         weights.nnue.is_none(),
@@ -2007,10 +2046,14 @@ pub fn evaluate_absolute_black(board: &Board, weights: &EvalWeights, ply: usize)
         let baseline = if net.output_mode == crate::nnue::OutputMode::Total {
             0
         } else {
-            crate::nnue::material(board, weights).round() as i32
+            neural_baseline_fresh(board, weights).round() as i32
         };
-        return (baseline + a.residual(Color::Black))
-            .clamp(-weights.mate_score / 2, weights.mate_score / 2);
+        return (baseline
+            + a.scaled_residual(
+                Color::Black,
+                weights.v10.map_or(1., v10::Trial::residual_multiplier),
+            ))
+        .clamp(-weights.mate_score / 2, weights.mate_score / 2);
     }
     assert!(
         weights.nnue.is_none(),
