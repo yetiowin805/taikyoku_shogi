@@ -19,13 +19,17 @@ def require_clock_support(binary):
 
 
 def require_v9_support(bundle):
+    require_eval_support(bundle, "v9")
+
+
+def require_eval_support(bundle, version):
     """Older binaries silently ignore unknown fields in a checkpoint."""
     for exe in ("engine_bin", "analyzer_bin"):
         result = subprocess.run(
-            [str(bundle[exe]), "tournament-v9-protocol"], check=True, capture_output=True, text=True, timeout=30
+            [str(bundle[exe]), f"tournament-{version}-protocol"], check=True, capture_output=True, text=True, timeout=30
         )
         if result.stdout.strip() != "1":
-            raise ValueError(f"{exe} does not support v9 strategic evaluation")
+            raise ValueError(f"{exe} does not support {version} strategic evaluation")
 
 
 def require_search_support(binary, policies, trials=()):
@@ -124,6 +128,7 @@ def validate_roster(api, bundle, config, manifest):
     artifacts = {}
     policies, trials = set(), set()
     v9 = False
+    v10 = False
     for agent in manifest["entrants"]:
         if agent.get("engine"):
             continue
@@ -138,6 +143,7 @@ def validate_roster(api, bundle, config, manifest):
         trials.add(defaults.get("trial", "none"))
         weights = model.get("weights", {})
         v9 |= bool(weights.get("v9"))
+        v10 |= bool(weights.get("v10"))
         descriptor = weights.get("nnue")
         # Resolve relative filenames per checkpoint. Keep every descriptor field
         # in the key so incompatible headers cannot share a validation batch.
@@ -147,6 +153,8 @@ def validate_roster(api, bundle, config, manifest):
 
     if v9:
         require_v9_support(bundle)
+    if v10:
+        require_eval_support(bundle, "v10")
     require_search_support(bundle["engine_bin"], policies, trials)
     if groups:
         validate_groups(bundle["engine_bin"], "tournament-game-validate", groups.values())

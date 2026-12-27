@@ -4292,6 +4292,21 @@ fn order_moves_with_heuristics(
     #[cfg(feature = "search-profile")]
     let _ord = crate::profile_timers::order_scope();
     let opponent = state.get_current_turn().opposite();
+    // v8x5: bias only the quiet history key, below captures and killers.
+    let walk_order = |mv: &Move| {
+        use crate::eval::v10::Trial;
+        if weights.v10 != Some(Trial::OrderOnly)
+            || mv.promoted
+            || !state.get_board().is_empty(mv.to)
+        {
+            return 0;
+        }
+        let Some(p) = state.get_board().get_piece(mv.from) else {
+            return 0;
+        };
+        Trial::OrderOnly.credit(&p, mv.to.rank(), weights)
+            - Trial::OrderOnly.credit(&p, mv.from.rank(), weights)
+    };
     if captures_only_style {
         moves.sort_by_key(|mv| {
             let cap = mvv_lva_score(state, weights, mv)
@@ -4299,7 +4314,7 @@ fn order_moves_with_heuristics(
             let kr = killer_rank(ctx, ply, mv);
             let hist = history_score(ctx, mv)
                 .saturating_add(experiments::continuation_score(ctx, state, mv));
-            std::cmp::Reverse((cap, kr, hist))
+            std::cmp::Reverse((cap, kr, hist.saturating_add(walk_order(mv))))
         });
         return;
     }
@@ -4318,7 +4333,7 @@ fn order_moves_with_heuristics(
         let kr = killer_rank(ctx, ply, mv);
         let hist =
             history_score(ctx, mv).saturating_add(experiments::continuation_score(ctx, state, mv));
-        std::cmp::Reverse((cap, kr, hist))
+        std::cmp::Reverse((cap, kr, hist.saturating_add(walk_order(mv))))
     });
 }
 

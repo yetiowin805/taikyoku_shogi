@@ -965,3 +965,26 @@ The dashboard shortens `v8x_wide_balanced_Q240_v6Cm_P01_ATKHI` to `v8x Bal240 6C
 - ATK protects quiet moves creating a new major threat from reductions. ATKHI adds a calibrated victim floor, ATKN raises it, and ATKHIPR combines the ATKHI floor with guarded use of partial root results.
 - NOHR removes history-based reductions. Compare S to NOHR because the sacrifice policy replaces those reductions.
 - QD1 and QD3 change quiescence depth from two to one or three. BROAD disables the large-destination-only option, which also removes its specific previous-landing entry condition. BROAD1 does that at depth one. RECAP narrows candidates to destination recaptures when a previous landing exists, with the engine's royal and promotion exceptions.
+
+### V10 and v8_experiments_5
+
+Run `python3 deploy/v10_agents.py "$RUN" "$OUT"` to generate the two rosters.
+Use the explicit generation keys in `roster.json` for separate live admissions.
+Both executables must support `tournament-v10-protocol`. Older builds can
+silently ignore the extra field. Existing agents have no new defaults.
+
+Each parent contributes 17 v10 and three v8x5 models. AoB1 and AoShiL share
+the S3Ao network, 6CmB uses v6Cm. P03 and P10 multiply the parent's already
+discounted P01 output by 3 or 10 before rounding. GG and FK suffixes replace
+the Great General or Free King price, including its tactical price.
+Prince values a spare Crown Prince at 900. PrincePhase interpolates 450 to
+900 from 350 to 620 pieces. HookOpen discounts Hook Movers by 25% at 700+
+pieces, fading linearly to zero discount at 500. Both phase terms use the
+current piece count and leave capture ordering prices alone.
+
+W20/40/80 credit the indicated percentage of promotion gain times progress
+from the home rank to rank 25. W40Q squares progress, W40M limits credit to
+the Serpent, Fire and Water Generals and Old Kite, and W40C adds the Chariot
+Soldier to the ordinary seven walkers. GG1700 also increases the walking
+gain for the Fire General. W40Order applies only the change in walking
+credit to quiet history ordering. See [promotion research](../research/promotion-walks.md).

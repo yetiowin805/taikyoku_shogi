@@ -8,7 +8,12 @@ use taikyoku_shogi::{
 
 fn run() -> Result<(), String> {
     let a: Vec<String> = std::env::args().collect();
-    if a.len() == 2 && a[1] == "tournament-v9-protocol" {
+    if a.len() == 2
+        && matches!(
+            a[1].as_str(),
+            "tournament-v9-protocol" | "tournament-v10-protocol"
+        )
+    {
         println!("1");
         return Ok(());
     }

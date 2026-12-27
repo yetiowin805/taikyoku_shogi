@@ -98,6 +98,8 @@ def check_storage(models, control, run):
 def validate_entries(bundle, entries, bindings, smoke=None):
     if any(a.read(e["model"]).get("weights", {}).get("v9") for e in entries):
         engine_updates.require_v9_support(bundle)
+    if any(a.read(e["model"]).get("weights", {}).get("v10") for e in entries):
+        engine_updates.require_eval_support(bundle, "v10")
     defaults = [a.read(e["model"]).get("search_defaults", {}) for e in entries]
     policies = [settings.get("experiment", "baseline") for settings in defaults]
     trials = [settings.get("trial", "none") for settings in defaults]
