@@ -1,0 +1,553 @@
+agent_a,agent_b,ms,start,a_colour,a_result,ended_by,plies,a_mean_depth,b_mean_depth,a_captures,b_captures
+"lead scaled by all pieces gone, x5",unchanged,100,17333-374-0,b,0.0,maxply,1500,1.81,2.08,110,131
+"lead scaled by all pieces gone, x5",unchanged,100,17333-374-0,w,0.0,royal,974,2.36,2.72,75,166
+"lead scaled by all pieces gone, x5",unchanged,100,17326-101-0,b,0.0,royal,218,2.42,2.55,31,47
+"lead scaled by all pieces gone, x5",unchanged,100,17326-101-0,w,0.0,royal,1011,2.98,2.8,213,204
+"lead scaled by all pieces gone, x5",unchanged,100,17430-234-0,b,0.0,royal,1191,3.56,2.96,159,140
+"lead scaled by all pieces gone, x5",unchanged,100,17430-234-0,w,0.5,maxply,1500,3.95,3.93,184,191
+"lead scaled by all pieces gone, x5",unchanged,100,17307-100-0,b,0.0,maxply,1500,2.45,3.32,102,184
+"lead scaled by all pieces gone, x5",unchanged,100,17307-100-0,w,1.0,royal,75,2.92,2.68,18,15
+"lead scaled by all pieces gone, x5",unchanged,100,17323-125-0,b,0.0,royal,840,3.39,2.98,194,158
+"lead scaled by all pieces gone, x5",unchanged,100,17323-125-0,w,0.5,draw,354,2.66,2.86,53,89
+"lead scaled by all pieces gone, x5",unchanged,100,17390-184-0,b,0.0,royal,1175,2.24,2.73,160,197
+"lead scaled by all pieces gone, x5",unchanged,100,17390-184-0,w,0.0,royal,760,2.93,2.41,164,149
+"lead scaled by all pieces gone, x5",unchanged,100,17220-112-0,b,0.0,royal,787,3.44,2.94,178,155
+"lead scaled by all pieces gone, x5",unchanged,100,17220-112-0,w,0.0,royal,680,3.25,3.14,123,127
+"lead scaled by all pieces gone, x5",unchanged,100,17319-485-0,b,0.5,draw,710,4.74,3.82,70,49
+"lead scaled by all pieces gone, x5",unchanged,100,17319-485-0,w,0.5,draw,588,3.83,4.24,64,75
+"lead scaled by all pieces gone, x5",unchanged,100,17401-131-0,b,0.0,maxply,1500,2.68,3.43,87,186
+"lead scaled by all pieces gone, x5",unchanged,100,17401-131-0,w,0.0,royal,565,2.66,2.63,67,150
+"lead scaled by all pieces gone, x5",unchanged,100,17276-114-0,b,0.0,royal,517,2.36,3.33,39,132
+"lead scaled by all pieces gone, x5",unchanged,100,17276-114-0,w,1.0,royal,589,3.04,2.81,136,110
+"lead scaled by all pieces gone, x5",unchanged,100,17261-174-0,b,0.0,royal,873,2.79,3.12,70,134
+"lead scaled by all pieces gone, x5",unchanged,100,17261-174-0,w,0.0,royal,858,3.14,3.05,105,114
+"lead scaled by all pieces gone, x5",unchanged,100,17372-124-0,b,0.0,adj,1075,0.74,1.51,57,142
+"lead scaled by all pieces gone, x5",unchanged,100,17372-124-0,w,1.0,royal,225,2.96,2.65,74,77
+"lead scaled by all pieces gone, x5",unchanged,100,17391-295-0,b,0.0,royal,862,3.31,3.33,139,142
+"lead scaled by all pieces gone, x5",unchanged,100,17391-295-0,w,0.0,royal,499,2.06,3.18,63,138
+"lead scaled by all pieces gone, x5",unchanged,100,17221-478-0,b,0.0,royal,1147,2.74,3.2,57,155
+"lead scaled by all pieces gone, x5",unchanged,100,17221-478-0,w,0.0,royal,32,2.81,3.75,7,7
+"lead scaled by all pieces gone, x5",unchanged,100,17256-209-0,b,0.5,draw,580,2.82,2.95,87,79
+"lead scaled by all pieces gone, x5",unchanged,100,17256-209-0,w,0.0,adj,384,1.48,1.99,29,80
+"lead scaled by all pieces gone, x5",unchanged,100,17208-171-0,b,0.0,royal,172,1.77,2.41,29,43
+"lead scaled by all pieces gone, x5",unchanged,100,17208-171-0,w,1.0,maxply,1500,2.02,2.42,167,214
+"lead scaled by all pieces gone, x5",unchanged,100,17365-208-0,b,0.0,royal,1299,4.12,3.94,249,245
+"lead scaled by all pieces gone, x5",unchanged,100,17365-208-0,w,0.5,maxply,1500,2.92,3.06,204,212
+"lead scaled by all pieces gone, x5",unchanged,100,17354-319-0,b,0.0,royal,730,2.39,0.96,59,104
+"lead scaled by all pieces gone, x5",unchanged,100,17354-319-0,w,0.5,draw,403,2.6,3.35,51,58
+"lead scaled by all pieces gone, x5",unchanged,100,17260-494-0,b,0.0,maxply,1500,2.23,2.97,48,112
+"lead scaled by all pieces gone, x5",unchanged,100,17260-494-0,w,0.5,maxply,1500,3.02,2.92,111,102
+"lead scaled by all pieces gone, x5",unchanged,100,17376-200-0,b,0.5,draw,741,1.78,1.42,67,79
+"lead scaled by all pieces gone, x5",unchanged,100,17376-200-0,w,1.0,royal,493,1.46,1.85,118,106
+"lead scaled by all pieces gone, x5",unchanged,100,17417-181-0,b,0.5,draw,608,2.27,3.11,77,65
+"lead scaled by all pieces gone, x5",unchanged,100,17417-181-0,w,0.0,maxply,1500,2.79,3.25,118,168
+"lead scaled by all pieces gone, x5",unchanged,100,17405-102-0,b,0.0,royal,155,2.58,2.76,21,27
+"lead scaled by all pieces gone, x5",unchanged,100,17405-102-0,w,1.0,royal,923,2.95,2.64,181,168
+"lead scaled by all pieces gone, x5",unchanged,100,17313-487-0,b,0.5,maxply,1500,3.96,3.77,166,144
+"lead scaled by all pieces gone, x5",unchanged,100,17313-487-0,w,0.0,royal,53,1.54,3.19,4,17
+"lead scaled by all pieces gone, x5",unchanged,100,17247-147-0,b,0.0,adj,704,1.81,3.17,38,154
+"lead scaled by all pieces gone, x5",unchanged,100,17247-147-0,w,1.0,maxply,1500,2.31,1.99,225,170
+"lead scaled by all pieces gone, x5",unchanged,100,17429-321-0,b,0.0,royal,166,2.66,2.69,18,18
+"lead scaled by all pieces gone, x5",unchanged,100,17429-321-0,w,0.0,adj,312,2.24,3.22,35,92
+"lead scaled by all pieces gone, x5",unchanged,100,17281-393-0,b,1.0,royal,45,3.13,2.45,9,9
+"lead scaled by all pieces gone, x5",unchanged,100,17281-393-0,w,0.5,draw,431,2.49,2.41,76,75
+"lead scaled by all pieces gone, x5",unchanged,100,17404-297-0,b,0.0,royal,556,3.17,2.36,104,85
+"lead scaled by all pieces gone, x5",unchanged,100,17404-297-0,w,1.0,royal,1376,3.45,3.1,204,171
+"lead scaled by all pieces gone, x5",unchanged,100,17410-429-0,b,0.0,royal,808,3.04,2.76,137,141
+"lead scaled by all pieces gone, x5",unchanged,100,17410-429-0,w,0.0,royal,645,2.88,3.02,180,150
+"lead scaled by all pieces gone, x5",unchanged,100,17328-489-0,b,1.0,maxply,1500,3.11,3.02,149,164
+"lead scaled by all pieces gone, x5",unchanged,100,17328-489-0,w,0.0,royal,735,2.06,2.6,48,86
+"lead scaled by all pieces gone, x5",unchanged,100,17440-235-0,b,0.0,maxply,1500,3.66,3.12,199,209
+"lead scaled by all pieces gone, x5",unchanged,100,17440-235-0,w,0.0,royal,953,2.26,3.47,58,183
+"lead scaled by all pieces gone, x5",unchanged,100,17428-207-0,b,0.0,royal,960,2.42,3.01,75,164
+"lead scaled by all pieces gone, x5",unchanged,100,17428-207-0,w,0.0,royal,157,2.33,2.71,44,53
+"lead scaled by all pieces gone, x5",unchanged,100,17246-335-0,b,0.5,maxply,1500,3.37,3.49,156,165
+"lead scaled by all pieces gone, x5",unchanged,100,17246-335-0,w,0.0,royal,275,2.45,2.41,60,34
+"lead scaled by all pieces gone, x5",unchanged,100,17242-168-0,b,0.5,draw,811,2.16,1.97,122,104
+"lead scaled by all pieces gone, x5",unchanged,100,17242-168-0,w,1.0,royal,1267,3.14,3.33,190,194
+"lead scaled by all pieces gone, x5",unchanged,100,17432-109-0,b,0.0,royal,696,2.29,2.39,84,137
+"lead scaled by all pieces gone, x5",unchanged,100,17432-109-0,w,0.0,royal,361,2.49,2.43,103,107
+"lead scaled by all pieces gone, x5",unchanged,100,17244-227-0,b,0.5,draw,1011,2.75,2.34,193,195
+"lead scaled by all pieces gone, x5",unchanged,100,17244-227-0,w,0.0,royal,173,2.63,3.17,22,43
+"lead scaled by all pieces gone, x5",unchanged,100,17265-424-0,b,0.0,maxply,1500,3.69,3.81,55,87
+"lead scaled by all pieces gone, x5",unchanged,100,17265-424-0,w,0.0,royal,24,1.83,4.67,11,10
+"lead scaled by all pieces gone, x5",unchanged,100,17321-297-0,b,0.0,royal,184,1.45,2.72,17,22
+"lead scaled by all pieces gone, x5",unchanged,100,17321-297-0,w,0.5,draw,131,2.82,2.55,31,27
+"lead scaled by all pieces gone, x5",unchanged,100,17351-435-0,b,1.0,royal,355,2.43,2.1,89,61
+"lead scaled by all pieces gone, x5",unchanged,100,17351-435-0,w,0.0,royal,743,1.35,2.13,52,160
+"lead scaled by all pieces gone, x5",unchanged,100,17344-105-0,b,0.5,draw,164,2.59,2.39,27,29
+"lead scaled by all pieces gone, x5",unchanged,100,17344-105-0,w,0.0,royal,923,2.22,3.05,70,189
+"lead scaled by all pieces gone, x5",unchanged,100,17375-264-0,b,1.0,royal,82,3.0,2.27,20,17
+"lead scaled by all pieces gone, x5",unchanged,100,17375-264-0,w,0.0,royal,160,2.41,3.06,31,28
+"lead scaled by all pieces gone, x5",unchanged,100,17250-100-0,b,0.0,royal,1443,3.05,3.21,151,208
+"lead scaled by all pieces gone, x5",unchanged,100,17250-100-0,w,0.0,royal,1292,3.43,2.87,175,184
+"lead scaled by all pieces gone, x5",unchanged,100,17300-108-0,b,0.0,adj,618,2.01,2.83,67,155
+"lead scaled by all pieces gone, x5",unchanged,100,17300-108-0,w,0.0,royal,1426,3.23,3.05,219,204
+"lead scaled by all pieces gone, x5",unchanged,100,17266-181-0,b,0.0,royal,254,3.02,2.51,79,49
+"lead scaled by all pieces gone, x5",unchanged,100,17266-181-0,w,0.5,draw,118,2.81,3.03,22,29
+"lead scaled by all pieces gone, x5",unchanged,100,17386-133-0,b,0.0,royal,756,4.17,3.56,180,151
+"lead scaled by all pieces gone, x5",unchanged,100,17386-133-0,w,0.0,royal,331,2.01,3.1,40,116
+"lead scaled by all pieces gone, x5",unchanged,100,17363-151-0,b,0.0,royal,980,2.46,2.45,84,153
+"lead scaled by all pieces gone, x5",unchanged,100,17363-151-0,w,0.0,royal,1415,2.93,3.67,93,242
+"lead scaled by all pieces gone, x5",unchanged,100,17282-261-0,b,0.0,royal,594,2.93,2.67,162,151
+"lead scaled by all pieces gone, x5",unchanged,100,17282-261-0,w,0.0,royal,469,2.0,2.51,76,118
+"lead scaled by all pieces gone, x5",unchanged,100,17229-198-0,b,0.0,royal,615,1.58,1.72,135,106
+"lead scaled by all pieces gone, x5",unchanged,100,17229-198-0,w,0.5,draw,435,1.97,2.43,71,128
+"lead scaled by all pieces gone, x5",unchanged,100,17362-345-0,b,0.5,maxply,1500,2.67,2.7,169,145
+"lead scaled by all pieces gone, x5",unchanged,100,17362-345-0,w,0.0,maxply,1500,1.58,2.28,71,183
+"lead scaled by opponent pieces gone, x5",unchanged,100,17333-374-0,b,0.5,maxply,1500,2.19,2.01,181,152
+"lead scaled by opponent pieces gone, x5",unchanged,100,17333-374-0,w,0.0,royal,904,1.94,2.69,91,134
+"lead scaled by opponent pieces gone, x5",unchanged,100,17326-101-0,b,1.0,royal,675,2.69,2.74,97,109
+"lead scaled by opponent pieces gone, x5",unchanged,100,17326-101-0,w,1.0,royal,782,2.98,2.99,143,148
+"lead scaled by opponent pieces gone, x5",unchanged,100,17430-234-0,b,0.0,royal,799,2.92,2.75,114,115
+"lead scaled by opponent pieces gone, x5",unchanged,100,17430-234-0,w,1.0,royal,1019,3.05,2.82,158,148
+"lead scaled by opponent pieces gone, x5",unchanged,100,17307-100-0,b,1.0,maxply,1500,2.74,2.63,191,125
+"lead scaled by opponent pieces gone, x5",unchanged,100,17307-100-0,w,1.0,royal,967,3.91,3.4,197,148
+"lead scaled by opponent pieces gone, x5",unchanged,100,17323-125-0,b,1.0,royal,971,3.01,2.72,198,138
+"lead scaled by opponent pieces gone, x5",unchanged,100,17323-125-0,w,0.0,royal,1171,2.44,3.18,156,216
+"lead scaled by opponent pieces gone, x5",unchanged,100,17390-184-0,b,1.0,royal,28,3.5,2.71,6,11
+"lead scaled by opponent pieces gone, x5",unchanged,100,17390-184-0,w,0.0,royal,96,2.92,3.17,7,6
+"lead scaled by opponent pieces gone, x5",unchanged,100,17220-112-0,b,0.0,royal,521,3.35,3.3,82,93
+"lead scaled by opponent pieces gone, x5",unchanged,100,17220-112-0,w,1.0,royal,567,2.92,3.48,109,84
+"lead scaled by opponent pieces gone, x5",unchanged,100,17319-485-0,b,0.0,royal,970,4.53,4.09,70,62
+"lead scaled by opponent pieces gone, x5",unchanged,100,17319-485-0,w,0.0,royal,583,3.25,3.49,50,81
+"lead scaled by opponent pieces gone, x5",unchanged,100,17401-131-0,b,1.0,royal,541,2.55,3.0,104,127
+"lead scaled by opponent pieces gone, x5",unchanged,100,17401-131-0,w,1.0,royal,982,3.76,3.61,174,144
+"lead scaled by opponent pieces gone, x5",unchanged,100,17276-114-0,b,0.0,adj,454,1.88,3.24,73,114
+"lead scaled by opponent pieces gone, x5",unchanged,100,17276-114-0,w,1.0,royal,199,2.41,2.39,66,57
+"lead scaled by opponent pieces gone, x5",unchanged,100,17261-174-0,b,0.0,royal,379,2.72,3.3,79,85
+"lead scaled by opponent pieces gone, x5",unchanged,100,17261-174-0,w,0.0,royal,128,2.73,2.61,35,40
+"lead scaled by opponent pieces gone, x5",unchanged,100,17372-124-0,b,0.0,adj,270,1.57,2.66,63,94
+"lead scaled by opponent pieces gone, x5",unchanged,100,17372-124-0,w,1.0,royal,415,3.1,3.19,131,104
+"lead scaled by opponent pieces gone, x5",unchanged,100,17391-295-0,b,0.0,royal,354,3.33,2.77,97,72
+"lead scaled by opponent pieces gone, x5",unchanged,100,17391-295-0,w,0.0,royal,1445,2.89,3.13,161,199
+"lead scaled by opponent pieces gone, x5",unchanged,100,17221-478-0,b,0.5,maxply,1500,2.91,2.77,179,168
+"lead scaled by opponent pieces gone, x5",unchanged,100,17221-478-0,w,0.0,royal,1168,2.78,3.16,142,166
+"lead scaled by opponent pieces gone, x5",unchanged,100,17256-209-0,b,0.0,royal,878,2.5,2.79,114,189
+"lead scaled by opponent pieces gone, x5",unchanged,100,17256-209-0,w,0.5,draw,212,2.8,2.78,31,42
+"lead scaled by opponent pieces gone, x5",unchanged,100,17208-171-0,b,0.0,royal,438,2.53,2.76,100,102
+"lead scaled by opponent pieces gone, x5",unchanged,100,17208-171-0,w,1.0,royal,1234,1.97,2.2,182,207
+"lead scaled by opponent pieces gone, x5",unchanged,100,17365-208-0,b,0.0,royal,1029,2.1,2.77,177,256
+"lead scaled by opponent pieces gone, x5",unchanged,100,17365-208-0,w,0.0,royal,486,2.03,2.2,130,165
+"lead scaled by opponent pieces gone, x5",unchanged,100,17354-319-0,b,0.5,draw,66,3.45,1.67,21,11
+"lead scaled by opponent pieces gone, x5",unchanged,100,17354-319-0,w,0.0,royal,245,2.52,3.28,20,75
+"lead scaled by opponent pieces gone, x5",unchanged,100,17260-494-0,b,0.5,draw,220,2.57,2.45,20,13
+"lead scaled by opponent pieces gone, x5",unchanged,100,17260-494-0,w,1.0,royal,975,2.38,2.34,115,118
+"lead scaled by opponent pieces gone, x5",unchanged,100,17376-200-0,b,1.0,royal,724,2.96,2.88,113,99
+"lead scaled by opponent pieces gone, x5",unchanged,100,17376-200-0,w,1.0,royal,159,2.76,2.44,29,33
+"lead scaled by opponent pieces gone, x5",unchanged,100,17417-181-0,b,0.0,royal,174,2.33,2.0,33,39
+"lead scaled by opponent pieces gone, x5",unchanged,100,17417-181-0,w,0.0,royal,749,3.66,3.58,134,132
+"lead scaled by opponent pieces gone, x5",unchanged,100,17405-102-0,b,0.5,maxply,1500,2.62,2.86,195,200
+"lead scaled by opponent pieces gone, x5",unchanged,100,17405-102-0,w,0.5,maxply,1500,2.41,2.34,141,174
+"lead scaled by opponent pieces gone, x5",unchanged,100,17313-487-0,b,1.0,royal,1107,3.87,4.06,147,112
+"lead scaled by opponent pieces gone, x5",unchanged,100,17313-487-0,w,0.0,royal,1457,3.28,3.28,125,148
+"lead scaled by opponent pieces gone, x5",unchanged,100,17247-147-0,b,0.0,royal,826,2.25,3.29,82,125
+"lead scaled by opponent pieces gone, x5",unchanged,100,17247-147-0,w,1.0,royal,568,3.23,2.93,144,95
+"lead scaled by opponent pieces gone, x5",unchanged,100,17429-321-0,b,0.0,royal,460,2.55,2.54,71,74
+"lead scaled by opponent pieces gone, x5",unchanged,100,17429-321-0,w,0.0,royal,1027,2.47,2.97,135,187
+"lead scaled by opponent pieces gone, x5",unchanged,100,17281-393-0,b,0.0,royal,74,2.89,3.08,10,12
+"lead scaled by opponent pieces gone, x5",unchanged,100,17281-393-0,w,0.0,royal,155,2.42,2.36,32,25
+"lead scaled by opponent pieces gone, x5",unchanged,100,17404-297-0,b,0.0,royal,452,2.24,3.0,78,94
+"lead scaled by opponent pieces gone, x5",unchanged,100,17404-297-0,w,0.0,royal,231,1.9,2.35,58,63
+"lead scaled by opponent pieces gone, x5",unchanged,100,17410-429-0,b,0.0,royal,468,1.93,2.52,54,94
+"lead scaled by opponent pieces gone, x5",unchanged,100,17410-429-0,w,1.0,royal,794,3.16,3.35,169,126
+"lead scaled by opponent pieces gone, x5",unchanged,100,17328-489-0,b,1.0,royal,503,2.19,2.38,83,68
+"lead scaled by opponent pieces gone, x5",unchanged,100,17328-489-0,w,0.5,draw,130,2.6,1.94,26,24
+"lead scaled by opponent pieces gone, x5",unchanged,100,17440-235-0,b,0.0,royal,1008,3.72,3.25,218,204
+"lead scaled by opponent pieces gone, x5",unchanged,100,17440-235-0,w,0.0,royal,1005,2.53,3.37,138,213
+"lead scaled by opponent pieces gone, x5",unchanged,100,17428-207-0,b,0.0,royal,764,2.08,2.83,118,188
+"lead scaled by opponent pieces gone, x5",unchanged,100,17428-207-0,w,0.0,royal,753,2.48,3.33,122,214
+"lead scaled by opponent pieces gone, x5",unchanged,100,17246-335-0,b,0.0,maxply,1500,3.47,3.81,116,163
+"lead scaled by opponent pieces gone, x5",unchanged,100,17246-335-0,w,0.5,draw,318,2.38,2.43,46,43
+"lead scaled by opponent pieces gone, x5",unchanged,100,17242-168-0,b,1.0,royal,1278,3.81,3.91,233,186
+"lead scaled by opponent pieces gone, x5",unchanged,100,17242-168-0,w,1.0,royal,131,2.86,2.86,30,30
+"lead scaled by opponent pieces gone, x5",unchanged,100,17432-109-0,b,1.0,royal,489,3.15,2.77,119,112
+"lead scaled by opponent pieces gone, x5",unchanged,100,17432-109-0,w,1.0,royal,520,2.83,2.9,105,105
+"lead scaled by opponent pieces gone, x5",unchanged,100,17244-227-0,b,1.0,royal,1085,2.86,2.55,212,180
+"lead scaled by opponent pieces gone, x5",unchanged,100,17244-227-0,w,1.0,maxply,1500,2.1,2.25,211,183
+"lead scaled by opponent pieces gone, x5",unchanged,100,17265-424-0,b,1.0,royal,434,3.53,3.27,67,48
+"lead scaled by opponent pieces gone, x5",unchanged,100,17265-424-0,w,0.0,royal,24,1.75,4.42,11,10
+"lead scaled by opponent pieces gone, x5",unchanged,100,17321-297-0,b,0.5,draw,1291,2.73,3.02,164,177
+"lead scaled by opponent pieces gone, x5",unchanged,100,17321-297-0,w,1.0,royal,334,3.53,2.31,90,71
+"lead scaled by opponent pieces gone, x5",unchanged,100,17351-435-0,b,1.0,royal,393,1.77,1.6,84,66
+"lead scaled by opponent pieces gone, x5",unchanged,100,17351-435-0,w,0.0,royal,1323,2.14,2.72,133,213
+"lead scaled by opponent pieces gone, x5",unchanged,100,17344-105-0,b,1.0,royal,1309,3.6,3.1,254,196
+"lead scaled by opponent pieces gone, x5",unchanged,100,17344-105-0,w,0.0,adj,619,1.97,2.63,102,150
+"lead scaled by opponent pieces gone, x5",unchanged,100,17375-264-0,b,1.0,royal,24,3.58,2.42,5,5
+"lead scaled by opponent pieces gone, x5",unchanged,100,17375-264-0,w,0.0,royal,580,2.14,2.96,60,81
+"lead scaled by opponent pieces gone, x5",unchanged,100,17250-100-0,b,1.0,royal,554,3.65,3.42,124,102
+"lead scaled by opponent pieces gone, x5",unchanged,100,17250-100-0,w,1.0,royal,65,3.45,2.84,25,19
+"lead scaled by opponent pieces gone, x5",unchanged,100,17300-108-0,b,0.5,draw,775,2.4,2.22,135,112
+"lead scaled by opponent pieces gone, x5",unchanged,100,17300-108-0,w,0.5,draw,1040,2.13,2.26,150,131
+"lead scaled by opponent pieces gone, x5",unchanged,100,17266-181-0,b,0.0,royal,404,3.76,3.27,88,68
+"lead scaled by opponent pieces gone, x5",unchanged,100,17266-181-0,w,0.0,royal,363,2.46,3.43,44,92
+"lead scaled by opponent pieces gone, x5",unchanged,100,17386-133-0,b,1.0,maxply,1500,4.53,5.62,166,154
+"lead scaled by opponent pieces gone, x5",unchanged,100,17386-133-0,w,0.5,draw,36,2.72,2.22,3,6
+"lead scaled by opponent pieces gone, x5",unchanged,100,17363-151-0,b,0.0,royal,160,2.65,3.0,39,44
+"lead scaled by opponent pieces gone, x5",unchanged,100,17363-151-0,w,1.0,royal,248,3.02,2.72,52,53
+"lead scaled by opponent pieces gone, x5",unchanged,100,17282-261-0,b,1.0,royal,851,3.55,4.01,177,143
+"lead scaled by opponent pieces gone, x5",unchanged,100,17282-261-0,w,0.0,royal,491,2.89,2.78,134,126
+"lead scaled by opponent pieces gone, x5",unchanged,100,17229-198-0,b,0.0,royal,761,1.93,2.0,106,117
+"lead scaled by opponent pieces gone, x5",unchanged,100,17229-198-0,w,1.0,royal,309,2.6,2.77,66,60
+"lead scaled by opponent pieces gone, x5",unchanged,100,17362-345-0,b,1.0,maxply,1500,3.03,2.99,172,128
+"lead scaled by opponent pieces gone, x5",unchanged,100,17362-345-0,w,0.0,royal,1049,2.37,2.81,147,167
+Great General priced 1710,unchanged,100,17237-150-0,b,0.5,draw,232,2.72,2.71,46,53
+Great General priced 1710,unchanged,100,17237-150-0,w,0.0,royal,696,2.65,2.94,129,151
+Great General priced 1710,unchanged,100,17251-275-0,b,1.0,royal,435,2.89,2.89,130,108
+Great General priced 1710,unchanged,100,17251-275-0,w,0.0,royal,1307,3.1,3.25,166,221
+Great General priced 1710,unchanged,100,17220-50-0,b,0.0,royal,627,3.29,2.39,121,114
+Great General priced 1710,unchanged,100,17220-50-0,w,1.0,royal,1101,2.64,2.67,168,157
+Great General priced 1710,unchanged,100,17205-50-0,b,0.5,draw,705,2.97,2.83,127,108
+Great General priced 1710,unchanged,100,17205-50-0,w,1.0,royal,727,2.43,2.28,128,117
+Great General priced 1710,unchanged,100,17420-175-0,b,0.5,maxply,1500,2.18,2.46,174,180
+Great General priced 1710,unchanged,100,17420-175-0,w,0.0,royal,1437,2.4,2.23,191,220
+Great General priced 1710,unchanged,100,17276-75-0,b,0.0,adj,329,1.95,2.14,47,77
+Great General priced 1710,unchanged,100,17276-75-0,w,1.0,adj,477,3.05,2.03,110,49
+Great General priced 1710,unchanged,100,17402-50-0,b,0.5,draw,46,2.57,2.39,6,6
+Great General priced 1710,unchanged,100,17402-50-0,w,1.0,royal,901,2.83,2.5,161,166
+Great General priced 1710,unchanged,100,17424-125-0,b,1.0,royal,743,2.7,2.39,154,114
+Great General priced 1710,unchanged,100,17424-125-0,w,0.0,royal,155,2.73,1.9,33,31
+Great General priced 1710,unchanged,100,17254-50-0,b,0.0,royal,1329,2.78,2.31,245,196
+Great General priced 1710,unchanged,100,17254-50-0,w,1.0,royal,667,2.3,2.32,162,164
+Great General priced 1710,unchanged,100,17439-125-0,b,0.0,royal,816,2.5,2.88,150,165
+Great General priced 1710,unchanged,100,17439-125-0,w,0.0,royal,869,2.56,2.9,122,163
+Great General priced 1710,unchanged,100,17211-125-0,b,1.0,royal,571,3.15,2.43,152,111
+Great General priced 1710,unchanged,100,17211-125-0,w,1.0,royal,630,2.38,2.25,135,139
+Great General priced 1710,unchanged,100,17384-50-0,b,1.0,royal,898,2.4,2.53,146,134
+Great General priced 1710,unchanged,100,17384-50-0,w,0.5,draw,1207,2.88,2.69,203,180
+Great General priced 1710,unchanged,100,17357-50-0,b,1.0,royal,450,2.76,2.8,80,83
+Great General priced 1710,unchanged,100,17357-50-0,w,0.0,royal,1294,3.42,3.07,163,186
+Great General priced 1710,unchanged,100,17216-125-0,b,0.0,royal,1256,1.87,1.88,168,219
+Great General priced 1710,unchanged,100,17216-125-0,w,1.0,maxply,1500,2.8,2.19,196,159
+Great General priced 1710,unchanged,100,17396-75-0,b,1.0,royal,499,2.9,2.44,129,114
+Great General priced 1710,unchanged,100,17396-75-0,w,1.0,royal,860,3.17,3.28,167,176
+Great General priced 1710,unchanged,100,17422-50-0,b,1.0,royal,836,2.69,2.99,177,160
+Great General priced 1710,unchanged,100,17422-50-0,w,0.0,royal,608,3.27,2.98,90,126
+Great General priced 1710,unchanged,100,17399-125-0,b,1.0,royal,941,3.02,3.12,214,177
+Great General priced 1710,unchanged,100,17399-125-0,w,0.5,maxply,1500,3.03,2.98,159,159
+Great General priced 1710,unchanged,100,17286-75-0,b,0.0,royal,1302,2.16,2.38,167,202
+Great General priced 1710,unchanged,100,17286-75-0,w,0.0,royal,941,2.36,2.27,210,175
+Great General priced 1710,unchanged,100,17319-50-0,b,0.0,royal,873,3.22,3.32,132,165
+Great General priced 1710,unchanged,100,17319-50-0,w,1.0,royal,1481,3.25,3.66,192,184
+Great General priced 1710,unchanged,100,17423-150-0,b,0.0,maxply,1500,2.51,2.87,110,173
+Great General priced 1710,unchanged,100,17423-150-0,w,1.0,royal,561,2.81,1.95,116,67
+Great General priced 1710,unchanged,100,17296-50-0,b,0.0,royal,879,2.21,2.19,155,154
+Great General priced 1710,unchanged,100,17296-50-0,w,1.0,royal,1149,2.79,2.77,229,204
+Great General priced 1710,unchanged,100,17289-75-0,b,1.0,royal,705,2.74,2.84,180,150
+Great General priced 1710,unchanged,100,17289-75-0,w,0.0,royal,877,2.64,2.65,142,183
+Great General priced 1710,unchanged,100,17397-75-0,b,0.5,draw,616,2.12,2.12,124,104
+Great General priced 1710,unchanged,100,17397-75-0,w,1.0,maxply,1500,3.27,2.96,236,202
+Great General priced 1710,unchanged,100,17284-75-0,b,0.0,royal,1322,2.7,2.46,205,256
+Great General priced 1710,unchanged,100,17284-75-0,w,1.0,royal,1368,2.68,2.32,203,187
+Great General priced 1710,unchanged,100,17363-100-0,b,1.0,royal,956,3.65,3.19,218,176
+Great General priced 1710,unchanged,100,17363-100-0,w,0.0,royal,1218,3.5,3.9,180,219
+Great General priced 1710,unchanged,100,17230-50-0,b,1.0,royal,1444,3.18,3.27,231,197
+Great General priced 1710,unchanged,100,17230-50-0,w,0.0,royal,1396,3.54,3.53,161,210
+Great General priced 1710,unchanged,100,17336-175-0,b,0.0,royal,1004,3.76,3.01,136,143
+Great General priced 1710,unchanged,100,17336-175-0,w,1.0,royal,440,2.81,2.84,76,70
+Great General priced 1710,unchanged,100,17281-50-0,b,1.0,maxply,1500,3.06,3.27,224,204
+Great General priced 1710,unchanged,100,17281-50-0,w,0.0,royal,1082,2.55,2.75,153,173
+Great General priced 1710,unchanged,100,17318-100-0,b,0.0,royal,1487,3.28,3.38,193,186
+Great General priced 1710,unchanged,100,17318-100-0,w,0.5,maxply,1500,3.38,3.62,202,196
+Great General priced 1710,unchanged,100,17224-50-0,b,1.0,royal,1488,2.55,2.62,237,175
+Great General priced 1710,unchanged,100,17224-50-0,w,0.5,maxply,1500,2.95,3.2,200,186
+Great General priced 1710,unchanged,100,17321-125-0,b,0.0,royal,1142,2.46,2.64,130,191
+Great General priced 1710,unchanged,100,17321-125-0,w,1.0,royal,1378,3.33,3.05,199,152
+Great General priced 1710,unchanged,100,17386-200-0,b,0.0,royal,727,2.88,2.76,156,155
+Great General priced 1710,unchanged,100,17386-200-0,w,0.5,draw,26,2.0,2.62,4,1
+Great General priced 1710,unchanged,100,17356-50-0,b,1.0,royal,776,3.0,2.47,163,120
+Great General priced 1710,unchanged,100,17356-50-0,w,0.0,royal,1494,2.72,3.11,169,227
+Great General priced 1710,unchanged,100,17394-275-0,b,1.0,royal,523,3.38,3.49,105,71
+Great General priced 1710,unchanged,100,17394-275-0,w,0.5,draw,1077,3.66,3.54,133,124
+Great General priced 1710,unchanged,100,17428-50-0,b,1.0,royal,746,2.57,2.42,167,148
+Great General priced 1710,unchanged,100,17428-50-0,w,1.0,royal,1297,3.22,3.05,199,167
+Great General priced 1710,unchanged,100,17217-50-0,b,0.5,draw,45,2.32,2.78,7,9
+Great General priced 1710,unchanged,100,17217-50-0,w,1.0,royal,817,2.98,2.57,169,86
+Great General priced 1710,unchanged,100,17338-100-0,b,0.0,royal,531,2.35,1.95,127,124
+Great General priced 1710,unchanged,100,17338-100-0,w,0.5,draw,111,2.84,2.25,18,14
+Great General priced 1710,unchanged,100,17352-50-0,b,1.0,royal,604,2.78,2.9,140,126
+Great General priced 1710,unchanged,100,17352-50-0,w,0.0,royal,916,3.19,2.69,178,185
+Great General priced 1710,unchanged,100,17430-50-0,b,1.0,royal,802,3.3,3.0,179,144
+Great General priced 1710,unchanged,100,17430-50-0,w,1.0,adj,186,2.89,2.32,65,47
+Great General priced 1710,unchanged,100,17323-50-0,b,1.0,royal,1138,2.76,2.33,213,178
+Great General priced 1710,unchanged,100,17323-50-0,w,0.5,maxply,1500,3.06,3.08,231,204
+Great General priced 1710,unchanged,100,17300-75-0,b,1.0,royal,311,2.49,2.67,61,68
+Great General priced 1710,unchanged,100,17300-75-0,w,0.0,royal,579,1.91,2.16,119,121
+Great General priced 1710,unchanged,100,17358-50-0,b,1.0,royal,934,3.05,2.93,191,155
+Great General priced 1710,unchanged,100,17358-50-0,w,0.5,draw,1480,5.06,4.4,164,185
+Great General priced 1710,unchanged,100,17340-75-0,b,1.0,royal,307,3.18,2.65,110,99
+Great General priced 1710,unchanged,100,17340-75-0,w,0.0,royal,381,2.4,2.39,84,76
+Great General priced 1710,unchanged,100,17425-100-0,b,1.0,royal,850,2.83,2.73,147,118
+Great General priced 1710,unchanged,100,17425-100-0,w,0.0,royal,666,2.55,2.73,132,129
+Great General priced 1710,unchanged,100,17285-50-0,b,0.0,royal,477,2.82,2.77,135,114
+Great General priced 1710,unchanged,100,17285-50-0,w,0.0,royal,324,2.31,2.59,84,94
+Great General priced 1710,unchanged,100,17223-50-0,b,1.0,royal,652,3.06,2.97,140,145
+Great General priced 1710,unchanged,100,17223-50-0,w,1.0,royal,583,3.35,2.53,144,86
+Great General priced 1710,unchanged,100,17373-100-0,b,1.0,royal,858,3.53,3.09,177,120
+Great General priced 1710,unchanged,100,17373-100-0,w,1.0,royal,879,3.45,2.92,169,110
+Great General priced 1710,unchanged,100,17317-100-0,b,0.0,royal,563,2.62,2.76,134,122
+Great General priced 1710,unchanged,100,17317-100-0,w,0.5,draw,1005,3.04,3.04,155,156
+Great General priced 1710,unchanged,100,17288-100-0,b,1.0,royal,784,2.93,2.49,155,147
+Great General priced 1710,unchanged,100,17288-100-0,w,1.0,royal,907,3.16,2.65,199,148
+Great General priced 1710,unchanged,100,17378-75-0,b,0.0,royal,1370,2.93,2.66,239,233
+Great General priced 1710,unchanged,100,17378-75-0,w,1.0,maxply,1500,3.41,3.11,208,182
+Great General priced 1710,unchanged,100,17337-200-0,b,1.0,royal,556,2.81,2.88,127,126
+Great General priced 1710,unchanged,100,17337-200-0,w,0.5,draw,166,2.25,1.92,37,28
+Great General priced 1710,unchanged,100,17206-50-0,b,0.5,draw,695,2.95,3.1,167,149
+Great General priced 1710,unchanged,100,17206-50-0,w,0.0,maxply,1500,1.85,1.84,205,256
+Great General priced 1710,unchanged,100,17299-50-0,b,0.0,royal,253,2.54,2.23,83,60
+Great General priced 1710,unchanged,100,17299-50-0,w,1.0,royal,1399,1.71,2.03,172,207
+Great General priced 1710,unchanged,100,17208-150-0,b,1.0,maxply,1500,2.96,3.05,231,159
+Great General priced 1710,unchanged,100,17208-150-0,w,0.5,draw,115,1.09,0.35,27,28
+Great General priced 1710,unchanged,100,17346-50-0,b,0.0,royal,1033,3.09,3.19,171,182
+Great General priced 1710,unchanged,100,17346-50-0,w,1.0,royal,655,3.02,2.79,179,105
+Great General priced 1710,unchanged,100,17351-100-0,b,1.0,royal,1284,2.92,2.57,210,170
+Great General priced 1710,unchanged,100,17351-100-0,w,0.5,draw,88,2.7,2.89,8,8
+Great General priced 1710,unchanged,100,17398-50-0,b,1.0,royal,488,2.59,2.36,110,94
+Great General priced 1710,unchanged,100,17398-50-0,w,1.0,royal,587,2.75,2.68,140,106
+Great General priced 1710,unchanged,100,17278-75-0,b,0.0,royal,886,2.32,2.68,149,165
+Great General priced 1710,unchanged,100,17278-75-0,w,1.0,maxply,1500,2.96,2.56,203,150
+Great General priced 1710,unchanged,100,17266-50-0,b,1.0,royal,152,2.55,2.59,39,33
+Great General priced 1710,unchanged,100,17266-50-0,w,0.5,draw,17,3.44,3.75,1,0
+Great General priced 1710,unchanged,100,17335-100-0,b,0.0,maxply,1500,3.44,3.48,250,256
+Great General priced 1710,unchanged,100,17335-100-0,w,0.0,royal,982,2.74,2.62,193,201
+Great General priced 1710,unchanged,200,17286-75-0,b,0.0,royal,756,2.85,3.29,139,152
+Great General priced 1710,unchanged,200,17286-75-0,w,1.0,adj,563,3.38,3.31,131,88
+Great General priced 1710,unchanged,200,17394-275-0,b,0.0,royal,746,4.2,4.51,82,94
+Great General priced 1710,unchanged,200,17394-275-0,w,0.0,royal,605,3.86,3.54,97,82
+Great General priced 1710,unchanged,200,17428-50-0,b,1.0,royal,1280,3.96,4.05,192,139
+Great General priced 1710,unchanged,200,17428-50-0,w,0.0,royal,820,3.29,3.43,149,148
+Great General priced 1710,unchanged,200,17217-50-0,b,1.0,royal,1216,3.76,3.93,184,160
+Great General priced 1710,unchanged,200,17217-50-0,w,0.5,draw,54,2.56,2.81,11,9
+Great General priced 1710,unchanged,200,17338-100-0,b,0.5,maxply,1500,3.1,3.48,199,206
+Great General priced 1710,unchanged,200,17338-100-0,w,0.5,draw,119,3.17,2.71,23,20
+Great General priced 1710,unchanged,200,17352-50-0,b,0.5,draw,515,3.19,2.92,132,94
+Great General priced 1710,unchanged,200,17352-50-0,w,1.0,royal,857,3.71,3.22,184,110
+Great General priced 1710,unchanged,200,17430-50-0,b,1.0,maxply,1500,4.93,5.02,213,157
+Great General priced 1710,unchanged,200,17430-50-0,w,1.0,adj,324,3.9,3.15,101,69
+Great General priced 1710,unchanged,200,17323-50-0,b,1.0,royal,684,3.26,3.05,146,121
+Great General priced 1710,unchanged,200,17323-50-0,w,0.5,draw,91,2.91,2.62,22,18
+Great General priced 1710,unchanged,200,17300-75-0,b,1.0,royal,839,3.73,3.55,173,126
+Great General priced 1710,unchanged,200,17300-75-0,w,1.0,royal,1128,3.4,3.33,195,158
+Great General priced 1710,unchanged,200,17358-50-0,b,1.0,royal,1094,3.99,4.09,199,154
+Great General priced 1710,unchanged,200,17358-50-0,w,0.5,draw,209,2.91,2.88,44,42
+Great General priced 1710,unchanged,200,17340-75-0,b,1.0,royal,789,3.31,2.64,146,101
+Great General priced 1710,unchanged,200,17340-75-0,w,0.5,draw,874,3.15,2.9,123,116
+Great General priced 1710,unchanged,200,17425-100-0,b,1.0,royal,706,3.29,3.05,156,129
+Great General priced 1710,unchanged,200,17425-100-0,w,0.0,royal,556,3.06,2.77,104,97
+Great General priced 1710,unchanged,200,17285-50-0,b,1.0,royal,1018,3.46,2.87,185,142
+Great General priced 1710,unchanged,200,17285-50-0,w,0.0,royal,1026,3.61,3.51,146,173
+Great General priced 1710,unchanged,200,17317-100-0,b,1.0,royal,1346,3.75,3.48,182,146
+Great General priced 1710,unchanged,200,17317-100-0,w,1.0,maxply,1500,4.0,4.09,186,171
+Great General priced 1710,unchanged,200,17288-100-0,b,0.0,maxply,1500,3.83,3.81,206,239
+Great General priced 1710,unchanged,200,17288-100-0,w,0.5,draw,30,2.53,3.0,4,5
+Great General priced 1710,unchanged,200,17378-75-0,b,0.5,draw,671,3.08,2.87,132,141
+Great General priced 1710,unchanged,200,17378-75-0,w,0.5,draw,83,2.85,2.98,17,17
+Great General priced 1710,unchanged,200,17337-200-0,b,0.0,royal,1259,3.89,3.93,162,202
+Great General priced 1710,unchanged,200,17337-200-0,w,1.0,royal,635,3.71,3.6,146,121
+Great General priced 1710,unchanged,200,17206-50-0,b,0.5,maxply,1500,3.15,2.96,177,186
+Great General priced 1710,unchanged,200,17206-50-0,w,1.0,adj,512,3.05,2.88,135,116
+Great General priced 1710,unchanged,200,17299-50-0,b,0.0,royal,1189,3.49,3.23,190,176
+Great General priced 1710,unchanged,200,17299-50-0,w,0.5,maxply,1500,3.0,2.52,201,211
+Great General priced 1710,unchanged,200,17208-150-0,b,0.0,royal,291,2.59,2.42,75,68
+Great General priced 1710,unchanged,200,17208-150-0,w,0.0,royal,168,2.33,2.3,37,50
+Great General priced 1710,unchanged,200,17346-50-0,b,1.0,royal,508,3.81,3.33,118,81
+Great General priced 1710,unchanged,200,17346-50-0,w,0.0,royal,782,3.51,3.86,118,124
+Great General priced 1710,unchanged,200,17351-100-0,b,1.0,royal,838,3.04,2.86,121,110
+Great General priced 1710,unchanged,200,17351-100-0,w,0.0,royal,902,2.55,2.33,112,91
+Great General priced 1710,unchanged,200,17398-50-0,b,1.0,royal,778,3.37,3.5,116,128
+Great General priced 1710,unchanged,200,17398-50-0,w,0.0,royal,310,2.98,2.57,89,53
+Great General priced 1710,unchanged,200,17278-75-0,b,0.0,adj,451,3.06,2.42,63,67
+Great General priced 1710,unchanged,200,17278-75-0,w,0.5,draw,44,2.82,3.09,8,9
+Great General priced 1710,unchanged,200,17266-50-0,b,0.0,royal,241,2.62,2.81,46,63
+Great General priced 1710,unchanged,200,17266-50-0,w,0.5,draw,17,4.33,5.38,1,0
+Great General priced 1710,unchanged,200,17335-100-0,b,1.0,royal,1144,3.58,3.56,239,154
+Great General priced 1710,unchanged,200,17335-100-0,w,0.5,maxply,1500,3.93,3.9,184,194
+Great General priced 1710,unchanged,200,17205-50-0,b,0.0,royal,419,2.78,2.88,68,78
+Great General priced 1710,unchanged,200,17205-50-0,w,1.0,maxply,1500,3.35,3.02,176,174
+Great General priced 1710,unchanged,200,17420-175-0,b,1.0,maxply,1500,3.19,3.32,192,148
+Great General priced 1710,unchanged,200,17420-175-0,w,0.0,royal,1125,2.6,2.69,151,167
+Great General priced 1710,unchanged,200,17276-75-0,b,0.5,draw,71,4.03,3.69,10,12
+Great General priced 1710,unchanged,200,17276-75-0,w,1.0,royal,522,2.67,2.39,105,55
+Great General priced 1710,unchanged,200,17402-50-0,b,0.5,draw,56,3.29,2.93,6,5
+Great General priced 1710,unchanged,200,17402-50-0,w,1.0,royal,1031,2.24,2.61,120,112
+Great General priced 1710,unchanged,200,17424-125-0,b,1.0,royal,967,3.29,2.89,149,119
+Great General priced 1710,unchanged,200,17424-125-0,w,1.0,adj,621,3.79,3.32,155,104
+Great General priced 1710,unchanged,200,17254-50-0,b,0.0,royal,933,3.43,3.25,162,171
+Great General priced 1710,unchanged,200,17254-50-0,w,1.0,adj,422,3.41,2.7,124,69
+Great General priced 1710,unchanged,200,17439-125-0,b,0.0,royal,1390,3.9,3.91,165,162
+Great General priced 1710,unchanged,200,17439-125-0,w,1.0,royal,510,3.01,2.53,97,88
+Great General priced 1710,unchanged,200,17211-125-0,b,1.0,royal,907,3.59,3.24,186,126
+Great General priced 1710,unchanged,200,17211-125-0,w,0.5,draw,528,2.85,2.46,140,124
+Great General priced 1710,unchanged,200,17384-50-0,b,0.0,royal,1097,3.53,3.85,176,153
+Great General priced 1710,unchanged,200,17384-50-0,w,1.0,royal,539,3.22,2.76,96,70
+Great General priced 1710,unchanged,200,17357-50-0,b,1.0,royal,718,3.61,3.58,183,145
+Great General priced 1710,unchanged,200,17357-50-0,w,1.0,royal,851,4.16,3.99,174,141
+Great General priced 1710,unchanged,200,17216-125-0,b,0.0,maxply,1500,3.06,3.24,130,192
+Great General priced 1710,unchanged,200,17216-125-0,w,1.0,royal,1120,3.67,3.52,208,145
+Great General priced 1710,unchanged,200,17396-75-0,b,0.0,royal,626,3.42,3.13,137,163
+Great General priced 1710,unchanged,200,17396-75-0,w,1.0,royal,1090,3.9,3.69,206,156
+Great General priced 1710,unchanged,200,17319-50-0,b,0.0,royal,353,3.16,3.28,70,94
+Great General priced 1710,unchanged,200,17319-50-0,w,1.0,royal,435,3.24,3.0,109,67
+Great General priced 1710,unchanged,200,17423-150-0,b,0.5,draw,22,4.73,3.27,0,0
+Great General priced 1710,unchanged,200,17423-150-0,w,0.5,draw,22,3.0,5.09,0,0
+Great General priced 1710,unchanged,200,17296-50-0,b,0.0,maxply,1500,3.21,3.23,150,200
+Great General priced 1710,unchanged,200,17296-50-0,w,0.0,maxply,1500,3.79,3.83,201,211
+Great General priced 1710,unchanged,200,17289-75-0,b,1.0,royal,435,2.95,2.6,94,81
+Great General priced 1710,unchanged,200,17289-75-0,w,0.0,royal,1197,3.23,2.99,174,167
+Great General priced 1710,unchanged,200,17397-75-0,b,0.0,royal,880,2.78,2.73,158,174
+Great General priced 1710,unchanged,200,17397-75-0,w,0.5,draw,89,2.98,2.89,14,13
+Great General priced 1710,unchanged,200,17284-75-0,b,1.0,royal,995,3.6,3.53,218,195
+Great General priced 1710,unchanged,200,17284-75-0,w,0.0,royal,941,3.26,2.92,114,127
+Great General priced 1710,unchanged,200,17363-100-0,b,1.0,royal,694,3.78,3.4,140,93
+Great General priced 1710,unchanged,200,17363-100-0,w,0.0,royal,1150,3.47,3.8,179,204
+Great General priced 1710,unchanged,200,17230-50-0,b,0.5,draw,483,2.77,2.27,71,57
+Great General priced 1710,unchanged,200,17230-50-0,w,0.5,draw,149,2.96,2.95,47,42
+Great General priced 1710,unchanged,200,17336-175-0,b,0.5,maxply,1500,3.62,3.42,171,174
+Great General priced 1710,unchanged,200,17336-175-0,w,1.0,royal,886,3.33,2.88,144,143
+Great General priced 1710,unchanged,200,17281-50-0,b,0.0,royal,323,2.92,2.73,82,76
+Great General priced 1710,unchanged,200,17281-50-0,w,1.0,royal,925,3.94,3.8,195,139
+Great General priced 1710,unchanged,200,17318-100-0,b,1.0,royal,810,3.23,2.81,176,148
+Great General priced 1710,unchanged,200,17318-100-0,w,1.0,royal,297,3.13,2.79,89,67
+Great General priced 1710,unchanged,200,17224-50-0,b,1.0,royal,1490,4.78,4.74,229,166
+Great General priced 1710,unchanged,200,17224-50-0,w,1.0,royal,965,3.87,3.39,135,92
+Great General priced 1710,unchanged,200,17237-150-0,b,1.0,royal,964,3.74,4.17,169,119
+Great General priced 1710,unchanged,200,17237-150-0,w,0.5,draw,766,2.39,2.67,158,124
+Great General priced 1710,unchanged,200,17422-50-0,b,1.0,adj,1279,3.78,3.49,228,132
+Great General priced 1710,unchanged,200,17422-50-0,w,1.0,royal,345,3.24,3.19,99,74
+Great General priced 1710,unchanged,200,17321-125-0,b,0.5,draw,21,3.36,3.0,1,1
+Great General priced 1710,unchanged,200,17321-125-0,w,0.5,draw,21,2.7,3.36,1,1
+Great General priced 1710,unchanged,200,17223-50-0,b,1.0,royal,704,3.63,3.54,126,96
+Great General priced 1710,unchanged,200,17223-50-0,w,0.5,draw,620,3.08,2.95,105,93
+Great General priced 1710,unchanged,200,17251-275-0,b,1.0,royal,121,3.25,3.05,33,34
+Great General priced 1710,unchanged,200,17251-275-0,w,0.0,royal,441,2.96,2.95,75,78
+Great General priced 1710,unchanged,200,17399-125-0,b,1.0,royal,225,3.02,2.58,69,66
+Great General priced 1710,unchanged,200,17399-125-0,w,1.0,royal,958,3.63,3.66,178,173
+Great General priced 1710,unchanged,200,17386-200-0,b,1.0,adj,943,3.79,3.14,142,91
+Great General priced 1710,unchanged,200,17386-200-0,w,0.0,royal,498,3.19,2.68,76,66
+Great General priced 1710,unchanged,200,17373-100-0,b,1.0,royal,948,3.49,3.47,155,135
+Great General priced 1710,unchanged,200,17373-100-0,w,1.0,royal,479,3.49,3.38,129,92
+Great General priced 1710,unchanged,200,17220-50-0,b,0.0,royal,785,3.99,3.72,135,150
+Great General priced 1710,unchanged,200,17220-50-0,w,1.0,adj,546,3.88,3.43,129,78
+Great General priced 1710,unchanged,200,17356-50-0,b,1.0,royal,930,4.19,4.75,174,170
+Great General priced 1710,unchanged,200,17356-50-0,w,0.5,maxply,1500,3.99,4.13,174,155
+pieces priced 30 to 300 at half price,unchanged,100,17237-150-0,b,1.0,royal,666,3.27,3.35,162,150
+pieces priced 30 to 300 at half price,unchanged,100,17237-150-0,w,1.0,maxply,1500,3.93,4.49,173,184
+pieces priced 30 to 300 at half price,unchanged,100,17251-275-0,b,1.0,royal,559,2.7,2.28,138,106
+pieces priced 30 to 300 at half price,unchanged,100,17251-275-0,w,0.5,draw,238,2.64,2.31,46,42
+pieces priced 30 to 300 at half price,unchanged,100,17220-50-0,b,0.0,royal,145,2.76,2.0,28,20
+pieces priced 30 to 300 at half price,unchanged,100,17220-50-0,w,1.0,royal,125,1.86,2.34,29,29
+pieces priced 30 to 300 at half price,unchanged,100,17205-50-0,b,0.5,draw,24,2.92,2.92,3,3
+pieces priced 30 to 300 at half price,unchanged,100,17205-50-0,w,0.5,draw,456,2.74,2.37,101,79
+pieces priced 30 to 300 at half price,unchanged,100,17420-175-0,b,1.0,royal,1275,3.02,3.13,226,178
+pieces priced 30 to 300 at half price,unchanged,100,17420-175-0,w,0.5,draw,960,2.96,2.86,144,128
+pieces priced 30 to 300 at half price,unchanged,100,17276-75-0,b,0.0,royal,910,3.81,3.61,138,166
+pieces priced 30 to 300 at half price,unchanged,100,17276-75-0,w,1.0,royal,300,2.83,2.37,93,62
+pieces priced 30 to 300 at half price,unchanged,100,17402-50-0,b,0.0,royal,605,2.39,2.63,132,105
+pieces priced 30 to 300 at half price,unchanged,100,17402-50-0,w,1.0,maxply,1500,3.54,3.66,222,216
+pieces priced 30 to 300 at half price,unchanged,100,17424-125-0,b,1.0,royal,987,2.98,2.64,159,143
+pieces priced 30 to 300 at half price,unchanged,100,17424-125-0,w,0.0,royal,829,2.49,2.81,109,153
+pieces priced 30 to 300 at half price,unchanged,100,17254-50-0,b,0.5,maxply,1500,3.23,3.19,205,222
+pieces priced 30 to 300 at half price,unchanged,100,17254-50-0,w,1.0,royal,963,3.25,3.7,186,161
+pieces priced 30 to 300 at half price,unchanged,100,17439-125-0,b,1.0,royal,667,3.74,3.41,178,80
+pieces priced 30 to 300 at half price,unchanged,100,17439-125-0,w,1.0,royal,1158,3.23,3.17,189,172
+pieces priced 30 to 300 at half price,unchanged,100,17211-125-0,b,0.5,maxply,1500,3.57,3.7,203,217
+pieces priced 30 to 300 at half price,unchanged,100,17211-125-0,w,1.0,royal,1192,3.51,3.35,205,176
+pieces priced 30 to 300 at half price,unchanged,100,17384-50-0,b,1.0,royal,730,3.44,3.16,170,119
+pieces priced 30 to 300 at half price,unchanged,100,17384-50-0,w,1.0,royal,1019,3.3,2.78,202,145
+pieces priced 30 to 300 at half price,unchanged,100,17357-50-0,b,1.0,maxply,1500,3.45,3.58,188,173
+pieces priced 30 to 300 at half price,unchanged,100,17357-50-0,w,0.0,royal,778,2.48,2.47,127,152
+pieces priced 30 to 300 at half price,unchanged,100,17216-125-0,b,0.5,draw,51,2.92,2.64,7,0
+pieces priced 30 to 300 at half price,unchanged,100,17216-125-0,w,0.5,draw,43,2.9,3.05,0,3
+pieces priced 30 to 300 at half price,unchanged,100,17396-75-0,b,0.0,royal,638,2.86,2.94,138,138
+pieces priced 30 to 300 at half price,unchanged,100,17396-75-0,w,0.0,royal,711,3.17,3.47,125,180
+pieces priced 30 to 300 at half price,unchanged,100,17422-50-0,b,0.0,royal,1119,3.61,3.39,185,174
+pieces priced 30 to 300 at half price,unchanged,100,17422-50-0,w,0.0,royal,676,2.99,3.15,108,122
+pieces priced 30 to 300 at half price,unchanged,100,17399-125-0,b,1.0,royal,431,2.08,1.96,131,99
+pieces priced 30 to 300 at half price,unchanged,100,17399-125-0,w,0.0,royal,903,2.35,2.81,163,230
+pieces priced 30 to 300 at half price,unchanged,100,17286-75-0,b,0.0,royal,608,1.97,2.17,121,130
+pieces priced 30 to 300 at half price,unchanged,100,17286-75-0,w,1.0,royal,340,2.78,2.67,99,74
+pieces priced 30 to 300 at half price,unchanged,100,17319-50-0,b,1.0,royal,468,1.89,2.05,135,133
+pieces priced 30 to 300 at half price,unchanged,100,17319-50-0,w,1.0,royal,965,3.4,3.55,152,116
+pieces priced 30 to 300 at half price,unchanged,100,17423-150-0,b,0.0,adj,1060,1.84,2.28,133,207
+pieces priced 30 to 300 at half price,unchanged,100,17423-150-0,w,1.0,royal,815,3.6,2.92,192,147
+pieces priced 30 to 300 at half price,unchanged,100,17296-50-0,b,0.5,draw,413,2.67,2.64,60,52
+pieces priced 30 to 300 at half price,unchanged,100,17296-50-0,w,1.0,adj,400,2.19,2.13,103,74
+pieces priced 30 to 300 at half price,unchanged,100,17289-75-0,b,0.0,royal,356,2.39,2.81,94,83
+pieces priced 30 to 300 at half price,unchanged,100,17289-75-0,w,1.0,royal,1438,3.7,3.29,231,169
+pieces priced 30 to 300 at half price,unchanged,100,17397-75-0,b,0.5,draw,166,2.41,2.37,43,42
+pieces priced 30 to 300 at half price,unchanged,100,17397-75-0,w,1.0,royal,1274,3.41,3.86,218,221
+pieces priced 30 to 300 at half price,unchanged,100,17284-75-0,b,0.5,maxply,1500,3.15,3.21,201,190
+pieces priced 30 to 300 at half price,unchanged,100,17284-75-0,w,1.0,maxply,1500,3.07,3.17,193,189
+pieces priced 30 to 300 at half price,unchanged,100,17363-100-0,b,0.5,draw,88,2.18,2.45,15,25
+pieces priced 30 to 300 at half price,unchanged,100,17363-100-0,w,0.0,royal,1480,3.44,3.5,204,222
+pieces priced 30 to 300 at half price,unchanged,100,17230-50-0,b,0.5,maxply,1500,3.58,3.5,169,183
+pieces priced 30 to 300 at half price,unchanged,100,17230-50-0,w,1.0,royal,553,3.16,2.59,129,83
+pieces priced 30 to 300 at half price,unchanged,100,17336-175-0,b,0.0,royal,922,3.72,2.79,120,146
+pieces priced 30 to 300 at half price,unchanged,100,17336-175-0,w,1.0,royal,998,3.49,3.77,149,117
+pieces priced 30 to 300 at half price,unchanged,100,17281-50-0,b,0.0,royal,729,2.75,2.81,138,127
+pieces priced 30 to 300 at half price,unchanged,100,17281-50-0,w,0.0,royal,696,3.13,2.49,166,127
+pieces priced 30 to 300 at half price,unchanged,100,17318-100-0,b,0.0,royal,911,2.85,2.93,131,138
+pieces priced 30 to 300 at half price,unchanged,100,17318-100-0,w,0.0,royal,1258,3.47,3.19,194,159
+pieces priced 30 to 300 at half price,unchanged,100,17224-50-0,b,0.5,draw,769,2.72,2.78,150,165
+pieces priced 30 to 300 at half price,unchanged,100,17224-50-0,w,0.0,royal,1118,2.32,2.36,175,228
+pieces priced 30 to 300 at half price,unchanged,100,17321-125-0,b,0.5,draw,29,2.47,2.21,5,5
+pieces priced 30 to 300 at half price,unchanged,100,17321-125-0,w,1.0,royal,1486,3.11,2.73,230,159
+pieces priced 30 to 300 at half price,unchanged,100,17386-200-0,b,1.0,royal,1016,3.28,3.06,195,180
+pieces priced 30 to 300 at half price,unchanged,100,17386-200-0,w,0.5,draw,516,2.48,3.12,100,111
+pieces priced 30 to 300 at half price,unchanged,100,17356-50-0,b,1.0,royal,862,2.86,2.93,172,155
+pieces priced 30 to 300 at half price,unchanged,100,17356-50-0,w,0.0,royal,354,2.05,3.02,49,61
+pieces priced 30 to 300 at half price,unchanged,100,17394-275-0,b,0.5,maxply,1500,4.4,4.43,122,147
+pieces priced 30 to 300 at half price,unchanged,100,17394-275-0,w,0.0,royal,727,2.98,3.08,75,119
+pieces priced 30 to 300 at half price,unchanged,100,17428-50-0,b,0.5,draw,633,3.03,2.48,108,113
+pieces priced 30 to 300 at half price,unchanged,100,17428-50-0,w,1.0,royal,869,3.23,3.14,179,120
+pieces priced 30 to 300 at half price,unchanged,100,17217-50-0,b,0.5,draw,293,2.23,2.18,51,48
+pieces priced 30 to 300 at half price,unchanged,100,17217-50-0,w,1.0,royal,799,3.25,3.46,154,127
+pieces priced 30 to 300 at half price,unchanged,100,17338-100-0,b,1.0,royal,434,2.34,2.21,135,99
+pieces priced 30 to 300 at half price,unchanged,100,17338-100-0,w,0.0,royal,584,2.91,2.63,122,103
+pieces priced 30 to 300 at half price,unchanged,100,17352-50-0,b,1.0,royal,560,3.08,2.73,156,106
+pieces priced 30 to 300 at half price,unchanged,100,17352-50-0,w,1.0,royal,1435,2.44,2.42,218,154
+pieces priced 30 to 300 at half price,unchanged,100,17430-50-0,b,0.0,royal,907,3.23,2.9,165,186
+pieces priced 30 to 300 at half price,unchanged,100,17430-50-0,w,1.0,royal,835,2.56,2.46,190,142
+pieces priced 30 to 300 at half price,unchanged,100,17323-50-0,b,0.5,draw,529,3.07,2.62,89,76
+pieces priced 30 to 300 at half price,unchanged,100,17323-50-0,w,0.0,royal,1156,2.86,3.38,154,185
+pieces priced 30 to 300 at half price,unchanged,100,17300-75-0,b,0.5,draw,589,2.25,1.78,82,61
+pieces priced 30 to 300 at half price,unchanged,100,17300-75-0,w,0.5,draw,944,2.5,2.61,148,139
+pieces priced 30 to 300 at half price,unchanged,100,17358-50-0,b,0.0,royal,517,2.79,2.94,117,154
+pieces priced 30 to 300 at half price,unchanged,100,17358-50-0,w,0.0,royal,1074,3.35,3.4,162,207
+pieces priced 30 to 300 at half price,unchanged,100,17340-75-0,b,0.0,royal,658,2.76,2.91,132,102
+pieces priced 30 to 300 at half price,unchanged,100,17340-75-0,w,0.0,royal,367,2.42,2.73,75,87
+pieces priced 30 to 300 at half price,unchanged,100,17425-100-0,b,0.0,maxply,1500,3.39,3.34,125,144
+pieces priced 30 to 300 at half price,unchanged,100,17425-100-0,w,1.0,royal,773,3.45,3.13,165,138
+pieces priced 30 to 300 at half price,unchanged,100,17285-50-0,b,0.0,royal,557,2.25,2.61,130,129
+pieces priced 30 to 300 at half price,unchanged,100,17285-50-0,w,0.0,royal,1028,2.52,2.7,112,159
+pieces priced 30 to 300 at half price,unchanged,100,17223-50-0,b,0.0,royal,1179,3.15,3.33,172,203
+pieces priced 30 to 300 at half price,unchanged,100,17223-50-0,w,0.0,maxply,1500,3.59,3.45,201,212
+pieces priced 30 to 300 at half price,unchanged,100,17373-100-0,b,1.0,royal,898,3.29,2.65,183,133
+pieces priced 30 to 300 at half price,unchanged,100,17373-100-0,w,0.0,royal,1072,2.83,3.42,136,161
+pieces priced 30 to 300 at half price,unchanged,100,17317-100-0,b,0.0,royal,1417,2.39,3.1,167,198
+pieces priced 30 to 300 at half price,unchanged,100,17317-100-0,w,1.0,adj,390,2.79,2.32,130,86
+pieces priced 30 to 300 at half price,unchanged,100,17288-100-0,b,0.0,royal,1181,2.1,2.23,188,195
+pieces priced 30 to 300 at half price,unchanged,100,17288-100-0,w,0.0,royal,1152,3.26,3.55,154,194
+pieces priced 30 to 300 at half price,unchanged,100,17378-75-0,b,0.5,draw,966,3.2,2.83,146,150
+pieces priced 30 to 300 at half price,unchanged,100,17378-75-0,w,0.0,royal,815,2.68,2.93,171,180
+pieces priced 30 to 300 at half price,unchanged,100,17337-200-0,b,0.5,draw,159,2.19,2.4,41,45
+pieces priced 30 to 300 at half price,unchanged,100,17337-200-0,w,0.0,royal,894,2.69,2.82,144,203
+pieces priced 30 to 300 at half price,unchanged,100,17206-50-0,b,0.5,maxply,1500,3.23,3.14,214,203
+pieces priced 30 to 300 at half price,unchanged,100,17206-50-0,w,0.0,royal,1222,2.78,2.45,193,192
+pieces priced 30 to 300 at half price,unchanged,100,17299-50-0,b,0.5,draw,849,3.04,3.06,139,112
+pieces priced 30 to 300 at half price,unchanged,100,17299-50-0,w,0.0,royal,672,2.71,2.58,117,121
+pieces priced 30 to 300 at half price,unchanged,100,17208-150-0,b,0.0,royal,239,2.06,2.5,65,73
+pieces priced 30 to 300 at half price,unchanged,100,17208-150-0,w,0.0,royal,910,2.29,2.32,125,139
+pieces priced 30 to 300 at half price,unchanged,100,17346-50-0,b,1.0,royal,382,2.61,2.12,102,101
+pieces priced 30 to 300 at half price,unchanged,100,17346-50-0,w,1.0,royal,593,2.38,2.61,119,111
+pieces priced 30 to 300 at half price,unchanged,100,17351-100-0,b,0.0,maxply,1500,2.6,2.68,205,213
+pieces priced 30 to 300 at half price,unchanged,100,17351-100-0,w,0.0,maxply,1500,1.55,1.82,168,204
+pieces priced 30 to 300 at half price,unchanged,100,17398-50-0,b,0.0,adj,499,1.65,3.08,75,126
+pieces priced 30 to 300 at half price,unchanged,100,17398-50-0,w,1.0,royal,599,2.6,2.04,130,100
+pieces priced 30 to 300 at half price,unchanged,100,17278-75-0,b,0.0,royal,1092,2.51,2.92,140,148
+pieces priced 30 to 300 at half price,unchanged,100,17278-75-0,w,0.0,maxply,1500,3.19,3.14,209,225
+pieces priced 30 to 300 at half price,unchanged,100,17266-50-0,b,1.0,maxply,1500,3.6,3.55,201,176
+pieces priced 30 to 300 at half price,unchanged,100,17266-50-0,w,0.5,draw,17,3.78,3.75,1,0
+pieces priced 30 to 300 at half price,unchanged,100,17335-100-0,b,0.0,adj,598,2.95,3.31,88,141
+pieces priced 30 to 300 at half price,unchanged,100,17335-100-0,w,0.5,draw,33,2.59,3.06,6,6

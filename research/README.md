@@ -6,7 +6,21 @@ earlier proposals, including experiments that have since run.
 ## Evaluation
 
 - [Which material values survive a change of playing style?](material-outcomes.md)
-  Check for opening bias and poorly determined exchange values before v10.
+  In [4,146 self-play games](../benchmarks/piece_prices_20261226/README.md) from randomly
+  altered positions, most current prices held at 100 ms a move. The same test at 15 ms was
+  misleading. Still open: opening bias, and whether the prices hold at one second.
+- [Should the Great General cost more?](../benchmarks/piece_prices_20261226/README.md#the-great-general)
+  **Ready to build.** Pricing it at 1,710 instead of 855 scored 57.9% ± 4.6 over 240
+  scratch games at 100 and 200 ms a move. It changes one number, `weights.piece.GreatGeneral`.
+- [Should slow pieces get credit for walking to promotion?](promotion-walks.md)
+  **Ready to build.** Agents leave pieces priced at 4 to 6 at home that could
+  become Hook Movers and Great Generals. Crediting the walk scored 59%
+  over 144 scratch games at 200 and 400 ms a move, and 70% at 50 ms. The note
+  has the term, the tests and the risks.
+- **What is a spare royal worth?** About 900 points in
+  [handicap games](../benchmarks/after_the_cap_20261226/README.md#2-the-spare-royal-is-worth-much-more-than-its-price),
+  against a price of 235, at both 50 and 200 ms a move. Raising it by 750 won
+  nothing in a small match. Try a smaller increase.
 - **Can the evaluator rank alternatives from the same position?** Collect
   continuations where agents disagree on a sacrifice. Check whether a model
   that predicts game outcomes better also chooses the better move. Keep these
@@ -27,8 +41,15 @@ earlier proposals, including experiments that have since run.
   is a useful regression case.
 - **Can we detect danger to the last royal earlier?** Recheck the
   [older examples of conversion, traps and jumping attacks](archive/FUTURE_NOTES.md#recurring-game-review-conversion-and-tactical-awareness-2026-11-13)
-  on current agents. Start with the [game corpus](../benchmarks/search_review_20261224/corpus/README.md)
+  on current agents. In [replays](../benchmarks/after_the_cap_20261226/README.md#6-repeated-attacks-on-the-last-royal),
+  the game was usually not lost yet at the third attack. Start with the [game corpus](../benchmarks/search_review_20261224/corpus/README.md)
   and [offline position lab](../benchmarks/search_review_20261224/lab/README.md).
+- **Can the last ply be cheaper once the cap is on?** Listing captures first and
+  skipping hopeless ones [scored about 58%](../benchmarks/after_the_cap_20261226/README.md#4-a-cheaper-last-ply)
+  over 64 scratch games.
+- **Is 1% still the right network scale?** No agent has tried 10% since the prices
+  were refitted. [Scratch matches](../benchmarks/after_the_cap_20261226/README.md#5-a-stronger-network-under-the-cap)
+  gave it 52% to 57%.
 - **How often does the 1% network change a decision?** Compare against a
   material-only control and a tie-breaker of similar magnitude. Check whether
   skipping network work near the leaves translates into strength at equal time.

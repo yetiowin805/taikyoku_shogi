@@ -1,11 +1,39 @@
 # Which material values survive a change of playing style?
 
-Open question for v10 · 25 December 2026
+Open question for v10 · 25 December 2026 · Self-play results added 26 December
 
 A model can learn that a missing Bishop General predicts victory because players
 usually sacrifice it for a successful attack. Search can then give it away
 without getting the attack. We want to know when a fitted price is useful for
 **choosing a trade**.
+
+## What self-play has shown so far
+
+[Self-play with randomly removed pieces](../benchmarks/piece_prices_20261226/README.md)
+answers part of this:
+
+- **The current `BROAD1` prices held up at 100 ms a move.** Over 400 games no other table
+  predicted results clearly better, including v9 Density and Phase.
+- **Prices depend on how deep the players search.** At 15 ms the Hook Mover came out at
+  1.77 ± 0.23 times its price, at 100 ms 1.01 ± 0.48. A fit on very fast games can
+  therefore mislead.
+- **Hidden compensation was not visible.** At 15 ms, differences already present in recorded games
+  got the same prices as differences I made at random. That test starts after ply 12
+  and says nothing about attacks planned from the opening.
+
+- **The Great General is an exception.** In [handicap games](../benchmarks/piece_prices_20261226/README.md#the-great-general)
+  it balanced about 1,700 points of middling pieces at 100 ms against a price of 855, and was still clearly
+  underpriced at 400 ms. Doubling the price scored 57.9% ± 4.6 over 240 games at 100 and 200 ms.
+  Middling pieces held their price against small ones.
+- **Raising a price to the measured value does not always win games.** The spare Prince balances 900 points, but
+  raising its price by 750 won nothing. Every new price needs its own match.
+- **An interaction term can reward losing a piece.** A term that raised a lead's value as pieces left
+  the board made the leader give away small pieces, and scored
+  [24.0% ± 6.7](../benchmarks/piece_prices_20261226/README.md#trading-when-ahead). Removing each own piece in turn
+  from a few hundred positions finds this in minutes.
+
+What is left is whether the prices hold at one second a move, and how much the Great
+General is worth.
 
 ## Why check now?
 
