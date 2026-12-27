@@ -28,6 +28,10 @@ earlier proposals, including experiments that have since run.
 
 ## Search
 
+- [Can existing games give neural tree search a head start?](neural-mcts.md)
+  Train a move policy and value model on tournament games. Check whether
+  they help alpha–beta and whether MCTS can improve on the policy at 1+1
+  before committing compute to self-play.
 - [Can the search keep fewer quiet moves below the root?](selective-search.md)
   **Ready to build.** Dropping most quiet moves scored about 66% against
   today's search in short scratch matches. The note has the smallest version,
