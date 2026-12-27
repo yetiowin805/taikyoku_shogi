@@ -360,7 +360,7 @@ fn leader_pair(
     reserved: &Reservations,
 ) -> Option<(usize, usize)> {
     let deficit = |i: usize| targets[i].saturating_sub(records[i][0].games);
-    let available = (0..targets.len()).filter(|&i| actual[i][0].fast_ready());
+    let available = (0..targets.len()).filter(|&i| ready[i]);
     let a = available
         .clone()
         .filter(|&i| deficit(i) > 0 && available.clone().any(|j| reserved.allows(i, j)))
