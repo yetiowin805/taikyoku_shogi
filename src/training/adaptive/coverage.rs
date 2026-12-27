@@ -641,9 +641,8 @@ mod tests {
         // stable ID still breaks the tie.
         pool[2] = FastCandidate::new(3, &fresh, Some("y"), 1500., 15.);
         assert_eq!(fast_pair(&mut pool, &reserved), Some((1, 2)));
-        // An already-covered agent can be the first endpoint if it can
-        // achieve the maximum. No count progress falls through to later rules.
-        assert_eq!(fast_pair(&mut pool[..2], &reserved), Some((0, 1)));
+        // Only 1 gains coverage here. The higher-rated 0 can still be its opponent.
+        assert_eq!(fast_pair(&mut pool[..2], &reserved), Some((1, 0)));
         let mut done = [
             FastCandidate::new(0, &covered, Some("x"), 1500., 10.),
             FastCandidate::new(1, &covered, Some("y"), 1600., 10.),
