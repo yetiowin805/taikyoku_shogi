@@ -480,14 +480,6 @@ pub(super) fn select(
             }
         }
         if c == 0 {
-            let ready: Vec<_> = (0..p.names.len())
-                .map(|i| actual[i][0].fast_ready())
-                .collect();
-            if let Some((a, b)) =
-                generation::select(s, &p.names, &labels, &ready, &ratings, &reserved)
-            {
-                return Ok(Some((a, b, "fast_generation", false)));
-            }
             // Reserve volume, but never publish provisional comparison results.
             let comparisons = assess_all(s, p, &sch.selection_ratings, &rec, &reserved)?;
             let mut sources: Vec<_> = rank
@@ -505,6 +497,14 @@ pub(super) fn select(
                         .map_err(|_| "unknown comparison opponent")?;
                     return Ok(Some((a, b, check.reason(), false)));
                 }
+            }
+            let ready: Vec<_> = (0..p.names.len())
+                .map(|i| actual[i][0].fast_ready())
+                .collect();
+            if let Some((a, b)) =
+                generation::select(s, &p.names, &labels, &ready, &ratings, &reserved)
+            {
+                return Ok(Some((a, b, "fast_generation", false)));
             }
             if let Some((a, b)) = leader_pair(&targets, &rec, &ready, &ratings, &reserved) {
                 return Ok(Some((a, b, "fast_leaders", false)));
