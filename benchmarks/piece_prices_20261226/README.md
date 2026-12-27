@@ -1,6 +1,6 @@
 # What the pieces are worth, measured by self-play
 
-26 December 2026 · Scratch experiments, no engine changes
+26–27 December 2026 · Scratch experiments, no engine changes
 
 Recorded games cannot settle what a piece is worth, because a side that gives one
 up usually got something for it. So I took positions from tournament games, removed
@@ -37,7 +37,8 @@ randomised games, chosen at random, both sides also credited slow pieces for wal
 ## What to do with this
 
 1. **Start v10 from the current prices, and treat the spare royal separately.** Apart from the Great
-   General, nothing here justifies moving a major by a large factor. The spare Prince is underpriced, but
+   General, nothing here justifies moving a major by a large factor. The Hook Mover
+   [may be somewhat too dear](#the-hook-mover-against-middling-pieces) early in the game, which needs a second test. The spare Prince is underpriced, but
    [raising its price by 750 won nothing](../after_the_cap_20261226/README.md#2-the-spare-royal-is-worth-much-more-than-its-price),
    so try a smaller increase.
 2. **Ready to build: price the Great General at about 1,700 instead of 855.** This is the only price change here that
@@ -128,6 +129,13 @@ On full boards at 15 ms, 55 of the 70 games reached the ply limit, so that figur
 The Hook Mover is lost more often when the opponent looks further ahead. My reading is that
 a one-ply search leaves pieces where the Hook Mover can take them and
 rarely sees a way to trap it. I did not test that reading separately.
+
+### The Hook Mover against middling pieces
+
+I also played the Hook Mover (1,624 points) against about 31 pieces priced 30 to 300 (1,601 points), from 35 positions at plies
+30 to 60 with about 719 pieces left, at 100 ms. **The side without the Hook Mover scored 65.7% ± 11.4** over 70 games.
+Early in the game it may therefore be too dear, not too cheap. From later positions, 14 starts scored
+50.0% ± 18.5, which says little. I did not repeat this at a second speed or play a match with a lower price.
 
 ### The Great General
 
@@ -310,8 +318,7 @@ that compares prices across search depths for a game this large.
   give different prices.
 - 1+1 games allow about a second a move. I stopped at 100 ms, so a further shift
   between 100 ms and a second is possible.
-- The Hook Mover has only been compared with range-capturers. If all of these majors were too cheap
-  together, that exchange would not show it.
+- The doubled Great General price and the walking credit have not been tested together.
 - The ranges at 100 ms are wide. They rule out a Hook Mover worth 1.5 times its price, and not much
   more. For pieces under 300 points they rule out almost nothing.
 - Randomly thinned armies are not positions that play would reach.
