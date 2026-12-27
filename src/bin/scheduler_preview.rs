@@ -19,6 +19,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "stage": p.reason,
                 "slots": p.slot_ids,
                 "generation_min_score": adaptive::MIN_GENERATION_SCORE,
+                "coverage_individual_progress": true,
             }));
         }
     }

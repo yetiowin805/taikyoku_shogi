@@ -268,35 +268,41 @@ impl<'a> FastCandidate<'a> {
     }
 }
 
-/// Enumerate each unordered pair once, with the higher-priority end first.
-/// Among pairs with maximum combined progress, the first source encountered
-/// wins. Choose its highest-weight qualifying partner. The model indices
-/// follow sorted agent names and break exact ties independently of the seed.
+/// Maximize combined progress, then the first player's own progress.
+/// Rating plus deviation breaks ties for first player. Only then do we
+/// compare opponent weights among partners preserving both progress counts.
 fn fast_pair(pool: &mut [FastCandidate<'_>], reserved: &Reservations) -> Option<(usize, usize)> {
+    use std::cmp::Reverse;
+
     if pool.iter().all(|a| a.missing == [0; 3]) {
         return None;
     }
     pool.sort_by(|a, b| b.priority.total_cmp(&a.priority).then(a.id.cmp(&b.id)));
-    let mut best = 0;
-    let mut source = None;
+    let mut best = None;
     let mut choices = Vec::new();
-    for (pos, a) in pool.iter().enumerate() {
-        for b in &pool[pos + 1..] {
+    for (i, a) in pool.iter().enumerate() {
+        for (j, b) in pool.iter().enumerate().skip(i + 1) {
             if !reserved.allows(a.id, b.id) {
                 continue;
             }
-            let gain = a.gain(b) + b.gain(a);
-            if gain > best {
-                best = gain;
-                source = Some(a);
+            let (left, right) = (a.gain(b), b.gain(a));
+            if left + right == 0 {
+                continue;
+            }
+            // Earlier in the sorted pool wins when both players gain equally.
+            let (first, partner) = if left >= right { (i, b) } else { (j, a) };
+            let key = (left + right, left.max(right), Reverse(first));
+            if best.is_none_or(|old| key > old) {
+                best = Some(key);
                 choices.clear();
             }
-            if gain == best && source.is_some_and(|first| first.id == a.id) {
-                choices.push(b);
+            if best == Some(key) {
+                choices.push(partner);
             }
         }
     }
-    let a = source?;
+    let (_, _, Reverse(first)) = best?;
+    let a = &pool[first];
     choices
         .into_iter()
         .map(|b| {
@@ -635,9 +641,8 @@ mod tests {
         // stable ID still breaks the tie.
         pool[2] = FastCandidate::new(3, &fresh, Some("y"), 1500., 15.);
         assert_eq!(fast_pair(&mut pool, &reserved), Some((1, 2)));
-        // An already-covered agent can be the first endpoint if it can
-        // achieve the maximum. No count progress falls through to later rules.
-        assert_eq!(fast_pair(&mut pool[..2], &reserved), Some((0, 1)));
+        // Only 1 gains coverage here. The higher-rated 0 can still be its opponent.
+        assert_eq!(fast_pair(&mut pool[..2], &reserved), Some((1, 0)));
         let mut done = [
             FastCandidate::new(0, &covered, Some("x"), 1500., 10.),
             FastCandidate::new(1, &covered, Some("y"), 1600., 10.),
