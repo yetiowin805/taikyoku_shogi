@@ -13,7 +13,8 @@ shallow search, not from the table. The exceptions come from direct tests:
 
 - The Prince balances about 900 points of middling pieces against a price of 235, both at 50 ms and at 200 ms.
 - The Great General (855) balances about 1,700 points of middling pieces at 100 ms. At 400 ms it is still
-  clearly worth more than its price.
+  clearly worth more than its price. **An agent that doubles its price scored 57.9% ± 4.6** over 240 games
+  at 100 and 200 ms.
 
 ## Results
 
@@ -25,6 +26,7 @@ shallow search, not from the table. The exceptions come from direct tests:
 | [Prediction error of a table fitted at 15 ms, minus the current table's](#1-prices-at-two-speeds) | −0.038 ± 0.022 | **+0.003 ± 0.014** |
 | [Score without a Hook Mover, against a side without range-capturers of equal price](#2-one-exchange-tested-directly) | 29.5% ± 5.4 | **46.4% ± 6.5** |
 | [Score without the Great General, against a side without middling pieces of equal price](#the-great-general) | – | **27.8% ± 7.0** (36.2% ± 9.8 at 400 ms) |
+| [`BROAD1` with the Great General's price doubled, against `BROAD1`](#the-great-general) | – | **56.2% ± 6.7** (59.6% ± 6.5 at 200 ms) |
 | [Share of the result decided by a level position itself](#4-level-positions-have-no-lasting-favourite-at-100-ms) | 26% (15 to 36) | **2% (−9 to 13)** |
 
 All ranges are 95% intervals. "The current table" is `BROAD1`'s. Both sides used the
@@ -38,9 +40,9 @@ randomised games, chosen at random, both sides also credited slow pieces for wal
    General, nothing here justifies moving a major by a large factor. The spare Prince is underpriced, but
    [raising its price by 750 won nothing](../after_the_cap_20261226/README.md#2-the-spare-royal-is-worth-much-more-than-its-price),
    so try a smaller increase.
-2. **Try an agent with a dearer Great General.** Three handicap tests say that 855 points is
-   too low, and v9 Density and Phase went the wrong way, to 737 and 808. Doubling it
-   [scored 56.2% ± 6.7](#the-great-general) at 100 ms.
+2. **Ready to build: price the Great General at about 1,700 instead of 855.** This is the only price change here that
+   won games: [57.9% ± 4.6](#the-great-general) over 240 games at two speeds. It changes one number,
+   `weights.piece.GreatGeneral` in the agent file. v9 Density and Phase went the other way, to 737 and 808.
 3. **Measure prices at 100 ms or more, and repeat any finding at a second speed.** At
    15 ms the search finishes one or two plies, and its three main findings did not hold at 100 ms.
 4. **Do not label training positions with very fast replays.** They mostly measure
@@ -160,10 +162,15 @@ I then played `BROAD1` with changed prices against `BROAD1` from the same positi
 | Change | Time a move | Games | Score with the change |
 |---|---:|---:|---:|
 | Great General priced 1,710 | 100 ms | 120 | 56.2% ± 6.7 |
+| Great General priced 1,710 | 200 ms | 120 | **59.6% ± 6.5** |
 | Every price from 30 to 300 halved | 100 ms | 120 | 46.7% ± 7.9 |
 
-The side with the dearer Great General still had one at the end of 61% of the games, against 22% for its opponent.
-Its lead is not clear of chance.
+**The dearer Great General won at both speeds**, 57.9% ± 4.6 together (240 games from the same 60 positions). The side with
+the new price still had a Great General at the end of 61% of the games at 100 ms and 70% at 200 ms, against
+22% and 21% for its opponent. I tried only one new price, so a better one may exist.
+
+These games start at plies 50 to 275 with a Great General on both sides. In a full game one may
+already be gone by then, so the gain from the opening could differ.
 
 **Raising a price to the measured value does not always win games.** The Prince balances 900 points, but raising its
 price by 750 [won nothing](../after_the_cap_20261226/README.md#2-the-spare-royal-is-worth-much-more-than-its-price). Use

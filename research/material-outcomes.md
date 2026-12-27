@@ -23,7 +23,8 @@ answers part of this:
 
 - **The Great General is an exception.** In [handicap games](../benchmarks/piece_prices_20261226/README.md#the-great-general)
   it balanced about 1,700 points of middling pieces at 100 ms against a price of 855, and was still clearly
-  underpriced at 400 ms. Middling pieces held their price against small ones.
+  underpriced at 400 ms. Doubling the price scored 57.9% ± 4.6 over 240 games at 100 and 200 ms.
+  Middling pieces held their price against small ones.
 - **Raising a price to the measured value does not always win games.** The spare Prince balances 900 points, but
   raising its price by 750 won nothing. Every new price needs its own match.
 - **An interaction term can reward losing a piece.** A term that raised a lead's value as pieces left

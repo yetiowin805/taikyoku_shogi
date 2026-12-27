@@ -7,9 +7,11 @@ earlier proposals, including experiments that have since run.
 
 - [Which material values survive a change of playing style?](material-outcomes.md)
   In [4,146 self-play games](../benchmarks/piece_prices_20261226/README.md) from randomly
-  altered positions, the current prices held at 100 ms a move, except that the Great General
-  looks too cheap. The same test at 15 ms was misleading. Still open: opening bias, and
-  whether the prices hold at one second.
+  altered positions, most current prices held at 100 ms a move. The same test at 15 ms was
+  misleading. Still open: opening bias, and whether the prices hold at one second.
+- [Should the Great General cost more?](../benchmarks/piece_prices_20261226/README.md#the-great-general)
+  **Ready to build.** Pricing it at 1,710 instead of 855 scored 57.9% ± 4.6 over 240
+  scratch games at 100 and 200 ms a move. It changes one number, `weights.piece.GreatGeneral`.
 - [Should slow pieces get credit for walking to promotion?](promotion-walks.md)
   **Ready to build.** Agents leave pieces priced at 4 to 6 at home that could
   become Hook Movers and Great Generals. Crediting the walk scored 59%
