@@ -10,3 +10,4 @@ avh_400,"Same, plus up to 10 killer and history moves","400 ms, everything count
 mcts400,"Tree search, average of all lines","400 ms, everything counted",40,2,14,24,22.5,9.3,-215,-328,-132,16.57,3.59,26485,47395,401,328,230
 mctsmm400,"Tree search, best line","400 ms, everything counted",40,8,18,14,42.5,13.3,-53,-154,41,6.75,3.43,31398,40023,415,323,189
 mm100,"Tree search, best line","100 ms, everything counted",40,16,16,8,60.0,10.9,70,-6,155,4.91,2.59,3502,14864,102,84,214
+mm1600,"Tree search, best line","1,600 ms, everything counted",40,4,19,17,33.8,7.3,-117,-178,-63,9.42,4.61,196863,154178,1603,1317,233

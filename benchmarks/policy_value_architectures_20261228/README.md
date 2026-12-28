@@ -29,14 +29,14 @@ and at 400 ms with everything counted 55.5% ± 10. Finding out why should be the
 |---|---|---|
 | [Move network on search scores](#51-move-network-with-reply-features-trained-on-search-scores) | **First** | Largest measured gain in move choice, trains in two minutes on one core |
 | [NNUE-style evaluator with threat inputs](#52-incremental-evaluator-with-threat-inputs) | **Second, start alongside** | It could see what search has no time to reach. Threat summaries explained 28% of the material change four plies ahead, against 1% for material. Piece placement added nothing measurable on 168 games |
-| [Tree search guided by the move network](#53-tree-search-guided-by-the-move-network) | **Cheap test now** | A first prototype scored 60% ± 11 at 100 ms a move and 42.5% ± 13 at 400 ms. It must gain with time, not lose |
-| [Convolutional or attention network](#54-convolutional-or-attention-network-first-as-an-offline-teacher) | One comparison, on more labels | Small gain on quiet moves that grew with data |
+| [Convolutional or attention network](#53-convolutional-or-attention-network-first-as-an-offline-teacher) | One comparison, on more labels | Small gain on quiet moves that grew with data |
+| [Tree search guided by the move network](#54-tree-search-guided-by-the-move-network-not-yet) | Not yet | A first prototype scored 60%, 42.5% and 34% against our search at 100, 400 and 1,600 ms a move |
 | [Ray network](#55-ray-network) | Not now | Built for our sliders, but gained nothing measurable |
 | [General graph network](#56-general-graph-networks-not-yet) | Not yet | Its edges must be rebuilt after every move, and the ray network already tested the cheap version |
 | [AlphaZero-style training from scratch](#57-alphazero-style-training-from-scratch-no) | No | About $370 for 20,000 games, where chess needed 44 million |
 
 **[The first $50](#9-a-first-round-of-experiments):** about $20 on how the search should use a shortlist, $12 on the
-evaluator, $8 on more labels and one board network, and $5 each on tree search and on checks. Nearly all of it is CPU time.
+evaluator, $8 on more labels and one board network, $5 on checks and $5 held for retesting tree search. Nearly all of it is CPU time.
 Nothing here yet justifies $200 a month. [Section 9](#9-a-first-round-of-experiments) lists the results that would.
 
 ## 2. Where a network can run
@@ -191,6 +191,7 @@ spent choosing moves is not charged.
 | Tree search, average of all lines | 400 ms, everything counted | 40 | 22.5% ± 9 | 16.6 against 3.6 |
 | Tree search, best line | 400 ms, everything counted | 40 | 42.5% ± 13 | 6.7 against 3.4 |
 | Tree search, best line | 100 ms, everything counted | 40 | 60.0% ± 11 | 4.9 against 2.6 |
+| Tree search, best line | 1,600 ms, everything counted | 40 | 33.8% ± 7 | 9.4 against 4.6 |
 
 Some of these matches share starting positions, which allows tighter comparisons:
 
@@ -203,6 +204,8 @@ Some of these matches share starting positions, which allows tighter comparisons
 | 400 ms: network from 3 plies up, against from 2 | 29 | +12 | −2 to +26 |
 | Tree search at 400 ms: best line, against average of all lines | 20 | +20 | 6 to 35 |
 | Tree search, best line: 100 ms, against 400 ms | 20 | +18 | 2 to 30 |
+| Tree search, best line: 400 ms, against 1,600 ms | 20 | +9 | −6 to +24 |
+| Tree search, best line: 100 ms, against 1,600 ms | 20 | +26 | 13 to 40 |
 
 - **At 14,000 nodes the network's choices matter.** The hand rule searched even deeper with the same
   number of moves and scored much less.
@@ -212,6 +215,9 @@ Some of these matches share starting positions, which allows tighter comparisons
   plies above the leaves, putting back up to ten of them helped.
 - **The two versions with those moves score 55.3% together,** over 104 games (48% to 62%). That is
   consistent with no gain and with 85 Elo.
+- **Tree search gets worse, relative to ours, as time grows.** It scored 60.0%, 42.5% and 33.8% at 100, 400 and 1,600 ms.
+  At 1,600 ms it looked 9.4 plies ahead against 4.6 and still lost. It keeps the same best 32 moves at
+  every position however long it runs, so more time only goes deeper into those lists. That may be the cause. I have not tested it.
 
 **The offline measure predicts far more than this.** The table shows what each search's own
 shortlist gives away, under the two-ply judge.
@@ -276,18 +282,17 @@ much as changing the labels does, and an approximate version costs about 3 µs a
 **"Consider renting a GPU for training."** (Brief) The move network trains in two minutes on one
 CPU core. Labels and matches cost the money, and both run on CPUs.
 
-**"Full neural tree search belongs near the bottom."**
-([My search directions report](../search_directions_20261225/README.md)) Too strong. A prototype guided by the move
-network, passing up the best line, scored 60.0% ± 11 at 100 ms and 42.5% ± 13 at 400 ms. It evaluated about 99
-positions a move at 400 ms, against 45,000 nodes for the capped search. That is close enough to deserve a cheap test now,
-well before any self-play. The fall with more time is a warning.
-
 **"A learned ranker kept 78–79% of useful moves, against 90% for the threat and rescue rule."**
 (Quoted in the brief) That comparison had 47 positions and no reply features. With those features and 4,029 positions,
 the network beats a similar hand rule by 39 points at ten candidates.
 
 **"Better shortlists should win games."** (My own assumption here) Not so far. At 45,000 nodes and at 400 ms the
 best versions score about 55%, which is not clearly better than even.
+
+**One conclusion I expected to overturn and could not** is that full neural tree search
+[belongs near the bottom](../search_directions_20261225/README.md) for now. The prototype did well at 100 ms, evaluating
+far fewer positions than our search, then lost ground each time the clock was lengthened. This is one prototype with untuned settings, a small network and
+the material evaluator. It does not rule out a stronger version. It does say not to start self-play yet.
 
 ## 5. The architectures, ranked
 
@@ -321,16 +326,7 @@ and training it.
 - **What would change my mind:** on sibling positions from unseen games, threat inputs do not
   order moves better than material plus today's capture search. That costs a few dollars to find out.
 
-### 5.3 Tree search guided by the move network
-
-- **Inputs, information flow and action score:** those of 5.1. The value comes from the present capture search.
-- **Difference from textbook MCTS:** pass the best line up the tree, not the average of all lines.
-  On the same starting positions that scored 20 points more (6 to 35).
-- **Position where it should win:** a forcing line of six or more plies in which each side has one
-  or two sensible moves. Alpha–beta stops at four plies. The tree search reached 6.7 on average at 400 ms.
-- **What would change my mind:** its score against alpha–beta does not rise with thinking time.
-
-### 5.4 Convolutional or attention network, first as an offline teacher
+### 5.3 Convolutional or attention network, first as an offline teacher
 
 - **Inputs:** piece, attack counts and cheapest attackers for every square.
 - **Information flow:** the convolutional version used three residual blocks of 3×3 filters, so each
@@ -346,13 +342,24 @@ and training it.
 - **What would change my mind:** a gain of 5 points or more in the shortlist over the move network
   at 100,000 search-scored positions. With 4,029 the difference was within noise.
 
+### 5.4 Tree search guided by the move network: not yet
+
+- **Inputs, information flow and action score:** those of 5.1. The value comes from the present capture search.
+- **Difference from textbook MCTS:** pass the best line up the tree, not the average of all lines.
+  On the same starting positions that scored 20 points more (6 to 35).
+- **Position where it should win:** a forcing line of six or more plies in which each side has one
+  or two sensible moves. Alpha–beta stops at four plies. The tree search reached 6.7 on average at 400 ms and 9.4 at 1,600 ms.
+- **What happened so far:** its score against alpha–beta fell from 60% at 100 ms to 34% at 1,600 ms.
+- **What would change my mind:** a version whose score holds or rises from 400 to 1,600 ms. Let each position's list
+  grow as it is visited more, and add whatever experiment A finds.
+
 ### 5.5 Ray network
 
-- **Inputs:** same as 5.4.
+- **Inputs:** same as 5.3.
 - **Information flow:** in each layer, every square reads the first piece it meets in each of the
   eight directions, with its distance. This is a graph network whose edges are the board's open
   lines, so three layers connect a slider, its blocker and the piece behind.
-- **Action score and value output:** same as 5.4.
+- **Action score and value output:** same as 5.3.
 - **Position where it should win:** a sweep through several pieces opens lines on the far side of
   the board.
 - **What would change my mind:** I expected this to suit the game best. It gained nothing
@@ -551,13 +558,14 @@ moves are the problem. If only version 4 wins, checking matters more than a bett
 - **Decide.** Write the incremental engine version only if a from-scratch version scores at least
   53% at equal nodes.
 
-### Experiment D: does tree search gain from more time?
+### Experiment D, only if a version of A wins: does tree search stop losing ground?
 
-- **Setup.** The best-line version from §5.3 against the capped search at 100, 400 and 1,600 ms a move, about 330 games each.
-- **What I have so far.** 40 games each at 100 ms (60.0% ± 11) and 400 ms (42.5% ± 13).
-- **Decide.** Continue only if the score at 1,600 ms is at least the score at 400 ms. If it keeps falling, the tree is
-  probably suffering from the missing replies that A examines. Fix those first. Self-play would train
-  the network inside a search that gets worse with time.
+- **Why wait.** At 100, 400 and 1,600 ms the prototype scored 60.0% ± 11, 42.5% ± 13 and 33.8% ± 7, over 40 games each.
+  Running the same version again would add little.
+- **Setup.** Two changes, tried separately: lists that grow as a position is visited more, and the winning rule from A.
+  Each plays the capped search at 400 and 1,600 ms, about 330 games per time limit.
+- **Decide.** Return to neural tree search if the score at 1,600 ms is at least the score at 400 ms. Self-play before
+  that would train the network inside a search that gets worse with time.
 
 ### Spending
 
@@ -567,7 +575,7 @@ moves are the problem. If only version 4 wins, checking matters more than a bett
 | A: four matches at 45,000 nodes and one at one second a move | $20 |
 | B: labels, plus one confirming match | $8 |
 | C: labels, 10 GPU hours on an RTX A5000, two matches | $12 |
-| D: 1,000 games across three time limits | $5 |
+| D: about 1,300 games at two time limits, or held for C | $5 |
 | **Total** | **$50** |
 
 **Run A first.** If none of its four versions is ahead after 1,000 games each, about $21 is spent
@@ -636,7 +644,9 @@ alpha–beta engine.
    turning point, would show which of policy or value deserves the next dollar.
 3. **Do labels from our own search have a ceiling?** They inherit the evaluator's mistakes.
    Retrain on labels one ply deeper and see whether the shortlist still improves under a judge deeper again.
-4. **Does one second a move change the answer?** Everything here ran at 400 ms or less.
+4. **Does one second a move change the answer?** The shortlist's lead vanished
+   between 14,000 and 45,000 nodes, and the tree search kept falling up to 1,600 ms. The shortlist versions have not been tried
+   above 400 ms. The timed match in A does that.
 5. **Can the policy and the evaluator share inputs?** Both want the same attack lists. If those can
    be kept up to date as moves are made, both become cheaper.
 

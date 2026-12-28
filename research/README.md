@@ -39,8 +39,9 @@ earlier proposals, including experiments that have since run.
   Train a move policy and value model on tournament games. Check whether
   they help alpha–beta and whether MCTS can improve on the policy at 1+1
   before committing compute to self-play. The [architecture report](../benchmarks/policy_value_architectures_20261228/README.md#4-where-i-disagree-with-our-existing-reports)
-  found that search scores teach a policy better than played moves do, and describes a first
-  tree-search prototype.
+  found that search scores teach a policy better than played moves do. Its first tree-search
+  prototype fell from 60% to 34% against the capped search as the time went from 100 to 1,600 ms a move,
+  so fix that before any self-play.
 - [Can the search keep fewer quiet moves below the root?](selective-search.md)
   **Ready to build.** Dropping most quiet moves scored about 66% against
   today's search in short scratch matches. The note has the smallest version,
