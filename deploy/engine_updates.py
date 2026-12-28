@@ -129,6 +129,7 @@ def validate_roster(api, bundle, config, manifest):
     policies, trials = set(), set()
     v9 = False
     v10 = False
+    policy_v1 = False
     for agent in manifest["entrants"]:
         if agent.get("engine"):
             continue
@@ -144,6 +145,7 @@ def validate_roster(api, bundle, config, manifest):
         weights = model.get("weights", {})
         v9 |= bool(weights.get("v9"))
         v10 |= bool(weights.get("v10"))
+        policy_v1 |= bool(weights.get("policy_v1"))
         descriptor = weights.get("nnue")
         # Resolve relative filenames per checkpoint. Keep every descriptor field
         # in the key so incompatible headers cannot share a validation batch.
@@ -153,6 +155,8 @@ def validate_roster(api, bundle, config, manifest):
 
     if v9:
         require_v9_support(bundle)
+    if policy_v1:
+        require_eval_support(bundle, "policy-v1")
     if v10:
         require_eval_support(bundle, "v10")
     require_search_support(bundle["engine_bin"], policies, trials)

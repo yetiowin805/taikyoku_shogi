@@ -11,7 +11,7 @@ fn run() -> Result<(), String> {
     if a.len() == 2
         && matches!(
             a[1].as_str(),
-            "tournament-v9-protocol" | "tournament-v10-protocol"
+            "tournament-v9-protocol" | "tournament-v10-protocol" | "tournament-policy-v1-protocol"
         )
     {
         println!("1");
