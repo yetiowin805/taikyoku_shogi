@@ -960,14 +960,17 @@ mod tests {
                 }
             }
         }
+        // Keep all seven rivals comfortably in range. Otherwise a shift of
+        // the disconnected groups can change the nearest-rival fallback.
         for a in 0..7 {
             for k in 0..30 {
-                result(&mut s, a, 7, if k == 0 { 0.5 } else { 1. }, k);
+                result(&mut s, a, 7, if k % 2 == 0 { 0.5 } else { 1. }, k);
             }
         }
         refresh(&mut s).unwrap();
         assert!(!s.retired.contains("agent07"));
         let original = s.adaptive.as_ref().unwrap().exposure["agent07"].clone();
+        assert_eq!(original.games, 7 * 30);
         result(&mut s, 7, 9, 1., 100);
         refresh(&mut s).unwrap();
         let current = &s.adaptive.as_ref().unwrap().exposure["agent07"];
