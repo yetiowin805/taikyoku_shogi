@@ -100,6 +100,32 @@ class Updates(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "NNUE artifact changed"):
                 a.validate_model_binding(self.model, binding, artifact_digests=cache)
 
+    def test_shared_network_still_validates_each_checkpoint_on_both_binaries(self):
+        other = self.run / "other.json"
+        blob = self.run / "shared.nnue"
+        blob.write_bytes(b"shared")
+        descriptor = dict(file=blob.name, sha256=a.file_digest(blob))
+        paths = [self.model, other]
+        for path in paths:
+            a.atomic(path, dict(name=path.stem, weights=dict(nnue=descriptor)))
+        with patch("artifact_storage.settings", return_value={}):
+            pinned = [(p, [a.snapshot_model(p, p.read_bytes(), self.control)]) for p in paths]
+        seen = {"player": [], "analyzer": []}
+
+        def validate(command, *, input, **kwargs):
+            models = json.loads(input)
+            seen[command[0]].extend(models)
+            return subprocess.CompletedProcess(command, 0, f"validated-models-v1 {len(models)}", "")
+
+        bundle = dict(engine_bin="player", analyzer_bin="analyzer")
+        with patch.object(subprocess, "run", side_effect=validate):
+            u.validate_pinned(a, bundle, pinned)
+            for validated in seen.values():
+                self.assertCountEqual(validated, [str(p) for p in paths])
+            other.write_text("{}")
+            with self.assertRaisesRegex(ValueError, "model changed"):
+                u.validate_pinned(a, bundle, pinned)
+
     def test_batch_requires_all_models_and_never_retries_failed_batch_as_legacy(self):
         def result(count):
             return subprocess.CompletedProcess([], 0, f"validated-models-v1 {count}", "")

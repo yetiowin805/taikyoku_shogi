@@ -27,6 +27,7 @@ from supervise import BoundaryLeases
 
 def freeze_models(models, control, *, search_variants=False, generation=None):
     entries, bindings = [], {}
+    digests = {}
     (control / "models").mkdir(exist_ok=True)
     for directory in models:
         source = directory / "model.json"
@@ -43,10 +44,10 @@ def freeze_models(models, control, *, search_variants=False, generation=None):
             raise ValueError("Completed NNUE model identity missing: " + str(source))
         if descriptor:
             export = source.parent / descriptor["file"]
-            artifact_storage.snapshot_blob(export, export, descriptor["sha256"])
+            artifact_storage.snapshot_blob(export, export, descriptor["sha256"], digests=digests)
         # Copy into the immutable model store, then use a stable admission path
         # independent of the training output's retention or future continuations.
-        snapshot = a.snapshot_model(source, source.read_bytes(), control)
+        snapshot = a.snapshot_model(source, source.read_bytes(), control, digests=digests)
         frozen = a.read(snapshot["snapshot"])
         target = control / "admitted-models" / name / "model.json"
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -54,7 +55,7 @@ def freeze_models(models, control, *, search_variants=False, generation=None):
             raise ValueError("Admitted model changed: " + name)
         if not target.exists():
             a.atomic(target, frozen)
-        bindings[str(target)] = a.snapshot_model(target, target.read_bytes(), control)
+        bindings[str(target)] = a.snapshot_model(target, target.read_bytes(), control, digests=digests)
         entry = dict(id=name, model=str(target))
         if generation is not None:
             entry["generation"] = generation
@@ -96,27 +97,13 @@ def check_storage(models, control, run):
 
 
 def validate_entries(bundle, entries, bindings, smoke=None):
-    if any(a.read(e["model"]).get("weights", {}).get("v9") for e in entries):
-        engine_updates.require_v9_support(bundle)
-    if any(a.read(e["model"]).get("weights", {}).get("v10") for e in entries):
-        engine_updates.require_eval_support(bundle, "v10")
-    if any(a.read(e["model"]).get("weights", {}).get("policy_v1") for e in entries):
-        engine_updates.require_eval_support(bundle, "policy-v1")
-    defaults = [a.read(e["model"]).get("search_defaults", {}) for e in entries]
-    policies = [settings.get("experiment", "baseline") for settings in defaults]
-    trials = [settings.get("trial", "none") for settings in defaults]
-    engine_updates.require_search_support(bundle["engine_bin"], policies, trials)
-    for entry in entries:
-        path = entry["model"]
-        a.validate_model_binding(path, bindings[path])
-        for command in (
-            [bundle["engine_bin"], "tournament-game-validate", path],
-            [bundle["analyzer_bin"], "--validate-model", path],
-        ):
-            subprocess.run(command, check=True, capture_output=True, text=True)
-        if smoke is not None:
-            if a.file_digest(Path(smoke["game"])) != smoke["sha256"]:
-                raise ValueError("Admission smoke game changed")
+    pinned = [(Path(e["model"]), [bindings[e["model"]]]) for e in entries]
+    engine_updates.validate_pinned(a, bundle, pinned)
+    if smoke is not None:
+        if a.file_digest(Path(smoke["game"])) != smoke["sha256"]:
+            raise ValueError("Admission smoke game changed")
+        for entry in entries:
+            path = entry["model"]
             result = subprocess.run(
                 [bundle["analyzer_bin"], smoke["game"], str(smoke["ply"]), path, "1", "120000"],
                 check=True,
