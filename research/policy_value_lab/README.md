@@ -94,6 +94,6 @@ python $T/match_score.py avh_n45 mctsmm400
 
 ## Limits
 
-- The rebuilt tools gave the same two-ply labels on five positions and the same network scores on 40 as the originals. `setup.sh` was not run from start to finish.
-- After the experiments, the Python was reformatted, scripts were renamed and paths changed. `value_ablation.py` ran in this form. The others passed lint only.
+- `setup.sh` was run from start to finish. Its tools gave the same two-ply labels on five positions and the same network scores on 40 as the originals.
+- After the experiments, the Python was reformatted, scripts were renamed and paths changed. `value_ablation.py` and `threat_targets.py` ran in this form. The others passed lint only.
 - `duel` does not save moves. `points_lost_three_ply.py` needs candidate lists from `judge_candidates.py`.

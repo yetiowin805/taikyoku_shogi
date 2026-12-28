@@ -9,7 +9,6 @@ use taikyoku_shogi::{
     game_state::{GameState, LegalMoveGen},
     lab::{self, Knobs},
     labnn::{best_take, Def},
-    piece::Color,
     search::{lab_forget, lab_quiesce, SearchConfig},
     training::record::GameRecordV2,
 };
