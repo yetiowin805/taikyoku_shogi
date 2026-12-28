@@ -18,8 +18,8 @@ const TOP_K: usize = 5;
 
 pub(super) const MIN_FAST_GAMES: usize = 20;
 pub(super) const MIN_OUTSIDE: usize = 4;
-/// Minimum share of completed 1+1 points for each side of a generation link.
-pub const MIN_GENERATION_SCORE: f64 = 0.05;
+/// Inclusive current combined Elo gap for coverage and external generation links.
+pub const MAX_COVERAGE_GAP: f64 = 500.;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Pair {
@@ -45,6 +45,8 @@ pub struct Exposure {
     pub slow_score_positive: bool,
     pub games: usize,
     pub opponents: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fast_opponent_target: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub covered_generations: Option<usize>, // previous checkpoint format
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -500,19 +502,25 @@ pub fn refresh(state: &mut TourneyState) -> Result<(), String> {
     // Fast evidence cannot rely on a return path through a slow game.
     // Preserve the existing combined-component boundary for slow coverage.
     let components = [fast_graph.component, graph.component];
-    let records = coverage::records(state, &p, &components, false)?;
-    let mut comparisons =
-        coverage::assess_all(state, &p, &published.ratings, &records, &Default::default())?;
+    let records = coverage::records(state, &p, &components, &published.ratings, false)?;
+    let mut comparisons = coverage::assess_all(
+        state,
+        &p,
+        &published.ratings,
+        &records.comparisons,
+        &Default::default(),
+    )?;
     // Keep matchup diagnostics for analysis, without excluding anyone from play.
     generation_matchups::refresh(state, &p, &published.ratings)?;
     let mut report = BTreeMap::new();
     for i in registered {
-        let [fast, slow] = &records[i];
+        let [fast, slow] = &records.coverage[i];
         let outside = fast.outside();
         report.insert(
             p.names[i].clone(),
             Exposure {
                 games: fast.games,
+                fast_opponent_target: fast.opponent_target,
                 opponents: fast.opponents.values().filter(|&&n| n >= 2).count(),
                 fast_score_positive: fast.points > 0.,
                 long_opponents: slow.opponents.len(),
@@ -547,7 +555,7 @@ pub fn refresh(state: &mut TourneyState) -> Result<(), String> {
     a.error = None;
     a.selection_ratings = published.ratings;
     a.coverage_deviations = deviations;
-    a.coverage_records = records;
+    a.coverage_records = records.coverage;
     a.coverage_components = components;
     a.cache = Some((key, p));
     Ok(())
@@ -952,14 +960,17 @@ mod tests {
                 }
             }
         }
+        // Keep all seven rivals comfortably in range. Otherwise a shift of
+        // the disconnected groups can change the nearest-rival fallback.
         for a in 0..7 {
             for k in 0..30 {
-                result(&mut s, a, 7, if k == 0 { 0.5 } else { 1. }, k);
+                result(&mut s, a, 7, if k % 2 == 0 { 0.5 } else { 1. }, k);
             }
         }
         refresh(&mut s).unwrap();
         assert!(!s.retired.contains("agent07"));
         let original = s.adaptive.as_ref().unwrap().exposure["agent07"].clone();
+        assert_eq!(original.games, 7 * 30);
         result(&mut s, 7, 9, 1., 100);
         refresh(&mut s).unwrap();
         let current = &s.adaptive.as_ref().unwrap().exposure["agent07"];

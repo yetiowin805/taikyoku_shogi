@@ -1,6 +1,6 @@
 //! Additional 1+1 evidence after basic coverage. Recompute against today's
 //! combined ranking, using completed fast games only.
-use super::{Deserialize, Record, Serialize};
+use super::{ComparisonRecord, Deserialize, Serialize};
 use std::cmp::Reverse;
 use std::collections::BTreeSet;
 
@@ -106,7 +106,7 @@ impl Field<'_> {
     pub(super) fn assess(
         &self,
         place: usize,
-        record: &Record,
+        record: &ComparisonRecord,
         reserved: &super::Reservations,
     ) -> Comparisons {
         let a = self.rank[place];
@@ -202,7 +202,7 @@ mod tests {
         for (n, &i) in rank.iter().enumerate() {
             ratings[i] = 1500. - n as f64 * 20.;
         }
-        let mut r = Record::default();
+        let mut r = ComparisonRecord::default();
         for &(b, n, m) in scores {
             r.opponents.insert(b, n);
             r.margins.insert(b, m);
