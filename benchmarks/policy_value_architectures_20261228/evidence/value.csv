@@ -1,0 +1,7 @@
+inputs,train_games,r2_material_change_1_plies,r2_material_change_4_plies,r2_material_change_16_plies,r2_material_change_64_plies,r2_material_change_256_plies,outcome_log_loss,log_loss_ci95
+cnn,168,0.5729,0.233,0.15,0.0685,0.0706,0.4022,0.0848
+nnue,168,0.5821,0.263,0.1595,0.0828,0.0733,0.3964,0.0912
+nnue,42,0.5803,0.2086,0.1336,0.064,0.044,0.4032,0.1065
+base,168,0.0204,0.0105,0.0025,0.0036,0.0334,0.433,0.1063
+dense,168,0.5967,0.275,0.1573,0.0784,0.0577,0.3998,0.0857
+dense,42,0.581,0.2396,0.1488,0.0561,-0.0148,0.4143,0.1165

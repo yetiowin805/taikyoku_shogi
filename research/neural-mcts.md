@@ -2,6 +2,11 @@
 
 Proposed research plan · 27 December 2026 · No training or tournament changes yet
 
+**Update, 28 December 2026.** The [architecture report](../benchmarks/policy_value_architectures_20261228/README.md)
+tested parts of this plan on the 240 recent games. Scores from our own search taught a policy much better than
+played moves did, so step 1 should label positions by search. A first tree-search prototype lost ground as
+thinking time rose.
+
 Keep improving alpha–beta while testing whether a small network can narrow
 the search enough to make Monte Carlo tree search (MCTS) competitive at 1+1.
 The first useful result could be a better move ordering model for alpha–beta.

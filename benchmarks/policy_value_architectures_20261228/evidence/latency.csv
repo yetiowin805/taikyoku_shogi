@@ -1,0 +1,5 @@
+scorer,median_ms_per_position,includes
+"move network, exact inputs given",0.7,"network only, PyTorch"
+"convolutional, 32 channels, 3 blocks",3.1,"network only, PyTorch"
+"attention, 144 regions, 3 layers",4.7,"network only, PyTorch"
+"ray network, 32 channels, 3 layers",5.5,"network only, PyTorch"
