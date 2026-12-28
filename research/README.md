@@ -28,6 +28,9 @@ earlier proposals, including experiments that have since run.
 
 ## Search
 
+- [Which policy and value models are worth training?](policy-value-architecture.md)
+  Start with NNUE and a move-feature MLP. Identify what would justify a
+  more expensive architecture before spending the initial $50.
 - [Can existing games give neural tree search a head start?](neural-mcts.md)
   Train a move policy and value model on tournament games. Check whether
   they help alpha–beta and whether MCTS can improve on the policy at 1+1
