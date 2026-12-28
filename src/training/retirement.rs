@@ -269,7 +269,7 @@ pub(super) fn evaluate(state: &TourneyState, fit: &Fit) -> Result<Report, String
                                 || e.covered_generations.is_none_or(|n| n >= 2),
                                 |n| n >= outside,
                             )
-                            && e.opponents >= 6,
+                            && e.opponents >= e.fast_opponent_target.unwrap_or(6),
                     },
                 );
             }

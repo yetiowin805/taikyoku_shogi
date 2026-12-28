@@ -342,6 +342,27 @@ interrupted attempts and their return legs for retry; aborted attempts are not r
 
 The allocator tries the following stages in order. Allocation uses completed-game combined ratings. Reserved and running legs occupy scheduling volume and supply temporary connectivity edges. They never contribute a win, draw, or published rating.
 
+Coverage uses the current combined ratings, recomputed after each result. Count
+a game toward basic 1+1, generation leader or 15+5 coverage only when the
+absolute gap is at most 500 Elo, with the exceptions below. Apply the same limit when choosing opponents
+and reserving games. This includes the positive score and opponent counts.
+All results still affect ratings, connectivity, 1+1 comparisons and final
+15+5 rank allocation. A matchup can enter or leave coverage as ratings move.
+
+Calculate exceptions separately for each player over the full registered
+roster. Break equal rating gaps by ascending agent ID. Pending games reserve
+credit under the same rules as completed games.
+
+- With one to five in-range opponents, use the six closest for fast coverage.
+  With none, require the 20 games against the closest opponent alone.
+  The same opponents qualify for generation leader totals.
+- If those opponents (or all in-range opponents in a normal pool) belong to
+  one generation, allow the nearest rival outside that opponent generation
+  for just the four outside games. Those games do not substitute for the
+  20 games, the opponent target, a positive score or leader totals.
+- Slow coverage keeps its two-opponent requirement. If fewer than two
+  opponents are in range, use the closest two.
+
 1. Repair 1+1 connectivity. Connect the leaders of the two smallest nonempty weak groups by eligible population. Within a weak group, pair the lowest eligible member of the leader’s SCC with the highest eligible outsider. Historical agents can lie on connecting paths.
 2. For basic 1+1 coverage, require 20 games, six opponents played twice and four games outside the largest opponent generation. Give each possible pair one point for each unmet count it advances on each side (up to six). Among the highest-scoring pairs, choose the player advancing the most of their own unmet counts in that pairing. For example, a 3+0 pair takes precedence over a 2+1 pair, and the player gaining three chooses the opponent. Break ties by the largest combined rating plus one standard deviation. The deviation comes from the same paired uncertainty fit used for top-five probabilities, relative to the component mean. Components with at most five members use the regularized scheduling estimate. Among partners preserving both maximum total progress and the chosen player's progress, choose the one maximizing [p(1−p)]² / (max(1, absolute Elo difference) × (previous games + 2)). Break exact priority and weight ties by agent ID in ascending order. When no count can advance, a scoreless agent with complete counts targets an expected cumulative score closest to half.
 3. Complete 1+1 comparisons as described below.
@@ -373,16 +394,21 @@ and checks the full registered rosters in two ways.
    component per generation. Prefer pairing a source SCC with a sink it can
    reach, so a reverse result closes a cycle. If necessary, connect other
    distinct SCCs with available players.
-2. Between generations, count one game per leg in either direction. Each
-   generation must score at least 5% over their completed 1+1 games against
-   each other, with half a point per draw. Exactly 95–5 qualifies. More
-   lopsided links neither connect groups nor receive games in this stage.
-   Unplayed links may start, and results from other 1+1 stages can restore
-   eligibility. Unfinished games reserve volume but do not affect score.
-   A link needs at least 100 games. The highest and lowest rated agents
-   in each generation must each have at least four games against members of
-   the other generation, in aggregate. Rank the full roster by descending
-   combined rating, then ascending ID. Recompute both endpoints after results.
+2. Between generations, a link needs 100 fast games between opponents at
+   most 500 combined Elo apart, regardless of score. Each leg counts once.
+   The highest and lowest rated agents in each generation must each have
+   four games against the other generation. Use the same gap for each
+   endpoint independently. If it has no opponent in range, only games with
+   its closest opponent in that generation count for that endpoint (equal
+   closest distances qualify). A busy rival still counts when finding
+   the nearest opponent. Endpoint credit alone never adds to the 100 games.
+   If an entire generation has no in-range opponent in any other generation,
+   its lowest-rated member against the highest-rated player outside that
+   generation is its designated exception for the 100-game count. All four
+   endpoint requirements still apply independently. Skip links that have
+   neither an in-range pair nor a designated matchup. Rank the full roster
+   by descending combined rating, then ascending ID. Recompute eligible
+   games, exceptions and endpoints after results.
    A–B and B–C qualifying together suffice to connect A to C.
    Across disconnected components, prefer the playable link with most games.
    This repairs 100+ links before building volume elsewhere. Prefer pairings
@@ -391,7 +417,7 @@ and checks the full registered rosters in two ways.
 
 Within each priority tier use the basic opponent formula with prior fast games,
 then ascending agent IDs. A pending or running fast game temporarily reserves
-a bidirectional internal link or one external game. Only completed results
+a bidirectional internal link or eligible external credit. Only completed results
 establish connectivity. Recheck after every result.
 
 ### Extra 1+1 comparisons

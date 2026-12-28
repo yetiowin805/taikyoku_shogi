@@ -18,7 +18,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "agents": p.agents,
                 "stage": p.reason,
                 "slots": p.slot_ids,
-                "generation_min_score": adaptive::MIN_GENERATION_SCORE,
+                "max_coverage_gap": adaptive::MAX_COVERAGE_GAP,
                 "coverage_individual_progress": true,
             }));
         }

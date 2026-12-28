@@ -14,10 +14,26 @@ pub(super) struct Record {
     pub games: usize,
     pub points: f64,
     pub opponents: BTreeMap<usize, usize>,
-    margins: BTreeMap<usize, i32>,
     gens: BTreeMap<String, usize>,
+    // Exceptions are directional. A game may advance one player's coverage only.
+    extra: Vec<usize>,
+    outside_only: Option<usize>,
+    outside_credit: usize,
+    pub opponent_target: Option<usize>,
 }
 impl Record {
+    fn accepts(&self, a: f64, b: f64, opponent: usize) -> bool {
+        in_range(a, b) || self.extra.contains(&opponent)
+    }
+
+    fn observe(&mut self, b: usize, label: Option<&str>, close: bool, score: f64) {
+        if close || self.extra.contains(&b) {
+            self.add(b, label, 1, score);
+        } else if self.outside_only == Some(b) {
+            self.outside_credit = (self.outside_credit + 1).min(MIN_OUTSIDE);
+        }
+    }
+
     fn add(&mut self, b: usize, g: Option<&str>, n: usize, score: f64) {
         self.games += n;
         self.points += score;
@@ -28,11 +44,14 @@ impl Record {
     }
     pub(super) fn outside(&self) -> usize {
         self.gens.values().sum::<usize>() - self.gens.values().max().copied().unwrap_or(0)
+            + self.outside_credit
     }
     fn shortfalls(&self) -> [usize; 3] {
         [
             MIN_FAST_GAMES.saturating_sub(self.games),
-            6usize.saturating_sub(self.opponents.values().filter(|&&n| n >= 2).count()),
+            self.opponent_target
+                .unwrap_or(6)
+                .saturating_sub(self.opponents.values().filter(|&&n| n >= 2).count()),
             MIN_OUTSIDE.saturating_sub(self.outside()),
         ]
     }
@@ -43,14 +62,79 @@ impl Record {
         self.opponents.len() >= 2 && self.points > 0.
     }
 }
+fn in_range(a: f64, b: f64) -> bool {
+    (a - b).abs() <= MAX_COVERAGE_GAP
+}
+
+// Use the full registered roster, including reserved opponents. Ratings and
+// names are indexed in ID order, giving stable ties at the edge of the pool.
+fn coverage_pools(active: &[usize], elo: &[f64], labels: &[Option<&str>]) -> Vec<[Record; 2]> {
+    let mut rec = vec![[Record::default(), Record::default()]; elo.len()];
+    let mut rivals = Vec::new();
+    for &i in active {
+        let close = |j: usize| in_range(elo[i], elo[j]);
+        let by_gap = |&a: &usize, &b: &usize| {
+            (elo[i] - elo[a])
+                .abs()
+                .total_cmp(&(elo[i] - elo[b]).abs())
+                .then(a.cmp(&b))
+        };
+        rivals.clear();
+        rivals.extend(active.iter().copied().filter(|&j| j != i && close(j)));
+        let [fast, slow] = &mut rec[i];
+        let count = rivals.len();
+        if count < 6 {
+            rivals.clear();
+            rivals.extend(active.iter().copied().filter(|&j| j != i));
+            rivals.sort_by(by_gap);
+            // Slow coverage still needs two different opponents.
+            slow.extra
+                .extend(rivals.iter().take(2).copied().filter(|&j| !close(j)));
+            rivals.truncate(if count == 0 { 1 } else { 6 });
+            fast.extra
+                .extend(rivals.iter().copied().filter(|&j| !close(j)));
+            fast.opponent_target = Some(rivals.len());
+        }
+        if let Some(&first) = rivals.first() {
+            let generation = labels[first];
+            if rivals.iter().all(|&j| labels[j] == generation) {
+                fast.outside_only = active
+                    .iter()
+                    .copied()
+                    .filter(|&j| j != i && labels[j].is_some() && labels[j] != generation)
+                    .min_by(by_gap);
+            }
+        }
+    }
+    rec
+}
+
+#[derive(Default, Clone)]
+pub(super) struct ComparisonRecord {
+    opponents: BTreeMap<usize, usize>,
+    margins: BTreeMap<usize, i32>,
+}
+
+pub(super) struct Records {
+    pub coverage: Vec<[Record; 2]>,
+    pub comparisons: Vec<ComparisonRecord>,
+}
+
 pub(super) fn records(
     s: &TourneyState,
     p: &Posterior,
     components: &[Vec<usize>; 2],
+    ratings: &BTreeMap<String, f64>,
     reserved: bool,
-) -> Result<Vec<[Record; 2]>, String> {
+) -> Result<Records, String> {
     let labels = opponent_labels(s, p)?;
-    let mut rec = vec![[Record::default(), Record::default()]; p.names.len()];
+    let mut comparisons = vec![ComparisonRecord::default(); p.names.len()];
+    let elo = p
+        .names
+        .iter()
+        .map(|id| ratings.get(id).copied().ok_or("missing coverage rating"))
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut rec = coverage_pools(&registered(s, p), &elo, &labels);
     for g in &s.slots {
         let score = match g.status {
             SlotStatus::Done => g.score_a,
@@ -69,15 +153,24 @@ pub(super) fn records(
         if components[c][a] != components[c][b] {
             continue;
         }
-        if let Some(points) = score {
-            let margin = (2. * points - 1.) as i32;
-            *rec[a][c].margins.entry(b).or_default() += margin;
-            *rec[b][c].margins.entry(a).or_default() -= margin;
+        // Comparisons use every in-component fast game, even across large gaps.
+        if c == 0 {
+            *comparisons[a].opponents.entry(b).or_default() += 1;
+            *comparisons[b].opponents.entry(a).or_default() += 1;
+            if let Some(points) = score {
+                let margin = (2. * points - 1.) as i32;
+                *comparisons[a].margins.entry(b).or_default() += margin;
+                *comparisons[b].margins.entry(a).or_default() -= margin;
+            }
         }
-        rec[a][c].add(b, labels[b], 1, score.unwrap_or(0.));
-        rec[b][c].add(a, labels[a], 1, score.map_or(0., |v| 1. - v));
+        let close = in_range(elo[a], elo[b]);
+        rec[a][c].observe(b, labels[b], close, score.unwrap_or(0.));
+        rec[b][c].observe(a, labels[a], close, score.map_or(0., |v| 1. - v));
     }
-    Ok(rec)
+    Ok(Records {
+        coverage: rec,
+        comparisons,
+    })
 }
 /// Only unfinished matchups are exclusive. Either orientation and either clock
 /// reserve the same pair, without blocking either player's other opponents.
@@ -127,7 +220,7 @@ pub(super) fn assess_all(
     s: &TourneyState,
     p: &Posterior,
     ratings: &BTreeMap<String, f64>,
-    actual: &[[Record; 2]],
+    actual: &[ComparisonRecord],
     reserved: &Reservations,
 ) -> Result<BTreeMap<String, Comparisons>, String> {
     let mut rank = registered(s, p);
@@ -158,7 +251,7 @@ pub(super) fn assess_all(
         .map(|(place, &i)| {
             (
                 p.names[i].clone(),
-                field.assess(place, &actual[i][0], reserved),
+                field.assess(place, &actual[i], reserved),
             )
         })
         .collect())
@@ -256,6 +349,9 @@ impl<'a> FastCandidate<'a> {
 
     fn gain(&self, other: &Self) -> usize {
         let [games, opponents, outside] = self.missing;
+        if !self.record.accepts(self.elo, other.elo, other.id) {
+            return usize::from(outside > 0 && self.record.outside_only == Some(other.id));
+        }
         let first_pair = self.record.opponents.get(&other.id).copied().unwrap_or(0) < 2;
         // Adding two games increases the outside count iff this generation
         // is strictly below the maximum, including when it overtakes it.
@@ -367,9 +463,12 @@ fn leader_pair(
 ) -> Option<(usize, usize)> {
     let deficit = |i: usize| targets[i].saturating_sub(records[i][0].games);
     let available = (0..targets.len()).filter(|&i| ready[i]);
+    let eligible = |i: usize, j: usize| {
+        records[i][0].accepts(ratings[i], ratings[j], j) && reserved.allows(i, j)
+    };
     let a = available
         .clone()
-        .filter(|&i| deficit(i) > 0 && available.clone().any(|j| reserved.allows(i, j)))
+        .filter(|&i| deficit(i) > 0 && available.clone().any(|j| eligible(i, j)))
         .max_by_key(|&i| (deficit(i), std::cmp::Reverse(i)))?;
     let weight = |b: usize| {
         fast_opponent_weight(
@@ -378,14 +477,12 @@ fn leader_pair(
             records[a][0].opponents.get(&b).copied().unwrap_or(0),
         )
     };
-    let b = available
-        .filter(|&b| reserved.allows(a, b))
-        .max_by(|&i, &j| {
-            (deficit(i) > 0)
-                .cmp(&(deficit(j) > 0))
-                .then_with(|| weight(i).total_cmp(&weight(j)))
-                .then(j.cmp(&i))
-        })?;
+    let b = available.filter(|&b| eligible(a, b)).max_by(|&i, &j| {
+        (deficit(i) > 0 && eligible(i, a))
+            .cmp(&(deficit(j) > 0 && eligible(j, a)))
+            .then_with(|| weight(i).total_cmp(&weight(j)))
+            .then(j.cmp(&i))
+    })?;
     Some((a, b))
 }
 
@@ -402,7 +499,8 @@ pub(super) fn select(
     active.shuffle(&mut rng);
     active.sort_by(|&a, &b| elo(b).total_cmp(&elo(a)));
     let actual = &sch.coverage_records;
-    let rec = records(s, p, &sch.coverage_components, true)?;
+    let records = records(s, p, &sch.coverage_components, &sch.selection_ratings, true)?;
+    let rec = &records.coverage;
     let reserved = Reservations::new(s, &p.names)?;
     let labels = opponent_labels(s, p)?;
     let ratings: Vec<_> = (0..p.names.len()).map(elo).collect();
@@ -461,7 +559,11 @@ pub(super) fn select(
             let mut opts: Vec<_> = rank
                 .iter()
                 .copied()
-                .filter(|&b| reserved.allows(a, b) && (c == 0 || !v.opponents.contains_key(&b)))
+                .filter(|&b| {
+                    v.accepts(elo(a), elo(b), b)
+                        && reserved.allows(a, b)
+                        && (c == 0 || !v.opponents.contains_key(&b))
+                })
                 .collect();
             opts.shuffle(&mut rng);
             if let Some(b) = opts.into_iter().min_by(|&x, &y| {
@@ -481,7 +583,13 @@ pub(super) fn select(
         }
         if c == 0 {
             // Reserve volume, but never publish provisional comparison results.
-            let comparisons = assess_all(s, p, &sch.selection_ratings, &rec, &reserved)?;
+            let comparisons = assess_all(
+                s,
+                p,
+                &sch.selection_ratings,
+                &records.comparisons,
+                &reserved,
+            )?;
             let mut sources: Vec<_> = rank
                 .iter()
                 .copied()
@@ -506,7 +614,7 @@ pub(super) fn select(
             {
                 return Ok(Some((a, b, "fast_generation", false)));
             }
-            if let Some((a, b)) = leader_pair(&targets, &rec, &ready, &ratings, &reserved) {
+            if let Some((a, b)) = leader_pair(&targets, rec, &ready, &ratings, &reserved) {
                 return Ok(Some((a, b, "fast_leaders", false)));
             }
         }
@@ -627,7 +735,7 @@ mod tests {
         let mut fresh = Record::default();
         fresh.add(10, Some("x"), 2, 1.);
         let mut pool = [
-            FastCandidate::new(0, &covered, Some("y"), 2600., 20.),
+            FastCandidate::new(0, &covered, Some("y"), 1900., 20.),
             FastCandidate::new(1, &fresh, Some("y"), 1500., 250.),
             FastCandidate::new(2, &fresh, Some("y"), 1500., 10.),
             FastCandidate::new(3, &fresh, Some("y"), 1510., 10.),

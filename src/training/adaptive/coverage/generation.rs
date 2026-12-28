@@ -1,7 +1,7 @@
 //! Internal win paths and undirected game counts between generations.
-use super::{fast_opponent_weight, slow, Graph, SlotStatus, TourneyState};
-use crate::training::adaptive::MIN_GENERATION_SCORE;
-use std::collections::BTreeMap;
+use super::{fast_opponent_weight, in_range, slow, Graph, SlotStatus, TourneyState};
+use crate::training::adaptive::MAX_COVERAGE_GAP;
+use std::collections::{BTreeMap, BTreeSet};
 
 const LINK_GAMES: usize = 100;
 const ENDPOINT_GAMES: usize = 4;
@@ -15,6 +15,67 @@ enum Priority {
     External(usize, usize),
     Internal,
     CloseCycle,
+}
+
+struct ExternalPolicy {
+    limit: Vec<Vec<f64>>,
+    possible: Vec<Vec<bool>>,
+    bridges: BTreeSet<(usize, usize)>,
+}
+
+impl ExternalPolicy {
+    fn new(members: &[Vec<usize>], endpoint: &[bool], elo: &[f64]) -> Self {
+        let n = members.len();
+        // Only an isolated endpoint gets a wider limit, determined by the full
+        // opposing roster. A reservation cannot make a farther opponent eligible.
+        let mut limit = vec![vec![MAX_COVERAGE_GAP; n]; elo.len()];
+        let mut possible = vec![vec![false; n]; n];
+        for (g, ids) in members.iter().enumerate() {
+            for &i in ids {
+                for (h, others) in members.iter().enumerate() {
+                    if g == h || (possible[g][h] && !endpoint[i]) {
+                        continue;
+                    }
+                    let nearest = others
+                        .iter()
+                        .map(|&j| (elo[i] - elo[j]).abs())
+                        .fold(f64::INFINITY, f64::min);
+                    possible[g][h] |= nearest <= MAX_COVERAGE_GAP;
+                    if endpoint[i] {
+                        limit[i][h] = nearest.max(MAX_COVERAGE_GAP);
+                    }
+                }
+            }
+        }
+
+        // Discover isolation before adding any exceptions, so an incoming
+        // bridge cannot suppress another generation's own designated pair.
+        let isolated: Vec<_> = possible.iter().map(|row| !row.contains(&true)).collect();
+        let mut bridges = BTreeSet::new();
+        for (g, ids) in members.iter().enumerate() {
+            if !isolated[g] {
+                continue;
+            }
+            let Some((h, j)) = members
+                .iter()
+                .enumerate()
+                .filter(|(h, _)| *h != g)
+                .map(|(h, others)| (h, others[0]))
+                .min_by(|&(_, a), &(_, b)| elo[b].total_cmp(&elo[a]).then(a.cmp(&b)))
+            else {
+                continue;
+            };
+            let i = ids[ids.len() - 1];
+            bridges.insert((i.min(j), i.max(j)));
+            possible[g][h] = true;
+            possible[h][g] = true;
+        }
+        Self {
+            limit,
+            possible,
+            bridges,
+        }
+    }
 }
 
 pub(super) fn select(
@@ -38,7 +99,6 @@ pub(super) fn select(
     let n = generations.len();
     let mut wins = identity(names.len());
     let mut games = vec![vec![0usize; n]; n];
-    let mut points = vec![vec![0.0_f64; n]; n];
     // Rank the full roster, including agents already playing. A change in rank can reopen a link.
     let mut members = vec![Vec::new(); n];
     for (i, &g) in group.iter().enumerate() {
@@ -52,6 +112,12 @@ pub(super) fn select(
         endpoint[ids[0]] = true;
         endpoint[ids[ids.len() - 1]] = true;
     }
+    let policy = ExternalPolicy::new(&members, &endpoint, elo);
+    let counts_for =
+        |i: usize, j: usize, h: usize| endpoint[i] && (elo[i] - elo[j]).abs() <= policy.limit[i][h];
+    let volume = |i: usize, j: usize| {
+        in_range(elo[i], elo[j]) || policy.bridges.contains(&(i.min(j), i.max(j)))
+    };
     let mut against = vec![vec![0usize; n]; names.len()];
     let mut meetings = BTreeMap::new();
     for slot in &state.slots {
@@ -79,14 +145,11 @@ pub(super) fn select(
             wins[i][j] |= score > 0.;
             wins[j][i] |= score < 1.;
         } else {
-            against[i][h] += 1;
-            against[j][g] += 1;
-            games[g][h] += 1;
-            games[h][g] += 1;
-            // Reservations count toward volume, but are not evidence of a close match.
-            if slot.status == SlotStatus::Done {
-                points[g][h] += score;
-                points[h][g] += 1.0 - score;
+            against[i][h] += usize::from(counts_for(i, j, h));
+            against[j][g] += usize::from(counts_for(j, i, g));
+            if volume(i, j) {
+                games[g][h] += 1;
+                games[h][g] += 1;
             }
         }
     }
@@ -104,11 +167,6 @@ pub(super) fn select(
         }
     }
     let mut links = identity(n);
-    let competitive = |g: usize, h: usize| {
-        let (a, b) = (points[g][h], points[h][g]);
-        let total = a + b;
-        total == 0.0 || a.min(b) / total >= MIN_GENERATION_SCORE
-    };
     let covered = |g: usize, h: usize| {
         members[g]
             .iter()
@@ -116,8 +174,7 @@ pub(super) fn select(
     };
     for (g, row) in links.iter_mut().enumerate() {
         for (h, link) in row.iter_mut().enumerate() {
-            *link |=
-                games[g][h] >= LINK_GAMES && competitive(g, h) && covered(g, h) && covered(h, g);
+            *link |= games[g][h] >= LINK_GAMES && covered(g, h) && covered(h, g);
         }
     }
     let external = Graph::from_adjacency(links);
@@ -137,12 +194,12 @@ pub(super) fn select(
                 } else {
                     Priority::Internal
                 }
-            } else if external.component[g] != external.component[h] && competitive(g, h) {
+            } else if external.component[g] != external.component[h] && policy.possible[g][h] {
                 // More games first naturally puts every 100+ repair ahead of
                 // volume work. Once full, only schedule useful endpoint games.
-                let progress = usize::from(endpoint[i] && against[i][h] < ENDPOINT_GAMES)
-                    + usize::from(endpoint[j] && against[j][g] < ENDPOINT_GAMES);
-                if games[g][h] >= LINK_GAMES && progress == 0 {
+                let progress = usize::from(counts_for(i, j, h) && against[i][h] < ENDPOINT_GAMES)
+                    + usize::from(counts_for(j, i, g) && against[j][g] < ENDPOINT_GAMES);
+                if progress == 0 && (games[g][h] >= LINK_GAMES || !volume(i, j)) {
                     continue;
                 }
                 Priority::External(games[g][h], progress)
@@ -168,30 +225,31 @@ mod tests {
     use crate::training::clock::FischerControl;
 
     #[test]
-    fn only_completed_scores_can_disqualify_or_restore_a_link() {
-        let mut s = fixture(3);
+    fn only_the_nearest_distant_opponent_can_fill_an_endpoint() {
+        let mut s = fixture(4);
         let names: Vec<_> = s.entrants.iter().map(|e| e.id.clone()).collect();
-        let labels = [Some("a"), Some("b"), Some("c")];
-        let pick = |s: &TourneyState| {
-            select(
-                s,
-                &names,
-                &labels,
-                &[true; 3],
-                &[1500.; 3],
-                &Default::default(),
-            )
-        };
-        for k in 0..100 {
-            result(&mut s, 0, 1, if k < 10 { 0.5 } else { 1.0 }, k);
-            result(&mut s, 1, 2, 0.5, k);
+        let labels = [Some("a"), Some("a"), Some("b"), Some("b")];
+        let elo = [1500., 1500. + MAX_COVERAGE_GAP + 1., 1300., 1400.];
+        let pick =
+            |s: &TourneyState| select(s, &names, &labels, &[true; 4], &elo, &Default::default());
+        result(&mut s, 0, 1, 0.5, 0);
+        result(&mut s, 2, 3, 0.5, 1);
+        for k in 0..LINK_GAMES - 1 {
+            result(&mut s, 0, 2 + k % 2, 1., k as u64);
         }
-        assert_eq!(pick(&s), None); // Exactly 95–5.
-        result(&mut s, 1, 0, 0.0, 100);
-        result(&mut s, 1, 0, 0.5, 101);
-        s.slots.last_mut().unwrap().status = SlotStatus::Running;
-        assert_eq!(pick(&s), Some((0, 2)));
-        s.slots.last_mut().unwrap().status = SlotStatus::Done;
+        for k in 0..ENDPOINT_GAMES as u64 {
+            result(&mut s, 1, 2, 1., k);
+        }
+        let mut full = s.clone();
+        result(&mut full, 0, 3, 1., 0);
+        // Full volume and games against a farther rival still leave the endpoint short.
+        assert!(pick(&full).is_some());
+        for k in 0..ENDPOINT_GAMES as u64 {
+            result(&mut s, 1, 3, 1., k);
+        }
+        // The far pair satisfies the endpoint alone. A sweep still qualifies.
+        assert!(pick(&s).is_some());
+        result(&mut s, 0, 3, 1., 0);
         assert_eq!(pick(&s), None);
     }
 
