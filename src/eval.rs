@@ -1355,6 +1355,9 @@ pub enum V8Hang {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct EvalWeights {
+    /// policy_v1 experimental move selection. Absent for every older agent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub policy_v1: Option<crate::search::policy_v1::Policy>,
     /// V10 and v8x5 trials on residual P01 checkpoints only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub v10: Option<v10::Trial>,
@@ -1674,6 +1677,7 @@ impl EvalWeights {
             nnue_runtime: None,
             v9: None,
             v10: None,
+            policy_v1: None,
             v8_hang: None,
             v8_threat_floor: None,
             q_capture_floor: None,

@@ -216,6 +216,12 @@
       "git": "8252dfe0e52bf1f7c7e4461f023f9bdc0c46b3ac",
       "kind": "logic",
       "summary": "Before opt-in v10 promotion progress, phase pricing and v8x5 ordering and neural residual trials."
+    },
+    {
+      "id": "LOGIC_PRE_POLICY_V1",
+      "git": "d31c9d742472ecefb88fea01f327cd0168e06691",
+      "kind": "logic",
+      "summary": "Before policy_v1 learned shortlists, exchange ordering and threat-aware reductions. Includes v10 and v8x5."
     }
   ]
 }

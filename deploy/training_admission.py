@@ -100,6 +100,8 @@ def validate_entries(bundle, entries, bindings, smoke=None):
         engine_updates.require_v9_support(bundle)
     if any(a.read(e["model"]).get("weights", {}).get("v10") for e in entries):
         engine_updates.require_eval_support(bundle, "v10")
+    if any(a.read(e["model"]).get("weights", {}).get("policy_v1") for e in entries):
+        engine_updates.require_eval_support(bundle, "policy-v1")
     defaults = [a.read(e["model"]).get("search_defaults", {}) for e in entries]
     policies = [settings.get("experiment", "baseline") for settings in defaults]
     trials = [settings.get("trial", "none") for settings in defaults]

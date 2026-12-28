@@ -15,6 +15,7 @@ use crate::path_utils;
 use crate::piece::{Color, Piece};
 use crate::position::Position;
 mod experiments;
+pub mod policy_v1;
 mod v8x3;
 use crate::eval::{SearchDefaults, SearchExperiment, SearchTrial};
 use experiments::{ExperimentState, QuietEntry};
@@ -390,6 +391,7 @@ struct SearchContext {
     q_tt: TranspositionTable,
     /// Two killer quiets per ply (cutoff memory for capture-setups).
     killers: Vec<[Option<MoveKey>; 2]>,
+    policy_path: policy_v1::Path,
     /// Quiet history: (from_index << 16) | to_index → score.
     history: HashMap<u32, i32>,
     experiments: ExperimentState,
@@ -505,6 +507,7 @@ impl SearchContext {
             tt,
             q_tt,
             killers: Vec::new(),
+            policy_path: policy_v1::Path::default(),
             history: HashMap::default(),
             experiments: ExperimentState::new(config.experiment).with_trial(config.trial),
             allow_null: true,
@@ -2161,6 +2164,11 @@ pub fn search_with_progress(
     };
     // The root is unchanged across retries and completed depths.
     let quiet_threats = std::cell::OnceCell::new();
+    let root_policy = weights.policy_v1.as_ref().filter(|_| !in_lr_check);
+    if weights.policy_v1.is_some() {
+        ctx.policy_path.start(state);
+    }
+    let mut policy_defenses = Vec::new();
     'depths: for d in 1..=max_depth {
         if ctx.timed_out() {
             break;
@@ -2200,6 +2208,25 @@ pub fn search_with_progress(
         experiments::age_continuation(&mut ctx);
         ctx.search_depth = d;
         ctx.phase = "root";
+        // Score once on first reaching the policy horizon. Aspiration retries
+        // and deeper iterations keep the shortlist and the incumbent.
+        if let Some(policy) = root_policy.filter(|p| p.start_depth() == d && p.selects()) {
+            policy.select(
+                &pos,
+                weights,
+                &ctx,
+                &mut moves,
+                policy_v1::Pins::Root {
+                    best: &completed_best,
+                    proven: proven_check,
+                },
+            );
+        }
+        let active_policy = root_policy.filter(|p| p.active(d, &ctx));
+        if let Some(policy) = active_policy.filter(|p| !p.selects()) {
+            // Reordering at the end of an iteration changes these indices.
+            policy_defenses = policy.defenses(&pos, weights, &moves);
+        }
         ctx.best_score = completed_score;
         ctx.root_total = moves.len();
 
@@ -2242,7 +2269,11 @@ pub fn search_with_progress(
                 let is_capture = move_captures_enemy(state, mv);
                 let is_loud_promo = loud_promo(state, mv, ctx.experiments.trial.shi_lmr());
                 let mut sacrifice = false;
-                if is_capture && !in_lr_check && proven_check != Some(mv) {
+                if is_capture
+                    && !in_lr_check
+                    && proven_check != Some(mv)
+                    && !(active_policy.is_some_and(|p| p.selects()) && *mv == completed_best)
+                {
                     let mut hang_cache = LandingAttackCache::new();
                     if capture_hangs_high_value_piece(state, weights, mv, true, &mut hang_cache) {
                         if !ctx.experiments.policy.sacrifice() && !retries.contains(mv) {
@@ -2276,6 +2307,13 @@ pub fn search_with_progress(
                 if quiet_red > 0 && experiments::protect_history(&ctx, mv) {
                     quiet_red -= 1;
                 }
+                if let Some(policy) = active_policy {
+                    quiet_red = policy.reduce(
+                        quiet_red,
+                        root_searched,
+                        policy_defenses.get(i).copied().unwrap_or(false),
+                    );
+                }
                 let protection =
                     experiments::reduction_targets(&quiet_threats, state, weights, &ctx, quiet_red);
                 let previous_move = ctx.experiments.previous_move;
@@ -2285,6 +2323,9 @@ pub fn search_with_progress(
                     continue;
                 };
                 root_searched += 1;
+                if weights.policy_v1.is_some() {
+                    ctx.policy_path.push(mv, state.get_current_turn());
+                }
                 ctx.experiments.quiet_entry = quiet_entry;
                 ctx.experiments.previous_move = incoming_move;
                 if protection.is_some_and(|targets| targets.protects(&pos, mv)) {
@@ -2413,6 +2454,9 @@ pub fn search_with_progress(
                 }
 
                 pos.unmake_move_for_search(undo);
+                if weights.policy_v1.is_some() {
+                    ctx.policy_path.pop();
+                }
                 ctx.experiments.previous_move = previous_move;
                 ctx.ply = root_ply;
                 ctx.q_nodes_last_root = ctx.q_nodes.saturating_sub(ctx.q_nodes_at_root_start);
@@ -3079,7 +3123,7 @@ fn alphabeta_impl(
         prefer_tt_move(&mut evasions, tt_move);
         let parent_ply = ctx.ply;
         let (best, best_move_key, _, _, _) = search_move_list(
-            state, weights, depth, alpha, beta, is_pv, ctx, parent_ply, &evasions, 0,
+            state, weights, depth, alpha, beta, is_pv, ctx, parent_ply, &evasions, 0, None,
         );
         if best == i32::MIN + 1 {
             return -weights.mate_score;
@@ -3107,15 +3151,45 @@ fn alphabeta_impl(
     } else {
         order_moves_with_heuristics(state, weights, &mut moves, ctx, ctx.ply, false, false);
     }
+    let selector = weights
+        .policy_v1
+        .as_ref()
+        .filter(|p| p.active(depth, ctx) && p.selects());
+    if let Some(policy) = selector {
+        // Joint ranking must include quiet multi-leg routes even if a
+        // conventional first stage would have cut off.
+        if !used_only_stage_b {
+            let mut later = state.generate_legal_moves_mode(LegalMoveGen::QuietMultiLegOnly);
+            order_moves_with_heuristics(state, weights, &mut later, ctx, ctx.ply, true, false);
+            moves.append(&mut later);
+        }
+        policy.select(
+            state,
+            weights,
+            ctx,
+            &mut moves,
+            policy_v1::Pins::Interior(tt_move),
+        );
+    }
     prefer_tt_move(&mut moves, tt_move);
 
     let parent_ply = ctx.ply;
     let stage_a_len = moves.len();
     let (mut best, mut best_move_key, alpha, did_cutoff, stage_a_searched) = search_move_list(
-        state, weights, depth, alpha, beta, is_pv, ctx, parent_ply, &moves, 0,
+        state,
+        weights,
+        depth,
+        alpha,
+        beta,
+        is_pv,
+        ctx,
+        parent_ply,
+        &moves,
+        0,
+        selector.and(tt_move),
     );
 
-    if !did_cutoff && !ctx.abort && !used_only_stage_b {
+    if !did_cutoff && !ctx.abort && !used_only_stage_b && selector.is_none() {
         let mut stage_b = state.generate_legal_moves_mode(LegalMoveGen::QuietMultiLegOnly);
         if !stage_b.is_empty() {
             order_moves_with_heuristics(state, weights, &mut stage_b, ctx, parent_ply, true, false);
@@ -3136,6 +3210,7 @@ fn alphabeta_impl(
                 parent_ply,
                 &stage_b,
                 stage_b_index,
+                None,
             );
             if b2 > best {
                 best = b2;
@@ -3176,6 +3251,7 @@ fn search_move_list(
     parent_ply: usize,
     moves: &[Move],
     move_index_base: usize,
+    pinned: Option<MoveKey>,
 ) -> (i32, Option<MoveKey>, i32, bool, usize) {
     let mut best = i32::MIN + 1;
     let mut best_move_key = None;
@@ -3186,6 +3262,11 @@ fn search_move_list(
     let mut searched = Vec::new();
     let mut actually_searched = 0usize;
     let mut quiets_left = ctx.experiments.trial.quiet_cap(depth);
+    let policy = weights
+        .policy_v1
+        .as_ref()
+        .filter(|p| !skip_hang && p.active(depth, ctx));
+    let saved = policy.map_or_else(Vec::new, |p| p.defenses(state, weights, moves));
 
     let quiet_threats = std::cell::OnceCell::new();
     for (i, mv) in moves.iter().enumerate() {
@@ -3205,6 +3286,7 @@ fn search_move_list(
             }
         }
         let sacrifice = is_capture
+            && !(i == 0 && pinned == Some(mv_key))
             && !skip_hang
             && capture_hangs_high_value_piece(state, weights, mv, false, &mut hang_cache);
         if sacrifice && !(is_pv && ctx.experiments.policy.sacrifice()) {
@@ -3246,6 +3328,13 @@ fn search_move_list(
         if quiet_red > 0 && experiments::protect_history(ctx, mv) {
             quiet_red -= 1;
         }
+        if let Some(p) = policy {
+            quiet_red = p.reduce(
+                quiet_red,
+                actually_searched,
+                saved.get(i).copied().unwrap_or(false),
+            );
+        }
         let protection =
             experiments::reduction_targets(&quiet_threats, state, weights, ctx, quiet_red);
         let previous_move = ctx.experiments.previous_move;
@@ -3256,6 +3345,10 @@ fn search_move_list(
         };
         ctx.experiments.quiet_entry = quiet_entry;
         ctx.experiments.previous_move = incoming_move;
+        if weights.policy_v1.is_some() {
+            ctx.policy_path
+                .push(mv, state.get_current_turn().opposite());
+        }
         if protection.is_some_and(|targets| targets.protects(state, mv)) {
             quiet_red -= 1;
         }
@@ -3374,6 +3467,9 @@ fn search_move_list(
         }
 
         state.unmake_move_for_search(undo);
+        if weights.policy_v1.is_some() {
+            ctx.policy_path.pop();
+        }
         ctx.experiments.previous_move = previous_move;
         ctx.ply = parent_ply;
         if !ctx.abort {
@@ -3469,6 +3565,7 @@ fn search_leaf_evasions(
         parent_ply,
         &evasions,
         0,
+        None,
     );
     ctx.royal_extension_spent = saved;
     (

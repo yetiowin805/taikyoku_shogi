@@ -988,3 +988,58 @@ the Serpent, Fire and Water Generals and Old Kite, and W40C adds the Chariot
 Soldier to the ordinary seven walkers. GG1700 also increases the walking
 gain for the Fire General. W40Order applies only the change in walking
 credit to quiet history ordering. See [promotion research](../research/promotion-walks.md).
+
+### policy_v1
+
+Run `python3 deploy/policy_v1_agents.py "$RUN" "$NETWORK_DIR" "$OUT"`.
+Use the resulting `roster.json` with generation `policy_v1`. The generator
+needs the live parent checkpoints and the matching trained exports
+`fast.json`, `full.json` and `tiny.json`. Each model embeds the policy
+weights it needs, independently of its parent NNUE file. Both executables
+must report `1` for `tournament-policy-v1-protocol` before admission.
+
+The three prefixes inherit evaluation, quiescence, search trial and clock
+settings from these parents.
+
+- `pol1_6CmW10` inherits `v10_6CmB_W40_P10`.
+- `pol1_AoW10` inherits `v10_AoShiL_W40_P10`.
+- `pol1_6CmP03` inherits `v8x5_6CmB_P03`.
+
+Each parent gets eight move-selection variants. The learned policies start
+at three plies remaining. At the root, score once upon reaching that depth
+and keep the incumbent through iterative deepening. Preserve royal captures,
+table moves, and last-royal evasions. Skip policy selection in null probes.
+The normal capture safety checks still apply.
+
+- `Order` screens all moves with Fast, reorders its best 30 with Full,
+  then appends the remaining moves in their original order.
+- `Top10H` takes ten from the same two-stage ranking plus up to ten
+  additional quiet moves ranked by killer and history information.
+- `Tiny10H` uses Tiny on the whole move list with the same history backup.
+- `Quiet30` retains captures, loud promotions and killers alongside up to
+  30 other quiet moves selected by Tiny.
+- `Top10X` takes the two-stage top ten, the ten best estimated net
+  exchanges and quiet killers, keeping a move only once.
+- `Top10R` uses Top10H with no late-move reduction on the first five
+  searched moves and at most one ply thereafter.
+- `Exchange` orders by immediate net gain less an approximate reply cost.
+- `ThreatLMR` removes one ply of reduction if a move lowers an estimated
+  threat worth at least 100 by at least 75.
+
+The last two variants start at two plies remaining and use no move network.
+The exchange estimate can miss lines and does not determine legality.
+
+The training data use the [policy lab](https://github.com/yetiowin805/taikyoku_shogi/pull/339)
+split and the BROAD1 teacher. Reconstruct the board before each target move.
+Score all legal moves at one reply ply, then rescore a selection at two
+reply plies. Include the first pass's top 40, the hand ranking's top 30,
+the played move and eight random draws. Cap unrefined scores at 150 below
+the best refined score when the deeper pass succeeds. Hold evaluation
+games out of training. Feature 36 uses the side-to-move evaluation directly.
+
+Fast and Tiny use hidden widths 32 and 32. Full uses 128 and 32.
+Fast zeros columns 42 and 48, so only the shortlisted moves need the
+extra threat calculation in a two-stage search. All three share training
+targets and use 20 epochs, seed 0, 24 positions per batch, the top 32 and
+up to 64 sampled alternatives per position, temperature 40, and AdamW
+with peak learning rate 0.0015. Preserve the three exports together.

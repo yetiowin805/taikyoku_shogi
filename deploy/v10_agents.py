@@ -70,18 +70,22 @@ def cohort(run):
                 yield generation, child
 
 
+def write_cohort(output, entries, generations, *, indent=2):
+    roster = {generation: [] for generation in generations}
+    for generation, model in entries:
+        directory = output / model["name"]
+        directory.mkdir(parents=True, exist_ok=True)
+        (directory / "model.json").write_text(json.dumps(model, indent=indent, allow_nan=False) + "\n")
+        roster[generation].append(model["name"])
+    (output / "roster.json").write_text(json.dumps(roster, indent=2) + "\n")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", type=Path)
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
-    roster = {generation: [] for generation in WAVES}
-    for generation, model in cohort(args.run):
-        directory = args.output / model["name"]
-        directory.mkdir(parents=True, exist_ok=True)
-        (directory / "model.json").write_text(json.dumps(model, indent=2) + "\n")
-        roster[generation].append(model["name"])
-    (args.output / "roster.json").write_text(json.dumps(roster, indent=2) + "\n")
+    write_cohort(args.output, cohort(args.run), WAVES)
 
 
 if __name__ == "__main__":
