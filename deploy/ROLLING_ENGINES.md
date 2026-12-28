@@ -55,6 +55,25 @@ new run/entrant identity for search-policy, evaluation, rule, or checkpoint
 changes. This mechanism updates game executables and analysis helpers; it does
 not hot-reload coordinator/deployment code or change model files.
 
+## Reusing networks during validation
+
+When new entrants only need features already supported by the active build,
+admit their checkpoints together through `training_admission.admit_checkpoints`.
+No engine update is needed. Fischer games run both players in the same process.
+The historical executable setting cannot supply a different engine for one
+player in a timed game.
+
+For an engine change, the updater still checks every current model. Both update
+and admission group checkpoints by the full NNUE descriptor with a resolved
+file path. For each group, verify all pinned files and run both validators
+before moving to the next network. Each binary must acknowledge every model.
+Only an unsupported empty batch probe allows individual validation.
+
+Digest reuse lasts for a single preparation or verification pass and checks
+file identity, size, modification and change times. No validation result
+survives an update. Use the current deployment scripts on the operator host
+to get these changes. The running coordinator needs no restart.
+
 ## Host-local PGO
 
 PGO is an explicit mode of the same updater. Build on the destination host;

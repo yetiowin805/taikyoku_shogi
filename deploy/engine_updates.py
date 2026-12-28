@@ -99,15 +99,16 @@ def publish(api, run, bundle):
     return ident
 
 
-def validate_groups(binary, legacy_flag, groups):
+def _validator(binary, legacy_flag):
     """Only the empty probe may fall back. A failed real batch must abort publication."""
     result = subprocess.run([binary, "--validate-models"], input="[]", capture_output=True, text=True, timeout=30)
     batched = result.returncode == 0 and result.stdout.strip() == "validated-models-v1 0"
-    for paths in groups:
+
+    def validate(paths):
         if not batched:
             for model in paths:
                 subprocess.run([binary, legacy_flag, model], check=True, capture_output=True, text=True, timeout=120)
-            continue
+            return
         result = subprocess.run(
             [binary, "--validate-models"], input=json.dumps(paths), capture_output=True, text=True, timeout=120
         )
@@ -115,6 +116,14 @@ def validate_groups(binary, legacy_flag, groups):
             raise ValueError(
                 f"{binary} failed to validate {len(paths)} models: {result.stderr.strip() or result.stdout}"
             )
+
+    return validate
+
+
+def validate_groups(binary, legacy_flag, groups):
+    validate = _validator(binary, legacy_flag)
+    for paths in groups:
+        validate(paths)
 
 
 def validate_roster(api, bundle, config, manifest):
@@ -124,24 +133,27 @@ def validate_roster(api, bundle, config, manifest):
     for path, binding in config["models"].items():
         bindings.setdefault(api.absolute(path).resolve(), []).append(binding)
 
-    groups = {}
-    artifacts = {}
-    policies, trials = set(), set()
-    v9 = False
-    v10 = False
-    policy_v1 = False
+    pinned = []
     for agent in manifest["entrants"]:
         if agent.get("engine"):
             continue
         path = api.absolute(agent["model"]).resolve()
         if path not in bindings:
             raise ValueError(f"model has no pinned binding: {path}")
-        for binding in bindings[path]:
-            api.validate_model_binding(path, binding, artifact_digests=artifacts)
+        pinned.append((path, bindings[path]))
+    validate_pinned(api, bundle, pinned)
+
+
+def validate_pinned(api, bundle, pinned):
+    """Finish all checks on one NNUE while its pages are still in the OS cache."""
+    groups = {}
+    policies, trials = [], []
+    v9 = v10 = policy_v1 = False
+    for path, pins in pinned:
         model = api.read(path)
         defaults = model.get("search_defaults", {})
-        policies.add(defaults.get("experiment", "baseline"))
-        trials.add(defaults.get("trial", "none"))
+        policies.append(defaults.get("experiment", "baseline"))
+        trials.append(defaults.get("trial", "none"))
         weights = model.get("weights", {})
         v9 |= bool(weights.get("v9"))
         v10 |= bool(weights.get("v10"))
@@ -151,7 +163,7 @@ def validate_roster(api, bundle, config, manifest):
         # in the key so incompatible headers cannot share a validation batch.
         if descriptor:
             descriptor = dict(descriptor, file=str((path.parent / descriptor["file"]).resolve()))
-        groups.setdefault(json.dumps(descriptor, sort_keys=True), []).append(str(path))
+        groups.setdefault(json.dumps(descriptor, sort_keys=True), []).append((path, pins))
 
     if v9:
         require_v9_support(bundle)
@@ -160,9 +172,18 @@ def validate_roster(api, bundle, config, manifest):
     if v10:
         require_eval_support(bundle, "v10")
     require_search_support(bundle["engine_bin"], policies, trials)
-    if groups:
-        validate_groups(bundle["engine_bin"], "tournament-game-validate", groups.values())
-        validate_groups(bundle["analyzer_bin"], "--validate-model", groups.values())
+    if not groups:
+        return
+    player = _validator(bundle["engine_bin"], "tournament-game-validate")
+    analyzer = _validator(bundle["analyzer_bin"], "--validate-model")
+    artifacts = {}
+    for group in groups.values():
+        for path, pins in group:
+            for binding in pins:
+                api.validate_model_binding(path, binding, artifact_digests=artifacts)
+        paths = [str(path) for path, _ in group]
+        player(paths)
+        analyzer(paths)
 
 
 def update(api, args, run):
