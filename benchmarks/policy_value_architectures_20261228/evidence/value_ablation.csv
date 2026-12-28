@@ -1,0 +1,27 @@
+inputs_beyond_material,r2_material_change_1_plies,r2_material_change_4_plies,r2_material_change_16_plies,r2_material_change_64_plies,r2_material_change_256_plies,outcome_log_loss
+material and piece count,0.02,0.011,0.002,0.004,0.033,0.433
+all 26,0.597,0.275,0.157,0.078,0.058,0.3998
+only static score and royals,0.013,0.006,0.001,-0.006,-0.033,0.4177
+only opponent's best capture after a pass,0.064,0.016,0.007,0.012,0.039,0.4269
+"only own best capture, counting only the landing square",0.443,0.083,0.067,0.031,0.049,0.4329
+only own moves after the exact best reply,0.542,0.303,0.159,0.066,0.057,0.4272
+only counts of attacked and undefended pieces,0.265,0.054,0.04,0.022,0.063,0.4276
+only mobility,0.034,0.038,0.017,0.016,0.07,0.4244
+only average rank and spread,0.073,0.026,0.014,0.012,0.027,0.4387
+only safe moves and best new threat,0.026,0.008,0.005,0.014,0.032,0.4337
+only piece-count ratio,0.016,0.01,0.003,0.004,0.032,0.433
+without static score and royals,0.593,0.329,0.177,0.094,0.088,0.4145
+without opponent's best capture after a pass,0.598,0.27,0.156,0.079,0.055,0.399
+"without own best capture, counting only the landing square",0.564,0.278,0.162,0.08,0.047,0.402
+without own moves after the exact best reply,0.504,0.118,0.099,0.064,0.064,0.3969
+without counts of attacked and undefended pieces,0.571,0.313,0.17,0.092,0.073,0.4022
+without mobility,0.591,0.297,0.167,0.08,0.044,0.4132
+without average rank and spread,0.596,0.272,0.164,0.08,0.074,0.3936
+without safe moves and best new threat,0.587,0.3,0.17,0.087,0.069,0.4039
+without piece-count ratio,0.59,0.274,0.163,0.085,0.061,0.3985
+both sides' best capture,0.475,0.137,0.099,0.049,0.066,0.4241
+both sides' best capture and the counts,0.515,0.139,0.106,0.057,0.077,0.4189
+capture search verdict only,0.149,0.036,0.024,0.015,0.029,0.4357
+capture search verdict and the counts,0.337,0.067,0.045,0.026,0.061,0.4323
+capture search verdict and both sides' best capture,0.472,0.138,0.1,0.048,0.055,0.4268
+capture search verdict and all 26,0.592,0.311,0.167,0.085,0.054,0.3999
