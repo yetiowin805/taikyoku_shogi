@@ -4,7 +4,7 @@
 [architecture brief](../../research/policy-value-architecture.md) from PR #336. All experiments ran in a scratch
 copy on four CPU cores. Nothing was rented, and the engine and tournament are unchanged.
 
-**Update, 29 December.** [Implementation details](details.md) defines every input and gives timings. It also lowers my estimate of the threat
+**Update, later the same day.** [Implementation details](details.md) defines every input and gives timings. It also lowers my estimate of the threat
 evaluator: most of its signal comes from an exact two-ply exchange, too slow for a leaf. Hold the evaluator until the
 move network has been tested. The [code](../../research/policy_value_lab/README.md) is now in the repository.
 

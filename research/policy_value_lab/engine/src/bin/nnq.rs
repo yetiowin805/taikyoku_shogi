@@ -1,5 +1,5 @@
 //! Times the parts of the threat summary and prints the capture search's own verdict for each exported position.
-//! nnq AGENT.json PREFIX GAMES_DIR EVERY > lines {slot, i, stat, q, ns: [own moves, opponent moves, counts, defended, pass capture, capture search]}
+//! nnq AGENT.json PREFIX GAMES_DIR EVERY > lines {slot, i, stat, q (both from the side to move), ns: [own moves, opponent moves, counts, defended, pass capture, capture search]}
 use serde_json::json;
 use std::io::BufRead;
 use std::time::Instant;
@@ -90,7 +90,6 @@ fn main() {
         let (q, us) = lab_quiesce(st, w, &cfg);
         ns[5] = us;
         let stat = evaluate(st, w);
-        let stat = if me == Color::Black { stat } else { -stat };
         println!(
             "{}",
             json!({"slot": s, "i": i, "stat": stat, "q": q, "moves": own.len(), "ns": ns})

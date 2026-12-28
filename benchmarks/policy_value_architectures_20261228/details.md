@@ -1,16 +1,17 @@
 # Implementation details and follow-up answers
 
-29 December 2026. Answers to questions about [the report](README.md). The code is in
+28 December 2026. Answers to questions about [the report](README.md). The code is in
 [`research/policy_value_lab`](../../research/policy_value_lab/README.md).
 
 **The main change to my advice.** The threat evaluator now looks weaker than I made it sound. Five of
 the 26 inputs do nearly all the work, and they come from playing every move and finding the opponent's
 exact best reply. That is a two-ply search, about 20 ms a position, not a leaf feature. The parts that are cheap
-to compute explain 14% of the material change at 4 plies, against 28% for all 26 and 4% for our capture search.
+to compute explain 14% of the material change at 4 plies, against 28% for all 26 and 7% for our capture search.
 
-**Two corrections to the report.** The scratch engine was based on `8f769b8`, not `d1f89aa`. The movement,
+**Corrections to the report.** The scratch engine was based on `8f769b8`, not `d1f89aa`. The movement,
 board and legal-move code is identical in both. I also called all 26 inputs "threat and exchange summaries". Only
-17 are. The rest are the static score, royals, mobility, piece ratio and average ranks.
+17 are. The rest are the static score, royals, mobility, piece ratio and average ranks. One move input also
+has the wrong viewpoint, described in section 3.
 
 **New for this note:** one refit of the small value model on data I already had (one seed), component timings,
 and the top-piece check in section 2. No new games or labels.
@@ -68,8 +69,8 @@ The search averages about 8.5 µs a node. Even both sides' best capture, about 8
 
 ### Which inputs matter
 
-Share of variance explained on the 48 unseen games ([table](evidence/value_ablation.csv)). One training seed. Refits with inputs removed
-move by about ±0.03 at 4 plies, so ignore differences smaller than that.
+Share of variance explained on the 48 unseen games ([table](evidence/value_ablation.csv)). One training seed. Removing an unhelpful
+group raised the 4-ply score by up to 5 points (the static score and royals did), so the full model overfits a little. Ignore differences of 5 points or less.
 
 | Inputs, added to material | 4 plies | 16 plies | Cost |
 |---|---:|---:|---|
@@ -91,13 +92,13 @@ move by about ±0.03 at 4 plies, so ignore differences smaller than that.
 
 | Inputs, added to material | 4 plies | 16 plies |
 |---|---:|---:|
-| Capture search's gain over the static score | 4% | 2% |
-| Same, plus the counts | 7% | 4% |
-| Same, plus both sides' best capture | 14% | 10% |
-| Same, plus all 26 | 31% | 17% |
+| Capture search's gain over the static score | 7% | 4% |
+| Same, plus the counts | 10% | 7% |
+| Same, plus both sides' best capture | 15% | 11% |
+| Same, plus all 26 | 28% | 16% |
 
-**The capture search sees little of it.** It is one ply deep off the main line, filters its candidates, and never asks what the opponent
-threatens. **The main search sees much more.** Two plies above a leaf it plays our move and their reply, which is what
+**The capture search sees part of it.** For the next ply it explains 35%, against 60% for all 26. At 4 and 16 plies it explains about a quarter
+as much as they do. It is one ply deep off the main line, filters its candidates, and never asks what the opponent threatens. **The main search sees much more.** Two plies above a leaf it plays our move and their reply, which is what
 the strong group does. So these numbers overstate what a threat evaluator would add to playing strength.
 
 ## 2. Making threats affordable
@@ -125,7 +126,8 @@ In 4,433 positions where the opponent threatened more than 20 points, the piece 
 | 30 | 62% | 79% |
 | 50 | 70% | 82% |
 
-So 20 to 30 targets miss about a fifth of the threatened value. Part of that is range captures whose landing square holds a cheap piece. Test the simple version in steps 1–3 first.
+So 20 to 30 targets miss 21% to 25% of the threatened value. Part of that is range captures whose landing square holds a cheap piece
+([`threat_targets.py`](../../research/policy_value_lab/train/threat_targets.py)). Test the simple version in steps 1–3 first.
 
 **As training targets only.** I have not tested this and expect little from it for threats. A piece-on-square network adds up pieces independently, so it cannot tell
 whether a line is blocked, and an extra target does not supply that. Two uses look better:
@@ -146,6 +148,9 @@ whether a line is blocked, and an extra target does not supply that. Two uses lo
 | Layers | 145 → 128 → 32 → 1 with ReLU. 87,553 weights, of which 64,704 are the piece and square vectors |
 | Board view | Squares rotated so the side to move always plays up the board. Piece code = type, promoted flag, side |
 | Normalisation | Amounts use `lg`. Cheapest attacker uses `round(20 · ln(1 + price)) / 100`. All 49 are then standardised, with a minimum deviation of 0.05 |
+
+**One input is wrong.** The static score (index 36) is given from Black's view, not the mover's. Training and the engine do the same, so they agree, and it is
+the same for every move in a position, but White's positions get the wrong sign. Fix it before retraining. I have not measured the effect.
 
 The 49 inputs are listed in [§6 of the report](README.md#6-a-first-feature-set-for-the-move-network). Exact formulas are in `dense` in
 [`data.py`](../../research/policy_value_lab/train/data.py). The version without piece and square vectors has 10,561 weights and lost 34 points, no worse. **I would start with that one.**
