@@ -1,0 +1,36 @@
+name,model,labels,weights,train_games,train_positions,seconds_one_core,top1_pct,top3_pct,top10_pct,top30_pct,top100_pct,top10_ci95,top30_ci95
+mlp_ids,"move network, exact reply features",played moves,87553,168,40701,106,22.3,38.8,54.7,67.2,79.4,2.8,2.6
+mlp_approx,"move network, once-per-board reply features",played moves,87553,168,40701,106,17.9,33.5,49.6,63.4,77.8,2.7,2.7
+mlp_ids_cheap,"move network, cheap features",played moves,86401,168,40701,104,16.7,30.3,43.0,55.1,72.0,2.1,2.2
+mlp_noids_sq,"move network, exact, squares but no piece identities",played moves,29185,168,40701,96,21.7,38.2,54.0,66.2,78.6,2.8,2.7
+mlp_after,"move network, exact, no identities",played moves,10561,168,40701,73,21.4,38.0,53.8,65.5,76.5,2.9,2.8
+mlp_cheap,"move network, cheap, no identities",played moves,9409,168,40701,69,15.8,28.9,41.3,52.5,68.3,2.3,2.3
+mlp_ids_nosq,"move network, exact, piece identities but no squares",played moves,68929,168,40701,127,22.3,38.8,54.6,66.2,77.4,3.0,2.8
+mlp_rays,"move network, exact, plus rays around both squares",played moves,120681,168,40701,476,21.7,38.7,54.9,67.4,79.3,2.8,2.7
+mlp_rays_glob,"move network, exact, plus rays and pooled board",played moves,360489,168,40701,627,22.0,38.9,55.1,67.6,79.5,2.7,2.6
+mlp_glob,"move network, exact, plus pooled board",played moves,323265,168,40701,325,22.2,39.2,55.1,67.5,79.7,2.9,2.8
+lin_after,"linear, exact reply features",played moves,50,168,40701,46,18.2,33.1,47.2,59.6,72.4,2.4,2.8
+lin_cheap,"linear, cheap features",played moves,41,168,40701,45,11.5,22.5,34.4,46.8,62.8,1.9,2.2
+cnn,"convolutional, exact",played moves,262561,168,40701,1199,22.4,39.0,55.7,68.7,82.1,2.6,2.2
+cnn_cheap,"convolutional, cheap",played moves,261409,168,40701,1018,16.8,31.1,45.3,57.8,75.0,1.9,1.8
+cnn_g42,"convolutional, exact",played moves,262561,42,10278,458,20.1,35.3,50.8,63.2,77.5,2.3,2.3
+vit,"attention over 144 regions, exact",played moves,606669,168,40701,3254,22.4,39.5,55.8,68.8,82.6,2.6,2.2
+ray,"ray network, exact",played moves,249889,168,40701,2867,22.0,38.7,55.1,67.9,81.1,2.7,2.4
+mlp_ids_g21,"move network, exact",played moves,87553,21,5148,74,20.5,36.1,50.9,63.2,75.6,2.6,2.7
+mlp_ids_g42,"move network, exact",played moves,87553,42,10278,87,21.2,36.9,51.8,64.6,76.3,2.9,2.8
+mlp_ids_g84,"move network, exact",played moves,87553,84,20536,102,21.7,38.4,53.7,66.0,78.4,2.7,2.7
+av_ids,"move network, exact",search values,87553,168,4029,95,11.0,23.2,40.6,55.7,70.2,3.2,2.9
+av_noids,"move network, exact, no identities",search values,10561,168,4029,63,12.2,25.5,42.1,57.3,71.4,3.1,3.0
+av_cheap,"move network, cheap",search values,86401,168,4029,86,7.2,15.2,25.9,38.5,57.7,2.0,2.2
+av_approx,"move network, once-per-board",search values,87553,168,4029,89,8.8,19.5,35.1,50.0,65.3,3.1,3.0
+av_noids_approx,"move network, once-per-board, no identities",search values,10561,168,4029,67,9.7,21.0,36.2,51.0,67.5,3.2,3.2
+av_lin,"linear, exact",search values,50,168,4029,38,12.3,23.6,37.4,50.7,66.0,3.0,3.1
+av_ids_1k,"move network, exact",search values,87553,168,1000,64,11.0,22.6,38.4,52.5,66.1,3.1,3.1
+av_ids_2k,"move network, exact",search values,87553,168,2000,77,10.6,23.2,39.8,54.4,68.6,3.3,3.1
+av1_ids,"move network, exact, one-ply labels",search values,87553,168,4029,85,10.0,21.6,36.9,50.0,62.8,3.0,3.0
+av_ft,"move network, exact, played moves first",search values,87553,168,4029,69,14.2,27.9,45.2,60.0,74.3,3.1,2.9
+av_ft_approx,"move network, once-per-board, played moves first",search values,87553,168,4029,69,11.5,23.5,39.7,54.8,70.2,3.1,2.9
+av_ft_cnn,"convolutional, exact, played moves first",search values,262561,168,4029,393,13.3,26.6,44.7,60.8,74.9,3.1,2.9
+av_ft_vit,"attention, exact, played moves first",search values,606669,168,4029,526,12.4,25.7,44.5,60.1,74.8,2.9,2.8
+av_cnn,"convolutional, exact",search values,262561,168,4029,624,10.4,22.4,39.5,54.7,69.7,3.0,2.9
+im4k_ids,"move network, exact, played moves in the search-scored positions",played moves,87553,168,4029,88,19.2,34.6,49.3,61.4,74.7,2.7,2.6

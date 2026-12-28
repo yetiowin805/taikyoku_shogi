@@ -29,12 +29,18 @@ earlier proposals, including experiments that have since run.
 ## Search
 
 - [Which policy and value models are worth training?](policy-value-architecture.md)
-  Start with NNUE and a move-feature MLP. Identify what would justify a
-  more expensive architecture before spending the initial $50.
+  The [architecture report](../benchmarks/policy_value_architectures_20261228/README.md) recommends
+  a small network that scores each move, trained on scores from our own search, with an
+  incremental evaluator second. The network picks much better shortlists, but at 45,000 nodes or
+  400 ms a move it has not clearly beaten the capped search in scratch games. The
+  [first round of experiments](../benchmarks/policy_value_architectures_20261228/README.md#9-a-first-round-of-experiments)
+  starts by asking why.
 - [Can existing games give neural tree search a head start?](neural-mcts.md)
   Train a move policy and value model on tournament games. Check whether
   they help alpha–beta and whether MCTS can improve on the policy at 1+1
-  before committing compute to self-play.
+  before committing compute to self-play. The [architecture report](../benchmarks/policy_value_architectures_20261228/README.md#4-where-i-disagree-with-our-existing-reports)
+  found that search scores teach a policy better than played moves do, and describes a first
+  tree-search prototype.
 - [Can the search keep fewer quiet moves below the root?](selective-search.md)
   **Ready to build.** Dropping most quiet moves scored about 66% against
   today's search in short scratch matches. The note has the smallest version,

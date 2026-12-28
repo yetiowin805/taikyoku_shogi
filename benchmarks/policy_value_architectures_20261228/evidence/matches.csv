@@ -1,0 +1,12 @@
+match,policy_side,limit,games,wins,draws,losses,score_pct,ci95_pct,elo,elo_low,elo_high,plies_policy,plies_capped,nodes_policy,nodes_capped,ms_policy,ms_capped,game_plies
+av10,"Network's best 10, from 2 plies up","14,000 nodes, network free",64,51,10,3,87.5,5.7,338,261,455,3.67,2.36,13921,13975,223,92,263
+rule10,"Hand rule's best 10, from 2 plies up","14,000 nodes, rule free",40,19,7,14,56.2,17.7,44,-81,182,4.62,2.61,13986,13970,291,80,277
+av2_n45,"Network's best 10, from 2 plies up","45,000 nodes, network free",24,6,10,8,45.8,13.3,-29,-126,64,5.03,3.62,44135,44297,1189,582,305
+avh_n45,"Same, plus up to 10 killer and history moves","45,000 nodes, network free",40,15,14,11,55.0,10.4,35,-38,111,4.84,3.64,44790,44586,888,383,253
+av40_n45,"Network's best 40, from 2 plies up","45,000 nodes, network free",32,13,10,9,56.2,15.2,44,-63,159,4.23,3.58,44133,44877,614,396,261
+avt2_400,"Network's best 10, from 2 plies up","400 ms, everything counted",64,17,19,28,41.4,8.4,-60,-123,-1,4.36,3.56,25760,45585,299,325,254
+avt400,"Network's best 10, from 3 plies up","400 ms, everything counted",60,23,17,20,52.5,11.9,17,-66,103,4.32,3.58,31971,45517,307,322,271
+avh_400,"Same, plus up to 10 killer and history moves","400 ms, everything counted",64,26,19,19,55.5,10.0,38,-32,111,4.35,3.58,33490,47862,306,325,266
+mcts400,"Tree search, average of all lines","400 ms, everything counted",40,2,14,24,22.5,9.3,-215,-328,-132,16.57,3.59,26485,47395,401,328,230
+mctsmm400,"Tree search, best line","400 ms, everything counted",40,8,18,14,42.5,13.3,-53,-154,41,6.75,3.43,31398,40023,415,323,189
+mm100,"Tree search, best line","100 ms, everything counted",40,16,16,8,60.0,10.9,70,-6,155,4.91,2.59,3502,14864,102,84,214
