@@ -513,7 +513,7 @@
   }
 
   async function onCellClick({ file, rank }) {
-    if (!snapshot || navigating) return;
+    if (!snapshot || navigating || busy) return;
     replaying = false;
     if (mode === 'play') {
       const ctrl = snapshot.turn === 'Black' ? blackController : whiteController;
@@ -631,16 +631,22 @@
   }
 
   async function playOnce() {
+    if (navigating || busy) return;
     replaying = false;
     const epoch = beginNav();
     const turn = snapshot?.turn || 'Black';
     const ctrl = turn === 'Black' ? blackController : whiteController;
     const agent = ctrl === 'human' ? 'mi' : ctrl;
-    const res = await api.playAgent(agent, agentOptsFor(agent, turn));
-    if (!navIsCurrent(epoch)) return;
-    clearGesture();
-    applyResult(res, false, { played: true });
-    if (res.ok) restartAnalysis();
+    busy = true;
+    try {
+      const res = await api.playAgent(agent, agentOptsFor(agent, turn));
+      if (!navIsCurrent(epoch)) return;
+      clearGesture();
+      applyResult(res, false, { played: true });
+      if (res.ok) restartAnalysis();
+    } finally {
+      busy = false;
+    }
   }
 
   async function startRun(black, white, label, modelsPair) {
@@ -785,8 +791,8 @@
 
       {#if mode === 'debug'}
         <div class="panel">
-          <button type="button" onclick={onSuggest}>Suggest mi</button>
-          <button type="button" onclick={playOnce}>Play mi here</button>
+          <button type="button" onclick={onSuggest} disabled={busy}>Suggest</button>
+          <button type="button" onclick={playOnce} disabled={busy}>Play one AI move</button>
         </div>
       {/if}
 
