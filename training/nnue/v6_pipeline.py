@@ -2,6 +2,7 @@
 
 import argparse
 import fcntl
+import functools
 import json
 import os
 import signal
@@ -93,6 +94,17 @@ def tasks(config):
     return plan
 
 
+@functools.cache
+def hash_version(path, *_version):
+    return data.file_hash(path)
+
+
+def hash_once(path):
+    """Hash a file again only after it changes: every poll checks each finished model."""
+    info = path.stat()
+    return hash_version(path, info.st_ino, info.st_size, info.st_mtime_ns)
+
+
 def finished(out, job):
     marker = out / job["name"] / "complete.json"
     if not marker.exists():
@@ -102,7 +114,7 @@ def finished(out, job):
         raise ValueError("completion marker without artifact: " + job["name"])
     if cp.suffix == ".json":
         d = json.loads(cp.read_text())["weights"]["nnue"]
-        if data.file_hash(cp.parent / d["file"]) != d["sha256"]:
+        if hash_once(cp.parent / d["file"]) != d["sha256"]:
             raise ValueError("completed model changed")
         expected = "residual" if job["fit"]["regime"] == "A" or job["fit"].get("retain_material") else "total"
         if d.get("output_mode") != expected:
