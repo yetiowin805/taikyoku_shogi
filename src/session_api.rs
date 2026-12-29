@@ -35,6 +35,9 @@ pub struct MoveDto {
     pub via_file: Option<u8>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub via_rank: Option<u8>,
+    /// Every landing of a Free Eagle route, without the origin. Absent for other moves.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<Vec<(u8, u8)>>,
 }
 
 /// One ply's recorded AB telemetry from a saved game (black-absolute scores).
@@ -341,12 +344,16 @@ impl DebugTool {
             .into_iter()
             .enumerate()
             .map(|(index, mv)| {
-                let via = mv.intermediate().map(|pos| {
+                let square = |pos: Position| {
                     (
                         Self::to_shogi_file(pos.file()),
                         Self::to_shogi_rank(pos.rank()),
                     )
-                });
+                };
+                let via = mv.intermediate().map(square);
+                let path = mv
+                    .free_eagle_path()
+                    .map(|path| path.iter().skip(1).copied().map(square).collect());
                 MoveDto {
                     index,
                     from_file: Self::to_shogi_file(mv.from.file()),
@@ -357,6 +364,7 @@ impl DebugTool {
                     label: Self::format_move_public(&mv),
                     via_file: via.map(|v| v.0),
                     via_rank: via.map(|v| v.1),
+                    path,
                 }
             })
             .collect())
