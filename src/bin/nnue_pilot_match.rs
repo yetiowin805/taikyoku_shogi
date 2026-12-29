@@ -87,10 +87,7 @@ fn run() -> Result<(), String> {
     let mut played = 0;
     let reason;
     loop {
-        if state.is_draw_by_progress_rule()
-            || state.is_draw_by_fivefold_repetition()
-            || state.is_draw_by_insufficient_material()
-        {
+        if state.draw_reason().is_some() {
             record.result = Some(GameResult::Draw);
             reason = "rules_draw";
             break;

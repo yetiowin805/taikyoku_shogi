@@ -54,11 +54,10 @@ pub fn is_cannon_soldier_in_forward_path(cannon_soldier: &Piece, target: Positio
     }
 }
 
-/// Check if two positions are within a 9x9 square (5 squares in each direction)
-pub fn is_within_9x9_square(piece_pos: Position, target_pos: Position) -> bool {
-    let file_diff = (piece_pos.file() as i8 - target_pos.file() as i8).abs();
-    let rank_diff = (piece_pos.rank() as i8 - target_pos.rank() as i8).abs();
-    file_diff <= 5 && rank_diff <= 5
+/// Whether two squares are at most [`CANDIDATE_WINDOW`] files and ranks apart.
+fn is_within_window(piece_pos: Position, target_pos: Position) -> bool {
+    piece_pos.file().abs_diff(target_pos.file()) <= CANDIDATE_WINDOW
+        && piece_pos.rank().abs_diff(target_pos.rank()) <= CANDIDATE_WINDOW
 }
 
 /// Get the direction from one position to another
@@ -210,7 +209,7 @@ fn range_filter_info_uncached(piece: &Piece) -> RangeFilterInfo {
 
 #[derive(Clone, Copy)]
 enum ReachClass {
-    /// Two-step / FE / jumps-plus-range / unknown: use the legacy 9x9 + ray tail.
+    /// Two-step / FE / jumps-plus-range / unknown: use the window and ray checks.
     Always,
     /// No range caps; skip if Chebyshev > max Simple/Jumping reach.
     Short(u8),
@@ -221,7 +220,7 @@ enum ReachClass {
 /// Window radius for [`needs_global_scan`]: every piece that
 /// [`should_check_piece_for_target_position`] can accept is either within this
 /// Chebyshev distance of the target, aligned with it on one of the eight rays,
-/// or flagged by [`needs_global_scan`]. Matches [`is_within_9x9_square`].
+/// or flagged by [`needs_global_scan`]. Matches [`is_within_window`].
 pub(crate) const CANDIDATE_WINDOW: u8 = 5;
 
 /// Pieces the filter may accept without being near or aligned with the
@@ -394,14 +393,14 @@ pub fn should_check_piece_for_target_position(
         if (file_diff as i16 - rank_diff as i16).abs() <= 2 {
             return true;
         }
-        // Also check if within 9x9 square (covers orthogonal simple + 1 space option)
-        if is_within_9x9_square(piece.position, target_position) {
+        // Also check if inside the window (covers orthogonal simple + 1 space option)
+        if is_within_window(piece.position, target_position) {
             return true;
         }
     }
 
     // Check Cannon Soldier only if it's in the 7-space forward path
-    // (Otherwise it will be caught by 9x9 square filter or can't reach anyway)
+    // (Otherwise it will be caught by window filter or can't reach anyway)
     if is_cannon_soldier(piece) && is_cannon_soldier_in_forward_path(piece, target_position) {
         return true;
     }
@@ -423,15 +422,15 @@ pub fn should_check_piece_for_target_position(
         ReachClass::Always => {}
     }
 
-    // Check if piece is within 9x9 square of target position
-    if is_within_9x9_square(piece.position, target_position) {
+    // Check if piece is inside the window of target position
+    if is_within_window(piece.position, target_position) {
         return true;
     }
 
     // For check detection, skip long-range check for pieces with only capturing range movement
     // (They can't attack royal pieces at range anyway)
     if for_check && has_only_capturing_range_movement(piece) {
-        return false; // Only short-range check (9x9 square) already done above
+        return false; // Only short-range check (the window) already done above
     }
 
     // Check if piece has range movement in direction toward target position

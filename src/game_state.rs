@@ -2278,7 +2278,20 @@ impl GameState {
                 .all(|piece| Self::is_king_crownprince_or_greatgeneral(piece.piece_type))
     }
 
-    /// Check if the game is over (one player has lost, or draw by insufficient material)
+    /// Why the game is drawn, if it is.
+    pub fn draw_reason(&self) -> Option<&'static str> {
+        if self.is_draw_by_progress_rule() {
+            Some("100-move rule")
+        } else if self.is_draw_by_fivefold_repetition() {
+            Some("fivefold repetition")
+        } else if self.is_draw_by_insufficient_material() {
+            Some("insufficient material")
+        } else {
+            None
+        }
+    }
+
+    /// Check if one player has lost every royal piece.
     /// Returns Some(Color) if that color has won, None if game continues
     pub fn get_winner(&self) -> Option<Color> {
         if self.has_lost(Color::Black) {
