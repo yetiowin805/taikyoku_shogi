@@ -1,6 +1,14 @@
-# Cloud continuous Texel workers
+# Running on a server
 
-Run self-play on a cheap Linux VPS (Hetzner first), accumulate games under `data/raw/games`, then featurize / texel-fit on a quiet window. Same binary and systemd unit work later on a second host (including Oracle Always Free).
+| To do | Read |
+|---|---|
+| Run the current tournament: adaptive pairing, 1+1 and 15+5 clocks | [Tournament with continuous swing analysis](#tournament-with-continuous-swing-analysis-four-linux-cpus), then [how pairs are chosen](../src/training/README.md#adaptive-pairing) and [Fischer clocks](../FISCHER_TIME_CONTROL.md) |
+| Add an agent or a new engine to it | [Incremental completed-model admission](#incremental-completed-model-admission) and [rolling engines](ROLLING_ENGINES.md) |
+| Look after a running tournament | [Live tournament tasks](LIVE_TOURNAMENT_TASKS.md), [disk reserve and checkpoints](#disk-reserve-and-durable-tournament-checkpoints), [archive](#verified-archive-and-training-cache) |
+| Set up a server from nothing, or run Texel self-play workers | The next sections |
+| Run an earlier weight-grid knockout | [Weight-grid knockouts](#weight-grid-knockouts) |
+
+Self-play workers collect games under `data/raw/games`. Featurize and texel-fit them in a quiet window. The same binary and systemd unit work on a second host.
 
 Local worker / Texel / tournament CLI: [`src/training/README.md`](../src/training/README.md).
 
@@ -148,43 +156,60 @@ Starts: `light` = shuffle-only ranks without powerful/royals (no ablations). Sta
 
 Incomplete exits (stop file / aborted slots) now fail the tournament binary with a non-zero status so notify says stopped/incomplete rather than “done”.
 
-### Loud-grid continuous Glicko Swiss (preferred)
+### Weight-grid knockouts
 
-3×3×3 material grid (Hook H ∈ {90,100,110}% × Capricorn C ∈ {80,100,120}% × other two-movers O ∈ {80,100,110}%; capturers stay at seed; center `H100C100O100` = seed). Continuous Swiss uses an elite pool (`r + RD + RD_leader >` current max `r`, always including the top 2 by `r`), prioritizes agents below 4 counted games before elite gating, inflates sit-out RD every 10 finished games, keeps at least 2 rating-window opponents (expand by alternating higher/lower from the closer side), and after 4 games prefers not to rematch someone who already has more than half of an agent's games. Once every agent has 4 games, 10% of pairings are the current leader vs a random opponent who fails the UCI elite bar. Prefer `--detach` (or the systemd unit) so SSH logout cannot kill the job.
+These sweeps came before the adaptive tournament. Each grid command writes a set of
+checkpoints and a manifest, and the launcher runs a continuous seeded knockout over
+them. Do not bake a grid's weights onto `models/ab-seed.json` from these runs alone.
 
-All Swiss wrappers complete grid/manifest/resume/lock checks before detaching.
-They publish a PID and print `Running` only after the engine acknowledges startup;
+| GRID | Agents | What varies |
+|---|---|---|
+| `loud` | 27 | Hook Mover, Capricorn and other two-mover values |
+| `pst` | 27 | Rank tables: promotion zone, enemy half, back ranks |
+| `file-pst` | 45 | File table, back ranks and endgame tropism |
+| `two-mob` | 19 and history | Two-mover mobility: curve, strength, raw or by rank |
+| `two-mob-q` | 9 and history | Finalists of `two-mob`, each with a quiescence twin |
+| `top4-mix` | 28 and history | Material, rank table and tropism of the best four |
+| `hang-q-ab` | 16 | Four weight sets with quiescence rules A and B on or off |
+| `q-rs` | 33 | Search twins R, S1 and S2 |
+| `top11-c2` | 32 | The best 11, their C2K50A1 mobility twins and history |
+| `royal-s2` | 22 | L, A and S2 twins of two weight sets, and history |
+| `royal-s2-champs` | 11 | Title winners of `royal-s2`, 3 s a move |
+| `royal-s2-twins` | 16 | `royal-s2` without history, 3 s a move |
+
+The launcher completes grid, manifest, resume and lock checks before detaching.
+It publishes a PID and prints `Running` only after the engine acknowledges startup;
 the acknowledgement has a 60-second deadline, configurable with
-`TOURNEY_START_TIMEOUT_SECONDS`. Use a freshly built engine with these wrappers:
-an older binary without startup acknowledgement fails rather than appearing to
-launch successfully. Failed prerequisites print their step on stderr and exit
-nonzero. No PID or success message is published for a failed start.
+`TOURNEY_START_TIMEOUT_SECONDS`. An older binary without startup acknowledgement
+fails rather than appearing to launch. Failed prerequisites print their step on
+stderr and exit nonzero, without a PID or success message.
 
-**One-shot as root** (pulls `main`, builds with the `taikyoku` user’s cargo PATH, regenerates grid, starts 1s/move Swiss):
+**One-shot as root.** Pulls `main`, builds with the `taikyoku` user's cargo PATH,
+freezes history if the grid needs it, generates the grid and starts detached:
 
 ```bash
 cd /opt/taikyoku_shogi
-./deploy/pull_build_loud_swiss.sh
-# defaults: --time-ms 1000 --depth 8 --detach --jobs $(nproc)
+./deploy/pull_build_grid_swiss.sh loud
+# defaults: --time-ms 1000 (3000 for the last two grids) --depth 8 --jobs $(nproc)
 tail -f data/run/loud-swiss.log
 ```
+
+It stops with exit code 3 if any tournament is running. `--kill-running` kills that
+tournament first, including a live adaptive one.
 
 Or after a local `cargo build --release`:
 
 ```bash
-# fresh (detach from terminal); soft 1s budget + depth ceiling 8
-./deploy/run_loud_swiss.sh --detach --jobs "$(nproc)" --time-ms 1000 --depth 8
+./deploy/run_grid_swiss.sh loud --detach --jobs "$(nproc)" --time-ms 1000 --depth 8
 
 # resume
-./deploy/run_loud_swiss.sh --detach --resume --run-id loud-swiss-YYYYMMDDTHHMMSSZ --skip-gen
-
-pgrep -af tournament
-tail -f data/run/loud-swiss.log
+./deploy/run_grid_swiss.sh loud --detach --resume --run-id loud-swiss-YYYYMMDDTHHMMSSZ --skip-gen
 ```
 
-Stop with `touch data/run/TOURNEY_STOP`. Cooperative stop exits 0 (continuous Swiss has no “done” round count). Overlapping tournament processes are refused (`exit 3`).
+Stop with `touch data/run/TOURNEY_STOP`; this exits 0. Two tournaments cannot run at
+once (exit code 3).
 
-Optional systemd (survives reboot if enabled):
+Optional systemd unit for the `loud` grid (survives reboot if enabled):
 
 ```bash
 sudo cp deploy/tourney.env.example /etc/taikyoku/tourney.env
@@ -193,43 +218,6 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now taikyoku-tourney
 # stop: sudo touch /opt/taikyoku_shogi/data/run/TOURNEY_STOP
 #   or: sudo systemctl stop taikyoku-tourney
-```
-
-### PST-grid continuous Glicko Swiss
-
-3×3×3 fast rank-PST grid (promo P ∈ {110,120,130}% × opp-half H ∈ {25,50,75}% of mid→promo gap × back B ∈ {25,50,75}%; slow PST / material unchanged):
-
-```bash
-cd /opt/taikyoku_shogi
-./deploy/pull_build_pst_swiss.sh
-# defaults: --time-ms 1000 --depth 8 --detach --jobs $(nproc)
-tail -f data/run/pst-swiss.log
-```
-
-Or after a local release build:
-
-```bash
-./deploy/run_pst_swiss.sh --detach --jobs "$(nproc)" --time-ms 1000 --depth 8
-```
-
-### File-PST continuous Glicko Swiss
-
-5×3×3 grid (45 agents): file F{edge}C{center} ∈ {100/100, 90/110, 80/120, 70/150, 50/200} × back B ∈ {50,60,75}% × tropism T ∈ {10,15,20} (`eg_tropism_scale` 1.0/1.5/2.0). Seed cell `F100C100B60T15` = seed copy. File PST applies to pieces with both wing dirs except royals and an enumerated asymmetric denylist.
-
-```bash
-cd /opt/taikyoku_shogi
-./deploy/pull_build_file_pst_swiss.sh
-tail -f data/run/file-pst-swiss.log
-```
-
-### Two-mover mobility Swiss
-
-18 C×K×A cells (curve Lin/Sqrt/Logi × k 40/100/200 × apply raw/rank; file apply omitted — seed `file_factor` is flat) plus `SEED` (mobility off, B65/T12) and history `BASE_*` / `LOGIC_*` from [`models/history/manifest.json`](../models/history/manifest.json). Freeze pinned binaries first (`./deploy/freeze_history.sh`).
-
-```bash
-cd /opt/taikyoku_shogi
-./deploy/pull_build_two_mob_swiss.sh
-tail -f data/run/two-mob-swiss.log
 ```
 
 ### Top-11 Texel inspection fits
@@ -246,66 +234,6 @@ cd /opt/taikyoku_shogi
 ```
 
 Do **not** bake onto `models/ab-seed.json`. This is the look-at-deltas step before a large-piece transplant / 22-agent knockout (see [`FUTURE_NOTES.md`](../research/archive/FUTURE_NOTES.md#top-11-texel-twins-22-agent-knockout)).
-
-### Top-11 + C2 history knockout
-
-Mix-tournament top 11, leftover playable history (`BASE_PRELOUD`, `BASE_T150C50`, `BASE_T150C120`, `BASE_H105O105`, `BASE_P120H75B60`, `LOGIC_H105`, `LOGIC_HANGQ_ANY`), and C2K50A1 mobility twins of every weight chassis except `C2K50A1` and `SEED` (`C2K100A1D50` keeps D50 → `C2K50A1D50`). 32 agents. Same 1s / depth-8 PathAware setup as the mix tourney. Freeze pinned binaries first (`./deploy/freeze_history.sh`).
-
-```bash
-cd /opt/taikyoku_shogi
-./deploy/pull_build_top11_c2_swiss.sh --branch cursor/top11-c2-swiss
-tail -f data/run/top11-c2-swiss.log
-```
-
-### Hang-q A/B mini knockout
-
-Four mix-tournament weights (`T150_P120_T12`, `H120_P120_T15`, `AVG_T150_H120`, `C2K50A1`) × current / dest-MultiLeg A / dest-PathClear B / AB (16 agents). Same 1s / depth-8 PathAware setup as the mix tourney.
-
-```bash
-cd /opt/taikyoku_shogi
-./deploy/pull_build_hang_q_ab_swiss.sh --branch cursor/hang-q-ab-flags
-tail -f data/run/hang-q-ab-swiss.log
-```
-
-### R / S1 / S2 search-twin knockout
-
-Seven experimental chassis (`H120_P120_T15`, `AVG_P120_SEED_C2`, `SEED`, `BASE_P120H50B75_C2`, `T150_P120_T12_C2`, `C2K100A1D50`, `C2K50A1`) each with current / R / S1 / S2 search twins, plus five leftover-history baselines (`BASE_T150C120`, `BASE_P120H75B60`, `LOGIC_HANGQ_ANY`, `BASE_T150C50`, `BASE_H105O105`). 33 agents. Same 1s / depth-8 PathAware setup. Freeze pinned binaries first (`./deploy/freeze_history.sh`). Do not bake R/S onto `models/ab-seed.json`.
-
-```bash
-cd /opt/taikyoku_shogi
-./deploy/pull_build_q_rs_swiss.sh --branch cursor/q-rs-grid
-tail -f data/run/q-rs-swiss.log
-```
-
-### AVG_P120_SEED_C2 L / alignment / S2 knockout
-
-`AVG_P120_SEED_C2` and `BASE_P120H50B75_C2` × current/S2 × {none, L, A, LA} (16) plus leftover-history baselines from q-rs (`BASE_T150C120`, `BASE_P120H75B60`, `LOGIC_HANGQ_ANY`, `BASE_T150C50`, `BASE_H105O105`) and pinned `LOGIC_PRE_LRCHECK` (parent of last-royal-in-check, `ee580c4`). 22 agents. Last-royal-in-check is always on in the in-process binary. Same 1s / depth-8 PathAware setup. Freeze pinned binaries first (`./deploy/freeze_history.sh`). Do not bake onto `models/ab-seed.json`.
-
-```bash
-cd /opt/taikyoku_shogi
-./deploy/pull_build_royal_s2_swiss.sh --branch cursor/royal-l-align-s2
-tail -f data/run/royal-s2-swiss.log
-```
-
-### Royal-s2 title-winner rematch (3s)
-
-The 11 agents with at least one knockout title in `royal-s2-swiss-20260828T064125Z` (`BASE_P120H75B60`, `AVG_P120_SEED_C2S2`, `AVG_P120_SEED_C2A`, `AVG_P120_SEED_C2L`, `AVG_P120_SEED_C2S2L`, `AVG_P120_SEED_C2`, `AVG_P120_SEED_C2LA`, `BASE_P120H50B75_C2`, `AVG_P120_SEED_C2S2A`, `AVG_P120_SEED_C2S2LA`, `BASE_T150C120`). Same cells as the 22-agent grid, filtered; no logic-engine pins. Soft budget **3s**/move, depth 8. Do not bake onto `models/ab-seed.json`.
-
-```bash
-cd /opt/taikyoku_shogi
-./deploy/pull_build_royal_s2_champs_swiss.sh --branch cursor/royal-s2-champs-3s
-tail -f data/run/royal-s2-champs-swiss.log
-```
-
-### Royal-s2 AVG / H50 twins (3s)
-
-`AVG_P120_SEED_C2` and `BASE_P120H50B75_C2` × current/S2 × {none, L, A, LA} (16). No leftover-history baselines. Soft budget **3s**/move, depth 8. Do not bake onto `models/ab-seed.json`.
-
-```bash
-cd /opt/taikyoku_shogi
-./deploy/pull_build_royal_s2_twins_swiss.sh --branch cursor/royal-s2-twins-3s
-tail -f data/run/royal-s2-twins-swiss.log
-```
 
 ### Scale-sample Swiss (legacy ±10% samples)
 
@@ -491,7 +419,7 @@ changed checkpoints, malformed records and failed searches are diagnosed rather
 than silently analyzed using a different agent.
 
 Rollback: stop the combined launcher, then resume with
-`./deploy/run_royal_s2_twins_swiss.sh --detach --resume --run-id RUN_ID --skip-gen --jobs 4 --depth 8 --time-ms 3000`.
+`./deploy/run_grid_swiss.sh royal-s2-twins --detach --resume --run-id RUN_ID --skip-gen --jobs 4 --depth 8 --time-ms 3000`.
 Use the backed-up original binary via `--bin` if rolling back executable changes.
 
 ### Switch the fourth CPU from analysis to NNUE training

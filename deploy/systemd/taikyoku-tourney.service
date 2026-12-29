@@ -19,7 +19,7 @@ Group=taikyoku
 WorkingDirectory=/opt/taikyoku_shogi
 EnvironmentFile=-/etc/taikyoku/tourney.env
 # Wrapper handles loud-grid gen (unless SKIP_GEN), flock, and notify.
-ExecStart=/opt/taikyoku_shogi/deploy/run_loud_swiss.sh
+ExecStart=/opt/taikyoku_shogi/deploy/run_grid_swiss.sh loud
 TimeoutStopSec=7200
 # Cooperative stop via TOURNEY_STOP / SIGINT; give games time to abort cleanly.
 KillSignal=SIGINT

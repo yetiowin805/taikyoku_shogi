@@ -50,7 +50,7 @@ const Q_UNIQUE_CAP: usize = 65_536;
 
 /// Experimental / production quiescence capture filters.
 ///
-/// Measurement (`qprune_mode_matrix`, post-GG leaf q=6):
+/// Measured after a Great General sweep, leaf q=6:
 /// - **TopN**: ~4.4× fewer q-nodes, score ~5 vs baseline 7
 /// - **NetGain**: little leaf effect; fewer AB nodes on opening
 /// - **RecaptureOnly**: ~200× cut but score 90 vs 7 (over-prune) — not default
@@ -5578,43 +5578,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "manual release performance experiment; run serially"]
-    fn opening_depth3_q2_completes_quickly_release() {
-        if cfg!(debug_assertions) {
-            panic!("run performance experiments with --release");
-        }
-        // Selective search (null/LMR/killers) should make d3 interactive in release.
-        let weights = EvalWeights::seed();
-        let mut state = GameState::new();
-        state.setup_initial_position();
-        let t0 = Instant::now();
-        let result = search(
-            &state,
-            &weights,
-            &SearchConfig {
-                depth: 3,
-                max_time_ms: None,
-                collect_trace: false,
-                quiescence_depth: 2,
-                q_prune_mode: QPruneMode::PathAware,
-                ..Default::default()
-            },
-        );
-        let elapsed = t0.elapsed();
-        assert!(result.best_move.is_some());
-        assert!(
-            elapsed.as_secs_f64() < 2.5,
-            "opening d3/q2 took {:?}, nodes={}",
-            elapsed,
-            result.nodes
-        );
-        eprintln!(
-            "opening d3/q2: {:?} nodes={} score={}",
-            elapsed, result.nodes, result.score
-        );
-    }
-
-    #[test]
     fn pathaware_quiesce_budgets_are_tight() {
         assert_eq!(QUIESCE_TOP_N_PATH_AWARE_ROOT, 2);
         assert_eq!(QUIESCE_TOP_N_DEEP, 3);
@@ -5685,116 +5648,6 @@ mod tests {
             generate_quiescence_captures(&state, &weights, Some(loud_land.to), false, true, false);
         assert!(gen_dest.iter().any(|m| same_root_move(m, &loud_land)));
         assert!(!gen_dest.iter().any(|m| same_root_move(m, &mop)));
-    }
-
-    /// Advance from the opening with deterministic quiet pawn pushes to get
-    /// a busier midgame-ish branching factor for smoke timing.
-    fn midgame_ish_after_pawn_pushes() -> GameState {
-        let mut state = GameState::new();
-        state.setup_initial_position();
-        // Push several black/white pawns one step each when legal.
-        for file in [4u8, 8, 12, 16, 20, 24, 28] {
-            for &(from_rank, to_rank, color) in
-                &[(10u8, 11u8, Color::Black), (25u8, 24u8, Color::White)]
-            {
-                state.set_current_turn(color);
-                let from = Position::new(file, from_rank).unwrap();
-                let to = Position::new(file, to_rank).unwrap();
-                if state.get_board().get_piece(from).map(|p| p.piece_type) == Some(PieceType::Pawn)
-                    && state.get_board().get_piece(to).is_none()
-                {
-                    let mv = Move::new(from, to);
-                    let _ = state.make_move_for_search(mv);
-                }
-            }
-        }
-        state.set_current_turn(Color::Black);
-        state
-    }
-
-    #[test]
-    #[ignore = "manual release performance experiment; run serially"]
-    fn midgame_d4_q_ablation_release() {
-        if cfg!(debug_assertions) {
-            panic!("run performance experiments with --release");
-        }
-        // Separates root-width cost (q0) from quiescence cost (q2/q4).
-        let weights = EvalWeights::seed();
-        let state = midgame_ish_after_pawn_pushes();
-        let root_n = state.generate_legal_moves().len();
-        assert!(root_n > 200, "expected busy root, got {root_n}");
-        let budget = Some(8_000u64);
-        let mut rows = Vec::new();
-        for q in [0u32, 2, 4] {
-            let t0 = Instant::now();
-            let r = search(
-                &state,
-                &weights,
-                &SearchConfig {
-                    depth: 4,
-                    max_time_ms: budget,
-                    collect_trace: false,
-                    quiescence_depth: q,
-                    q_prune_mode: QPruneMode::PathAware,
-                    ..Default::default()
-                },
-            );
-            let ms = t0.elapsed().as_millis();
-            eprintln!(
-                "ablation d4/q{q}: {ms}ms nodes={} qnodes={} score={} best={:?}",
-                r.nodes,
-                r.q_nodes,
-                r.score,
-                r.best_move.as_ref().map(|m| (m.from, m.to))
-            );
-            assert!(r.best_move.is_some());
-            rows.push((q, ms, r.nodes, r.q_nodes));
-        }
-        // q0 should not be dominated by qnodes.
-        assert_eq!(rows[0].0, 0);
-        assert!(
-            rows[0].3 < rows[0].2 / 2 || rows[0].3 < 1_000,
-            "q0 should spend little in quiescence: nodes={} qnodes={}",
-            rows[0].2,
-            rows[0].3
-        );
-    }
-
-    #[test]
-    #[ignore = "manual release performance experiment; run serially"]
-    fn opening_depth4_makes_root_progress_in_budget_release() {
-        if cfg!(debug_assertions) {
-            panic!("run performance experiments with --release");
-        }
-        // With a few seconds, ID should finish d3 and start several d4 root moves.
-        let weights = EvalWeights::seed();
-        let mut state = GameState::new();
-        state.setup_initial_position();
-        let result = search(
-            &state,
-            &weights,
-            &SearchConfig {
-                depth: 4,
-                max_time_ms: Some(8_000),
-                collect_trace: false,
-                quiescence_depth: 2,
-                q_prune_mode: QPruneMode::PathAware,
-                ..Default::default()
-            },
-        );
-        assert!(result.best_move.is_some());
-        assert!(
-            result.nodes > 50_000,
-            "expected meaningful d4 progress, nodes={}",
-            result.nodes
-        );
-        // Completing d3 (~273k before reductions) or a large d4 partial both count.
-        eprintln!(
-            "opening d4/q2 @8s: nodes={} score={} best={:?}",
-            result.nodes,
-            result.score,
-            result.best_move.as_ref().map(|m| (m.from, m.to))
-        );
     }
 
     #[test]
@@ -7731,116 +7584,6 @@ mod tests {
             pawn_s > gold_s,
             "cheaper attacker should rank higher: pawn={pawn_s} gold={gold_s}"
         );
-    }
-
-    fn find_labeled_move(state: &GameState, from: (u8, u8), to: (u8, u8)) -> Move {
-        // Labels are 1-based; Position is 0-based.
-        let from = Position::new(from.0 - 1, from.1 - 1).unwrap();
-        let to = Position::new(to.0 - 1, to.1 - 1).unwrap();
-        state
-            .generate_legal_moves()
-            .into_iter()
-            .find(|m| m.from == from && m.to == to)
-            .unwrap_or_else(|| panic!("missing move {:?}->{:?}", from, to))
-    }
-
-    fn apply_gg(state: &mut GameState, from: (u8, u8), to: (u8, u8)) {
-        let mv = find_labeled_move(state, from, to);
-        // Search make applies capturing-range GG; SearchUndo has no Drop unmake.
-        let _undo = state
-            .make_move_for_search(mv.clone())
-            .unwrap_or_else(|| panic!("GG apply failed {}", move_label(state, &mv)));
-    }
-
-    /// Release harness: compare q-prune modes on opening + post-GG leaves.
-    /// Run: `cargo test -r --lib qprune_mode_matrix -- --ignored --nocapture`
-    #[test]
-    #[ignore]
-    fn qprune_mode_matrix() {
-        let mut weights = EvalWeights::seed();
-        weights.noise_scale = 0.0;
-        weights.rebuild_piece_value_table();
-
-        let modes = [
-            ("baseline", QPruneMode::Baseline),
-            ("A_net_gain", QPruneMode::NetGainDelta),
-            ("B_top_n", QPruneMode::TopN),
-            ("C_recapture", QPruneMode::RecaptureOnly),
-            ("D_stale_hang", QPruneMode::StaleHang),
-            ("A+B", QPruneMode::NetGainAndTopN),
-            ("B+C", QPruneMode::TopNAndRecapture),
-            ("PathAware", QPruneMode::PathAware),
-        ];
-
-        let mut opening = GameState::new();
-        opening.setup_initial_position();
-
-        // Logged blowups: black-side GG 18,4→18,26 and white-side GG 19,33→19,11.
-        let mut after_gg_black = opening.clone();
-        apply_gg(&mut after_gg_black, (18, 4), (18, 26));
-
-        let mut after_gg_white = opening.clone();
-        apply_gg(&mut after_gg_white, (18, 4), (18, 26));
-        apply_gg(&mut after_gg_white, (19, 33), (19, 11));
-
-        let positions = [
-            ("opening", opening.clone()),
-            ("after_GG_18_4", after_gg_black),
-            ("after_GG_19_33", after_gg_white),
-        ];
-
-        eprintln!(
-            "{:<14} {:<12} {:>10} {:>10} {:>10} {:>10} {:>10} {:>8}",
-            "pos", "mode", "ms", "nodes", "qnodes", "caps_gen", "caps_srch", "score"
-        );
-
-        for (pos_name, pos) in &positions {
-            for (mode_name, mode) in &modes {
-                let t0 = Instant::now();
-                // Leaf qsearch open-window: isolates prune effect from AB.
-                let r = probe_quiescence(pos, &weights, 6, *mode, Some(15_000));
-                let ms = t0.elapsed().as_millis();
-                eprintln!(
-                    "{:<14} {:<12} {:>10} {:>10} {:>10} {:>10} {:>10} {:>8}",
-                    pos_name,
-                    mode_name,
-                    ms,
-                    r.nodes,
-                    r.q_nodes,
-                    r.q_caps_generated,
-                    r.q_caps_searched,
-                    r.score
-                );
-            }
-        }
-
-        // Full AB smoke: opening d3/q6 with 8s ceiling per mode (wall-clock relevance).
-        eprintln!("\n--- full AB d=3 q=6 max 8s (opening) ---");
-        for (mode_name, mode) in &modes {
-            let t0 = Instant::now();
-            let r = search(
-                &opening,
-                &weights,
-                &SearchConfig {
-                    depth: 3,
-                    max_time_ms: Some(8_000),
-                    collect_trace: false,
-                    quiescence_depth: 6,
-                    q_prune_mode: *mode,
-                    ..Default::default()
-                },
-            );
-            let ms = t0.elapsed().as_millis();
-            let best = r
-                .best_move
-                .as_ref()
-                .map(|m| move_label(&opening, m))
-                .unwrap_or_else(|| "-".into());
-            eprintln!(
-                "{:<12} ms={ms} nodes={} qnodes={} score={} best={}",
-                mode_name, r.nodes, r.q_nodes, r.score, best
-            );
-        }
     }
 
     #[test]

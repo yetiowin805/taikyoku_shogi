@@ -26,12 +26,9 @@ fn has_multi_leg_moves(piece: &Piece) -> bool {
     }
     static TABLE: OnceLock<Vec<[bool; 2]>> = OnceLock::new();
     let table = TABLE.get_or_init(|| {
-        let mut flags = vec![[false; 2]; 303];
+        let mut flags = vec![[false; 2]; PieceType::COUNT];
         for &kind in crate::eval::ALL_PIECE_TYPES {
             let idx = kind as usize;
-            if idx >= flags.len() {
-                continue;
-            }
             let mut candidate = Piece::new(kind, Color::Black, Position::new(0, 0).unwrap());
             for promoted in [false, true] {
                 candidate.is_promoted = promoted;
@@ -66,7 +63,7 @@ fn step_only_dirs(piece: &Piece) -> Option<u8> {
         return None;
     }
     let table = TABLE.get_or_init(|| {
-        let mut t = vec![[None; 2]; 303];
+        let mut t = vec![[None; 2]; PieceType::COUNT];
         for &pt in crate::eval::ALL_PIECE_TYPES {
             let mut dirs = 0u8;
             let mut ok = true;
@@ -2281,7 +2278,20 @@ impl GameState {
                 .all(|piece| Self::is_king_crownprince_or_greatgeneral(piece.piece_type))
     }
 
-    /// Check if the game is over (one player has lost, or draw by insufficient material)
+    /// Why the game is drawn, if it is.
+    pub fn draw_reason(&self) -> Option<&'static str> {
+        if self.is_draw_by_progress_rule() {
+            Some("100-move rule")
+        } else if self.is_draw_by_fivefold_repetition() {
+            Some("fivefold repetition")
+        } else if self.is_draw_by_insufficient_material() {
+            Some("insufficient material")
+        } else {
+            None
+        }
+    }
+
+    /// Check if one player has lost every royal piece.
     /// Returns Some(Color) if that color has won, None if game continues
     pub fn get_winner(&self) -> Option<Color> {
         if self.has_lost(Color::Black) {

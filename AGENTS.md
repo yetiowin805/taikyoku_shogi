@@ -73,7 +73,11 @@ CI (`.github/workflows/ci.yml`) runs these; run them yourself first:
 cargo fmt && cargo clippy --all-targets --all-features -- -D warnings && cargo test
 ruff format . && ruff check --fix .
 python3 -m unittest discover -s deploy -p 'test_*.py'
+(cd web && npm ci && npm test && npm run build)  # when web/ changed
 ```
+
+CI pins Rust 1.97.0. Newer versions of clippy report other lints, so use
+`cargo +1.97.0 clippy` if your default toolchain differs.
 
 Lint settings live in `Cargo.toml` (`[lints.clippy]`) and `pyproject.toml`. Fix the warning;
 don't add `#[allow]` / `# noqa` unless the lint is wrong for that line, and say why in the comment.
@@ -85,6 +89,7 @@ Rust tests need full git history (`git fetch --unshallow` in a shallow clone).
   its experiment. When the experiment is decided, delete the losing path (the history freeze keeps old
   behavior reproducible); don't keep both "just in case".
 - **Don't copy-paste a variant.** No new `*_grid.rs`, `pull_build_*_swiss.sh` or `run_*_swiss.sh` cloned
-  from an existing one: parametrize the shared code instead.
+  from an existing one: parametrize the shared code instead. `run_grid_swiss.sh` takes the grid's name;
+  a new grid only needs adding to `tourney_check_grid` in `tournament_launch.sh`.
 - **Python is normal Python:** one statement per line, one import per line (the formatter enforces this).
 - **`benchmarks/`** records results and the git rev they ran at, not copies of source files.

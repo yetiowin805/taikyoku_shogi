@@ -1,4 +1,6 @@
-# Engine & search speed analysis
+# Engine and search speed log, September to December 2026
+
+For the current state and the ideas already dropped, read the [short summary](../../research/engine-speed.md).
 
 The original analysis was a code read of `board.rs`, `movement/`, `game_state.rs`, `attack_utils.rs`, `move_simulation.rs`, `eval.rs` and `search.rs` at `2598690`, plus small sanity measurements. Start with the current profile and next experiments below. The dated experiment log preserves what was measured on each earlier checkout; descriptions such as “this tree” in that log refer to the checkout used for that experiment. The original proposals follow the log and retain their A/D/B/C identifiers:
 
@@ -11,7 +13,7 @@ The original proposal estimates are **historical guesses**, not remaining gains 
 
 ## 2026-10-02 real-network verification and NNUE follow-up
 
-**Latest follow-up:** [comprehensive remaining-idea experiments](benchmarks/nnue_followup/COMPREHENSIVE.md)
+**Latest follow-up:** [comprehensive remaining-idea experiments](../nnue_followup/COMPREHENSIVE.md)
 adds real-network tests of PGO/native/LTO builds, canonical rows, root reuse,
 capture memos, promotion generation, deferred/evaluation caches, narrow deltas,
 huge pages, prefetch and transposed inference, plus TT research and synthetic
@@ -64,7 +66,7 @@ playing strength**. Pairwise + 16-wide + PSQT remains a promising retraining
 candidate. PGO, huge pages, prefetch, persistent TT, and small leaf networks were
 not measured in this follow-up. Detailed results, caveats, reproduction commands,
 raw pairs, census samples, source identities and experimental patches are in
-[`benchmarks/nnue_followup/README.md`](benchmarks/nnue_followup/README.md).
+[`benchmarks/nnue_followup/README.md`](../nnue_followup/README.md).
 
 ## 2026-09-27 attack-filter follow-up (candidate branch)
 
@@ -671,7 +673,7 @@ Untimed searches, including fixed-depth benchmarks, are unaffected. A fresh
 and 5.1% at three seconds. Chosen moves matched in 48/48 and 23/24 cases respectively;
 the differing three-second search stopped one depth shallower. This is a
 tournament-throughput choice, not an established strength gain. See the
-[soft-stop follow-up](benchmarks/engine_speed_20260926/SOFT_STOP_FOLLOWUP.md).
+[soft-stop follow-up](../engine_speed_20260926/SOFT_STOP_FOLLOWUP.md).
 
 ### Exact hot-path changes and route deduplication, PR #126
 
@@ -689,7 +691,7 @@ move, score and completed depth. Main-search nodes fell from 3,211,208 to
 2,667,200 (16.9% less), and the paired wall-time geometric-mean ratio was
 **0.6658 (33.4% less time)**. Individual trial percentages should not be
 added together. The benchmark runners and per-change measurements are in
-[the benchmark directory](benchmarks/engine_speed_20260926/README.md).
+[the benchmark directory](../engine_speed_20260926/README.md).
 
 Under equal clocks, the branch completed an extra depth in 11 of 48
 one-second searches and 4 of 24 three-second searches, with none shallower.
@@ -717,7 +719,7 @@ and 48 paired measurements (12 positions, four agents). Its geometric-mean
 wall-time ratio was **0.9380** (6.2% less time); all four agents and all 12
 position aggregates improved in this pass. This is a short paired screen, not
 a strength result. The full measurements and reproduction details are in
-[the candidate follow-up](benchmarks/engine_speed_20260926/CANDIDATE_FOLLOWUP.md).
+[the candidate follow-up](../engine_speed_20260926/CANDIDATE_FOLLOWUP.md).
 
 The first pass also explored two-step deduplication and B8 soft stopping.
 Deduplication was added in the follow-up below. The soft-stop trace suggested
@@ -734,7 +736,7 @@ In 96 paired fixed-depth corpus searches on top of the exact hot-path patch,
 all chosen complete moves, scores and depths matched. Main nodes fell from
 1,605,604 to 1,333,600 (−16.9%); the paired CPU-time geometric mean was
 0.9354 (6.5% less). Legal-move counts changed in 56/96 and node counts in
-76/96 pairs, as expected. The full [deduplication report](benchmarks/engine_speed_20260926/DEDUP_FOLLOWUP.md)
+76/96 pairs, as expected. The full [deduplication report](../engine_speed_20260926/DEDUP_FOLLOWUP.md)
 contains the measured results and limitations. This changes move ordering;
 the merged change still needs strength testing.
 
@@ -747,7 +749,7 @@ one constructed return path is rejected by the old gate. The bounded change
 matched all signatures in 48 warmups and 96 paired fixed-depth searches on
 top of deduplication. Wall-time geometric mean was **0.9945**; position and
 agent results were mixed, so the whole-search gain is inconclusive. See the
-[Free Eagle follow-up](benchmarks/engine_speed_20260926/FREE_EAGLE_FOLLOWUP.md).
+[Free Eagle follow-up](../engine_speed_20260926/FREE_EAGLE_FOLLOWUP.md).
 
 ### D2.6 stage-B scan filter, 2026-09-27
 
@@ -757,7 +759,7 @@ parity test covers all declared types, colors, promotion states and base-type
 variants. All 48 warmups and 96 paired fixed-depth searches matched complete
 search signatures. Wall-time geometric mean was **0.9943**, with mixed
 position/agent results; the whole-search gain is inconclusive. See the
-[stage-B follow-up](benchmarks/engine_speed_20260926/STAGE_B_FOLLOWUP.md).
+[stage-B follow-up](../engine_speed_20260926/STAGE_B_FOLLOWUP.md).
 
 ### Additional 2026-09-27 probes
 
@@ -773,7 +775,7 @@ position/agent results; the whole-search gain is inconclusive. See the
   62.32 s; two cases were shallower. Scores changed in three total cases.
   This is a clock/strength tradeoff, so the prototype is **not enabled**.
   Trial details are in the
-  [soft-stop report](benchmarks/engine_speed_20260926/SOFT_STOP_FOLLOWUP.md).
+  [soft-stop report](../engine_speed_20260926/SOFT_STOP_FOLLOWUP.md).
 - **Unstable target sort (D2.3):** exact in both runs, but a 96-pair screen
   measured 1.6% less time and a 192-pair confirmation measured 0.4% more.
   The signal did not replicate, so the stable sort was retained.
@@ -788,7 +790,7 @@ screen, a separate **192-pair confirmation** matched all complete search
 signatures and measured a **0.9517** wall-time geometric-mean ratio (4.8% less).
 All four agents and all 12 position aggregates improved. The table holds
 238,736 two-byte positions plus about 31 KB of slice metadata (~0.5 MB).
-See the [candidate-square report](benchmarks/engine_speed_20260926/CANDIDATE_TABLE_FOLLOWUP.md).
+See the [candidate-square report](../engine_speed_20260926/CANDIDATE_TABLE_FOLLOWUP.md).
 
 ### Per-color occupancy masks for attack candidates, 2026-09-27
 
@@ -800,7 +802,7 @@ captures, moves and clones. The 96-pair screen and separate **192-pair
 confirmation** both matched every complete search signature. Confirmation
 wall-time geometric mean was **0.9404** (6.0% less than the candidate-square
 list version), with every agent and position aggregate faster. See the
-[occupancy-mask report](benchmarks/engine_speed_20260926/OCCUPANCY_FOLLOWUP.md).
+[occupancy-mask report](../engine_speed_20260926/OCCUPANCY_FOLLOWUP.md).
 
 ### Board attack scan prefilter, 2026-09-27
 
@@ -812,7 +814,7 @@ complete search signatures in a fresh **96-pair** run, with **0.9800**
 wall-time ratio (2.0% less). The pre-refactor prototype also matched 96 and
 192 pairs, with respective 0.9772 and 0.9746 ratios. The helper lives in
 `attack_utils` so board and search share the same region mask. See the
-[attack-filter report](benchmarks/engine_speed_20260926/ATTACK_FILTER_FOLLOWUP.md).
+[attack-filter report](../engine_speed_20260926/ATTACK_FILTER_FOLLOWUP.md).
 
 ### Intermediate combined changes versus the original baseline
 
@@ -822,13 +824,13 @@ returned the same complete chosen move, score and completed depth. Main nodes
 fell 3,211,208 → 2,667,200 (−16.9%); the paired wall-time geometric mean was
 **0.7781** (22.2% less). The individual gains do not multiply cleanly; this
 is the measured net result on the local corpus. See the
-[combined report](benchmarks/engine_speed_20260926/COMBINED_FOLLOWUP.md).
+[combined report](../engine_speed_20260926/COMBINED_FOLLOWUP.md).
 
 In a separate clock-matched trial, the final branch completed one additional
 depth in 6/48 one-second cases and 3/24 three-second cases. The chosen move
 changed in 2 and 1 cases respectively. Both variants used their full clock;
 these are extra completed depths from higher throughput, not a strength/Elo
-result. See the [combined report](benchmarks/engine_speed_20260926/COMBINED_FOLLOWUP.md)
+result. See the [combined report](../engine_speed_20260926/COMBINED_FOLLOWUP.md)
 for both measured trials.
 
 ### Follow-up attack and allocation trials, 2026-09-27
@@ -909,7 +911,7 @@ This follow-up checks off four bounded parts of the proposals below:
 The remaining proposals below require separate implementation and validation;
 their original estimates are not measured PR gains.
 
-See [the follow-up validation record](benchmarks/engine_speed_20260926/README.md)
+See [the follow-up validation record](../engine_speed_20260926/README.md)
 for parity tests, paired search measurements and reproduction instructions.
 
 ## Early follow-up experiments — 2026-09-26
@@ -949,7 +951,7 @@ process CPU time under throttling, not normal-load wall time or playing strength
 Component factors cannot be compounded into whole-engine speedups. The larger
 estimates elsewhere in this document remain hypotheses.
 
-See [the experiment report](benchmarks/search_light_20260926/REPORT.md) for raw
+See [the experiment report](../search_light_20260926/REPORT.md) for raw
 results, exact tested patches, limitations and the follow-up acceptance record.
 
 ## Follow-up 3 — two-step dedup, lazy labels, ID time waste (2026-09-26, cloud session)
@@ -1133,7 +1135,7 @@ visited every aligned piece. The retained version treats pieces that only step o
 slide separately: they attack only as the nearest piece on a ray, so just the
 remaining movers need individual probes. With a cheaper leaf promotion gate and
 mimalloc, fixed-depth searches use 26% less CPU time. See
-[`benchmarks/line_occupancy_20261224`](benchmarks/line_occupancy_20261224/README.md).
+[`benchmarks/line_occupancy_20261224`](../line_occupancy_20261224/README.md).
 
 **Now.** `is_position_attacked_by_pieces` loops over every attacker (~400 pieces at the start), runs `should_check_piece_for_target_position`, then runs a per-piece reach test. `generate_captures_hitting_square` does the same and also materializes moves. Each query costs ~3 µs, and the leaf gates make one per large enemy piece (≈20) at **every** AB leaf.
 

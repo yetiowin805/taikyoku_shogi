@@ -31,6 +31,8 @@ The final code excludes fixed heap arrays, exported special-piece dispatch, and 
 
 Run from repository root. This requires the matching existing local W512-v3 network, not network transfer:
 
+The `speed_movement_*`, `state_speed_probe` and `non_search_representation_probe` sources are no longer in `examples/`. Check out `6ecc499` to rebuild them.
+
 ```sh
 python3 deploy/prepare_snapshot_bench.py benchmarks/non_search_speed_20261102/workload.json /tmp/core-bench-inputs
 cargo build --release --example nnue_tournament_bench --example speed_movement_screen --example speed_movement_allocations --example state_speed_probe --example non_search_representation_probe --example speed_movement_spec

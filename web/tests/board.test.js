@@ -8,15 +8,16 @@ import {
 import { pieceFaces } from '../src/lib/pieceFaces.js';
 
 test('each engine type has a face and its back matches the actual promotion target', () => {
-  // Read the two exhaustive Rust definitions so a new type or changed promotion
-  // cannot silently fall back to a letter or show a stale inscription.
-  const rust = readFileSync(new URL('../../src/piece.rs', import.meta.url), 'utf8')
-    .replace(/\/\/.*/g, '');
-  const types = rust.match(/pub enum PieceType\s*\{([^}]+)\}/)[1].match(/\w+/g).sort();
-  const body = rust.match(/pub fn promotes_to\b[\s\S]*?match self\s*\{([^}]+)\}/)[1];
-  const arms = /PieceType::(\w+)\s*=>\s*(?:Some\(PieceType::(\w+)\)|None)/g;
-  const promotions = new Map([...body.matchAll(arms)].map(([, type, target]) => [type, target]));
-  assert.deepEqual([...promotions.keys()].sort(), types);
+  // Read the engine's own table so a new type or changed promotion cannot
+  // silently fall back to a letter or show a stale inscription.
+  const rust = readFileSync(new URL('../../src/piece.rs', import.meta.url), 'utf8');
+  const table = rust.match(/^piece_types! \{\n([^}]+)\}/m)[1];
+  const promotions = new Map(table.trim().split('\n').map((line) => {
+    const [, type, target] = line.match(/^ *(\w+)(?: "\w+")?(?: => (\w+))?,$/);
+    return [type, target];
+  }));
+  const types = [...promotions.keys()].sort();
+  assert.ok(types.length > 300);
   assert.deepEqual(Object.keys(pieceFaces).sort(), types);
   for (const type of types) {
     const target = promotions.get(type);

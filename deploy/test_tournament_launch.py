@@ -1,5 +1,6 @@
 import fcntl
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -17,14 +18,15 @@ class TournamentLaunchTests(unittest.TestCase):
         deploy = self.root / "deploy"
         deploy.mkdir()
         source = Path(__file__).parent
-        self.profiles = sorted(source.glob("run_*swiss.sh"))
         for script in [
-            *self.profiles,
-            *source.glob("pull_build_*swiss.sh"),
-            source / "tournament_launch.sh",
-            source / "run_scale_sample.sh",
+            "run_grid_swiss.sh",
+            "run_scale_swiss.sh",
+            "pull_build_grid_swiss.sh",
+            "tournament_launch.sh",
+            "run_scale_sample.sh",
         ]:
-            shutil.copy2(script, deploy / script.name)
+            shutil.copy2(source / script, deploy / script)
+        self.profiles = [("run_grid_swiss.sh", "pst"), ("run_scale_swiss.sh",)]
         (self.root / "data/run").mkdir(parents=True)
         (self.root / "models").mkdir()
         (self.root / "models/ab-seed.json").write_text("{}")
@@ -83,7 +85,7 @@ while True:
                 pass
         self.groups.clear()
 
-    def start(self, profile="run_pst_swiss.sh", *, skip=True, detach=True, extra=(), **overrides):
+    def start(self, profile=("run_grid_swiss.sh", "pst"), *, skip=True, detach=True, extra=(), **overrides):
         env = dict(
             os.environ,
             PATH=f"{self.tools}:{os.environ['PATH']}",
@@ -98,7 +100,9 @@ while True:
         env.pop("TAIKYOKU_LAUNCH_CHILD", None)
         env.pop("TAIKYOKU_TOURNAMENT_READY_FILE", None)
         env.update(overrides)
-        command = ["bash", str(self.root / "deploy" / profile), "--run-id", "test", "--manifest", str(self.manifest)]
+        script, *grid = profile
+        command = ["bash", str(self.root / "deploy" / script), *grid]
+        command += ["--run-id", "test", "--manifest", str(self.manifest)]
         if detach:
             command.append("--detach")
         if skip:
@@ -116,8 +120,8 @@ while True:
 
     def test_all_profiles_finish_preflight_before_detaching(self):
         for profile in self.profiles:
-            with self.subTest(profile=profile.name):
-                result = self.result(self.start(profile.name, skip=False, GRID_DELAY="0.05", GRID_RC="42"))
+            with self.subTest(profile=profile):
+                result = self.result(self.start(profile, skip=False, GRID_DELAY="0.05", GRID_RC="42"))
                 self.assertNotEqual(result.returncode, 0, result.stdout)
                 self.assertIn("grid generation failed", result.stderr)
                 self.assertIn("tournament did not start", result.stderr)
@@ -179,8 +183,8 @@ while True:
 
     def test_every_profile_can_acknowledge_readiness(self):
         for profile in self.profiles:
-            with self.subTest(profile=profile.name):
-                result = self.result(self.start(profile.name))
+            with self.subTest(profile=profile):
+                result = self.result(self.start(profile))
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertTrue(self.pid.exists())
                 self.kill_groups()
@@ -215,18 +219,39 @@ while True:
         self.assertIn("exited without readiness", result.stderr)
         self.assertFalse(self.pid.exists())
 
-    def test_pull_wrappers_report_failed_build_output(self):
-        for script in sorted((self.root / "deploy").glob("pull_build_*swiss.sh")):
-            with self.subTest(script=script.name):
-                result = subprocess.run(
-                    ["bash", str(script), "--skip-pull", "--skip-build", "--no-kill"],
-                    env=dict(os.environ, BIN=str(self.root / "missing")),
-                    text=True,
-                    capture_output=True,
-                    timeout=5,
-                )
-                self.assertNotEqual(result.returncode, 0)
-                self.assertIn("tournament did not start", result.stderr)
+    def pull_build(self, *args):
+        result = subprocess.run(
+            ["bash", str(self.root / "deploy/pull_build_grid_swiss.sh"), *args, "--skip-pull", "--skip-build"],
+            env=dict(os.environ, PATH=f"{self.tools}:{os.environ['PATH']}", BIN=str(self.root / "missing")),
+            text=True,
+            capture_output=True,
+            timeout=5,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("tournament did not start", result.stderr)
+        return result
+
+    def test_pull_wrapper_reports_failed_build_output(self):
+        self.assertIn("build output failed", self.pull_build("pst").stderr)
+
+    def test_unknown_grid_is_refused(self):
+        self.assertIn("arguments failed", self.pull_build("typo").stderr)
+
+    def test_pull_wrapper_leaves_a_running_tournament_alone(self):
+        (self.tools / "pgrep").write_text("#!/bin/sh\necho 1234 tournament\n")
+        killed = self.root / "killed"
+        (self.tools / "pkill").write_text(f"#!/bin/sh\ntouch {killed}\n")
+        (self.tools / "pkill").chmod(0o755)
+        result = self.pull_build("pst")
+        self.assertEqual(result.returncode, 3)
+        self.assertFalse(killed.exists())
+
+    def test_every_grid_has_a_generator_command(self):
+        source = Path(__file__).parent
+        grids = re.search('local grids="(.*)"', (source / "tournament_launch.sh").read_text())[1].split()
+        commands = (source.parent / "src/main.rs").read_text()
+        for grid in grids:
+            self.assertIn(f'"{grid}-grid"', commands)
 
 
 if __name__ == "__main__":
