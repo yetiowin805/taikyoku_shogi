@@ -931,12 +931,16 @@ pub fn generate_loud_promotions(state: &GameState) -> Vec<Move> {
 }
 
 fn loud_promotions(state: &GameState, shi: bool) -> Vec<Move> {
-    let us = state.get_current_turn();
+    let board = state.get_board();
+    let mut promoters: Vec<&Piece> = board
+        .loud_promoters(state.get_current_turn())
+        .filter(|piece| piece_might_loud_promote(board, piece, shi))
+        .collect();
+    // Piece-list order decides between equally scored moves.
+    promoters.sort_unstable_by_key(|piece| board.slot_at(piece.position));
     let mut generated = Vec::new();
-    for piece in state.get_board().pieces_by_color(us) {
-        if piece_might_loud_promote(state.get_board(), piece, shi) {
-            append_loud_promotions(state, piece, &mut generated);
-        }
+    for piece in promoters {
+        append_loud_promotions(state, piece, &mut generated);
     }
     generated
 }
@@ -1677,25 +1681,47 @@ pub(crate) fn stm_has_large_hang_simple_take(state: &GameState, weights: &EvalWe
 
 fn stm_has_large_hang_take(state: &GameState, weights: &EvalWeights, opts: QHangOpts) -> bool {
     let us = state.get_current_turn();
-    let them = state.get_current_turn().opposite();
+    let board = state.get_board();
+    let hangs = |victim: &Piece| {
+        attacked_memo(state, victim.position, us)
+            && generate_captures_hitting_square(state, victim.position)
+                .iter()
+                .any(|mv| {
+                    mv.to == victim.position && dest_hang_kind(state, weights, mv, opts).is_some()
+                })
+    };
     let floor = capture_floor(weights);
-    for enemy in state.get_board().pieces_by_color(them) {
-        if !large_hang_victim_at(floor, enemy, weights) {
-            continue;
+    let mut scan = board
+        .pieces_by_color(us.opposite())
+        .iter()
+        .filter(|enemy| large_hang_victim_at(floor, enemy, weights));
+    match board.large_victims(us.opposite()) {
+        Some(mut victims) => {
+            debug_assert_eq!(
+                board.large_victims(us.opposite()).unwrap().count(),
+                scan.count(),
+                "tracked victims follow the weights and the board"
+            );
+            victims.any(hangs)
         }
-        if !attacked_memo(state, enemy.position, us) {
-            continue;
-        }
-        for mv in generate_captures_hitting_square(state, enemy.position) {
-            if mv.to != enemy.position {
-                continue;
-            }
-            if dest_hang_kind(state, weights, &mv, opts).is_some() {
-                return true;
-            }
+        None => scan.any(hangs),
+    }
+}
+
+/// Piece kinds that [`large_hang_victim_at`] accepts, for the board to track.
+pub(crate) fn large_victim_kinds(weights: &EvalWeights) -> crate::board::VictimKinds {
+    let floor = capture_floor(weights);
+    let corner = Position::new(0, 0).expect("corner is on the board");
+    let mut kinds = vec![[false; 2]; crate::eval::ALL_PIECE_TYPES.len()];
+    for &kind in crate::eval::ALL_PIECE_TYPES {
+        for promoted in [false, true] {
+            let mut piece = Piece::new(kind, Color::Black, corner);
+            piece.is_promoted = promoted;
+            kinds[kind as usize][usize::from(promoted)] =
+                large_hang_victim_at(floor, &piece, weights);
         }
     }
-    false
+    kinds.into()
 }
 
 fn capability_is_directed_ok(cap: &MovementCapability) -> bool {
@@ -2070,7 +2096,7 @@ pub fn search_with_progress(
 
     let mut pos = nnue_root.take().unwrap_or_else(|| state.clone());
     pos.ensure_eval_inc(weights);
-    pos.prepare_search();
+    pos.prepare_search(large_victim_kinds(weights));
     let mut in_lr_check = stm_last_royal_in_check(&pos);
     let mut moves = pos.generate_legal_moves();
     if in_lr_check {

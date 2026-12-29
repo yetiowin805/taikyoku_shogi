@@ -646,8 +646,9 @@ impl GameState {
     }
 
     /// Prepare position-dependent caches on the search's private working copy.
-    pub(crate) fn prepare_search(&mut self) {
+    pub(crate) fn prepare_search(&mut self, victims: crate::board::VictimKinds) {
         self.board.prepare_search_cache();
+        self.board.track_large_victims(victims);
         self.prepare_search_repetition();
     }
 
