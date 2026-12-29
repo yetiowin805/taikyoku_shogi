@@ -1,6 +1,6 @@
 # Small allocation and path-scan improvements
 
-This follow-up implements four bounded parts of `ENGINE_SPEED_ANALYSIS.md`:
+This follow-up implements four bounded parts of the [speed log](../engine_speed_history/README.md):
 linear Simple generation/reach (D3), direct Jumping reach (D3), allocation-free
 irreversibility queries (D4), and stack-based two-leg intermediates (D5.5).
 No pruning, time management, evaluation, route ordering or rule changes are
