@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
-# Pull main, release-build as the taikyoku user (with cargo on PATH), then start
-# a detached loud-grid Swiss. Defaults: 1s/move soft budget, depth ceiling 8.
+# Pull a branch, release-build as the taikyoku user (with cargo on PATH), freeze
+# history if the grid needs it, then start run_grid_swiss.sh detached.
 #
 # From root on the VPS:
-#   cd /opt/taikyoku_shogi && ./deploy/pull_build_loud_swiss.sh
+#   cd /opt/taikyoku_shogi && ./deploy/pull_build_grid_swiss.sh GRID
 #
-# Options (ours first; remainder forwarded to run_loud_swiss.sh):
+# Options (ours first; the rest goes to run_grid_swiss.sh):
 #   --jobs N  --time-ms MS  --depth N  --branch main  --skip-pull  --skip-build
-#   --no-detach  --no-kill  --resume --run-id ID --skip-gen
+#   --no-detach  --resume --run-id ID --skip-gen
+#   --kill-running   SIGKILL any running tournament first. Without it, a running
+#                    tournament makes this script stop with exit code 3.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -15,16 +17,31 @@ cd "$ROOT"
 
 source "$ROOT/deploy/tournament_launch.sh"
 
+TAIKYOKU_LAUNCH_STEP="arguments"
+tourney_check_grid "${1:-}"
+GRID="$1"
+shift
+NAME="$GRID-swiss"
+
+# Grids with pinned history engines need their binaries. The others skip the
+# freeze, so an old build problem cannot stop them.
+FREEZE=1
+DEFAULT_TIME_MS=1000
+case "$GRID" in
+  loud | pst | file-pst) FREEZE=0 ;;
+  royal-s2-champs | royal-s2-twins) FREEZE=0; DEFAULT_TIME_MS=3000 ;;
+esac
+
 REPO_USER="${REPO_USER:-taikyoku}"
 BRANCH="${BRANCH:-main}"
 REMOTE="${REMOTE:-origin}"
-TIME_MS="${TIME_MS:-1000}"
+TIME_MS="${TIME_MS:-$DEFAULT_TIME_MS}"
 DEPTH="${DEPTH:-8}"
 JOBS="${JOBS:-$(nproc 2>/dev/null || echo 2)}"
 DETACH="${DETACH:-1}"
 SKIP_PULL="${SKIP_PULL:-0}"
 SKIP_BUILD="${SKIP_BUILD:-0}"
-KILL_OLD="${KILL_OLD:-1}"
+KILL_RUNNING="${KILL_RUNNING:-0}"
 
 FORWARD=()
 
@@ -33,7 +50,7 @@ while [[ $# -gt 0 ]]; do
     --no-detach) DETACH=0; shift ;;
     --skip-pull) SKIP_PULL=1; shift ;;
     --skip-build) SKIP_BUILD=1; shift ;;
-    --no-kill) KILL_OLD=0; shift ;;
+    --kill-running) KILL_RUNNING=1; shift ;;
     --branch) BRANCH="$2"; shift 2 ;;
     --user) REPO_USER="$2"; shift 2 ;;
     --time-ms) TIME_MS="$2"; shift 2 ;;
@@ -80,7 +97,8 @@ EOF
 
 mkdir -p "$ROOT/data/run"
 
-if [[ "$KILL_OLD" == "1" ]]; then
+TAIKYOKU_LAUNCH_STEP="existing tournament check"
+if [[ "$KILL_RUNNING" == "1" ]]; then
   echo "Stopping any running tournament…"
   run_as_repo 'touch data/run/TOURNEY_STOP' || true
   pkill -9 -f 'taikyoku_shogi.*tournament' 2>/dev/null || true
@@ -88,7 +106,12 @@ if [[ "$KILL_OLD" == "1" ]]; then
     pgrep -f 'taikyoku_shogi.*tournament' >/dev/null 2>&1 || break
     sleep 1
   done
-  run_as_repo 'rm -f data/run/TOURNEY_STOP data/run/loud-swiss.lock' || true
+  run_as_repo "rm -f data/run/TOURNEY_STOP data/run/$NAME.lock" || true
+elif pgrep -f 'taikyoku_shogi.*tournament' >/dev/null 2>&1; then
+  echo "A tournament process is already running:" >&2
+  pgrep -af 'taikyoku_shogi.*tournament' >&2 || true
+  echo "Stop it first (touch data/run/TOURNEY_STOP) or pass --kill-running." >&2
+  exit 3
 fi
 
 TAIKYOKU_LAUNCH_STEP="pull"
@@ -114,8 +137,14 @@ if [[ ! -x "$BIN" ]]; then
   exit 1
 fi
 
-# Build argv for run_loud_swiss (always as REPO_USER so logs/pid/games aren't root-owned).
-swiss_cmd=(./deploy/run_loud_swiss.sh
+TAIKYOKU_LAUNCH_STEP="freeze"
+if [[ "$FREEZE" == "1" ]]; then
+  echo "Freezing historical logic binaries if missing…"
+  run_as_repo './deploy/freeze_history.sh'
+fi
+
+# Build argv for run_grid_swiss (always as REPO_USER so logs/pid/games aren't root-owned).
+swiss_cmd=(./deploy/run_grid_swiss.sh "$GRID"
   --jobs "$JOBS"
   --depth "$DEPTH"
   --time-ms "$TIME_MS"
@@ -129,5 +158,9 @@ for a in "${swiss_cmd[@]}"; do
 done
 
 TAIKYOKU_LAUNCH_STEP="tournament launch"
-echo "Starting loud Swiss (depth=$DEPTH time_ms=$TIME_MS jobs=$JOBS detach=$DETACH)…"
+echo "Starting $NAME (depth=$DEPTH time_ms=$TIME_MS jobs=$JOBS detach=$DETACH)…"
 run_as_repo "$quoted"
+if [[ "$DETACH" == "1" && ( ! -f "data/run/$NAME.pid" || ! -f "data/run/$NAME.log" ) ]]; then
+  echo "Missing data/run/$NAME.pid or .log after detach" >&2
+  exit 1
+fi
