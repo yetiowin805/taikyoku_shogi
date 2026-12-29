@@ -33,6 +33,15 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --all-features -- -D warnings
       - run: cargo test --no-fail-fast
+
+  # Run this workflow by hand to get release builds of the scheduler tools.
+  scheduler-tools:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.97.0
+      - uses: Swatinem/rust-cache@v2
       - name: Build matching scheduler preview and rolling policy
         run: cargo build --locked --release --bin scheduler_preview --bin tournament_policy
       - uses: actions/upload-artifact@v4
@@ -40,12 +49,27 @@ jobs:
           name: scheduler-preview-linux
           path: target/release/scheduler_preview
           retention-days: 3
-
       - uses: actions/upload-artifact@v4
         with:
           name: tournament-policy-linux
           path: target/release/tournament_policy
           retention-days: 3
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
 
   python:
     runs-on: ubuntu-latest

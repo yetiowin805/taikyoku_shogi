@@ -18,311 +18,7 @@ use std::path::Path;
 use std::sync::OnceLock;
 
 /// All piece types (for seed export / complete tables).
-pub const ALL_PIECE_TYPES: &[PieceType] = &[
-    PieceType::King,
-    PieceType::Pawn,
-    PieceType::GoldGeneral,
-    PieceType::Dog,
-    PieceType::MixedGeneral,
-    PieceType::GoBetween,
-    PieceType::DrunkenElephant,
-    PieceType::CrownPrince,
-    PieceType::NeighboringKing,
-    PieceType::FrontStandard,
-    PieceType::Rook,
-    PieceType::LeftGeneral,
-    PieceType::RightGeneral,
-    PieceType::LeftArmy,
-    PieceType::RightArmy,
-    PieceType::RearStandard,
-    PieceType::CenterStandard,
-    PieceType::FreeKing,
-    PieceType::GreatGeneral,
-    PieceType::FreeBaku,
-    PieceType::FreeDemon,
-    PieceType::RunningHorse,
-    PieceType::Tengu,
-    PieceType::WoodenDove,
-    PieceType::CeramicDove,
-    PieceType::EarthDragon,
-    PieceType::RainDragon,
-    PieceType::LeftMountainEagle,
-    PieceType::RightMountainEagle,
-    PieceType::FlyingEagle,
-    PieceType::FireDemon,
-    PieceType::FreeFire,
-    PieceType::Whale,
-    PieceType::GreatWhale,
-    PieceType::RunningRabbit,
-    PieceType::TreacherousFox,
-    PieceType::MountainCrane,
-    PieceType::TurtleSnake,
-    PieceType::DivineTurtle,
-    PieceType::WhiteTiger,
-    PieceType::DivineTiger,
-    PieceType::Lance,
-    PieceType::WhiteFoal,
-    PieceType::BeastCadet,
-    PieceType::BeastOfficer,
-    PieceType::BeastBird,
-    PieceType::FlyingSwallow,
-    PieceType::GreatDragon,
-    PieceType::PrimordialDragon,
-    PieceType::MountainStag,
-    PieceType::GreatStag,
-    PieceType::SilverGeneral,
-    PieceType::VerticalMover,
-    PieceType::Rikishi,
-    PieceType::Kongou,
-    PieceType::Rasetsu,
-    PieceType::Yasha,
-    PieceType::Shiten,
-    PieceType::RunningBear,
-    PieceType::FreeBear,
-    PieceType::RunningTiger,
-    PieceType::FreeTiger,
-    PieceType::GreatDove,
-    PieceType::SideSerpent,
-    PieceType::GreatShark,
-    PieceType::RunningSerpent,
-    PieceType::FreeSerpent,
-    PieceType::RunningPup,
-    PieceType::FreeLeopard,
-    PieceType::ForestDemon,
-    PieceType::ThunderRunner,
-    PieceType::FowlOfficer,
-    PieceType::Fowl,
-    PieceType::Turtledove,
-    PieceType::WhiteElephant,
-    PieceType::FragrantElephant,
-    PieceType::ElephantKing,
-    PieceType::ReverseChariot,
-    PieceType::LeftDragon,
-    PieceType::VermillionSparrow,
-    PieceType::DivineSparrow,
-    PieceType::RightDragon,
-    PieceType::BlueDragon,
-    PieceType::DivineDragon,
-    PieceType::LeftTiger,
-    PieceType::RightTiger,
-    PieceType::FlyingGeneral,
-    PieceType::FlyingCrocodile,
-    PieceType::BishopGeneral,
-    PieceType::RainDemon,
-    PieceType::KirinMaster,
-    PieceType::PhoenixMaster,
-    PieceType::CopperGeneral,
-    PieceType::HorizontalMover,
-    PieceType::FireDragon,
-    PieceType::WaterDragon,
-    PieceType::Peacock,
-    PieceType::OldKite,
-    PieceType::RushingBird,
-    PieceType::FreePup,
-    PieceType::FreeDog,
-    PieceType::WindDragon,
-    PieceType::FreeDragon,
-    PieceType::RunningWolf,
-    PieceType::FreeWolf,
-    PieceType::RunningStag,
-    PieceType::FreeStag,
-    PieceType::SideDragon,
-    PieceType::RunningDragon,
-    PieceType::GoldenChariot,
-    PieceType::PlayfulParrot,
-    PieceType::ViceGeneral,
-    PieceType::WoodlandDemon,
-    PieceType::OldPeng,
-    PieceType::FierceDragon,
-    PieceType::FowlCadet,
-    PieceType::Lion,
-    PieceType::FuriousFiend,
-    PieceType::GoldStag,
-    PieceType::SilverRabbit,
-    PieceType::SideBoar,
-    PieceType::FreeBoar,
-    PieceType::OxGeneral,
-    PieceType::FreeOx,
-    PieceType::HorseGeneral,
-    PieceType::FreeHorse,
-    PieceType::PupGeneral,
-    PieceType::ChickenGeneral,
-    PieceType::FreeChicken,
-    PieceType::PigGeneral,
-    PieceType::FreePig,
-    PieceType::Knight,
-    PieceType::SideSoldier,
-    PieceType::VerticalBear,
-    PieceType::SilverChariot,
-    PieceType::GooseWing,
-    PieceType::Daiba,
-    PieceType::KingOfTeachings,
-    PieceType::DarkSpirit,
-    PieceType::BuddhistSpirit,
-    PieceType::GoldBird,
-    PieceType::FreeBird,
-    PieceType::FierceOx,
-    PieceType::FlyingOx,
-    PieceType::FireOx,
-    PieceType::SheepSoldier,
-    PieceType::TigerSoldier,
-    PieceType::RunningChariot,
-    PieceType::CannonChariot,
-    PieceType::CopperChariot,
-    PieceType::CopperElephant,
-    PieceType::CloudDragon,
-    PieceType::LittleStandard,
-    PieceType::Soldier,
-    PieceType::Cavalier,
-    PieceType::VerticalTiger,
-    PieceType::MountainHawk,
-    PieceType::HornedHawk,
-    PieceType::FlyingCat,
-    PieceType::SideWolf,
-    PieceType::DragonKing,
-    PieceType::CloudEagle,
-    PieceType::StrongEagle,
-    PieceType::StoneChariot,
-    PieceType::WalkingHeron,
-    PieceType::Bishop,
-    PieceType::DragonHorse,
-    PieceType::VerticalHorse,
-    PieceType::VerticalPup,
-    PieceType::LeopardKing,
-    PieceType::LongbowSoldier,
-    PieceType::LongbowGeneral,
-    PieceType::SideMonkey,
-    PieceType::LeftChariot,
-    PieceType::LeftIronChariot,
-    PieceType::RightChariot,
-    PieceType::RightIronChariot,
-    PieceType::FreeEagle,
-    PieceType::CannonSoldier,
-    PieceType::CannonGeneral,
-    PieceType::GreatTurtle,
-    PieceType::SpiritTurtle,
-    PieceType::LittleTurtle,
-    PieceType::TreasureTurtle,
-    PieceType::Capricorn,
-    PieceType::HookMover,
-    PieceType::Kirin,
-    PieceType::Phoenix,
-    PieceType::FireGeneral,
-    PieceType::WaterGeneral,
-    PieceType::BlindDog,
-    PieceType::FierceStag,
-    PieceType::MovingBoar,
-    PieceType::CrowMover,
-    PieceType::FlyingHawk,
-    PieceType::FlyingGoose,
-    PieceType::SwallowsWings,
-    PieceType::PoisonousSerpent,
-    PieceType::FlyingDragon,
-    PieceType::FierceEagle,
-    PieceType::FierceLeopard,
-    PieceType::WaterOx,
-    PieceType::GreatBaku,
-    PieceType::DancingStag,
-    PieceType::SquareMover,
-    PieceType::SideMover,
-    PieceType::LeftHowlingDog,
-    PieceType::RightHowlingDog,
-    PieceType::LeftDog,
-    PieceType::RightDog,
-    PieceType::GreatFoal,
-    PieceType::WoodChariot,
-    PieceType::WindSnappingTurtle,
-    PieceType::PengMaster,
-    PieceType::CenterMaster,
-    PieceType::FierceWolf,
-    PieceType::BearsEyes,
-    PieceType::EasternBarbarian,
-    PieceType::WesternBarbarian,
-    PieceType::LionDog,
-    PieceType::SouthernBarbarian,
-    PieceType::NorthernBarbarian,
-    PieceType::LionHawk,
-    PieceType::RecliningDragon,
-    PieceType::CoiledSerpent,
-    PieceType::CoiledDragon,
-    PieceType::HuaiChicken,
-    PieceType::WizardStork,
-    PieceType::OldMonkey,
-    PieceType::MountainWitch,
-    PieceType::FlyingChicken,
-    PieceType::RaidingHawk,
-    PieceType::WindHorse,
-    PieceType::HeavenlyHorse,
-    PieceType::EvilWolf,
-    PieceType::PoisonousWolf,
-    PieceType::AngryBoar,
-    PieceType::FierceBear,
-    PieceType::GreatBear,
-    PieceType::FlyingHorse,
-    PieceType::Donkey,
-    PieceType::SideOx,
-    PieceType::VerticalWolf,
-    PieceType::TileChariot,
-    PieceType::RunningTile,
-    PieceType::StrongChariot,
-    PieceType::OldRat,
-    PieceType::JiBird,
-    PieceType::BlindBear,
-    PieceType::FlyingStag,
-    PieceType::SideFlyer,
-    PieceType::OxChariot,
-    PieceType::PloddingOx,
-    PieceType::BlindTiger,
-    PieceType::BlindMonkey,
-    PieceType::SwallowMover,
-    PieceType::CatSword,
-    PieceType::ClimbingMonkey,
-    PieceType::OwlMover,
-    PieceType::Horseman,
-    PieceType::Tanuki,
-    PieceType::EarthChariot,
-    PieceType::ReedBird,
-    PieceType::GreatMaster,
-    PieceType::GreatStandard,
-    PieceType::IronGeneral,
-    PieceType::RunningOx,
-    PieceType::BearSoldier,
-    PieceType::StrongBear,
-    PieceType::TileGeneral,
-    PieceType::LeopardSoldier,
-    PieceType::RunningLeopard,
-    PieceType::StoneGeneral,
-    PieceType::BoarSoldier,
-    PieceType::RunningBoar,
-    PieceType::EarthGeneral,
-    PieceType::OxSoldier,
-    PieceType::WoodGeneral,
-    PieceType::HorseSoldier,
-    PieceType::MountainGeneral,
-    PieceType::MountTai,
-    PieceType::RiverGeneral,
-    PieceType::HuaiRiver,
-    PieceType::WindGeneral,
-    PieceType::FierceWind,
-    PieceType::VerticalSoldier,
-    PieceType::ChariotSoldier,
-    PieceType::SideGeneral,
-    PieceType::Shitennou,
-    PieceType::GreatElephant,
-    PieceType::RoaringDog,
-    PieceType::CrossbowSoldier,
-    PieceType::CrossbowGeneral,
-    PieceType::FierceTiger,
-    PieceType::GreatTiger,
-    PieceType::VerticalLeopard,
-    PieceType::GreatLeopard,
-    PieceType::SpearSoldier,
-    PieceType::SpearGeneral,
-    PieceType::GreatEagle,
-    PieceType::GreatHawk,
-    PieceType::SwordSoldier,
-    PieceType::SwordGeneral,
-];
+pub const ALL_PIECE_TYPES: &[PieceType] = PieceType::ALL;
 
 /// Fallback for unknown / missing table entries.
 const DEFAULT_PIECE_VALUE: f32 = 1.0;
@@ -1624,7 +1320,15 @@ pub fn has_both_wing_dirs(pt: PieceType) -> bool {
 
 /// File-PST eligibility: not royal, not enumerated asymmetric, both wings present.
 pub fn uses_file_pst(pt: PieceType) -> bool {
-    !pt.is_royal() && !is_file_pst_asymmetric(pt) && has_both_wing_dirs(pt)
+    static TABLE: OnceLock<Vec<bool>> = OnceLock::new();
+    TABLE.get_or_init(|| {
+        let mut table = vec![false; ALL_PIECE_TYPES.len()];
+        for &pt in ALL_PIECE_TYPES {
+            table[pt as usize] =
+                !pt.is_royal() && !is_file_pst_asymmetric(pt) && has_both_wing_dirs(pt);
+        }
+        table
+    })[pt as usize]
 }
 
 /// Horizontally symmetric file table: `lerp(center, edge, |file-17.5|/17.5)`.
@@ -1813,7 +1517,7 @@ impl EvalCheckpoint {
             fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
         let text = serde_json::to_string_pretty(self).map_err(|e| e.to_string())?;
-        fs::write(path.as_ref(), text).map_err(|e| e.to_string())
+        crate::training::durable::write(path.as_ref(), text.as_bytes(), false)
     }
 }
 
@@ -1840,6 +1544,8 @@ pub struct EvalInc {
     v9: v9::Accumulator,
     v10: [i32; 2],
     weight_seed: u64,
+    /// Whether `pst` and `undev` are kept. A bound network never reads them.
+    positional: bool,
     mat: [f32; 2],
     pst: [f32; 2],
     undev: [f32; 2],
@@ -1859,6 +1565,7 @@ impl EvalInc {
     pub fn from_board(board: &Board, weights: &EvalWeights) -> Self {
         let mut inc = Self {
             weight_seed: weights.weight_seed,
+            positional: weights.nnue_runtime.is_none(),
             v9: v9::Accumulator::default(),
             v10: [0; 2],
             mat: [0.0; 2],
@@ -1883,7 +1590,7 @@ impl EvalInc {
     }
 
     pub fn matches(&self, weights: &EvalWeights) -> bool {
-        self.weight_seed == weights.weight_seed
+        self.weight_seed == weights.weight_seed && self.positional == weights.nnue_runtime.is_none()
     }
 
     fn add(&mut self, piece: &Piece, weights: &EvalWeights) {
@@ -1896,8 +1603,10 @@ impl EvalInc {
             self.v10[i] += trial.contribution(piece, weights);
         }
         self.mat[i] += material_piece_value(piece, weights);
-        self.pst[i] += rank_pst_excess(piece, weights);
-        self.undev[i] += undeveloped_penalty_for_piece(piece, weights);
+        if self.positional {
+            self.pst[i] += rank_pst_excess(piece, weights);
+            self.undev[i] += undeveloped_penalty_for_piece(piece, weights);
+        }
         if piece.piece_type.is_royal() {
             self.royals[i] = self.royals[i].saturating_add(1);
         } else {
@@ -1915,8 +1624,10 @@ impl EvalInc {
             self.v10[i] -= trial.contribution(piece, weights);
         }
         self.mat[i] -= material_piece_value(piece, weights);
-        self.pst[i] -= rank_pst_excess(piece, weights);
-        self.undev[i] -= undeveloped_penalty_for_piece(piece, weights);
+        if self.positional {
+            self.pst[i] -= rank_pst_excess(piece, weights);
+            self.undev[i] -= undeveloped_penalty_for_piece(piece, weights);
+        }
         if piece.piece_type.is_royal() {
             self.royals[i] = self.royals[i].saturating_sub(1);
         } else {
@@ -2339,25 +2050,15 @@ pub fn list_model_files(dir: impl AsRef<Path>) -> Result<Vec<String>, String> {
     Ok(names)
 }
 
-/// Load checkpoint from path, or built-in seed if missing.
-pub fn load_checkpoint_or_seed(path: impl AsRef<Path>) -> EvalCheckpoint {
-    match EvalCheckpoint::load_path(path.as_ref()) {
-        Ok(cp) => cp,
-        Err(error) => {
-            // An explicitly declared NNUE must never silently become the seed engine.
-            let declared = fs::read_to_string(path.as_ref())
-                .ok()
-                .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
-                .is_some_and(|v| !v["weights"]["nnue"].is_null());
-            if declared {
-                panic!(
-                    "NNUE checkpoint {} failed: {error}",
-                    path.as_ref().display()
-                );
-            }
-            EvalCheckpoint::seed("ab-seed")
-        }
+/// The shipped default checkpoint, or the built-in seed where that file does not
+/// exist. A model someone asked for by path goes through
+/// [`EvalCheckpoint::load_path`] instead, so it can never turn into the seed.
+pub fn load_default_checkpoint() -> Result<EvalCheckpoint, String> {
+    if !Path::new(DEFAULT_MODEL_PATH).exists() {
+        return Ok(EvalCheckpoint::seed("ab-seed"));
     }
+    EvalCheckpoint::load_path(DEFAULT_MODEL_PATH)
+        .map_err(|e| format!("cannot load {DEFAULT_MODEL_PATH}: {e}"))
 }
 
 #[cfg(test)]

@@ -10,11 +10,6 @@ use taikyoku_shogi::position::Position;
 use taikyoku_shogi::training::cli;
 use taikyoku_shogi::uci;
 
-/// Move generation makes many short-lived lists, which the system allocator
-/// serves noticeably slower.
-#[global_allocator]
-static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
-
 /// Flip file number for shogi notation (rightmost is 1, leftmost is 36)
 /// Takes 0-indexed file (0-35) and returns 1-indexed flipped file (1-36)
 fn flip_file(file: u8) -> u8 {
@@ -339,22 +334,20 @@ fn play_game(agent: &str) -> Result<(), String> {
     println!("Starting {} self-play game...", player.name());
 
     while move_number <= max_moves {
-        let outcome = if game_state.is_draw_by_progress_rule() {
-            Some((GameResult::Draw, "Draw by 100-move rule"))
-        } else if game_state.is_draw_by_fivefold_repetition() {
-            Some((GameResult::Draw, "Draw by fivefold repetition"))
-        } else if game_state.is_draw_by_insufficient_material() {
-            Some((GameResult::Draw, "Draw by insufficient material"))
+        let outcome = if let Some(reason) = game_state.draw_reason() {
+            Some((GameResult::Draw, format!("Draw by {reason}")))
         } else if let Some(winner) = game_state.get_winner() {
-            Some(match winner {
-                Color::Black => (GameResult::BlackWins, "Black wins by royal capture"),
-                Color::White => (GameResult::WhiteWins, "White wins by royal capture"),
-            })
+            let (result, name) = match winner {
+                Color::Black => (GameResult::BlackWins, "Black"),
+                Color::White => (GameResult::WhiteWins, "White"),
+            };
+            Some((result, format!("{name} wins by royal capture")))
         } else if game_state.generate_legal_moves().is_empty() {
-            Some(match game_state.get_current_turn() {
-                Color::Black => (GameResult::WhiteWins, "Black has no legal moves"),
-                Color::White => (GameResult::BlackWins, "White has no legal moves"),
-            })
+            let (result, name) = match game_state.get_current_turn() {
+                Color::Black => (GameResult::WhiteWins, "Black"),
+                Color::White => (GameResult::BlackWins, "White"),
+            };
+            Some((result, format!("{name} has no legal moves")))
         } else {
             None
         };

@@ -378,14 +378,8 @@ impl DebugTool {
         if let Some(w) = self.game_state.get_winner() {
             lines.push(format!("Winner: {:?} (all opponent royals captured)", w));
         }
-        if self.game_state.is_draw_by_progress_rule() {
-            lines.push("Draw: 100-move rule".to_string());
-        }
-        if self.game_state.is_draw_by_fivefold_repetition() {
-            lines.push("Draw: fivefold repetition".to_string());
-        }
-        if self.game_state.is_draw_by_insufficient_material() {
-            lines.push("Draw: insufficient material".to_string());
+        if let Some(reason) = self.game_state.draw_reason() {
+            lines.push(format!("Draw: {reason}"));
         }
         lines.push(format!("Black in check: {}", black_in_check));
         lines.push(format!("White in check: {}", white_in_check));
@@ -470,13 +464,7 @@ impl DebugTool {
         let result = match self.game_state.get_winner() {
             Some(Color::Black) => Some(GameResult::BlackWins),
             Some(Color::White) => Some(GameResult::WhiteWins),
-            None if self.game_state.is_draw_by_progress_rule()
-                || self.game_state.is_draw_by_fivefold_repetition()
-                || self.game_state.is_draw_by_insufficient_material() =>
-            {
-                Some(GameResult::Draw)
-            }
-            None => None,
+            None => self.game_state.draw_reason().map(|_| GameResult::Draw),
         };
 
         GameRecord {

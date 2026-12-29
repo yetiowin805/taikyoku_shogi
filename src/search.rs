@@ -50,7 +50,7 @@ const Q_UNIQUE_CAP: usize = 65_536;
 
 /// Experimental / production quiescence capture filters.
 ///
-/// Measurement (`qprune_mode_matrix`, post-GG leaf q=6):
+/// Measured after a Great General sweep, leaf q=6:
 /// - **TopN**: ~4.4× fewer q-nodes, score ~5 vs baseline 7
 /// - **NetGain**: little leaf effect; fewer AB nodes on opening
 /// - **RecaptureOnly**: ~200× cut but score 90 vs 7 (over-prune) — not default
@@ -777,12 +777,13 @@ fn move_resolves_last_royal_check(state: &mut GameState, mv: &Move) -> bool {
 
 /// `Some(evasions)` when the last royal is in check (`empty` = mate). `None` if not.
 fn last_royal_evasions(state: &mut GameState) -> Option<Vec<Move>> {
-    if !stm_last_royal_in_check(state) {
-        return None;
-    }
+    stm_last_royal_in_check(state).then(|| moves_resolving_last_royal_check(state))
+}
+
+fn moves_resolving_last_royal_check(state: &mut GameState) -> Vec<Move> {
     let mut moves = state.generate_legal_moves();
     moves.retain(|mv| move_resolves_last_royal_check(state, mv));
-    Some(moves)
+    moves
 }
 
 pub fn royal_probe_evasions(state: &mut GameState) -> Option<Vec<Move>> {
@@ -931,12 +932,16 @@ pub fn generate_loud_promotions(state: &GameState) -> Vec<Move> {
 }
 
 fn loud_promotions(state: &GameState, shi: bool) -> Vec<Move> {
-    let us = state.get_current_turn();
+    let board = state.get_board();
+    let mut promoters: Vec<&Piece> = board
+        .loud_promoters(state.get_current_turn())
+        .filter(|piece| piece_might_loud_promote(board, piece, shi))
+        .collect();
+    // Piece-list order decides between equally scored moves.
+    promoters.sort_unstable_by_key(|piece| board.slot_at(piece.position));
     let mut generated = Vec::new();
-    for piece in state.get_board().pieces_by_color(us) {
-        if piece_might_loud_promote(state.get_board(), piece, shi) {
-            append_loud_promotions(state, piece, &mut generated);
-        }
+    for piece in promoters {
+        append_loud_promotions(state, piece, &mut generated);
     }
     generated
 }
@@ -1365,9 +1370,7 @@ fn generate_royal_captures(state: &GameState) -> Vec<Move> {
         if !enemy.piece_type.is_royal() {
             continue;
         }
-        if !attacked_memo(state, enemy.position, us)
-            && !peacock_might_directly_capture(board, us, enemy.position)
-        {
+        if !attacked_memo(state, enemy.position, us) {
             continue;
         }
         for mv in generate_captures_hitting_square(state, enemy.position) {
@@ -1388,7 +1391,7 @@ fn stm_has_royal_capture(state: &GameState) -> bool {
     let them = state.get_current_turn().opposite();
     let board = state.get_board();
     for &square in board.royal_squares(them) {
-        if !attacked_memo(state, square, us) && !peacock_might_directly_capture(board, us, square) {
+        if !attacked_memo(state, square, us) {
             continue;
         }
         for mv in generate_captures_hitting_square(state, square) {
@@ -1568,37 +1571,6 @@ fn generate_entry_quiescence_captures(
     out
 }
 
-/// The specialized Peacock attack probe can miss a direct diagonal first leg.
-/// Such a move is still emitted as a standard capture by the move generator.
-fn peacock_might_directly_capture(
-    board: &crate::board::Board,
-    us: Color,
-    victim: Position,
-) -> bool {
-    for (word, &mask) in board.global_attackers_by_color(us).iter().enumerate() {
-        let mut bits = mask;
-        while bits != 0 {
-            let square = word * 64 + bits.trailing_zeros() as usize;
-            bits &= bits - 1;
-            let Some(pos) = Position::from_index(square) else {
-                continue;
-            };
-            let Some(piece) = board.get_piece(pos) else {
-                continue;
-            };
-            if !crate::attack_utils::is_unpromoted_peacock(&piece) {
-                continue;
-            }
-            let df = (i16::from(victim.file()) - i16::from(pos.file())).abs();
-            let dr = (i16::from(victim.rank()) - i16::from(pos.rank())).abs();
-            if df == dr && df != 0 {
-                return true;
-            }
-        }
-    }
-    false
-}
-
 /// Loud SimpleTakes: dest-capture each enemy piece valued ≥ the loud floor.
 fn generate_loud_simple_takes(state: &GameState, weights: &EvalWeights) -> Vec<Move> {
     let floor = capture_floor(weights);
@@ -1611,9 +1583,7 @@ fn generate_loud_simple_takes(state: &GameState, weights: &EvalWeights) -> Vec<M
         if material_piece_value(&enemy, weights) < floor {
             continue;
         }
-        if !attacked_memo(state, enemy.position, us)
-            && !peacock_might_directly_capture(board, us, enemy.position)
-        {
+        if !attacked_memo(state, enemy.position, us) {
             continue;
         }
         for mv in generate_captures_hitting_square(state, enemy.position) {
@@ -1677,25 +1647,47 @@ pub(crate) fn stm_has_large_hang_simple_take(state: &GameState, weights: &EvalWe
 
 fn stm_has_large_hang_take(state: &GameState, weights: &EvalWeights, opts: QHangOpts) -> bool {
     let us = state.get_current_turn();
-    let them = state.get_current_turn().opposite();
+    let board = state.get_board();
+    let hangs = |victim: &Piece| {
+        attacked_memo(state, victim.position, us)
+            && generate_captures_hitting_square(state, victim.position)
+                .iter()
+                .any(|mv| {
+                    mv.to == victim.position && dest_hang_kind(state, weights, mv, opts).is_some()
+                })
+    };
     let floor = capture_floor(weights);
-    for enemy in state.get_board().pieces_by_color(them) {
-        if !large_hang_victim_at(floor, enemy, weights) {
-            continue;
+    let mut scan = board
+        .pieces_by_color(us.opposite())
+        .iter()
+        .filter(|enemy| large_hang_victim_at(floor, enemy, weights));
+    match board.large_victims(us.opposite()) {
+        Some(mut victims) => {
+            debug_assert_eq!(
+                board.large_victims(us.opposite()).unwrap().count(),
+                scan.count(),
+                "tracked victims follow the weights and the board"
+            );
+            victims.any(hangs)
         }
-        if !attacked_memo(state, enemy.position, us) {
-            continue;
-        }
-        for mv in generate_captures_hitting_square(state, enemy.position) {
-            if mv.to != enemy.position {
-                continue;
-            }
-            if dest_hang_kind(state, weights, &mv, opts).is_some() {
-                return true;
-            }
+        None => scan.any(hangs),
+    }
+}
+
+/// Piece kinds that [`large_hang_victim_at`] accepts, for the board to track.
+pub(crate) fn large_victim_kinds(weights: &EvalWeights) -> crate::board::VictimKinds {
+    let floor = capture_floor(weights);
+    let corner = Position::new(0, 0).expect("corner is on the board");
+    let mut kinds = vec![[false; 2]; crate::eval::ALL_PIECE_TYPES.len()];
+    for &kind in crate::eval::ALL_PIECE_TYPES {
+        for promoted in [false, true] {
+            let mut piece = Piece::new(kind, Color::Black, corner);
+            piece.is_promoted = promoted;
+            kinds[kind as usize][usize::from(promoted)] =
+                large_hang_victim_at(floor, &piece, weights);
         }
     }
-    false
+    kinds.into()
 }
 
 fn capability_is_directed_ok(cap: &MovementCapability) -> bool {
@@ -2070,7 +2062,7 @@ pub fn search_with_progress(
 
     let mut pos = nnue_root.take().unwrap_or_else(|| state.clone());
     pos.ensure_eval_inc(weights);
-    pos.prepare_search();
+    pos.prepare_search(large_victim_kinds(weights));
     let mut in_lr_check = stm_last_royal_in_check(&pos);
     let mut moves = pos.generate_legal_moves();
     if in_lr_check {
@@ -3013,6 +3005,8 @@ fn alphabeta_impl(
         tt_move = e.best;
     }
 
+    let in_check = stm_last_royal_in_check(state);
+
     // Third-wave FP: deliberately generous margin, quiet incoming move, and
     // verified tactical exclusions. A heuristic cutoff, never a proof of safety.
     if ctx.experiments.trial == SearchTrial::ShallowFutility
@@ -3025,7 +3019,7 @@ fn alphabeta_impl(
         let static_eval = evaluate_with_ply(state, weights, ctx.ply);
         if static_eval.abs() < MATE_SCORE_BAND
             && static_eval.saturating_sub(800) >= beta
-            && !stm_last_royal_in_check(state)
+            && !in_check
             && !stm_has_royal_capture(state)
             && !stm_has_large_hang_take(state, weights, QHangOpts::from_ctx(ctx))
         {
@@ -3046,7 +3040,7 @@ fn alphabeta_impl(
         && depth >= 2
         && beta < MATE_SCORE_BAND
         && beta > -MATE_SCORE_BAND
-        && !stm_last_royal_in_check(state)
+        && !in_check
     {
         let r = NULL_R.min(depth - 1);
         ctx.allow_null = false;
@@ -3117,7 +3111,8 @@ fn alphabeta_impl(
 
     // Last royal in check: search only evasions (including quiets). No staging,
     // no hang-skip of the saving capture.
-    if let Some(mut evasions) = last_royal_evasions(state) {
+    if in_check {
+        let mut evasions = moves_resolving_last_royal_check(state);
         if evasions.is_empty() {
             return -weights.mate_score;
         }
@@ -3125,7 +3120,7 @@ fn alphabeta_impl(
         prefer_tt_move(&mut evasions, tt_move);
         let parent_ply = ctx.ply;
         let (best, best_move_key, _, _, _) = search_move_list(
-            state, weights, depth, alpha, beta, is_pv, ctx, parent_ply, &evasions, 0, None,
+            state, weights, depth, alpha, beta, is_pv, ctx, parent_ply, &evasions, 0, None, true,
         );
         if best == i32::MIN + 1 {
             return -weights.mate_score;
@@ -3189,6 +3184,7 @@ fn alphabeta_impl(
         &moves,
         0,
         selector.and(tt_move),
+        false,
     );
 
     if !did_cutoff && !ctx.abort && !used_only_stage_b && selector.is_none() {
@@ -3213,6 +3209,7 @@ fn alphabeta_impl(
                 &stage_b,
                 stage_b_index,
                 None,
+                false,
             );
             if b2 > best {
                 best = b2;
@@ -3254,20 +3251,20 @@ fn search_move_list(
     moves: &[Move],
     move_index_base: usize,
     pinned: Option<MoveKey>,
+    in_check: bool,
 ) -> (i32, Option<MoveKey>, i32, bool, usize) {
     let mut best = i32::MIN + 1;
     let mut best_move_key = None;
     let mut did_cutoff = false;
     let mut hang_cache = LandingAttackCache::new();
     let mut sib_reps: HashMap<u64, (i32, i32)> = HashMap::default();
-    let skip_hang = stm_last_royal_in_check(state);
     let mut searched = Vec::new();
     let mut actually_searched = 0usize;
     let mut quiets_left = ctx.experiments.trial.quiet_cap(depth);
     let policy = weights
         .policy_v1
         .as_ref()
-        .filter(|p| !skip_hang && p.interior() && p.active(depth, ctx));
+        .filter(|p| !in_check && p.interior() && p.active(depth, ctx));
     let saved = policy.map_or_else(Vec::new, |p| p.defenses(state, weights, moves));
 
     let quiet_threats = std::cell::OnceCell::new();
@@ -3280,7 +3277,7 @@ fn search_move_list(
         let is_loud_promo = loud_promo(state, mv, ctx.experiments.trial.shi_lmr());
         // Root search has its own loop. Keep every last-royal evasion here.
         if let Some(left) = &mut quiets_left {
-            if !skip_hang && !is_capture && !is_loud_promo {
+            if !in_check && !is_capture && !is_loud_promo {
                 if *left == 0 {
                     continue;
                 }
@@ -3289,7 +3286,7 @@ fn search_move_list(
         }
         let sacrifice = is_capture
             && !(i == 0 && pinned == Some(mv_key))
-            && !skip_hang
+            && !in_check
             && capture_hangs_high_value_piece(state, weights, mv, false, &mut hang_cache);
         if sacrifice && !(is_pv && ctx.experiments.policy.sacrifice()) {
             continue;
@@ -3568,6 +3565,7 @@ fn search_leaf_evasions(
         &evasions,
         0,
         None,
+        true,
     );
     ctx.royal_extension_spent = saved;
     (
@@ -5054,9 +5052,7 @@ mod tests {
                         state.place_piece(Piece::new(PieceType::Pawn, color.opposite(), to));
                         state.set_current_turn(color);
                         let board = state.get_board();
-                        if board.is_position_attacked_by_color(to, color)
-                            || peacock_might_directly_capture(board, color, to)
-                        {
+                        if board.is_position_attacked_by_color(to, color) {
                             continue;
                         }
                         if generate_captures_hitting_square(&state, to)
@@ -5101,9 +5097,7 @@ mod tests {
                         state.place_piece(Piece::new(PieceType::King, color.opposite(), to));
                         state.set_current_turn(color);
                         let board = state.get_board();
-                        if board.is_position_attacked_by_color(to, color)
-                            || peacock_might_directly_capture(board, color, to)
-                        {
+                        if board.is_position_attacked_by_color(to, color) {
                             continue;
                         }
                         if generate_captures_hitting_square(&state, to)
@@ -5167,9 +5161,7 @@ mod tests {
                             }
                             state.set_current_turn(color);
                             let board = state.get_board();
-                            if board.is_position_attacked_by_color(to, color)
-                                || peacock_might_directly_capture(board, color, to)
-                            {
+                            if board.is_position_attacked_by_color(to, color) {
                                 continue;
                             }
                             if generate_captures_hitting_square(&state, to)
@@ -5578,43 +5570,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "manual release performance experiment; run serially"]
-    fn opening_depth3_q2_completes_quickly_release() {
-        if cfg!(debug_assertions) {
-            panic!("run performance experiments with --release");
-        }
-        // Selective search (null/LMR/killers) should make d3 interactive in release.
-        let weights = EvalWeights::seed();
-        let mut state = GameState::new();
-        state.setup_initial_position();
-        let t0 = Instant::now();
-        let result = search(
-            &state,
-            &weights,
-            &SearchConfig {
-                depth: 3,
-                max_time_ms: None,
-                collect_trace: false,
-                quiescence_depth: 2,
-                q_prune_mode: QPruneMode::PathAware,
-                ..Default::default()
-            },
-        );
-        let elapsed = t0.elapsed();
-        assert!(result.best_move.is_some());
-        assert!(
-            elapsed.as_secs_f64() < 2.5,
-            "opening d3/q2 took {:?}, nodes={}",
-            elapsed,
-            result.nodes
-        );
-        eprintln!(
-            "opening d3/q2: {:?} nodes={} score={}",
-            elapsed, result.nodes, result.score
-        );
-    }
-
-    #[test]
     fn pathaware_quiesce_budgets_are_tight() {
         assert_eq!(QUIESCE_TOP_N_PATH_AWARE_ROOT, 2);
         assert_eq!(QUIESCE_TOP_N_DEEP, 3);
@@ -5685,116 +5640,6 @@ mod tests {
             generate_quiescence_captures(&state, &weights, Some(loud_land.to), false, true, false);
         assert!(gen_dest.iter().any(|m| same_root_move(m, &loud_land)));
         assert!(!gen_dest.iter().any(|m| same_root_move(m, &mop)));
-    }
-
-    /// Advance from the opening with deterministic quiet pawn pushes to get
-    /// a busier midgame-ish branching factor for smoke timing.
-    fn midgame_ish_after_pawn_pushes() -> GameState {
-        let mut state = GameState::new();
-        state.setup_initial_position();
-        // Push several black/white pawns one step each when legal.
-        for file in [4u8, 8, 12, 16, 20, 24, 28] {
-            for &(from_rank, to_rank, color) in
-                &[(10u8, 11u8, Color::Black), (25u8, 24u8, Color::White)]
-            {
-                state.set_current_turn(color);
-                let from = Position::new(file, from_rank).unwrap();
-                let to = Position::new(file, to_rank).unwrap();
-                if state.get_board().get_piece(from).map(|p| p.piece_type) == Some(PieceType::Pawn)
-                    && state.get_board().get_piece(to).is_none()
-                {
-                    let mv = Move::new(from, to);
-                    let _ = state.make_move_for_search(mv);
-                }
-            }
-        }
-        state.set_current_turn(Color::Black);
-        state
-    }
-
-    #[test]
-    #[ignore = "manual release performance experiment; run serially"]
-    fn midgame_d4_q_ablation_release() {
-        if cfg!(debug_assertions) {
-            panic!("run performance experiments with --release");
-        }
-        // Separates root-width cost (q0) from quiescence cost (q2/q4).
-        let weights = EvalWeights::seed();
-        let state = midgame_ish_after_pawn_pushes();
-        let root_n = state.generate_legal_moves().len();
-        assert!(root_n > 200, "expected busy root, got {root_n}");
-        let budget = Some(8_000u64);
-        let mut rows = Vec::new();
-        for q in [0u32, 2, 4] {
-            let t0 = Instant::now();
-            let r = search(
-                &state,
-                &weights,
-                &SearchConfig {
-                    depth: 4,
-                    max_time_ms: budget,
-                    collect_trace: false,
-                    quiescence_depth: q,
-                    q_prune_mode: QPruneMode::PathAware,
-                    ..Default::default()
-                },
-            );
-            let ms = t0.elapsed().as_millis();
-            eprintln!(
-                "ablation d4/q{q}: {ms}ms nodes={} qnodes={} score={} best={:?}",
-                r.nodes,
-                r.q_nodes,
-                r.score,
-                r.best_move.as_ref().map(|m| (m.from, m.to))
-            );
-            assert!(r.best_move.is_some());
-            rows.push((q, ms, r.nodes, r.q_nodes));
-        }
-        // q0 should not be dominated by qnodes.
-        assert_eq!(rows[0].0, 0);
-        assert!(
-            rows[0].3 < rows[0].2 / 2 || rows[0].3 < 1_000,
-            "q0 should spend little in quiescence: nodes={} qnodes={}",
-            rows[0].2,
-            rows[0].3
-        );
-    }
-
-    #[test]
-    #[ignore = "manual release performance experiment; run serially"]
-    fn opening_depth4_makes_root_progress_in_budget_release() {
-        if cfg!(debug_assertions) {
-            panic!("run performance experiments with --release");
-        }
-        // With a few seconds, ID should finish d3 and start several d4 root moves.
-        let weights = EvalWeights::seed();
-        let mut state = GameState::new();
-        state.setup_initial_position();
-        let result = search(
-            &state,
-            &weights,
-            &SearchConfig {
-                depth: 4,
-                max_time_ms: Some(8_000),
-                collect_trace: false,
-                quiescence_depth: 2,
-                q_prune_mode: QPruneMode::PathAware,
-                ..Default::default()
-            },
-        );
-        assert!(result.best_move.is_some());
-        assert!(
-            result.nodes > 50_000,
-            "expected meaningful d4 progress, nodes={}",
-            result.nodes
-        );
-        // Completing d3 (~273k before reductions) or a large d4 partial both count.
-        eprintln!(
-            "opening d4/q2 @8s: nodes={} score={} best={:?}",
-            result.nodes,
-            result.score,
-            result.best_move.as_ref().map(|m| (m.from, m.to))
-        );
     }
 
     #[test]
@@ -7731,116 +7576,6 @@ mod tests {
             pawn_s > gold_s,
             "cheaper attacker should rank higher: pawn={pawn_s} gold={gold_s}"
         );
-    }
-
-    fn find_labeled_move(state: &GameState, from: (u8, u8), to: (u8, u8)) -> Move {
-        // Labels are 1-based; Position is 0-based.
-        let from = Position::new(from.0 - 1, from.1 - 1).unwrap();
-        let to = Position::new(to.0 - 1, to.1 - 1).unwrap();
-        state
-            .generate_legal_moves()
-            .into_iter()
-            .find(|m| m.from == from && m.to == to)
-            .unwrap_or_else(|| panic!("missing move {:?}->{:?}", from, to))
-    }
-
-    fn apply_gg(state: &mut GameState, from: (u8, u8), to: (u8, u8)) {
-        let mv = find_labeled_move(state, from, to);
-        // Search make applies capturing-range GG; SearchUndo has no Drop unmake.
-        let _undo = state
-            .make_move_for_search(mv.clone())
-            .unwrap_or_else(|| panic!("GG apply failed {}", move_label(state, &mv)));
-    }
-
-    /// Release harness: compare q-prune modes on opening + post-GG leaves.
-    /// Run: `cargo test -r --lib qprune_mode_matrix -- --ignored --nocapture`
-    #[test]
-    #[ignore]
-    fn qprune_mode_matrix() {
-        let mut weights = EvalWeights::seed();
-        weights.noise_scale = 0.0;
-        weights.rebuild_piece_value_table();
-
-        let modes = [
-            ("baseline", QPruneMode::Baseline),
-            ("A_net_gain", QPruneMode::NetGainDelta),
-            ("B_top_n", QPruneMode::TopN),
-            ("C_recapture", QPruneMode::RecaptureOnly),
-            ("D_stale_hang", QPruneMode::StaleHang),
-            ("A+B", QPruneMode::NetGainAndTopN),
-            ("B+C", QPruneMode::TopNAndRecapture),
-            ("PathAware", QPruneMode::PathAware),
-        ];
-
-        let mut opening = GameState::new();
-        opening.setup_initial_position();
-
-        // Logged blowups: black-side GG 18,4→18,26 and white-side GG 19,33→19,11.
-        let mut after_gg_black = opening.clone();
-        apply_gg(&mut after_gg_black, (18, 4), (18, 26));
-
-        let mut after_gg_white = opening.clone();
-        apply_gg(&mut after_gg_white, (18, 4), (18, 26));
-        apply_gg(&mut after_gg_white, (19, 33), (19, 11));
-
-        let positions = [
-            ("opening", opening.clone()),
-            ("after_GG_18_4", after_gg_black),
-            ("after_GG_19_33", after_gg_white),
-        ];
-
-        eprintln!(
-            "{:<14} {:<12} {:>10} {:>10} {:>10} {:>10} {:>10} {:>8}",
-            "pos", "mode", "ms", "nodes", "qnodes", "caps_gen", "caps_srch", "score"
-        );
-
-        for (pos_name, pos) in &positions {
-            for (mode_name, mode) in &modes {
-                let t0 = Instant::now();
-                // Leaf qsearch open-window: isolates prune effect from AB.
-                let r = probe_quiescence(pos, &weights, 6, *mode, Some(15_000));
-                let ms = t0.elapsed().as_millis();
-                eprintln!(
-                    "{:<14} {:<12} {:>10} {:>10} {:>10} {:>10} {:>10} {:>8}",
-                    pos_name,
-                    mode_name,
-                    ms,
-                    r.nodes,
-                    r.q_nodes,
-                    r.q_caps_generated,
-                    r.q_caps_searched,
-                    r.score
-                );
-            }
-        }
-
-        // Full AB smoke: opening d3/q6 with 8s ceiling per mode (wall-clock relevance).
-        eprintln!("\n--- full AB d=3 q=6 max 8s (opening) ---");
-        for (mode_name, mode) in &modes {
-            let t0 = Instant::now();
-            let r = search(
-                &opening,
-                &weights,
-                &SearchConfig {
-                    depth: 3,
-                    max_time_ms: Some(8_000),
-                    collect_trace: false,
-                    quiescence_depth: 6,
-                    q_prune_mode: *mode,
-                    ..Default::default()
-                },
-            );
-            let ms = t0.elapsed().as_millis();
-            let best = r
-                .best_move
-                .as_ref()
-                .map(|m| move_label(&opening, m))
-                .unwrap_or_else(|| "-".into());
-            eprintln!(
-                "{:<12} ms={ms} nodes={} qnodes={} score={} best={}",
-                mode_name, r.nodes, r.q_nodes, r.score, best
-            );
-        }
     }
 
     #[test]

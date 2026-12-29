@@ -1,8 +1,6 @@
 //! Alpha-beta player wired to eval checkpoints.
 
-use crate::eval::{
-    load_checkpoint_or_seed, EvalCheckpoint, EvalWeights, SearchDefaults, DEFAULT_MODEL_PATH,
-};
+use crate::eval::{load_default_checkpoint, EvalCheckpoint, EvalWeights, SearchDefaults};
 use crate::game_state::{GameState, Move};
 use crate::piece::Color;
 use crate::player::{AgentOptions, MoveAnnotation};
@@ -10,7 +8,6 @@ use crate::search::{
     search_info_for_display, search_with_progress, SearchConfig, SearchProgress, SearchResult,
 };
 use std::env;
-use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 /// Convert STM-relative scores to black-absolute.
@@ -22,39 +19,52 @@ fn stm_to_black_abs(stm: Color, score: i32) -> i32 {
 }
 
 /// Cached default seed weights (avoids re-parsing JSON every request).
-fn cached_seed_weights() -> &'static EvalWeights {
-    static WEIGHTS: OnceLock<EvalWeights> = OnceLock::new();
-    WEIGHTS.get_or_init(|| load_checkpoint_or_seed(DEFAULT_MODEL_PATH).weights)
+fn cached_seed_weights() -> Result<&'static EvalWeights, String> {
+    static WEIGHTS: OnceLock<Result<EvalWeights, String>> = OnceLock::new();
+    WEIGHTS
+        .get_or_init(|| load_default_checkpoint().map(|cp| cp.weights))
+        .as_ref()
+        .map_err(Clone::clone)
 }
 
 /// Explicit options override environment settings, then checkpoint defaults.
+/// An environment setting that is needed but unreadable is an error: ignoring a
+/// mistyped time limit would search without one.
 /// Pass a lookup so tests need not mutate process-wide environment variables.
 fn search_config(
     defaults: SearchDefaults,
     opts: &AgentOptions,
     env_value: impl Fn(&str) -> Option<String>,
-) -> SearchConfig {
+) -> Result<SearchConfig, String> {
+    fn setting<T: std::str::FromStr>(
+        explicit: Option<T>,
+        name: &str,
+        env_value: impl Fn(&str) -> Option<String>,
+    ) -> Result<Option<T>, String> {
+        if explicit.is_some() {
+            return Ok(explicit);
+        }
+        env_value(name)
+            .map(|value| {
+                value
+                    .parse()
+                    .map_err(|_| format!("{name}={value:?} is not a valid number"))
+            })
+            .transpose()
+    }
     let mut config = SearchConfig::from(defaults);
     config.cancel = opts.cancel.clone();
     config.cpu_percent = opts.cpu_percent.unwrap_or(100).clamp(10, 100);
-    if let Some(depth) = opts
-        .depth
-        .or_else(|| env_value("TAIKYOKU_AB_DEPTH")?.parse().ok())
-    {
+    if let Some(depth) = setting(opts.depth, "TAIKYOKU_AB_DEPTH", &env_value)? {
         config.depth = depth.max(1);
     }
-    config.max_time_ms = match (opts.max_time_ms, env_value("TAIKYOKU_AB_TIME_MS")) {
-        (Some(ms), _) => Some(ms),
-        (None, Some(value)) => value.parse().ok(),
-        (None, None) => config.max_time_ms,
-    };
-    if let Some(q) = opts
-        .quiescence_depth
-        .or_else(|| env_value("TAIKYOKU_AB_QDEPTH")?.parse().ok())
-    {
+    if let Some(ms) = setting(opts.max_time_ms, "TAIKYOKU_AB_TIME_MS", &env_value)? {
+        config.max_time_ms = Some(ms);
+    }
+    if let Some(q) = setting(opts.quiescence_depth, "TAIKYOKU_AB_QDEPTH", &env_value)? {
         config.quiescence_depth = q;
     }
-    config
+    Ok(config)
 }
 
 pub struct AlphaBetaPlayer {
@@ -77,52 +87,44 @@ impl AlphaBetaPlayer {
         Self::new(EvalWeights::seed(), SearchConfig::default())
     }
 
-    /// Load from `models/ab-seed.json` if present, else built-in seed.
-    /// Honors `TAIKYOKU_AB_MODEL` and `TAIKYOKU_AB_DEPTH` / `TAIKYOKU_AB_TIME_MS`.
-    pub fn from_env_or_default() -> Self {
-        Self::from_options(&AgentOptions::default())
-    }
-
-    /// Build from explicit options (GUI/API), falling back to env then checkpoint defaults.
-    pub fn from_options(opts: &AgentOptions) -> Self {
+    /// Build from explicit options (GUI/API), falling back to `TAIKYOKU_AB_MODEL`,
+    /// `TAIKYOKU_AB_DEPTH`, `TAIKYOKU_AB_TIME_MS` and `TAIKYOKU_AB_QDEPTH`, then
+    /// checkpoint defaults. A requested model that cannot be loaded is an error;
+    /// only the default one falls back to the built-in seed.
+    pub fn from_options(opts: &AgentOptions) -> Result<Self, String> {
         let path = opts
             .model
-            .as_ref()
-            .map(PathBuf::from)
-            .or_else(|| env::var("TAIKYOKU_AB_MODEL").ok().map(PathBuf::from));
+            .clone()
+            .or_else(|| env::var("TAIKYOKU_AB_MODEL").ok());
         if let Some(path) = path {
-            return Self::from_checkpoint_with_overrides(load_checkpoint_or_seed(path), opts);
+            let checkpoint = EvalCheckpoint::load_path(&path)
+                .map_err(|e| format!("cannot load model {path}: {e}"))?;
+            return Self::from_checkpoint_with_overrides(checkpoint, opts);
         }
 
         // The built-in agent caches seed weights only. A legacy checkpoint
         // may omit fields whose serde defaults differ from current policy.
-        Self::new(
-            cached_seed_weights().clone(),
-            search_config(SearchDefaults::default(), opts, |name| env::var(name).ok()),
-        )
+        Ok(Self::new(
+            cached_seed_weights()?.clone(),
+            search_config(SearchDefaults::default(), opts, |name| env::var(name).ok())?,
+        ))
     }
 
-    pub fn from_checkpoint(checkpoint: EvalCheckpoint) -> Self {
+    pub fn from_checkpoint(checkpoint: EvalCheckpoint) -> Result<Self, String> {
         Self::from_checkpoint_with_overrides(checkpoint, &AgentOptions::default())
     }
 
-    fn from_checkpoint_with_overrides(checkpoint: EvalCheckpoint, opts: &AgentOptions) -> Self {
-        let config = search_config(checkpoint.search_defaults, opts, |name| env::var(name).ok());
-        Self::new(checkpoint.weights, config)
+    fn from_checkpoint_with_overrides(
+        checkpoint: EvalCheckpoint,
+        opts: &AgentOptions,
+    ) -> Result<Self, String> {
+        let config = search_config(checkpoint.search_defaults, opts, |name| env::var(name).ok())?;
+        Ok(Self::new(checkpoint.weights, config))
     }
 
     pub fn with_depth(mut self, depth: u32) -> Self {
         self.config.depth = depth.max(1);
         self
-    }
-
-    pub fn with_model_path(path: impl AsRef<Path>) -> Self {
-        let checkpoint = load_checkpoint_or_seed(path.as_ref());
-        Self::from_checkpoint(checkpoint)
-    }
-
-    pub fn make_move(game_state: &GameState) -> Option<Move> {
-        Self::from_env_or_default().choose_move_inner(game_state)
     }
 
     pub fn choose_move_inner(&self, game_state: &GameState) -> Option<Move> {
@@ -263,11 +265,8 @@ mod tests {
                 search_config(saved.clone(), &explicit, env),
                 (1, Some(10), 0, 10),
             ),
-            (
-                search_config(saved.clone(), &opts, |_| Some("bad".into())),
-                (5, None, 3, 100),
-            ),
         ] {
+            let config = config.unwrap();
             assert_eq!(
                 (
                     config.depth,
@@ -282,6 +281,28 @@ mod tests {
                 (saved.experiment, saved.trial)
             );
             assert!(config.q_open_any_capture && !config.q_own_large_only);
+        }
+
+        // An unreadable limit must not become "no limit", but it does not matter
+        // when an explicit option replaces it.
+        let bad = |_: &str| Some("5s".to_owned());
+        let error = search_config(saved.clone(), &opts, bad).unwrap_err();
+        assert!(error.contains("TAIKYOKU_AB_DEPTH"), "{error}");
+        assert!(search_config(saved, &explicit, bad).is_ok());
+    }
+
+    #[test]
+    fn a_requested_model_never_falls_back_to_the_seed() {
+        let dir = crate::test_support::TempDir::new();
+        let malformed = dir.path().join("malformed.json");
+        std::fs::write(&malformed, "{}").unwrap();
+        for path in [dir.path().join("missing.json"), malformed] {
+            let opts = AgentOptions {
+                model: Some(path.display().to_string()),
+                ..Default::default()
+            };
+            let error = AlphaBetaPlayer::from_options(&opts).err().unwrap();
+            assert!(error.contains(opts.model.as_ref().unwrap()), "{error}");
         }
     }
 }

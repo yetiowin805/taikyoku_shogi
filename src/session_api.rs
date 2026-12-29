@@ -221,15 +221,7 @@ impl DebugTool {
             self.game_state_ref().generate_legal_moves().len()
         };
         let winner = self.game_state_ref().get_winner().map(color_name);
-        let draw = if self.game_state_ref().is_draw_by_progress_rule() {
-            Some("100-move rule".to_string())
-        } else if self.game_state_ref().is_draw_by_fivefold_repetition() {
-            Some("fivefold repetition".to_string())
-        } else if self.game_state_ref().is_draw_by_insufficient_material() {
-            Some("insufficient material".to_string())
-        } else {
-            None
-        };
+        let draw = self.game_state_ref().draw_reason().map(str::to_string);
 
         SessionSnapshot {
             legacy_replay: self.legacy_replay,
@@ -432,7 +424,7 @@ impl DebugTool {
     ) -> Result<(String, Option<crate::search::SearchInfo>), String> {
         self.require_current_rules()?;
         if matches!(name, "ab" | "search") {
-            let player = crate::alphabeta_player::AlphaBetaPlayer::from_options(opts);
+            let player = crate::alphabeta_player::AlphaBetaPlayer::from_options(opts)?;
             let info = player.search_info(self.game_state_ref());
             let msg = match &info.best_move {
                 Some(label) => format!(
@@ -470,7 +462,7 @@ impl DebugTool {
     ) -> Result<(String, Option<crate::search::SearchInfo>), String> {
         self.require_current_rules()?;
         if matches!(name, "ab" | "search") {
-            let player = crate::alphabeta_player::AlphaBetaPlayer::from_options(opts);
+            let player = crate::alphabeta_player::AlphaBetaPlayer::from_options(opts)?;
             let side = match self.game_state_ref().get_current_turn() {
                 Color::Black => "Black",
                 Color::White => "White",
