@@ -39,7 +39,7 @@ cargo run -- play ab --depth 2 --model models/ab-seed.json
 cargo run -- export-seed   # write models/ab-seed.json
 ```
 
-`ab` loads `models/ab-seed.json` when present. Override with `--model`, `--depth`, or `TAIKYOKU_AB_MODEL` / `TAIKYOKU_AB_DEPTH` / `TAIKYOKU_AB_TIME_MS`. Games save under `games/`.
+`ab` loads `models/ab-seed.json` when present. Override with `--model`, `--depth`, or `TAIKYOKU_AB_MODEL` / `TAIKYOKU_AB_DEPTH` / `TAIKYOKU_AB_TIME_MS`. A model you name that cannot be loaded, or a setting that is not a number, stops the command. Games save under `games/`.
 
 ```bash
 cargo run -- list
