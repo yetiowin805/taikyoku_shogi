@@ -1,5 +1,7 @@
 # Policy v2 research handoff
 
+[Full records and reproduction instructions](FULL_RECORDS.md) cover 201 games with iteration timings, current ratings at the later cutoff, the two 6Cm families and the v1 training inputs. The analysis below preserves the original 187-game snapshot.
+
 **What should a learned policy do with the next millisecond of search?** In Ultimate Shogi, the 36×36 board can offer hundreds of legal moves while a tournament search often completes only a few plies. A good shortlist might buy an extra reply. A bad one can remove the only defense. We want to understand which tradeoffs actually improve play and whether stronger search can in turn teach a better policy.
 
 Please bring an independent view. Use the evidence here to rank a few promising directions, including any the current experiments missed. For each, explain the mechanism, the cheapest observation that could disprove it, and the likely cost at tournament speed. Separate what the games establish from what would need a controlled match. Analogies to other engines are welcome where the branching factor, tactical risks and computing budget make them relevant.
@@ -17,7 +19,7 @@ OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python3 explore.py rescore
 
 - **matches** groups results by search recipe on a shared parent and separately counts games against other generations. Records below are wins–draws–losses for the named side.
 - **measure** asks how much score the teacher gives up if restricted to the best candidate in a shortlist of size 1, 10, 20 or 30. Each position contributes equally, with loss capped at 400 engine points. Lower is better.
-- **replay** expands one of the 12 complete games below into JSON. Inspect the played moves, scores, clocks and search statistics.
+- **replay** expands any completed slot in [the full index](tournament.json) into JSON. Inspect the played moves, scores, clocks and search statistics.
 - **rescore** recomputes the three networks and two cascades. The saved and recomputed top-ten sets agreed on all 48 positions for all five methods here. Ties or float rounding may affect comparisons. This checks candidate scores before the engine adds its search safeguards.
 
 ## What we know from live play
@@ -51,7 +53,7 @@ The teacher was the earlier **v8x_wide_balanced_S3Ao_P01_BROAD1**. A shared teac
 2. Cap unrefined scores at the best refined score minus 150. Clip values to ±20,000. For each training position take the top 32 and sample up to 64 others. Add the log of the tail population divided by its sample size to sampled tail logits on both sides. Fit cross-entropy to a softmax of score divided by 40. This deliberately shifts training mass toward the chosen shortlist. Inspect the effect of that censoring before recycling the labels.
 3. Train each model separately with seed 0 for 20 epochs, 24 positions per batch, AdamW, OneCycle peak learning rate 0.0015, weight decay 0.02 and gradient norm cap 1.
 
-`networks.json.xz` contains the three trained exports. Each move supplies 49 dense values, three piece IDs (mover before and after, target) and two square IDs. Standardize the dense values, concatenate 24 coordinates per piece and 12 per square, then apply a 145 → 32 → 32 → 1 MLP with ReLU hidden layers. Full widens the first hidden layer to 128. Fast zeros dense columns 42 and 48 before standardization. Embedding tables are 2048 × 24 and 1296 × 12. The [reader](explore.py) shows array layout. The large private position evaluators are omitted, so exact tournament searches need additional assets.
+`networks.json.xz` contains the three trained exports. Each move supplies 49 dense values, three piece IDs (mover before and after, target) and two square IDs. Standardize the dense values, concatenate 24 coordinates per piece and 12 per square, then apply a 145 → 32 → 32 → 1 MLP with ReLU hidden layers. Full widens the first hidden layer to 128. Fast zeros dense columns 42 and 48 before standardization. Embedding tables are 2048 × 24 and 1296 × 12. The [reader](explore.py) shows array layout. The [shared 6Cm evaluator](FULL_RECORDS.md#run-the-two-requested-families) is a separate download.
 
 ## A small lab for testing ideas
 
@@ -74,7 +76,7 @@ Expected results are 17237 after 81 actions (193 → 61), 17343 after 288 (343 �
 
 ## Recent games to inspect
 
-`games.columns.jsonl.xz` contains six deliberately selected pairs. Use `replays()` in [explore.py](explore.py) to iterate over them. Move and clock columns expand to rows. The records retain the starting position, seed, moves, results, model names, raw and searched evaluations, completed depths, node counts and clocks. Scores here are Black-relative. Treat extreme mate scores as search claims. Game IDs are normalized, and private paths, build metadata, timestamps and per-iteration timings are omitted. There are no full search trees.
+These six pairs are highlighted examples from the [complete archive](FULL_RECORDS.md). Use `replays()` in [explore.py](explore.py) to iterate over every game. Scores here are Black-relative. Treat extreme mate scores as search claims.
 
 - **19711–12** compare Top10X and Top10H on 6CmW10. **19739–40** compare Tiny10H and Order on the same parent. Look for differences in the moves that force a response.
 - **19727–28** pair AoW10 Quiet30 with v10_6CmB_W40_P10. The parent differs, so a failure here cannot be attributed to the quiet cap alone. Inspect the Longbow Soldier fork around plies 85–89 in 19727 before focusing on the final attack.
@@ -93,4 +95,4 @@ Use the existing CPU budget as the baseline. Flag ideas needing new collection, 
 
 The [architecture study](../policy_value_architectures_20261228/README.md) compared several approaches, including fixed-node and timed matches. Its 4,029 training positions and 240-position evaluation belong to that earlier run. Keep them separate from the v1 figures here. See also the [original experimental details](https://github.com/yetiowin805/taikyoku_shogi/blob/ed0e8ed3598ea28b930b6b418b7f71d44295f1ca/benchmarks/policy_value_architectures_20261228/details.md) and [scratch lab](https://github.com/yetiowin805/taikyoku_shogi/tree/ed0e8ed3598ea28b930b6b418b7f71d44295f1ca/research/policy_value_lab). For live feature semantics follow the engine at `af8ff49`, including the side-to-move evaluation in feature 36. The scratch lab is historical.
 
-The [offline search lab](../search_review_20261224/lab/README.md) provides earlier replay tools and a public S3Ao evaluator. [Selective search](../../research/selective-search.md) and [neural tree search](../../research/neural-mcts.md) give context for alternatives. The original training labels for millions of moves and the complete v1 training pipeline are outside this package.
+The [offline search lab](../search_review_20261224/lab/README.md) provides earlier replay tools and a public S3Ao evaluator. [Selective search](../../research/selective-search.md) and [neural tree search](../../research/neural-mcts.md) give context for alternatives. The [training supplement](FULL_RECORDS.md#reproduce-the-training-inputs) includes the production labels, feature matrix and portable trainer.

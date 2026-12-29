@@ -29,8 +29,8 @@ earlier proposals, including experiments that have since run.
 ## Search
 
 - [What should policy v2 learn from live search?](../benchmarks/policy_v2_20261228/README.md)
-  Start with the 187-game v1 snapshot, six replay pairs and a small offline lab
-  with the trained policies. Compare which moves survive with what wins on the clock.
+  Start with [201 timed replays and the training inputs](../benchmarks/policy_v2_20261228/FULL_RECORDS.md)
+  or try the offline lab with the trained policies. Compare which moves survive with what wins on the clock.
 
 - [Which policy and value models are worth training?](policy-value-architecture.md)
   The [architecture report](../benchmarks/policy_value_architectures_20261228/README.md) recommends
