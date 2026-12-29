@@ -32,8 +32,7 @@ def load_network(path):
     return data
 
 
-def cohort(run, network_dir):
-    networks = {n: load_network(network_dir / f"{n}.json") for n in ("fast", "full", "tiny")}
+def parents(run):
     entrants = json.loads((run / "state.json").read_text())["entrants"]
     models = {entry["id"]: Path(entry["model"]) for entry in entrants}
     for label, parent_id in PARENTS.items():
@@ -44,6 +43,12 @@ def cohort(run, network_dir):
             raise ValueError(f"Unexpected policy parent: {parent_id}")
         nnue = weights["nnue"]
         nnue["file"] = str((path.parent / nnue["file"]).resolve(strict=True))
+        yield label, parent
+
+
+def cohort(run, network_dir):
+    networks = {n: load_network(network_dir / f"{n}.json") for n in ("fast", "full", "tiny")}
+    for label, parent in parents(run):
         for recipe, names in NETWORKS.items():
             model = copy.deepcopy(parent)
             model["name"] = f"pol1_{label}_{recipe}"

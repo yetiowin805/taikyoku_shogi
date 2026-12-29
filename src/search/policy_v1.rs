@@ -1,4 +1,4 @@
-//! Opt-in policy_v1 tournament cohort. Move selection runs above the
+//! Opt-in policy_v1 and policy_v2 tournament cohorts. Move selection runs above the
 //! quiescence horizon, independently of the parent's evaluation and trial.
 mod features;
 mod net;
@@ -16,6 +16,85 @@ enum Recipe {
     ThreatLMR,
     Top10X,
     Top10R,
+    // policy_v2 wave 1. These score all eligible moves with the full network.
+    Full10H,
+    Full10X,
+    Full30H,
+    Full60H,
+    Full60X,
+    Full100H,
+    FullOrder,
+    Root60H,
+    ReplyOrder60H,
+    Reply20H,
+    Phase60H,
+}
+
+impl Recipe {
+    fn full_only(self) -> bool {
+        !matches!(
+            self,
+            Self::Order
+                | Self::Top10H
+                | Self::Tiny10H
+                | Self::Quiet30
+                | Self::Exchange
+                | Self::ThreatLMR
+                | Self::Top10X
+                | Self::Top10R
+        )
+    }
+
+    // Return the backup strategy and neural widths from depth 3 onwards.
+    fn plan(self, root: bool, reply: bool, st: &GameState) -> (Self, [usize; 3]) {
+        let mut style = match self {
+            Self::FullOrder => Self::Order,
+            Self::Full10X | Self::Full60X => Self::Top10X,
+            Self::ReplyOrder60H if reply => Self::Order,
+            _ if self.full_only() => Self::Top10H,
+            _ => self,
+        };
+        let mut widths = match self {
+            Self::Full30H if root => [30, 15, 10],
+            Self::Full100H if root => [100, 30, 15],
+            Self::Full60H
+            | Self::Full60X
+            | Self::Root60H
+            | Self::ReplyOrder60H
+            | Self::Reply20H
+            | Self::Phase60H
+                if root =>
+            {
+                [60, 20, 10]
+            }
+            Self::Reply20H if reply => [20; 3],
+            _ => [10; 3],
+        };
+        if self == Self::Phase60H {
+            let b = st.get_board();
+            let n = b.pieces_by_color(Color::Black).len() + b.pieces_by_color(Color::White).len();
+            if n <= 160 {
+                style = Self::Order;
+            } else if n < 320 {
+                for width in &mut widths {
+                    *width = (*width).max(10 + (320 - n) * 90 / 160);
+                }
+            }
+        }
+        (style, widths)
+    }
+}
+
+// Keep the original ranking across aspiration retries and deeper iterations.
+// Only unpinned neural picks can expire. Compare entire routes, never endpoints.
+#[derive(Default)]
+pub(super) struct RootCuts(Vec<(Move, u32)>);
+impl RootCuts {
+    pub(super) fn narrow(&self, d: u32, moves: &mut Vec<Move>, best: &Move) {
+        if !self.0.is_empty() && d >= 4 {
+            moves.retain(|m| m == best || !self.0.iter().any(|(mv, until)| d > *until && m == mv));
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -55,6 +134,7 @@ impl<'de> Deserialize<'de> for Policy {
         let expected = match data.recipe {
             Recipe::Exchange | Recipe::ThreatLMR => (false, false),
             Recipe::Tiny10H | Recipe::Quiet30 => (true, false),
+            r if r.full_only() => (false, true),
             _ => (true, true),
         };
         if expected != (data.first.is_some(), data.second.is_some()) {
@@ -81,10 +161,11 @@ impl<'de> Deserialize<'de> for Policy {
 }
 
 #[derive(Default)]
-pub(super) struct Path(Vec<features::Step>);
+pub(super) struct Path(Vec<features::Step>, Option<Color>);
 impl Path {
     pub(super) fn start(&mut self, st: &GameState) {
         self.0 = features::from_history(st);
+        self.1 = Some(st.get_current_turn());
     }
     pub(super) fn push(&mut self, mv: &Move, side: Color) {
         self.0.push((mv.from, mv.to, side));
@@ -114,6 +195,9 @@ impl Policy {
             Recipe::Exchange | Recipe::ThreatLMR => 2,
             _ => 3,
         }
+    }
+    pub(super) fn interior(&self) -> bool {
+        self.recipe() != Recipe::Root60H
     }
     pub(super) fn selects(&self) -> bool {
         self.recipe() != Recipe::ThreatLMR
@@ -148,12 +232,14 @@ impl Policy {
         ctx: &SearchContext,
         moves: &mut Vec<Move>,
         pins: Pins<'_>,
-    ) {
+    ) -> RootCuts {
+        let mut cuts = RootCuts::default();
         if moves.is_empty() {
-            return;
+            return cuts;
         }
-        let recipe = self.recipe();
         let root = matches!(pins, Pins::Root { .. });
+        let reply = !root && ctx.policy_path.1 != Some(st.get_current_turn());
+        let (recipe, widths) = self.recipe().plan(root, reply, st);
         let mut seen = vec![false; moves.len()];
         let mut chosen = Vec::with_capacity(moves.len());
         let mut take = |i: usize| {
@@ -209,17 +295,19 @@ impl Policy {
             }
         } else {
             let data = &self.0.data;
-            let first = self.0.first.as_ref().expect("validated first policy");
-            let first_weights = data.first.as_ref().unwrap();
             let mut f = features::features(st, w, moves, &ctx.policy_path.0);
+            if let (Some(first), Some(weights)) = (&self.0.first, &data.first) {
+                if self.0.second.is_some() {
+                    rank(&mut ranked, |i| first.score::<32>(weights, &f, i));
+                    ranked.truncate(30);
+                } else {
+                    f.enrich(st, w, moves, &ranked);
+                    rank(&mut ranked, |i| first.score::<32>(weights, &f, i));
+                }
+            }
             if let (Some(second), Some(weights)) = (&self.0.second, &data.second) {
-                rank(&mut ranked, |i| first.score::<32>(first_weights, &f, i));
-                ranked.truncate(30);
                 f.enrich(st, w, moves, &ranked);
                 rank(&mut ranked, |i| second.score::<128>(weights, &f, i));
-            } else {
-                f.enrich(st, w, moves, &ranked);
-                rank(&mut ranked, |i| first.score::<32>(first_weights, &f, i));
             }
             match recipe {
                 Recipe::Order => {
@@ -242,16 +330,21 @@ impl Policy {
                     }
                 }
                 Recipe::Top10H | Recipe::Tiny10H | Recipe::Top10X | Recipe::Top10R => {
-                    for i in ranked.into_iter().take(10) {
-                        take(i);
+                    for (n, i) in ranked.into_iter().take(widths[0]).enumerate() {
+                        if take(i) && root && n >= widths[2] {
+                            cuts.0
+                                .push((moves[i].clone(), if n >= widths[1] { 3 } else { 4 }));
+                        }
                     }
                     if recipe == Recipe::Top10X {
                         rank(&mut eligible, |i| f.exchange(i));
                         for i in eligible.into_iter().take(10) {
+                            cuts.0.retain(|(m, _)| m != &moves[i]);
                             take(i);
                         }
                         for i in quiets {
                             if killer_rank(ctx, ctx.ply, &moves[i]) > 0 {
+                                cuts.0.retain(|(m, _)| m != &moves[i]);
                                 take(i);
                             }
                         }
@@ -281,6 +374,7 @@ impl Policy {
         if !chosen.is_empty() {
             *moves = chosen;
         }
+        cuts
     }
 }
 pub(super) enum Pins<'a> {
