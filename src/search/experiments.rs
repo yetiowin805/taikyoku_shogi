@@ -560,8 +560,7 @@ pub(super) fn quiet_leaf_has_major_capture(
         .any(|p| {
             entry.affects(p.position)
                 && (is_large_hang_victim(&p, weights) || p.piece_type.is_royal())
-                && (attacked_memo(state, p.position, us)
-                    || peacock_might_directly_capture(state.get_board(), us, p.position))
+                && attacked_memo(state, p.position, us)
                 && generate_captures_hitting_square(state, p.position)
                     .iter()
                     .any(|mv| mv.to == p.position)
@@ -610,7 +609,7 @@ mod tests {
             let mut cp = crate::eval::EvalCheckpoint::seed("search-test");
             cp.search_defaults.experiment = policy;
             let cp = serde_json::from_str(&serde_json::to_string(&cp).unwrap()).unwrap();
-            let player = crate::alphabeta_player::AlphaBetaPlayer::from_checkpoint(cp);
+            let player = crate::alphabeta_player::AlphaBetaPlayer::from_checkpoint(cp).unwrap();
             assert_eq!(player.config().experiment, policy);
         }
         assert!(serde_json::from_str::<crate::eval::SearchDefaults>(
@@ -652,7 +651,8 @@ mod tests {
                 checkpoint.search_defaults.trial = trial;
                 let checkpoint =
                     serde_json::from_str(&serde_json::to_string(&checkpoint).unwrap()).unwrap();
-                let player = crate::alphabeta_player::AlphaBetaPlayer::from_checkpoint(checkpoint);
+                let player =
+                    crate::alphabeta_player::AlphaBetaPlayer::from_checkpoint(checkpoint).unwrap();
                 assert_eq!(player.config().experiment, foundation);
                 assert_eq!(player.config().trial, trial);
             }
@@ -1188,6 +1188,7 @@ mod tests {
                     std::slice::from_ref(&mv),
                     0,
                     None,
+                    false,
                 );
                 assert_eq!(score != i32::MIN + 1, searched);
                 assert_eq!(pos.hash(), state.hash());

@@ -2,22 +2,22 @@
 use crate::debug_tool::DebugTool;
 use crate::session_api::CommandResult;
 use axum::{
-    extract::{Query, State},
-    http::StatusCode,
-    response::{IntoResponse, Json},
+    extract::{Query, Request, State},
+    http::{header, StatusCode, Uri},
+    middleware::{self, Next},
+    response::{IntoResponse, Json, Response},
     routing::{get, post},
     Router,
 };
 use serde::{Deserialize, Serialize};
 use std::net::SocketAddr;
-use std::path::PathBuf;
+use std::path::{Component, Path, PathBuf};
 use std::sync::{
     atomic::{AtomicBool, AtomicU64, Ordering},
     Arc, Mutex as StdMutex,
 };
 use std::time::Instant;
 use tokio::sync::Mutex;
-use tower_http::cors::{Any, CorsLayer};
 use tower_http::services::{ServeDir, ServeFile};
 
 pub struct ServerState {
@@ -346,7 +346,11 @@ async fn api_suggest(
     Json(body): Json<AgentBody>,
 ) -> Json<CommandResult> {
     let tool = state.tool.lock().await;
-    match tool.suggest_agent_with_options(&body.agent, &body.options()) {
+    // A search can take seconds. Let the runtime serve other requests meanwhile.
+    let result = tokio::task::block_in_place(|| {
+        tool.suggest_agent_with_options(&body.agent, &body.options())
+    });
+    match result {
         Ok((msg, Some(search))) => Json(tool.ok_result_with_search(msg, search)),
         Ok((msg, None)) => Json(tool.ok_result(msg)),
         Err(e) => Json(tool.err_result(e)),
@@ -358,7 +362,9 @@ async fn api_play_agent(
     Json(body): Json<AgentBody>,
 ) -> Json<CommandResult> {
     let mut tool = state.changing_position().await;
-    match tool.play_agent_with_options(&body.agent, &body.options()) {
+    let result =
+        tokio::task::block_in_place(|| tool.play_agent_with_options(&body.agent, &body.options()));
+    match result {
         Ok((msg, Some(search))) => Json(tool.ok_result_with_search(msg, search)),
         Ok((msg, None)) => Json(tool.ok_result(msg)),
         Err(e) => Json(tool.err_result(e)),
@@ -385,7 +391,13 @@ async fn api_save(
     Json(body): Json<SaveBody>,
 ) -> Json<CommandResult> {
     let tool = state.tool.lock().await;
-    match tool.save_current(body.filename.as_deref()) {
+    let saved = body
+        .filename
+        .as_deref()
+        .map(library_name)
+        .transpose()
+        .and_then(|name| tool.save_current(name.as_deref()));
+    match saved {
         Ok(msg) => Json(tool.ok_result(msg)),
         Err(e) => Json(tool.err_result(e)),
     }
@@ -412,7 +424,16 @@ async fn api_analysis_start(
     tokio::task::spawn_blocking(move || {
         let started = Instant::now();
         let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            let player = crate::alphabeta_player::AlphaBetaPlayer::from_options(&options);
+            let player = match crate::alphabeta_player::AlphaBetaPlayer::from_options(&options) {
+                Ok(player) => player,
+                Err(error) => {
+                    let mut current = view.lock().unwrap_or_else(|e| e.into_inner());
+                    current.ok = false;
+                    current.running = false;
+                    current.message = error;
+                    return;
+                }
+            };
             let search_started = Instant::now();
             let weights = player.weights();
             let config = player.config();
@@ -544,6 +565,47 @@ async fn api_training_status() -> impl IntoResponse {
     }
 }
 
+/// Web pages from other sites must not drive this unauthenticated local API.
+/// Browsers name the calling page in `Origin`; the workbench is always opened
+/// on this machine, directly, through Vite or through an SSH tunnel.
+async fn reject_other_sites(request: Request, next: Next) -> Response {
+    let foreign = request
+        .headers()
+        .get(header::ORIGIN)
+        .is_some_and(|origin| !origin.to_str().is_ok_and(is_loopback_origin));
+    if foreign {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(
+                serde_json::json!({ "ok": false, "message": "Request from another site refused" }),
+            ),
+        )
+            .into_response();
+    }
+    next.run(request).await
+}
+
+fn is_loopback_origin(origin: &str) -> bool {
+    origin
+        .parse::<Uri>()
+        .is_ok_and(|uri| matches!(uri.host(), Some("localhost" | "127.0.0.1" | "[::1]")))
+}
+
+/// Name inside the game library, or an error for a path that would leave it.
+fn library_name(filename: &str) -> Result<String, String> {
+    let name = filename.strip_prefix("games/").unwrap_or(filename);
+    let inside = !name.is_empty()
+        && !name.contains('\\')
+        && Path::new(name)
+            .components()
+            .all(|part| matches!(part, Component::Normal(_)));
+    if inside {
+        Ok(format!("games/{name}"))
+    } else {
+        Err(format!("Not a name inside the games folder: {filename}"))
+    }
+}
+
 pub fn app_router(state: AppState, static_dir: Option<PathBuf>) -> Router {
     let api = Router::new()
         .route("/state", get(api_state))
@@ -565,12 +627,8 @@ pub fn app_router(state: AppState, static_dir: Option<PathBuf>) -> Router {
         .route("/training/status", get(api_training_status))
         .with_state(state);
 
-    let cors = CorsLayer::new()
-        .allow_origin(Any)
-        .allow_methods(Any)
-        .allow_headers(Any);
-
-    let mut router = Router::new().nest("/api", api).layer(cors);
+    let api = api.layer(middleware::from_fn(reject_other_sites));
+    let mut router = Router::new().nest("/api", api);
 
     if let Some(dir) = static_dir {
         if dir.exists() {
@@ -598,6 +656,55 @@ pub async fn serve(addr: SocketAddr, static_dir: Option<PathBuf>) -> Result<(), 
         .await
         .map_err(|e| format!("server error: {}", e))?;
     Ok(())
+}
+
+#[cfg(test)]
+mod access_tests {
+    use super::*;
+
+    #[test]
+    fn only_pages_on_this_machine_may_call_the_api() {
+        for origin in [
+            "http://localhost:5173",
+            "http://127.0.0.1:3000",
+            "http://[::1]:3000",
+        ] {
+            assert!(is_loopback_origin(origin), "{origin}");
+        }
+        for origin in [
+            "https://example.com",
+            "http://localhost.example.com",
+            "http://127.0.0.1.example.com:3000",
+            "null",
+            "",
+        ] {
+            assert!(!is_loopback_origin(origin), "{origin}");
+        }
+    }
+
+    #[test]
+    fn saves_stay_inside_the_games_folder() {
+        for (name, expected) in [
+            ("mine.json", "games/mine.json"),
+            ("games/mine.json", "games/mine.json"),
+            ("folder/mine.json", "games/folder/mine.json"),
+        ] {
+            assert_eq!(library_name(name).unwrap(), expected);
+        }
+        for name in [
+            "",
+            "..",
+            "../mine.json",
+            "./../../mine.json",
+            "games/../models/ab-seed.json",
+            "games//etc/passwd",
+            "/etc/passwd",
+            "folder/../../mine.json",
+            "..\\mine.json",
+        ] {
+            assert!(library_name(name).is_err(), "{name}");
+        }
+    }
 }
 
 #[cfg(test)]

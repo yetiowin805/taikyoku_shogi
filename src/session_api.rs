@@ -409,7 +409,7 @@ impl DebugTool {
         opts: &crate::player::AgentOptions,
     ) -> Result<(String, Option<crate::search::SearchInfo>), String> {
         if matches!(name, "ab" | "search") {
-            let player = crate::alphabeta_player::AlphaBetaPlayer::from_options(opts);
+            let player = crate::alphabeta_player::AlphaBetaPlayer::from_options(opts)?;
             let info = player.search_info(self.game_state_ref());
             let msg = match &info.best_move {
                 Some(label) => format!(
@@ -446,7 +446,7 @@ impl DebugTool {
         opts: &crate::player::AgentOptions,
     ) -> Result<(String, Option<crate::search::SearchInfo>), String> {
         if matches!(name, "ab" | "search") {
-            let player = crate::alphabeta_player::AlphaBetaPlayer::from_options(opts);
+            let player = crate::alphabeta_player::AlphaBetaPlayer::from_options(opts)?;
             let side = match self.game_state_ref().get_current_turn() {
                 Color::Black => "Black",
                 Color::White => "White",

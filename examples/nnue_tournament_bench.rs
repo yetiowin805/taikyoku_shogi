@@ -65,6 +65,7 @@ fn main() {
                 AlphaBetaPlayer::from_checkpoint(
                     EvalCheckpoint::load_path(&corpus.models[q.model].path).unwrap(),
                 )
+                .unwrap()
             });
         let state = &states[q.position];
         let mut cfg = player.config().clone();

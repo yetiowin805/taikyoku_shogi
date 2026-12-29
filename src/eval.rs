@@ -1320,7 +1320,15 @@ pub fn has_both_wing_dirs(pt: PieceType) -> bool {
 
 /// File-PST eligibility: not royal, not enumerated asymmetric, both wings present.
 pub fn uses_file_pst(pt: PieceType) -> bool {
-    !pt.is_royal() && !is_file_pst_asymmetric(pt) && has_both_wing_dirs(pt)
+    static TABLE: OnceLock<Vec<bool>> = OnceLock::new();
+    TABLE.get_or_init(|| {
+        let mut table = vec![false; ALL_PIECE_TYPES.len()];
+        for &pt in ALL_PIECE_TYPES {
+            table[pt as usize] =
+                !pt.is_royal() && !is_file_pst_asymmetric(pt) && has_both_wing_dirs(pt);
+        }
+        table
+    })[pt as usize]
 }
 
 /// Horizontally symmetric file table: `lerp(center, edge, |file-17.5|/17.5)`.
@@ -1509,7 +1517,7 @@ impl EvalCheckpoint {
             fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
         let text = serde_json::to_string_pretty(self).map_err(|e| e.to_string())?;
-        fs::write(path.as_ref(), text).map_err(|e| e.to_string())
+        crate::training::durable::write(path.as_ref(), text.as_bytes(), false)
     }
 }
 
@@ -1536,6 +1544,8 @@ pub struct EvalInc {
     v9: v9::Accumulator,
     v10: [i32; 2],
     weight_seed: u64,
+    /// Whether `pst` and `undev` are kept. A bound network never reads them.
+    positional: bool,
     mat: [f32; 2],
     pst: [f32; 2],
     undev: [f32; 2],
@@ -1555,6 +1565,7 @@ impl EvalInc {
     pub fn from_board(board: &Board, weights: &EvalWeights) -> Self {
         let mut inc = Self {
             weight_seed: weights.weight_seed,
+            positional: weights.nnue_runtime.is_none(),
             v9: v9::Accumulator::default(),
             v10: [0; 2],
             mat: [0.0; 2],
@@ -1579,7 +1590,7 @@ impl EvalInc {
     }
 
     pub fn matches(&self, weights: &EvalWeights) -> bool {
-        self.weight_seed == weights.weight_seed
+        self.weight_seed == weights.weight_seed && self.positional == weights.nnue_runtime.is_none()
     }
 
     fn add(&mut self, piece: &Piece, weights: &EvalWeights) {
@@ -1592,8 +1603,10 @@ impl EvalInc {
             self.v10[i] += trial.contribution(piece, weights);
         }
         self.mat[i] += material_piece_value(piece, weights);
-        self.pst[i] += rank_pst_excess(piece, weights);
-        self.undev[i] += undeveloped_penalty_for_piece(piece, weights);
+        if self.positional {
+            self.pst[i] += rank_pst_excess(piece, weights);
+            self.undev[i] += undeveloped_penalty_for_piece(piece, weights);
+        }
         if piece.piece_type.is_royal() {
             self.royals[i] = self.royals[i].saturating_add(1);
         } else {
@@ -1611,8 +1624,10 @@ impl EvalInc {
             self.v10[i] -= trial.contribution(piece, weights);
         }
         self.mat[i] -= material_piece_value(piece, weights);
-        self.pst[i] -= rank_pst_excess(piece, weights);
-        self.undev[i] -= undeveloped_penalty_for_piece(piece, weights);
+        if self.positional {
+            self.pst[i] -= rank_pst_excess(piece, weights);
+            self.undev[i] -= undeveloped_penalty_for_piece(piece, weights);
+        }
         if piece.piece_type.is_royal() {
             self.royals[i] = self.royals[i].saturating_sub(1);
         } else {
@@ -2035,25 +2050,15 @@ pub fn list_model_files(dir: impl AsRef<Path>) -> Result<Vec<String>, String> {
     Ok(names)
 }
 
-/// Load checkpoint from path, or built-in seed if missing.
-pub fn load_checkpoint_or_seed(path: impl AsRef<Path>) -> EvalCheckpoint {
-    match EvalCheckpoint::load_path(path.as_ref()) {
-        Ok(cp) => cp,
-        Err(error) => {
-            // An explicitly declared NNUE must never silently become the seed engine.
-            let declared = fs::read_to_string(path.as_ref())
-                .ok()
-                .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
-                .is_some_and(|v| !v["weights"]["nnue"].is_null());
-            if declared {
-                panic!(
-                    "NNUE checkpoint {} failed: {error}",
-                    path.as_ref().display()
-                );
-            }
-            EvalCheckpoint::seed("ab-seed")
-        }
+/// The shipped default checkpoint, or the built-in seed where that file does not
+/// exist. A model someone asked for by path goes through
+/// [`EvalCheckpoint::load_path`] instead, so it can never turn into the seed.
+pub fn load_default_checkpoint() -> Result<EvalCheckpoint, String> {
+    if !Path::new(DEFAULT_MODEL_PATH).exists() {
+        return Ok(EvalCheckpoint::seed("ab-seed"));
     }
+    EvalCheckpoint::load_path(DEFAULT_MODEL_PATH)
+        .map_err(|e| format!("cannot load {DEFAULT_MODEL_PATH}: {e}"))
 }
 
 #[cfg(test)]
