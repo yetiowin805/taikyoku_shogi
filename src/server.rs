@@ -146,8 +146,9 @@ impl ServerState {
         tool
     }
 
-    async fn begin_analysis(&self) -> (crate::game_state::GameState, AnalysisJob) {
+    async fn begin_analysis(&self) -> Result<(crate::game_state::GameState, AnalysisJob), String> {
         let tool = self.tool.lock().await;
+        tool.require_current_rules()?;
         let job_id = self.next_analysis_id.fetch_add(1, Ordering::Relaxed);
         let job = AnalysisJob {
             id: job_id,
@@ -164,7 +165,7 @@ impl ServerState {
         if let Some(previous) = self.analysis.lock().await.replace(job.clone()) {
             previous.cancel.store(true, Ordering::Relaxed);
         }
-        (tool.game_state_ref().clone(), job)
+        Ok((tool.game_state_ref().clone(), job))
     }
 }
 
@@ -414,7 +415,15 @@ async fn api_analysis_start(
             cancel,
             view,
         },
-    ) = state.begin_analysis().await;
+    ) = match state.begin_analysis().await {
+        Ok(job) => job,
+        Err(message) => {
+            return (
+                StatusCode::CONFLICT,
+                Json(serde_json::json!({"ok":false,"message":message})),
+            )
+        }
+    };
     let side = match game_state.get_current_turn() {
         crate::piece::Color::Black => "Black",
         crate::piece::Color::White => "White",
@@ -721,12 +730,14 @@ mod analysis_tests {
 
         // Queue both requests on the same position without spawning a search.
         let held = state.tool.lock().await;
-        let ((_, a), (_, b), ()) = tokio::join!(
+        let (a, b, ()) = tokio::join!(
             biased;
             state.begin_analysis(),
             state.begin_analysis(),
             async { drop(held) }
         );
+        let (_, a) = a.unwrap();
+        let (_, b) = b.unwrap();
         assert!(a.cancel.load(Ordering::Relaxed));
         assert!(!b.cancel.load(Ordering::Relaxed));
         assert_eq!(state.analysis.lock().await.as_ref().unwrap().id, b.id);
@@ -744,7 +755,7 @@ mod analysis_tests {
         let mv = tool.game_state_ref().generate_legal_moves().pop().unwrap();
         tool.apply_live_move_pub(mv).unwrap();
         drop(tool);
-        let (position, fresh) = state.begin_analysis().await;
+        let (position, fresh) = state.begin_analysis().await.unwrap();
         assert_eq!(position.get_current_turn(), crate::piece::Color::White);
         assert!(!fresh.cancel.load(Ordering::Relaxed));
     }
