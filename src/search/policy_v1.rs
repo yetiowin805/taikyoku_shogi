@@ -1,7 +1,8 @@
 //! Opt-in policy_v1 tournament cohort. Move selection runs above the
 //! quiescence horizon, independently of the parent's evaluation and trial.
-mod features;
-mod net;
+pub(crate) mod features;
+pub mod lab;
+pub(crate) mod net;
 use super::*;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -81,16 +82,19 @@ impl<'de> Deserialize<'de> for Policy {
 }
 
 #[derive(Default)]
-pub(super) struct Path(Vec<features::Step>);
+pub(super) struct Path(Vec<features::Step>, Vec<Move>);
 impl Path {
     pub(super) fn start(&mut self, st: &GameState) {
         self.0 = features::from_history(st);
+        self.1.clear();
     }
     pub(super) fn push(&mut self, mv: &Move, side: Color) {
         self.0.push((mv.from, mv.to, side));
+        self.1.push(mv.clone());
     }
     pub(super) fn pop(&mut self) {
         self.0.pop();
+        self.1.pop();
     }
 }
 
@@ -107,15 +111,32 @@ impl Policy {
         self.0.data.recipe
     }
     pub(super) fn active(&self, d: u32, ctx: &SearchContext) -> bool {
+        let kn = lab::get();
+        if kn.on {
+            let root = ctx.phase == "root";
+            let own = (ctx.ply - ctx.root_ply).is_multiple_of(2);
+            return ctx.allow_null
+                && !ctx.experiments.verifying_null
+                && d >= if root { kn.rsd } else { kn.sd }
+                && kn.at & if root { 1 } else { 2 } != 0
+                && kn.side & if own { 1 } else { 2 } != 0;
+        }
         ctx.allow_null && !ctx.experiments.verifying_null && d >= self.start_depth()
     }
     pub(super) fn start_depth(&self) -> u32 {
+        let kn = lab::get();
+        if kn.on {
+            return if kn.at & 1 == 0 { 99 } else { kn.rsd };
+        }
         match self.recipe() {
             Recipe::Exchange | Recipe::ThreatLMR => 2,
             _ => 3,
         }
     }
     pub(super) fn selects(&self) -> bool {
+        if lab::get().on {
+            return true;
+        }
         self.recipe() != Recipe::ThreatLMR
     }
     pub(super) fn defenses(&self, st: &GameState, w: &EvalWeights, moves: &[Move]) -> Vec<bool> {
@@ -126,6 +147,20 @@ impl Policy {
         }
     }
     pub(super) fn reduce(&self, red: u32, index: usize, saved: bool) -> u32 {
+        let kn = lab::get();
+        if kn.on {
+            return match kn.red {
+                1 => 0,
+                2 => {
+                    if index < 5 {
+                        0
+                    } else {
+                        red.min(1)
+                    }
+                }
+                _ => red,
+            };
+        }
         match self.recipe() {
             Recipe::Top10R => {
                 if index < 5 {
@@ -145,12 +180,17 @@ impl Policy {
         &self,
         st: &GameState,
         w: &EvalWeights,
-        ctx: &SearchContext,
+        ctx: &mut SearchContext,
         moves: &mut Vec<Move>,
         pins: Pins<'_>,
+        depth: u32,
     ) {
         if moves.is_empty() {
             return;
+        }
+        lab::sample(ctx, depth);
+        if lab::get().on {
+            return self.lab_select(st, w, ctx, moves, pins, depth);
         }
         let recipe = self.recipe();
         let root = matches!(pins, Pins::Root { .. });

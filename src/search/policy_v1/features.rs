@@ -542,3 +542,78 @@ fn approx(st: &GameState, w: &EvalWeights, mvs: &[Move], om: &[Move]) -> Vec<f32
         })
         .collect()
 }
+
+/// Captures open to the side to move, best gain for each victim square, best first.
+fn takes(
+    st: &GameState,
+    w: &EvalWeights,
+    buf: &mut Vec<Move>,
+    def: &mut Def,
+) -> Vec<(f32, Position, Position)> {
+    st.generate_legal_moves_mode_into(LegalMoveGen::CapturesOnly, buf);
+    let b = st.get_board();
+    let me = st.get_current_turn();
+    let one = b.royal_count(me.opposite()) == 1;
+    def.clear();
+    let mut o: Vec<(f32, Position, Position)> = vec![];
+    for m in buf.iter() {
+        let c = capture(b, m, w);
+        let mut g = c.enemy - c.own;
+        if c.royal && one {
+            g = 5000.0;
+        } else {
+            if g <= 0.0 {
+                continue;
+            }
+            if def.get(b, m.to, me.opposite()) {
+                g -= material_piece_value(&b.get_piece(m.from).unwrap(), w);
+            }
+            if g <= 0.0 {
+                continue;
+            }
+        }
+        match o.iter_mut().find(|x| x.1 == m.to) {
+            Some(x) if x.0 < g => *x = (g, m.to, m.from),
+            Some(_) => {}
+            None => o.push((g, m.to, m.from)),
+        }
+    }
+    o.sort_by(|x, y| y.0.total_cmp(&x.0));
+    o
+}
+/// What both sides can take after each move, played out on the board rather than estimated:
+/// the reply's best and second capture, our best and second capture if the reply does nothing,
+/// how much each of ours grew, our second capture by a piece the reply cannot take, and a check on the last royal.
+pub(super) fn after(st: &GameState, w: &EvalWeights, mvs: &[Move]) -> Vec<[f32; 8]> {
+    let mut s = st.clone();
+    s.prepare_search();
+    let me = st.get_current_turn();
+    let (mut buf, mut def) = (vec![], Def::new());
+    let now = takes(&s, w, &mut buf, &mut def);
+    let at = |l: &[(f32, Position, Position)], i: usize| l.get(i).map_or(0.0, |x| x.0.min(5000.0));
+    mvs.iter()
+        .map(|m| {
+            let u = s.make_move_for_search(m.clone()).expect("legal");
+            let him = takes(&s, w, &mut buf, &mut def);
+            s.set_current_turn(me);
+            let mine = takes(&s, w, &mut buf, &mut def);
+            s.set_current_turn(me.opposite());
+            let safe: Vec<_> = mine
+                .iter()
+                .filter(|x| !him.iter().any(|h| h.1 == x.2))
+                .copied()
+                .collect();
+            s.unmake_move_for_search(u);
+            [
+                lg(at(&him, 0)),
+                lg(at(&him, 1)),
+                lg(at(&mine, 0)),
+                lg(at(&mine, 1)),
+                lg(at(&mine, 0) - at(&now, 0)),
+                lg(at(&mine, 1) - at(&now, 1)),
+                lg(at(&safe, 1)),
+                f32::from(at(&mine, 0) >= 5000.0),
+            ]
+        })
+        .collect()
+}

@@ -1188,6 +1188,7 @@ mod tests {
                     std::slice::from_ref(&mv),
                     0,
                     None,
+                    &[],
                 );
                 assert_eq!(score != i32::MIN + 1, searched);
                 assert_eq!(pos.hash(), state.hash());

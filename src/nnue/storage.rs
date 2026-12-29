@@ -102,8 +102,8 @@ impl Drop for Accumulator {
     }
 }
 
-fn row_key(piece: &Piece, side: usize) -> usize {
-    let ability = features::schema().row_classes[features::key(piece)];
+fn row_key(schema: &features::Schema, piece: &Piece, side: usize) -> usize {
+    let ability = schema.row_classes[features::key(piece)];
     let relative_color = usize::from(piece.color == Color::White) ^ side;
     let square = if side == 1 {
         1295 - piece.position.to_index()
@@ -129,7 +129,7 @@ impl Accumulator {
         self.ensure_storage();
         // The cache identity is the exact selected feature set, including the
         // original ability list (White jumping pieces may differ from Black).
-        let key = row_key(piece, side);
+        let key = row_key(self.net.schema, piece, side);
         let mut slot = row_slot(key);
         let base = slot & !(ROW_WAYS - 1);
         // A set fills in order, with no deletion. On a full-set miss, replace
@@ -181,6 +181,7 @@ impl Accumulator {
     }
     fn add_direct(&self, dst: &mut [i32], piece: &Piece, side: usize, sign: i32) {
         fn add<T: Copy + Into<i32>>(
+            schema: &features::Schema,
             weights: &[T],
             dst: &mut [i32],
             piece: &Piece,
@@ -188,7 +189,7 @@ impl Accumulator {
             sign: i32,
         ) {
             let width = dst.len();
-            features::visit(piece, [Color::Black, Color::White][side], |index| {
+            schema.visit(piece, [Color::Black, Color::White][side], |index| {
                 for (sum, &weight) in dst
                     .iter_mut()
                     .zip(&weights[index * width..(index + 1) * width])
@@ -198,8 +199,12 @@ impl Accumulator {
             });
         }
         match &self.net.weights {
-            super::TransformerWeights::Byte(weights) => add(weights, dst, piece, side, sign),
-            super::TransformerWeights::Wide(weights) => add(weights, dst, piece, side, sign),
+            super::TransformerWeights::Byte(weights) => {
+                add(self.net.schema, weights, dst, piece, side, sign)
+            }
+            super::TransformerWeights::Wide(weights) => {
+                add(self.net.schema, weights, dst, piece, side, sign)
+            }
         }
     }
     pub(super) fn change_cached(&mut self, piece: &Piece, sign: i32) {
@@ -462,7 +467,7 @@ mod tests {
             for index in 0..1296 {
                 let square = Position::from_index(index).unwrap();
                 let piece = Piece::new(kind, Color::Black, square);
-                let key = row_key(&piece, 0);
+                let key = row_key(features::schema(), &piece, 0);
                 if row_slot(key) < ROW_WAYS && board.is_empty(square) {
                     board.place_piece(piece);
                     pieces.push(piece);
@@ -477,7 +482,7 @@ mod tests {
         for (i, piece) in pieces[..ROW_WAYS].iter().enumerate() {
             assert_eq!(
                 acc.ensure_row(piece, 0),
-                Some((i * net.width, row_key(piece, 0)))
+                Some((i * net.width, row_key(features::schema(), piece, 0)))
             );
         }
         for (i, piece) in pieces[..ROW_WAYS].iter().enumerate().rev() {
@@ -486,7 +491,7 @@ mod tests {
         let original = reference(&net, &board);
         acc.sums.clone_from(&original);
         let snapshot = acc.save_and_apply(pieces.iter(), None);
-        let last_key = row_key(&pieces[ROW_WAYS], 0);
+        let last_key = row_key(features::schema(), &pieces[ROW_WAYS], 0);
         assert_eq!(acc.storage.keys[row_slot(last_key)], last_key);
         assert_eq!(acc.sums, reference(&net, &Board::new()));
         assert!(acc.restore_sums(snapshot));

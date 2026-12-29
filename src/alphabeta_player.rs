@@ -182,6 +182,63 @@ impl AlphaBetaPlayer {
         self.search_with_progress(state, config, &mut |_, _, _, _, _| {})
     }
 
+    pub fn lab_values(
+        &self,
+        state: &GameState,
+        config: &SearchConfig,
+        d: u32,
+        win: i32,
+        list: &[Move],
+    ) -> Vec<i32> {
+        let _scope = self
+            .weights
+            .nnue_runtime
+            .as_ref()
+            .map(|_| self.cache.enter());
+        crate::search::policy_v1::lab::values(state, &self.weights, config, d, win, list)
+    }
+
+    #[allow(clippy::type_complexity)]
+    pub fn lab_best_first(
+        &self,
+        state: &GameState,
+        config: &SearchConfig,
+        ms: u64,
+        ld: u32,
+        c: f32,
+        tau: f32,
+    ) -> (
+        Option<Move>,
+        Option<Move>,
+        i32,
+        usize,
+        usize,
+        Vec<(u32, i32)>,
+    ) {
+        let _scope = self
+            .weights
+            .nnue_runtime
+            .as_ref()
+            .map(|_| self.cache.enter());
+        crate::search::policy_v1::lab::best_first(state, &self.weights, config, ms, ld, c, tau)
+    }
+
+    #[allow(clippy::type_complexity)]
+    pub fn lab_judge(
+        &self,
+        state: &GameState,
+        config: &SearchConfig,
+        cands: &[Move],
+        depth: u32,
+    ) -> (Vec<i32>, u32, Vec<(u32, Vec<i32>)>) {
+        let _scope = self
+            .weights
+            .nnue_runtime
+            .as_ref()
+            .map(|_| self.cache.enter());
+        crate::search::policy_v1::lab::judge(state, &self.weights, config, cands, depth)
+    }
+
     pub fn search_with_progress(
         &self,
         state: &GameState,

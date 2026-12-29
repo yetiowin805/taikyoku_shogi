@@ -36,6 +36,7 @@ pub struct Descriptor {
     pub feature_hash: String,
 }
 pub struct Network {
+    pub schema: &'static features::Schema,
     pub output_mode: OutputMode,
     pub width: usize,
     pub sha256: String,
@@ -151,12 +152,12 @@ impl Network {
         if d.width < 32 || d.width > 4096 || !d.width.is_multiple_of(32) {
             return Err("invalid NNUE width".into());
         }
-        if d.feature_hash
-            != format!(
-                "{:x}",
-                Sha256::digest(serde_json::to_vec(&features::schema().names).unwrap())
-            )
-        {
+        let schema = if d.feature_hash == features::schema().names_hash() {
+            features::schema()
+        } else {
+            features::schema_v2()
+        };
+        if d.feature_hash != schema.names_hash() {
             return Err("NNUE descriptor feature names differ".into());
         }
         let path = checkpoint
@@ -201,13 +202,13 @@ impl Network {
         if &bytes::<8>(&mut r)? != b"TKNNUE01" {
             return Err("invalid NNUE magic".into());
         }
-        if u32le(&mut r)? != 1
+        if u32le(&mut r)? != schema.version
             || u32le(&mut r)? as usize != d.width
-            || u32le(&mut r)? as usize != features::CHANNELS
+            || u32le(&mut r)? as usize != schema.channels
         {
             return Err("unsupported NNUE header".into());
         }
-        if bytes::<32>(&mut r)? != features::schema().hash {
+        if bytes::<32>(&mut r)? != schema.hash {
             return Err("NNUE feature schema mismatch".into());
         }
         if u32le(&mut r)? != 4096
@@ -218,7 +219,7 @@ impl Network {
         }
         let w = d.width;
         let expected = 64
-            + features::FEATURES * w * 2
+            + schema.features() * w * 2
             + w * 4
             + 2 * w * 32
             + 32 * 4
@@ -228,8 +229,9 @@ impl Network {
         if r.get_ref().metadata().map_err(|e| e.to_string())?.len() != expected as u64 {
             return Err("NNUE byte length mismatch".into());
         }
-        let weights = TransformerWeights::read(&mut r, features::FEATURES * w)?;
+        let weights = TransformerWeights::read(&mut r, schema.features() * w)?;
         let net = Arc::new(Self {
+            schema,
             output_mode: d.output_mode,
             width: w,
             sha256: d.sha256.clone(),
@@ -371,6 +373,7 @@ pub(crate) mod tests {
         }
         pub(crate) fn clone_for_test(&self) -> Network {
             Network {
+                schema: self.schema,
                 output_mode: self.output_mode,
                 width: self.width,
                 sha256: self.sha256.clone(),
@@ -387,6 +390,7 @@ pub(crate) mod tests {
     }
     pub(crate) fn net(width: usize, tag: &str) -> Arc<Network> {
         Arc::new(Network {
+            schema: features::schema(),
             output_mode: OutputMode::Residual,
             width,
             sha256: tag.into(),
