@@ -85,7 +85,7 @@ impl CompactCapability {
         match self {
             Self::Simple(d, m) => 1 + u64::from(*d) + u64::from(*m),
             Self::Range(d, b, s) => {
-                2 + u64::from(*d) + *b as u64 + u64::from(s.contains(&PieceType::King))
+                2 + u64::from(*d) + mode(*b) + u64::from(s.contains(&PieceType::King))
             }
             Self::Jumping(o) => {
                 3 + o
@@ -101,6 +101,15 @@ impl CompactCapability {
         }
     }
 }
+fn mode(blocking: taikyoku_shogi::movement::BlockingMode) -> u64 {
+    use taikyoku_shogi::movement::BlockingMode;
+    match blocking {
+        BlockingMode::NoJump => 0,
+        BlockingMode::Jump => 1,
+        BlockingMode::Capturing => 2,
+        BlockingMode::JumpUpTo(limit) => 3 + u64::from(limit),
+    }
+}
 fn capability_checksum(cap: &taikyoku_shogi::movement::MovementCapability) -> u64 {
     use taikyoku_shogi::movement::MovementCapability as C;
     match cap {
@@ -114,7 +123,7 @@ fn capability_checksum(cap: &taikyoku_shogi::movement::MovementCapability) -> u6
             cannot_jump_over,
         } => {
             2 + u64::from(*directions)
-                + *blocking as u64
+                + mode(*blocking)
                 + u64::from(cannot_jump_over.contains(&PieceType::King))
         }
         C::Jumping { offsets } => {

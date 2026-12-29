@@ -61,6 +61,9 @@ pub enum BlockingMode {
     NoJump,
     /// Jump: Can jump over pieces without capturing them (pieces remain on board)
     Jump,
+    /// JumpUpTo(n): Like Jump, but passes over at most `n` pieces of either color.
+    /// The next piece can be captured if it is an enemy, and always ends the slide.
+    JumpUpTo(u8),
     /// Capturing: Jumps over and captures all pieces in path (both enemy and friendly),
     /// but cannot land on a friendly piece
     Capturing,
