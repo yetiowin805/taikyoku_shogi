@@ -297,16 +297,8 @@ impl Accumulator {
             let mut x = input.borrow_mut();
             x.resize(2 * w, 0);
             for side in 0..2 {
-                for (d, &a) in x[side * w..(side + 1) * w]
-                    .iter_mut()
-                    .zip(&self.sums[(first ^ side) * w..((first ^ side) + 1) * w])
-                {
-                    // Exact i32 form of ((a*127+2048)/4096).clamp(0,127): below -16 the
-                    // quotient is <= 0 and above 4128 it is >= 127, so pre-clamping a
-                    // keeps the product in i32 and lets the loop vectorize.
-                    let a = a.clamp(-16, 4128);
-                    *d = ((a * 127 + 2048) / 4096).clamp(0, 127) as u8;
-                }
+                let sums = &self.sums[(first ^ side) * w..((first ^ side) + 1) * w];
+                packed::activate(sums, &mut x[side * w..(side + 1) * w]);
             }
             let mut h = [0i32; 32];
             packed::affine32(&x, &self.net.h1, &mut h);
