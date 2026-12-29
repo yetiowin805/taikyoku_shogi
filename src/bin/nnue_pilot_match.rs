@@ -47,8 +47,8 @@ fn run() -> Result<(), String> {
     {
         return Err("search settings differ".into());
     }
-    let a = AlphaBetaPlayer::from_checkpoint(cp_a);
-    let b = AlphaBetaPlayer::from_checkpoint(cp_b);
+    let a = AlphaBetaPlayer::from_checkpoint(cp_a)?;
+    let b = AlphaBetaPlayer::from_checkpoint(cp_b)?;
     let mut cfg = a.config().clone();
     let mut other = b.config().clone();
     cfg.depth = 8;

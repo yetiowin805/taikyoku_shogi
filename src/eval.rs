@@ -1813,7 +1813,7 @@ impl EvalCheckpoint {
             fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
         let text = serde_json::to_string_pretty(self).map_err(|e| e.to_string())?;
-        fs::write(path.as_ref(), text).map_err(|e| e.to_string())
+        crate::training::durable::write(path.as_ref(), text.as_bytes(), false)
     }
 }
 
@@ -2339,25 +2339,15 @@ pub fn list_model_files(dir: impl AsRef<Path>) -> Result<Vec<String>, String> {
     Ok(names)
 }
 
-/// Load checkpoint from path, or built-in seed if missing.
-pub fn load_checkpoint_or_seed(path: impl AsRef<Path>) -> EvalCheckpoint {
-    match EvalCheckpoint::load_path(path.as_ref()) {
-        Ok(cp) => cp,
-        Err(error) => {
-            // An explicitly declared NNUE must never silently become the seed engine.
-            let declared = fs::read_to_string(path.as_ref())
-                .ok()
-                .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
-                .is_some_and(|v| !v["weights"]["nnue"].is_null());
-            if declared {
-                panic!(
-                    "NNUE checkpoint {} failed: {error}",
-                    path.as_ref().display()
-                );
-            }
-            EvalCheckpoint::seed("ab-seed")
-        }
+/// The shipped default checkpoint, or the built-in seed where that file does not
+/// exist. A model someone asked for by path goes through
+/// [`EvalCheckpoint::load_path`] instead, so it can never turn into the seed.
+pub fn load_default_checkpoint() -> Result<EvalCheckpoint, String> {
+    if !Path::new(DEFAULT_MODEL_PATH).exists() {
+        return Ok(EvalCheckpoint::seed("ab-seed"));
     }
+    EvalCheckpoint::load_path(DEFAULT_MODEL_PATH)
+        .map_err(|e| format!("cannot load {DEFAULT_MODEL_PATH}: {e}"))
 }
 
 #[cfg(test)]

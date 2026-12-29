@@ -610,7 +610,7 @@ mod tests {
             let mut cp = crate::eval::EvalCheckpoint::seed("search-test");
             cp.search_defaults.experiment = policy;
             let cp = serde_json::from_str(&serde_json::to_string(&cp).unwrap()).unwrap();
-            let player = crate::alphabeta_player::AlphaBetaPlayer::from_checkpoint(cp);
+            let player = crate::alphabeta_player::AlphaBetaPlayer::from_checkpoint(cp).unwrap();
             assert_eq!(player.config().experiment, policy);
         }
         assert!(serde_json::from_str::<crate::eval::SearchDefaults>(
@@ -652,7 +652,8 @@ mod tests {
                 checkpoint.search_defaults.trial = trial;
                 let checkpoint =
                     serde_json::from_str(&serde_json::to_string(&checkpoint).unwrap()).unwrap();
-                let player = crate::alphabeta_player::AlphaBetaPlayer::from_checkpoint(checkpoint);
+                let player =
+                    crate::alphabeta_player::AlphaBetaPlayer::from_checkpoint(checkpoint).unwrap();
                 assert_eq!(player.config().experiment, foundation);
                 assert_eq!(player.config().trial, trial);
             }

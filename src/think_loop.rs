@@ -7,7 +7,8 @@
 //! go depth N time_ms M model PATH
 //! quit
 //! ```
-//! Replies `bestmove <encoded>` or `bestmove (none)`.
+//! Replies `bestmove <encoded>`, or `bestmove (none)` if there is no legal move
+//! or a command could not be read (stderr says why).
 
 use crate::alphabeta_player::AlphaBetaPlayer;
 use crate::game_state::GameState;
@@ -16,79 +17,89 @@ use crate::player::AgentOptions;
 use std::io::{self, BufRead, Write};
 
 pub fn run_think_loop() {
-    let stdin = io::stdin();
-    let mut stdout = io::stdout();
-    let mut state = GameState::new();
-    state.setup_initial_position();
-    let mut depth: Option<u32> = None;
-    let mut time_ms: Option<u64> = None;
-    let mut model: Option<String> = None;
+    // A closed pipe means that the controlling process is gone.
+    let _ = think_loop(io::stdin().lock(), io::stdout().lock());
+}
 
-    for line in stdin.lock().lines() {
-        let line = match line {
-            Ok(l) => l,
-            Err(_) => break,
-        };
-        let line = line.trim();
-        if line.is_empty() {
-            continue;
-        }
+fn think_loop(input: impl BufRead, mut out: impl Write) -> io::Result<()> {
+    let mut start = GameState::new();
+    start.setup_initial_position();
+    // An unreadable position clears the previous one, so that `go` cannot answer
+    // for a position nobody asked about.
+    let mut state = Ok(start);
+    let mut limits = GoLimits::default();
+
+    for line in input.lines() {
+        let line = line?;
         let parts: Vec<&str> = line.split_whitespace().collect();
-        match parts[0] {
-            "quit" => break,
-            "isready" => {
-                println!("readyok");
-            }
-            "position" => {
-                if parts.len() >= 2 && parts[1] == "startpos" {
-                    state = GameState::new();
-                    state.setup_initial_position();
-                } else if parts.len() >= 3 && parts[1] == "fen" {
-                    let fen = parts[2..].join(" ");
-                    match tsfen_decode(&fen).and_then(|pos| pos.to_state()) {
-                        Ok(pos) => state = pos,
-                        Err(e) => {
-                            eprintln!("info string TSFEN error: {e}");
-                        }
-                    }
+        match parts.first().copied() {
+            None => continue,
+            Some("quit") => break,
+            Some("isready") => writeln!(out, "readyok")?,
+            Some("position") => {
+                state = read_position(&parts[1..]);
+                if let Err(e) = &state {
+                    eprintln!("info string position error: {e}");
                 }
             }
-            "go" => {
-                let mut i = 1;
-                while i < parts.len() {
-                    match parts[i] {
-                        "depth" => {
-                            if let Some(v) = parts.get(i + 1).and_then(|s| s.parse().ok()) {
-                                depth = Some(v);
-                            }
-                            i += 2;
-                        }
-                        "time_ms" => {
-                            if let Some(v) = parts.get(i + 1).and_then(|s| s.parse().ok()) {
-                                time_ms = Some(v);
-                            }
-                            i += 2;
-                        }
-                        "model" => {
-                            if let Some(v) = parts.get(i + 1) {
-                                model = Some((*v).to_string());
-                            }
-                            i += 2;
-                        }
-                        _ => i += 1,
-                    }
-                }
-                match search_bestmove(&state, depth, time_ms, model.as_deref()) {
-                    Ok(tok) => println!("bestmove {tok}"),
+            Some("go") => {
+                let reply = limits.update(&parts[1..]).and_then(|()| {
+                    let state = state
+                        .as_ref()
+                        .map_err(|e| format!("no valid position: {e}"))?;
+                    search_bestmove(state, limits.depth, limits.time_ms, limits.model.as_deref())
+                });
+                match reply {
+                    Ok(tok) => writeln!(out, "bestmove {tok}")?,
                     Err(e) => {
                         eprintln!("info string search error: {e}");
-                        println!("bestmove (none)");
+                        writeln!(out, "bestmove (none)")?;
                     }
                 }
             }
-            _ => {}
+            Some(_) => {}
         }
-        let _ = stdout.flush();
+        out.flush()?;
+    }
+    Ok(())
+}
+
+fn read_position(args: &[&str]) -> Result<GameState, String> {
+    match args {
+        ["startpos", ..] => {
+            let mut state = GameState::new();
+            state.setup_initial_position();
+            Ok(state)
+        }
+        ["fen", fen @ ..] => tsfen_decode(&fen.join(" ")).and_then(|pos| pos.to_state()),
+        _ => Err("expected startpos or fen".into()),
+    }
+}
+
+/// Settings of earlier `go` commands stay in force until replaced.
+#[derive(Default)]
+struct GoLimits {
+    depth: Option<u32>,
+    time_ms: Option<u64>,
+    model: Option<String>,
+}
+
+impl GoLimits {
+    fn update(&mut self, args: &[&str]) -> Result<(), String> {
+        fn value<T: std::str::FromStr>(name: &str, text: Option<&&str>) -> Result<T, String> {
+            text.and_then(|text| text.parse().ok())
+                .ok_or_else(|| format!("{name} needs a valid value"))
+        }
+        let mut args = args.iter();
+        while let Some(&name) = args.next() {
+            match name {
+                "depth" => self.depth = Some(value(name, args.next())?),
+                "time_ms" => self.time_ms = Some(value(name, args.next())?),
+                "model" => self.model = Some(value(name, args.next())?),
+                _ => {}
+            }
+        }
+        Ok(())
     }
 }
 
@@ -106,7 +117,7 @@ pub fn search_bestmove(
         quiescence_depth: None,
         ..Default::default()
     };
-    let player = AlphaBetaPlayer::from_options(&opts);
+    let player = AlphaBetaPlayer::from_options(&opts)?;
     match player.choose_move_inner(state) {
         Some(mv) => Ok(move_encode(&mv)),
         None => Ok("(none)".into()),
@@ -125,6 +136,26 @@ mod tests {
     use super::*;
     use crate::board_position::BoardPosition;
     use crate::notation::{move_decode, move_encode};
+
+    #[test]
+    fn an_unreadable_command_is_refused_instead_of_searching_something_else() {
+        let ask = |commands: &str| {
+            let mut out = Vec::new();
+            think_loop(commands.as_bytes(), &mut out).unwrap();
+            String::from_utf8(out).unwrap()
+        };
+        for commands in [
+            "position fen TSFEN1 nonsense\ngo depth 1\n",
+            "position somewhere\ngo depth 1\n",
+            "go depth 1 time_ms 5s\n",
+            "go depth 1 model /missing/model.json\n",
+        ] {
+            assert_eq!(ask(commands), "bestmove (none)\n", "{commands}");
+        }
+        // The loop recovers with the next valid position.
+        let reply = ask("position fen bad\nposition startpos\ngo depth 1\nquit\n");
+        assert!(reply.starts_with("bestmove ") && reply != "bestmove (none)\n");
+    }
 
     #[test]
     fn think_loop_startpos_returns_legal_move() {

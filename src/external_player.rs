@@ -5,14 +5,23 @@ use crate::game_state::{GameState, Move};
 use crate::notation::{move_decode, tsfen_encode};
 use crate::player::{MoveAnnotation, Player};
 use crate::training::record::AgentSpec;
-use std::io::{BufRead, BufReader, Write};
-use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::io::{self, BufRead, BufReader, Write};
+use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+/// How long to wait for a reply to a search limited to `time_ms`. Old engines
+/// overrun their limit, more so on a busy machine; this only catches a hang.
+fn reply_limit(time_ms: u64) -> Duration {
+    Duration::from_millis(time_ms) * 10 + Duration::from_secs(60)
+}
 
 struct ThinkChild {
     child: Child,
     stdin: ChildStdin,
-    stdout: BufReader<ChildStdout>,
+    /// Read on a separate thread, because a pipe read has no timeout.
+    replies: Receiver<io::Result<String>>,
 }
 
 pub struct ExternalAbPlayer {
@@ -20,6 +29,8 @@ pub struct ExternalAbPlayer {
     depth: Option<u32>,
     max_time_ms: Option<u64>,
     model: Option<String>,
+    /// `None` for searches limited only by depth, which may take any time.
+    reply_limit: Option<Duration>,
 }
 
 impl ExternalAbPlayer {
@@ -56,15 +67,24 @@ impl ExternalAbPlayer {
             .stdout
             .take()
             .ok_or_else(|| format!("{engine}: no stdout"))?;
+        let (sender, replies) = mpsc::sync_channel(16);
+        std::thread::spawn(move || {
+            for line in BufReader::new(stdout).lines() {
+                if sender.send(line).is_err() {
+                    break;
+                }
+            }
+        });
         Ok(Self {
             inner: Mutex::new(ThinkChild {
                 child,
                 stdin,
-                stdout: BufReader::new(stdout),
+                replies,
             }),
             depth: spec.depth,
             max_time_ms: spec.max_time_ms,
             model: spec.model.clone(),
+            reply_limit: spec.max_time_ms.map(reply_limit),
         })
     }
 
@@ -88,16 +108,26 @@ impl ExternalAbPlayer {
             .flush()
             .map_err(|e| format!("think-loop flush: {e}"))?;
 
-        let mut line = String::new();
+        let deadline = spec.reply_limit.map(|limit| Instant::now() + limit);
         loop {
-            line.clear();
-            let n = child
-                .stdout
-                .read_line(&mut line)
-                .map_err(|e| format!("think-loop read: {e}"))?;
-            if n == 0 {
-                return Err("think-loop EOF".into());
-            }
+            let reply = match deadline {
+                Some(deadline) => child
+                    .replies
+                    .recv_timeout(deadline.saturating_duration_since(Instant::now())),
+                None => child
+                    .replies
+                    .recv()
+                    .map_err(|_| RecvTimeoutError::Disconnected),
+            };
+            let line = match reply {
+                Ok(line) => line.map_err(|e| format!("think-loop read: {e}"))?,
+                Err(RecvTimeoutError::Disconnected) => return Err("think-loop EOF".into()),
+                Err(RecvTimeoutError::Timeout) => {
+                    // A late reply would answer the wrong question.
+                    let _ = child.child.kill();
+                    return Err("think-loop stopped answering; killed it".into());
+                }
+            };
             let t = line.trim();
             if let Some(rest) = t.strip_prefix("bestmove ") {
                 if rest == "(none)" {
@@ -137,5 +167,22 @@ impl Drop for ExternalAbPlayer {
             let _ = g.child.kill();
             let _ = g.child.wait();
         }
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_engine_that_never_answers_is_stopped() {
+        // `yes think-loop` keeps printing lines that are not a move.
+        let mut player = ExternalAbPlayer::spawn("yes", &AgentSpec::new("ab")).unwrap();
+        player.reply_limit = Some(Duration::from_millis(50));
+        let mut state = GameState::new();
+        state.setup_initial_position();
+        assert!(player.choose_move(&state).is_none());
+        let exited = player.inner.lock().unwrap().child.wait().unwrap();
+        assert!(!exited.success());
     }
 }

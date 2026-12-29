@@ -121,7 +121,7 @@ pub fn player_by_name_with_options(
         "mi" | "heuristic" => Ok(Box::new(MinimalIntelligencePlayer)),
         "random" => Ok(Box::new(RandomPlayer)),
         "royal" => Ok(Box::new(RoyalCapturePlayer)),
-        "ab" | "search" => Ok(Box::new(AlphaBetaPlayer::from_options(opts))),
+        "ab" | "search" => Ok(Box::new(AlphaBetaPlayer::from_options(opts)?)),
         other => Err(format!(
             "Unknown player '{}'. Use mi, random, royal, or ab",
             other
