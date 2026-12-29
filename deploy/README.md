@@ -1068,3 +1068,27 @@ extra threat calculation in a two-stage search. All three share training
 targets and use 20 epochs, seed 0, 24 positions per batch, the top 32 and
 up to 64 sampled alternatives per position, temperature 40, and AdamW
 with peak learning rate 0.0015. Preserve the three exports together.
+
+### policy_v2 (first wave)
+
+Run `python3 deploy/policy_v2_agents.py "$RUN" "$NETWORK_DIR" "$OUT"` with
+the original policy_v1 `full.json`. Admit the roster under `policy_v2`
+after validating it with both new executables. Old readers reject these
+recipes. The shared policy descriptor uses only its 128-wide second network.
+The same three parents supply the evaluator, search settings and clock.
+
+All variants score the eligible list directly at three or more plies left.
+The root ranks moves once. H and X use the existing history and exchange
+backups respectively. Narrowing retains protected moves and the incumbent.
+The following widths count neural picks only.
+
+- All three parents get Full10H (fixed ten) and Full60H (60 at root depth
+  three, 20 at depth four and ten thereafter). Interior width is ten.
+- 6CmW10 and AoW10 also get Full10X, Full60X and FullOrder, which ranks
+  the entire list without a policy cutoff.
+- 6CmW10 adds Full30H (30/15/10), Full100H (100/30/15), and four
+  variations of Full60H. Root60H leaves interior search conventional.
+  ReplyOrder60H keeps the full ranked list on the opponent's turns,
+  and Reply20H gives that side 20 neural picks. Phase60H raises the
+  minimum width from ten towards 100 as the board falls from 320 to
+  160 pieces, then switches to ordering only at 160 or fewer.

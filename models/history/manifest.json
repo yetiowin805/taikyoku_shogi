@@ -228,6 +228,12 @@
       "git": "f38514c4e21f008fcb3e00630ce59ecdcb24b4cd",
       "kind": "logic",
       "summary": "Before the v10_experiments promotion curves, piece-specific incentives, obstruction and density adjustments."
+    },
+    {
+      "id": "LOGIC_PRE_POLICY_V2",
+      "git": "271d8d1a7bbe982f24c9cf281e82d9a0c8a24545",
+      "kind": "logic",
+      "summary": "Before policy_v2 full-network selection, progressive narrowing and reply experiments."
     }
   ]
 }

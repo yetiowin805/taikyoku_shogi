@@ -2169,6 +2169,7 @@ pub fn search_with_progress(
         ctx.policy_path.start(state);
     }
     let mut policy_defenses = Vec::new();
+    let mut policy_cuts = policy_v1::RootCuts::default();
     'depths: for d in 1..=max_depth {
         if ctx.timed_out() {
             break;
@@ -2211,7 +2212,7 @@ pub fn search_with_progress(
         // Score once on first reaching the policy horizon. Aspiration retries
         // and deeper iterations keep the shortlist and the incumbent.
         if let Some(policy) = root_policy.filter(|p| p.start_depth() == d && p.selects()) {
-            policy.select(
+            policy_cuts = policy.select(
                 &pos,
                 weights,
                 &ctx,
@@ -2222,6 +2223,7 @@ pub fn search_with_progress(
                 },
             );
         }
+        policy_cuts.narrow(d, &mut moves, &completed_best);
         let active_policy = root_policy.filter(|p| p.active(d, &ctx));
         if let Some(policy) = active_policy.filter(|p| !p.selects()) {
             // Reordering at the end of an iteration changes these indices.
@@ -3154,7 +3156,7 @@ fn alphabeta_impl(
     let selector = weights
         .policy_v1
         .as_ref()
-        .filter(|p| p.active(depth, ctx) && p.selects());
+        .filter(|p| p.interior() && p.active(depth, ctx) && p.selects());
     if let Some(policy) = selector {
         // Joint ranking must include quiet multi-leg routes even if a
         // conventional first stage would have cut off.
@@ -3265,7 +3267,7 @@ fn search_move_list(
     let policy = weights
         .policy_v1
         .as_ref()
-        .filter(|p| !skip_hang && p.active(depth, ctx));
+        .filter(|p| !skip_hang && p.interior() && p.active(depth, ctx));
     let saved = policy.map_or_else(Vec::new, |p| p.defenses(state, weights, moves));
 
     let quiet_threats = std::cell::OnceCell::new();
