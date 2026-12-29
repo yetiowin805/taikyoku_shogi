@@ -12,6 +12,7 @@
   "archive_completed_checkpoints": true,
   "feature_cache_bytes": 8589934592,
   "maintenance": {
+    "temporary_dataset_roots": ["/tmp"],
     "datasets": ["/absolute/completed/dataset"],
     "runs": ["/absolute/tournament/run"],
     "model_roots": ["/absolute/shared-model-store"],

@@ -895,6 +895,13 @@ missing dependency fails maintenance instead of silently skipping its backup.
 Pins override cache quotas. Historical games and retired models remain
 local until their consumers also have hydration gates.
 
+Set `maintenance.temporary_dataset_roots` to absolute scratch directories
+such as `["/tmp"]` on hosts that also run tests. Training still pins the
+inputs it uses. Datasets under these directories do not become permanent
+backup obligations, including registrations left by older clients. The
+default list is empty. Explicit `maintenance.datasets` entries and dependencies
+of permanent datasets remain required wherever they live.
+
 For a frozen older training program, hold the same input lease around its command:
 
 ```sh
