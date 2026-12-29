@@ -72,10 +72,7 @@ fn sign(state: &GameState) -> i32 {
 
 /// Follow tournament adjudication, not search's deliberately earlier repetition draw.
 fn terminal(state: &GameState, no_moves: bool) -> Option<i32> {
-    if state.is_draw_by_progress_rule()
-        || state.is_draw_by_fivefold_repetition()
-        || state.is_draw_by_insufficient_material()
-    {
+    if state.draw_reason().is_some() {
         Some(0)
     } else if let Some(winner) = state.get_winner() {
         Some(if winner == Color::Black { 1 } else { -1 })

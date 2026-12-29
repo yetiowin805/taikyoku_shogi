@@ -216,15 +216,7 @@ pub fn play_one_game(config: &WorkerConfig) -> Result<GameRecordV2, PlayFailure>
         {
             return Err(abort("stopped".into(), moves, clock_record));
         }
-        if state.is_draw_by_progress_rule() {
-            result = Some(GameResult::Draw);
-            break;
-        }
-        if state.is_draw_by_fivefold_repetition() {
-            result = Some(GameResult::Draw);
-            break;
-        }
-        if state.is_draw_by_insufficient_material() {
+        if state.draw_reason().is_some() {
             result = Some(GameResult::Draw);
             break;
         }
