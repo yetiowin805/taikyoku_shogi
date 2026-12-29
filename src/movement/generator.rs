@@ -265,9 +265,7 @@ impl MovementGenerator {
                         }
                         return true;
                     }
-                    if let Some(tp) = board.get_piece(pos) {
-                        // Occupied before target blocks further (enemy would have been target).
-                        let _ = tp;
+                    if !board.is_empty(pos) {
                         return false;
                     }
                 }
@@ -278,89 +276,45 @@ impl MovementGenerator {
                 blocking,
                 cannot_jump_over,
             } => {
-                if let Some(dir) = crate::attack_utils::get_direction_toward(piece.position, target)
-                {
-                    let adjusted = Self::adjust_directions_for_color(*directions, piece.color);
-                    if !crate::movement::direction::direction_set_contains(adjusted, dir) {
+                let Some(dir) = crate::attack_utils::get_direction_toward(piece.position, target)
+                else {
+                    return false;
+                };
+                let adjusted = Self::adjust_directions_for_color(*directions, piece.color);
+                if !crate::movement::direction::direction_set_contains(adjusted, dir) {
+                    return false;
+                }
+                // One-direction range walk (same rules as generate_range).
+                let (file_delta, rank_delta) = dir.to_offset();
+                let mut pos = piece.position;
+                let mut passed = 0u8;
+                loop {
+                    let Some(next) = pos.offset(file_delta, rank_delta) else {
+                        return false;
+                    };
+                    pos = next;
+                    let occupant = board.get_piece(pos);
+                    // Neither passed nor captured, so this comes before the landing test.
+                    if matches!(blocking, BlockingMode::Capturing)
+                        && occupant.is_some_and(|p| cannot_jump_over.contains(&p.piece_type))
+                    {
                         return false;
                     }
-                    // One-direction range walk (same rules as generate_range).
-                    let (file_delta, rank_delta) = dir.to_offset();
-                    let mut distance = 1u8;
-                    let mut passed = 0u8;
-                    let mut ray_has_enemy_capture = false;
-                    loop {
-                        let Some(pos) = piece
-                            .position
-                            .offset(file_delta * distance as i8, rank_delta * distance as i8)
-                        else {
-                            return false;
-                        };
-                        let target_piece = board.get_piece(pos);
-                        let is_empty = target_piece.is_none();
-                        let is_friendly = target_piece
-                            .map(|p| p.color == piece.color)
-                            .unwrap_or(false);
-                        let is_enemy = target_piece
-                            .map(|p| p.color != piece.color)
-                            .unwrap_or(false);
-                        let mut lands = false;
+                    if pos == target {
+                        return occupant.is_none_or(|p| p.color != piece.color);
+                    }
+                    if occupant.is_some() {
                         match blocking {
-                            BlockingMode::NoJump => {
-                                if is_enemy || is_empty {
-                                    lands = true;
-                                }
-                                if pos == target {
-                                    return lands;
-                                }
-                                if !is_empty {
+                            BlockingMode::NoJump => return false,
+                            BlockingMode::JumpUpTo(limit) => {
+                                if passed == *limit {
                                     return false;
                                 }
+                                passed += 1;
                             }
-                            BlockingMode::Jump => {
-                                if is_enemy || !is_friendly {
-                                    lands = true;
-                                }
-                                if pos == target {
-                                    return lands;
-                                }
-                            }
-                            BlockingMode::JumpUpTo(limit) => {
-                                if pos == target {
-                                    return !is_friendly;
-                                }
-                                if !is_empty {
-                                    if passed == *limit {
-                                        return false;
-                                    }
-                                    passed += 1;
-                                }
-                            }
-                            BlockingMode::Capturing => {
-                                if let Some(piece_in_path) = target_piece {
-                                    if cannot_jump_over.contains(&piece_in_path.piece_type) {
-                                        return false;
-                                    }
-                                }
-                                if is_enemy {
-                                    ray_has_enemy_capture = true;
-                                }
-                                if !is_friendly {
-                                    lands = true;
-                                }
-                                if pos == target {
-                                    return lands;
-                                }
-                            }
-                        }
-                        let _ = (lands, ray_has_enemy_capture);
-                        distance = distance.saturating_add(1);
-                        if distance > 64 {
-                            return false;
+                            BlockingMode::Jump | BlockingMode::Capturing => {}
                         }
                     }
-                } else {
-                    false
                 }
             }
             MovementCapability::Jumping { offsets } => {
