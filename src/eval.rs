@@ -359,6 +359,9 @@ fn lerp(a: f32, b: f32, t: f32) -> f32 {
 pub const TARIFF_RANGE_NO_JUMP: f32 = 10.0;
 /// Per-direction value for jump-range sliding.
 pub const TARIFF_RANGE_JUMP: f32 = 50.0;
+/// Per-direction value for a slide that passes over at most three pieces. On game
+/// positions it reaches about 40% of the way from a blocked slide to a free jump.
+pub const TARIFF_RANGE_JUMP_UP_TO: f32 = 25.0;
 /// Per-direction value for capturing-range sliding (main strength dial for GG/VG/…).
 pub const TARIFF_RANGE_CAPTURING: f32 = 450.0;
 /// Seed buff for Tengu-style two-movers (both legs are range slides).
@@ -462,6 +465,7 @@ fn capability_material_value(cap: &MovementCapability) -> f32 {
             let per = match *blocking {
                 BlockingMode::NoJump => TARIFF_RANGE_NO_JUMP,
                 BlockingMode::Jump => TARIFF_RANGE_JUMP,
+                BlockingMode::JumpUpTo(_) => TARIFF_RANGE_JUMP_UP_TO,
                 BlockingMode::Capturing => TARIFF_RANGE_CAPTURING,
             };
             directions.count_ones() as f32 * per

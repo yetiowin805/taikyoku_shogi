@@ -1228,7 +1228,7 @@ impl GameState {
             (21, 8, Some(PieceType::TileGeneral)),   // T - Tile General
             (22, 8, Some(PieceType::LeopardSoldier)), // LP - Leopard Soldier
             (23, 8, Some(PieceType::StoneGeneral)),  // SG - Stone General
-            (24, 8, Some(PieceType::SideGeneral)),   // BS - Side General
+            (24, 8, Some(PieceType::BoarSoldier)),   // BS - Boar Soldier
             (25, 8, Some(PieceType::EarthGeneral)),  // EA - Earth General
             (26, 8, Some(PieceType::OxSoldier)),     // OS - Ox Soldier
             (27, 8, Some(PieceType::WoodGeneral)),   // GN - Wood General

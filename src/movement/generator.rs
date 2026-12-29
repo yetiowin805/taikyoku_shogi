@@ -161,7 +161,7 @@ impl MovementGenerator {
                     blocking,
                     cannot_jump_over,
                 } => match blocking {
-                    BlockingMode::NoJump | BlockingMode::Jump => {
+                    BlockingMode::NoJump | BlockingMode::Jump | BlockingMode::JumpUpTo(_) => {
                         if Self::capability_reaches(piece, board, capability, victim) {
                             landings.push(victim);
                         }
@@ -288,6 +288,7 @@ impl MovementGenerator {
                     // One-direction range walk (same rules as generate_range).
                     let (file_delta, rank_delta) = dir.to_offset();
                     let mut distance = 1u8;
+                    let mut passed = 0u8;
                     let mut ray_has_enemy_capture = false;
                     loop {
                         let Some(pos) = piece
@@ -323,6 +324,17 @@ impl MovementGenerator {
                                 }
                                 if pos == target {
                                     return lands;
+                                }
+                            }
+                            BlockingMode::JumpUpTo(limit) => {
+                                if pos == target {
+                                    return !is_friendly;
+                                }
+                                if !is_empty {
+                                    if passed == *limit {
+                                        return false;
+                                    }
+                                    passed += 1;
                                 }
                             }
                             BlockingMode::Capturing => {
@@ -641,6 +653,7 @@ impl MovementGenerator {
             }
             let (file_delta, rank_delta) = direction.to_offset();
             let mut distance = 1;
+            let mut passed = 0;
             let mut ray_has_enemy_capture = false;
 
             loop {
@@ -665,6 +678,17 @@ impl MovementGenerator {
                     BlockingMode::Jump => {
                         if is_enemy || (!is_friendly && !captures_only) {
                             visit(target);
+                        }
+                    }
+                    BlockingMode::JumpUpTo(limit) => {
+                        if is_enemy || (is_empty && !captures_only) {
+                            visit(target);
+                        }
+                        if !is_empty {
+                            if passed == *limit {
+                                break;
+                            }
+                            passed += 1;
                         }
                     }
                     BlockingMode::Capturing => {
@@ -1466,6 +1490,8 @@ mod linear_simple_tests {
                             for blocking in [
                                 BlockingMode::NoJump,
                                 BlockingMode::Jump,
+                                BlockingMode::JumpUpTo(1),
+                                BlockingMode::JumpUpTo(2),
                                 BlockingMode::Capturing,
                             ] {
                                 let capability = MovementCapability::Range {
@@ -1494,6 +1520,14 @@ mod linear_simple_tests {
                                                             && (!captures || enemy_here)
                                                     }
                                                     BlockingMode::Jump => !captures || enemy_here,
+                                                    BlockingMode::JumpUpTo(limit) => {
+                                                        occupants
+                                                            .iter()
+                                                            .filter(|p| p.0 < distance)
+                                                            .count()
+                                                            <= usize::from(limit)
+                                                            && (!captures || enemy_here)
+                                                    }
                                                     BlockingMode::Capturing => {
                                                         distance < first_prohibited
                                                             && (!captures
@@ -1663,6 +1697,7 @@ mod linear_simple_tests {
             for blocking in [
                 BlockingMode::NoJump,
                 BlockingMode::Jump,
+                BlockingMode::JumpUpTo(1),
                 BlockingMode::Capturing,
             ] {
                 let capability = MovementCapability::Range {
@@ -1676,6 +1711,8 @@ mod linear_simple_tests {
                         (BlockingMode::NoJump, true) => vec![],
                         (BlockingMode::Jump, false) => (1..36).filter(|file| *file != 2).collect(),
                         (BlockingMode::Jump, true) => vec![4, 6],
+                        (BlockingMode::JumpUpTo(_), false) => vec![1, 3, 4],
+                        (BlockingMode::JumpUpTo(_), true) => vec![4],
                         (BlockingMode::Capturing, false) => vec![1, 3, 4, 5],
                         (BlockingMode::Capturing, true) => vec![4, 5],
                     };

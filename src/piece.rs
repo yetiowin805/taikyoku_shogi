@@ -58,8 +58,8 @@ pub enum PieceType {
     MountainCrane,  // Promoted treacherous fox (range in all 8 directions)
     TurtleSnake, // Range in forward-right and backward-left, simple 1 in other 6, promotes to Divine Turtle
     DivineTurtle, // Promoted turtle-snake (range in forward-right, backward-left, backward-right, simple 1 in other 5)
-    WhiteTiger, // Range in sideways and forward-right, simple 2 in forward/backward, promotes to Divine Tiger
-    DivineTiger, // Promoted white tiger (range in sideways, forward-right, and forward, simple 2 in backward)
+    WhiteTiger, // Range in sideways and forward-left, simple 2 in forward/backward, promotes to Divine Tiger
+    DivineTiger, // Promoted white tiger (range in sideways, forward-left, and forward, simple 2 in backward)
     Lance,       // Range forward only, must promote on opponent's back rank, promotes to White Foal
     WhiteFoal,   // Promoted lance (range in all 3 forwards and straight backwards)
     BeastCadet,  // Simple 2 in all directions except backwards, promotes to Beast Officer
@@ -158,11 +158,11 @@ pub enum PieceType {
     SilverChariot, // Simple 1 backwards diagonals, simple 2 forwards diagonals, range vertically, promotes to Goose Wing
     GooseWing,     // Simple 1 diagonally, simple 3 sideways, range vertically
     Daiba,         // Simple 1 in all directions except upper right, promotes to King of Teachings
-    KingOfTeachings, // Jump up to 3 spaces in all directions
+    KingOfTeachings, // Range in all directions, jumping over up to 3 pieces
     DarkSpirit,    // Simple 1 in all directions except upper left, promotes to Buddhist Spirit
     BuddhistSpirit, // Range in all directions plus jumps to squares exactly 2 steps away; no slide continuation
-    GoldBird, // Simple 3 sideways and backward diagonals, range vertically, jump up to 3 forward diagonals, promotes to Free Bird
-    FreeBird, // Range sideways, simple 3 backward diagonals, range vertically, jump up to 3 forward diagonals
+    GoldBird, // Simple 3 sideways and backward diagonals, range vertically, range forward diagonals jumping over up to 3 pieces, promotes to Free Bird
+    FreeBird, // Range sideways, simple 3 backward diagonals, range vertically, range forward diagonals jumping over up to 3 pieces
     FierceOx, // Simple 1 vertically, range forward diagonals, promotes to Flying Ox
     FlyingOx, // Range all directions except sideways, promotes to Fire Ox
     FireOx,   // Simple 1 sideways, range in all other directions
@@ -182,7 +182,7 @@ pub enum PieceType {
     FlyingCat, // Simple 1 all 3 backwards directions, jump 3 sideways and all 3 forwards, promotes to Rook
     SideWolf, // Simple 1 forward left and backward right diagonals, range sideways, promotes to Free Wolf
     DragonKing, // Range orthogonally, simple 1 diagonally
-    CloudEagle, // Simple 1 sideways, simple 3 forward diagonals, range vertically, promotes to Strong Eagle
+    CloudEagle, // Simple 1 sideways, simple 3 forward diagonals (2 if promoted from Owl Mover), range vertically, promotes to Strong Eagle
     StrongEagle, // Range all 8 directions
     StoneChariot, // Simple 1 forwards diagonals, simple 2 sideways, range vertically, promotes to Walking Heron
     WalkingHeron, // Simple 2 sideways and forwards diagonals, range vertically
@@ -225,7 +225,7 @@ pub enum PieceType {
     WaterOx,     // Simple 2 vertically, range in all other directions, promotes to Great Baku
     GreatBaku,   // Range in all directions, jump 3 sideways
     DancingStag, // Simple 1 in all forwards directions and straight backwards, simple 2 sideways, promotes to Square Mover
-    SquareMover, // Range diagonally
+    SquareMover, // Range orthogonally
     SideMover,   // Simple 1 vertically, range sideways, promotes to Free Boar
     LeftHowlingDog, // Simple 1 straight backwards, range straight forwards, promotes to Left Dog
     RightHowlingDog, // Simple 1 straight backwards, range straight forwards, promotes to Right Dog
@@ -310,7 +310,7 @@ pub enum PieceType {
     ChariotSoldier, // Promoted vertical soldier (simple up to 2 spaces sideways, range movement in all other directions)
     SideGeneral, // Promoted side soldier (simple up to 2 spaces vertically, range movement in all other directions)
     Shitennou,   // Promoted chariot soldier (jumping range movements in all directions)
-    GreatElephant, // Promoted lion dog (simple up to 3 spaces in forward diagonal directions, jump movement up to 3 spaces in all other directions)
+    GreatElephant, // Promoted lion dog (simple up to 3 spaces in forward diagonal directions, range in all other directions jumping over up to 3 pieces)
     RoaringDog, // Simple up to 3 spaces in backwards diagonal directions, range and jump 3 spaces in all other directions, promotes to Lion Dog
     CrossbowSoldier, // Simple 1 space straight backwards, simple up to 3 spaces sideways and forwards diagonals, simple up to 5 spaces straight forwards, promotes to Crossbow General
     CrossbowGeneral, // Promoted crossbow soldier (simple up to 2 spaces straight backwards, simple up to 3 spaces sideways, simple up to 5 spaces forwards diagonally, range movement straight forwards)
@@ -954,7 +954,7 @@ impl PieceType {
     }
 
     /// Get movement configuration for this piece type
-    /// Note: For pieces that have different movement when promoted (like RainDragon),
+    /// Note: For pieces that have different movement when promoted (like RainDragon or CloudEagle),
     /// use Piece::movement_config() instead which takes promotion status into account
     pub fn movement_config(&self) -> &'static MovementConfig {
         MovementConfig::for_piece_type(*self)
