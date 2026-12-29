@@ -560,8 +560,7 @@ pub(super) fn quiet_leaf_has_major_capture(
         .any(|p| {
             entry.affects(p.position)
                 && (is_large_hang_victim(&p, weights) || p.piece_type.is_royal())
-                && (attacked_memo(state, p.position, us)
-                    || peacock_might_directly_capture(state.get_board(), us, p.position))
+                && attacked_memo(state, p.position, us)
                 && generate_captures_hitting_square(state, p.position)
                     .iter()
                     .any(|mv| mv.to == p.position)
@@ -1189,6 +1188,7 @@ mod tests {
                     std::slice::from_ref(&mv),
                     0,
                     None,
+                    false,
                 );
                 assert_eq!(score != i32::MIN + 1, searched);
                 assert_eq!(pos.hash(), state.hash());

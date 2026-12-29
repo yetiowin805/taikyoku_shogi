@@ -1,3 +1,8 @@
+/// Move generation makes many short-lived lists, which the system allocator
+/// serves noticeably slower. Every program that uses this library shares it.
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 pub mod alphabeta_player;
 pub mod attack_utils;
 pub mod board;
