@@ -31,6 +31,9 @@ earlier proposals, including experiments that have since run.
 - [What should policy v2 learn from live search?](../benchmarks/policy_v2_20261228/README.md)
   Start with [201 timed replays and the training inputs](../benchmarks/policy_v2_20261228/FULL_RECORDS.md)
   or try the offline lab with the trained policies. Compare which moves survive with what wins on the clock.
+  The [follow-up study](../benchmarks/policy_v2_study_20261229/README.md) finds that v1's gain comes
+  from choosing its own move better in the opening, and that it gains nothing after ply 400.
+  It recommends two changes that need no retraining, then one retraining, with the games each needs.
 
 - [Which policy and value models are worth training?](policy-value-architecture.md)
   The [architecture report](../benchmarks/policy_value_architectures_20261228/README.md) recommends
@@ -47,9 +50,11 @@ earlier proposals, including experiments that have since run.
   prototype fell from 60% to 34% against the capped search as the time went from 100 to 1,600 ms a move,
   so fix that before any self-play.
 - [Can the search keep fewer quiet moves below the root?](selective-search.md)
-  **Ready to build.** Dropping most quiet moves scored about 66% against
-  today's search in short scratch matches. The note has the smallest version,
-  how to test it and what to watch for in full games.
+  **Tried, and it did not help.** Dropping most quiet moves scored about 66% against
+  today's search in short scratch matches, but the 15 capped agents in the 1+1 tournament
+  average 1,866 against 2,013 for their parents. See the
+  [policy v2 study](../benchmarks/policy_v2_study_20261229/README.md#more-depth-did-not-mean-better-moves)
+  before trying another cap.
 - **Which direction comes after that?** The
   [search directions report](../benchmarks/search_directions_20261225/README.md#the-directions-ranked-by-how-far-they-could-go)
   ranks nine by potential, with the evidence and the main risk for each.
