@@ -222,6 +222,12 @@
       "git": "d31c9d742472ecefb88fea01f327cd0168e06691",
       "kind": "logic",
       "summary": "Before policy_v1 learned shortlists, exchange ordering and threat-aware reductions. Includes v10 and v8x5."
+    },
+    {
+      "id": "LOGIC_PRE_V10_EXPERIMENTS",
+      "git": "f38514c4e21f008fcb3e00630ce59ecdcb24b4cd",
+      "kind": "logic",
+      "summary": "Before the v10_experiments promotion curves, piece-specific incentives, obstruction and density adjustments."
     }
   ]
 }
