@@ -87,7 +87,7 @@ impl MovementConfig {
                 .is_some_and(|dir| dirs & dir.to_bit() != 0)
     }
 
-    /// Get movement config for a piece (handles special cases like promoted vs unpromoted RainDragon and Whale)
+    /// Get movement config for a piece (handles special cases like promoted vs unpromoted RainDragon, CloudEagle, and Whale)
     pub fn for_piece(piece: &crate::piece::Piece) -> &'static MovementConfig {
         use std::sync::OnceLock;
         // Special case: RainDragon has different movement if promoted (from EarthDragon) vs unpromoted (starting piece)
@@ -101,6 +101,12 @@ impl MovementConfig {
                 static UNPROMOTED: OnceLock<MovementConfig> = OnceLock::new();
                 return UNPROMOTED.get_or_init(rain_dragon_unpromoted_movement);
             }
+        }
+
+        // Special case: CloudEagle reaches less far forward-diagonally if promoted (from OwlMover)
+        if piece.piece_type == crate::piece::PieceType::CloudEagle && piece.is_promoted {
+            static PROMOTED: OnceLock<MovementConfig> = OnceLock::new();
+            return PROMOTED.get_or_init(cloud_eagle_promoted_movement);
         }
 
         // Special case: Whale has different movement if promoted (from ReverseChariot) vs unpromoted (starting piece)
@@ -1292,45 +1298,20 @@ pub fn reed_bird_movement() -> MovementConfig {
 }
 
 /// Great Master movement: Simple up to 5 spaces sideways and backwards diagonally, range in other 4 directions, jump 3 in all 3 forwards directions
-/// Directions are relative to piece color (Black moves up, White moves down)
-/// Sideways: E (4), W (64) = 68 = 0x44 (same for both colors)
-/// For Black: Backwards diagonally: SE (8), SW (32) = 40 = 0x28
-/// For White: Backwards diagonally: NE (2), NW (128) = 130 = 0x82
-/// For Black: Other 4 directions (range): N (1), S (16), NE (2), NW (128) = 147 = 0x93
-/// For White: Other 4 directions (range): S (16), N (1), SE (8), SW (32) = 57 = 0x39
-/// For Black: Forwards directions (jump 3): N (1), NE (2), NW (128) = 131 = 0x83
-/// For White: Forwards directions (jump 3): S (16), SE (8), SW (32) = 56 = 0x38
+/// Directions are written from Black's side and rotated for White
 pub fn great_master_movement() -> MovementConfig {
-    use crate::movement::types::{BlockingMode, MovementCapability};
-
     MovementConfig {
         capabilities: vec![
-            // Simple movement: up to 5 spaces sideways and backwards diagonally
-            // For Black: E (4) | W (64) | SE (8) | SW (32) = 108 = 0x6C
-            // For White: E (4) | W (64) | NE (2) | NW (128) = 198 = 0xC6 (adjusted automatically)
             MovementCapability::Simple {
-                directions: 0x6C, // E, W, SE, SW (for Black) - will be adjusted for White
+                directions: 0x6C, // E, W, SE, SW
                 max_distance: 5,
             },
-            // Range movement: in the other 4 directions (straight forwards/backwards and forwards diagonals)
-            // For Black: N (1) | S (16) | NE (2) | NW (128) = 147 = 0x93
-            // For White: S (16) | N (1) | SE (8) | SW (32) = 57 = 0x39 (adjusted automatically)
             range_capability(
-                0x93, // N, S, NE, NW (for Black) - will be adjusted for White
+                0x93, // N, S, NE, NW
                 BlockingMode::NoJump,
             ),
-            // Jump movement: 3 spaces in all 3 forwards directions
-            // For Black: N (0, 3), NE (3, 3), NW (-3, 3)
-            // For White: S (0, -3), SE (3, -3), SW (-3, -3)
             MovementCapability::Jumping {
-                offsets: vec![
-                    (0, 3),   // N (for Black)
-                    (3, 3),   // NE (for Black)
-                    (-3, 3),  // NW (for Black)
-                    (0, -3),  // S (for White)
-                    (3, -3),  // SE (for White)
-                    (-3, -3), // SW (for White)
-                ],
+                offsets: vec![(0, 3), (3, 3), (-3, 3)], // N, NE, NW
             },
         ],
     }
@@ -1452,28 +1433,16 @@ pub fn bear_soldier_movement() -> MovementConfig {
 }
 
 /// Strong Bear movement: Simple up to 2 spaces straight backwards, range in all other directions
-/// Directions are relative to piece color (Black moves up, White moves down)
-/// Straight backwards: For Black: S (16) = 0x10
-///                    For White: N (1) = 0x01 (adjusted automatically)
-/// All other directions: For Black: N (1) | NE (2) | NW (128) | E (4) | W (64) = 199 = 0xC7
-///                        For White: S (16) | SE (8) | SW (32) | E (4) | W (64) = 124 = 0x7C (adjusted automatically)
+/// Directions are written from Black's side and rotated for White
 pub fn strong_bear_movement() -> MovementConfig {
-    use crate::movement::types::{BlockingMode, MovementCapability};
-
     MovementConfig {
         capabilities: vec![
-            // Simple movement: up to 2 spaces straight backwards
-            // For Black: S (16) = 0x10
-            // For White: N (1) = 0x01 (adjusted automatically)
             MovementCapability::Simple {
-                directions: 0x10, // S (for Black) - will be adjusted for White
+                directions: 0x10, // S
                 max_distance: 2,
             },
-            // Range movement: in all other directions (forwards and sideways)
-            // For Black: N (1) | NE (2) | NW (128) | E (4) | W (64) = 199 = 0xC7
-            // For White: S (16) | SE (8) | SW (32) | E (4) | W (64) = 124 = 0x7C (adjusted automatically)
             range_capability(
-                0xC7, // N, NE, NW, E, W (for Black) - will be adjusted for White
+                0xEF, // All directions except S
                 BlockingMode::NoJump,
             ),
         ],
@@ -2017,58 +1986,19 @@ pub fn shitennou_movement() -> MovementConfig {
     }
 }
 
-/// Great Elephant movement: Simple up to 3 spaces in forward diagonal directions, jump movement up to 3 spaces in all other directions
-/// Directions are relative to piece color (Black moves up, White moves down)
-/// Forward diagonals: For Black: NE (2) | NW (128) = 130 = 0x82
-///                    For White: SE (8) | SW (32) = 40 = 0x28 (adjusted automatically)
-/// All other directions: N, S, E, W, SE (for Black), SW (for Black)
-///                       For White: S, N, E, W, NE, NW (adjusted automatically)
-/// Note: Jump movement means it can jump over pieces, but is limited to 3 spaces. We use Jumping with all offsets 1-3.
+/// Great Elephant movement: Simple up to 3 spaces in forward diagonal directions, range in all other directions jumping over up to 3 pieces
+/// Directions are written from Black's side and rotated for White
 pub fn great_elephant_movement() -> MovementConfig {
-    use crate::movement::types::MovementCapability;
-
     MovementConfig {
         capabilities: vec![
-            // Simple movement: up to 3 spaces in forward diagonal directions
-            // For Black: NE (2) | NW (128) = 130 = 0x82
-            // For White: SE (8) | SW (32) = 40 = 0x28 (adjusted automatically)
             MovementCapability::Simple {
-                directions: 0x82, // NE, NW (for Black) - will be adjusted for White
+                directions: 0x82, // NE, NW
                 max_distance: 3,
             },
-            // Jump movement: up to 3 spaces in all other directions
-            // Offsets are (file_delta, rank_delta) relative to starting position
-            // For Black (moving up): N (0, -1 to -3), S (0, 1 to 3), E (1 to 3, 0), W (-1 to -3, 0), SE (1 to 3, 1 to 3), SW (-1 to -3, 1 to 3)
-            // For White (moving down): S (0, -1 to -3), N (0, 1 to 3), E (1 to 3, 0), W (-1 to -3, 0), NE (1 to 3, -1 to -3), NW (-1 to -3, -1 to -3)
-            // The system will adjust these automatically based on piece color
-            MovementCapability::Jumping {
-                offsets: vec![
-                    // N (for Black), S (for White): 1, 2, 3 spaces
-                    (0, -1),
-                    (0, -2),
-                    (0, -3),
-                    // S (for Black), N (for White): 1, 2, 3 spaces
-                    (0, 1),
-                    (0, 2),
-                    (0, 3),
-                    // E (same for both): 1, 2, 3 spaces
-                    (1, 0),
-                    (2, 0),
-                    (3, 0),
-                    // W (same for both): 1, 2, 3 spaces
-                    (-1, 0),
-                    (-2, 0),
-                    (-3, 0),
-                    // SE (for Black), NE (for White): 1, 2, 3 spaces
-                    (1, 1),
-                    (2, 2),
-                    (3, 3),
-                    // SW (for Black), NW (for White): 1, 2, 3 spaces
-                    (-1, 1),
-                    (-2, 2),
-                    (-3, 3),
-                ],
-            },
+            range_capability(
+                0x7D, // N, E, SE, S, SW, W
+                BlockingMode::JumpUpTo(3),
+            ),
         ],
     }
 }
@@ -2106,49 +2036,21 @@ pub fn poisonous_serpent_movement() -> MovementConfig {
 }
 
 /// Roaring Dog movement: Simple up to 3 spaces in backwards diagonal directions, range and jump 3 spaces in all other directions
-/// Directions are relative to piece color (Black moves up, White moves down)
-/// Backwards diagonals: For Black: SE (8) | SW (32) = 40 = 0x28
-///                      For White: NE (2) | NW (128) = 130 = 0x82 (adjusted automatically)
-/// All other directions: For Black: N (1) | E (4) | S (16) | W (64) | NE (2) | NW (128) = 199 = 0xC7
-///                       For White: S (16) | E (4) | N (1) | W (64) | SE (8) | SW (32) = 125 = 0x7D (adjusted automatically)
+/// Directions are written from Black's side and rotated for White
 pub fn roaring_dog_movement() -> MovementConfig {
-    use crate::movement::types::{BlockingMode, MovementCapability};
-
     MovementConfig {
         capabilities: vec![
-            // Simple movement: up to 3 spaces in backwards diagonal directions
-            // For Black: SE (8) | SW (32) = 40 = 0x28
-            // For White: NE (2) | NW (128) = 130 = 0x82 (adjusted automatically)
             MovementCapability::Simple {
-                directions: 0x28, // SE, SW (for Black) - will be adjusted for White
+                directions: 0x28, // SE, SW
                 max_distance: 3,
             },
-            // Range movement: in all other directions
-            // For Black: N (1) | E (4) | S (16) | W (64) | NE (2) | NW (128) = 199 = 0xC7
-            // For White: S (16) | E (4) | N (1) | W (64) | SE (8) | SW (32) = 125 = 0x7D (adjusted automatically)
-            MovementCapability::Range {
-                directions: 0xC7, // N, E, S, W, NE, NW (for Black) - will be adjusted for White
-                blocking: BlockingMode::NoJump,
-                cannot_jump_over: PieceTypeSet::new(),
-            },
-            // Jump movement: 3 spaces in all other directions
-            // For Black: N (0, -3), S (0, 3), E (3, 0), W (-3, 0), NE (3, -3), NW (-3, -3)
-            // For White: S (0, -3), N (0, 3), E (3, 0), W (-3, 0), SE (3, 3), SW (-3, 3)
+            range_capability(
+                0xD7, // N, NE, E, S, W, NW
+                BlockingMode::NoJump,
+            ),
             MovementCapability::Jumping {
-                offsets: vec![
-                    // N (for Black), S (for White): 3 spaces
-                    (0, -3),
-                    // S (for Black), N (for White): 3 spaces
-                    (0, 3),
-                    // E (same for both): 3 spaces
-                    (3, 0),
-                    // W (same for both): 3 spaces
-                    (-3, 0),
-                    // NE (for Black), SE (for White): 3 spaces
-                    (3, -3),
-                    // NW (for Black), SW (for White): 3 spaces
-                    (-3, -3),
-                ],
+                // N, NE, E, S, W, NW
+                offsets: vec![(0, 3), (3, 3), (3, 0), (0, -3), (-3, 0), (-3, 3)],
             },
         ],
     }
@@ -3096,22 +2998,15 @@ pub fn dancing_stag_movement() -> MovementConfig {
     }
 }
 
-/// Square Mover movement: Range diagonally
-/// Directions are relative to piece color (Black moves up, White moves down)
-/// Diagonally: All 4 diagonals NE (2), SE (8), SW (32), NW (128) = 170 = 0xAA (same for both colors)
+/// Square Mover movement: Range orthogonally (same directions for both colors)
 pub fn square_mover_movement() -> MovementConfig {
-    use crate::movement::direction::DIRECTION_SET_DIAGONAL;
-    use crate::movement::types::BlockingMode;
+    use crate::movement::direction::DIRECTION_SET_ORTHOGONAL;
 
     MovementConfig {
-        capabilities: vec![
-            // Range movement: diagonally
-            // All 4 diagonals NE (2), SE (8), SW (32), NW (128) = 170 = 0xAA (same for both colors)
-            range_capability(
-                DIRECTION_SET_DIAGONAL, // All diagonals (same for both colors)
-                BlockingMode::NoJump,
-            ),
-        ],
+        capabilities: vec![range_capability(
+            DIRECTION_SET_ORTHOGONAL,
+            BlockingMode::NoJump,
+        )],
     }
 }
 
@@ -3549,32 +3444,30 @@ pub fn dragon_king_movement() -> MovementConfig {
 }
 
 /// Cloud Eagle movement: Simple 1 sideways, simple 3 forward diagonals, range vertically
-/// Directions are relative to piece color (Black moves up, White moves down)
-/// Sideways: E (4), W (64) = 68 = 0x44 (same for both colors)
-/// Forward diagonals: For Black NE (2), NW (128) = 130 = 0x82, For White SE (8), SW (32) = 40 = 0x28 (adjusted automatically)
-/// Vertically: N (1), S (16) = 17 = 0x11 (same for both colors)
+/// This is the starting piece; one promoted from Owl Mover is shorter-ranged
 pub fn cloud_eagle_movement() -> MovementConfig {
-    use crate::movement::types::BlockingMode;
+    cloud_eagle_with_diagonal_reach(3)
+}
 
+/// Cloud Eagle promoted from Owl Mover: Simple 2 forward diagonals, otherwise as the starting piece
+pub fn cloud_eagle_promoted_movement() -> MovementConfig {
+    cloud_eagle_with_diagonal_reach(2)
+}
+
+/// Directions are written from Black's side and rotated for White
+fn cloud_eagle_with_diagonal_reach(max_distance: u8) -> MovementConfig {
     MovementConfig {
         capabilities: vec![
-            // Simple movement: 1 space sideways
-            // E (4), W (64) = 68 = 0x44 (same for both colors)
             MovementCapability::Simple {
-                directions: 0x44, // E, W (same for both colors)
+                directions: 0x44, // E, W
                 max_distance: 1,
             },
-            // Simple movement: up to 3 spaces in forward diagonal directions
-            // For Black: NE (2), NW (128) = 130 = 0x82
-            // For White: SE (8), SW (32) = 40 = 0x28 (adjusted automatically)
             MovementCapability::Simple {
-                directions: 0x82, // NE, NW (for Black) - will be adjusted for White
-                max_distance: 3,
+                directions: 0x82, // NE, NW
+                max_distance,
             },
-            // Range movement: vertically
-            // N (1), S (16) = 17 = 0x11 (same for both colors)
             range_capability(
-                0x11, // N, S (same for both colors)
+                0x11, // N, S
                 BlockingMode::NoJump,
             ),
         ],
@@ -4375,60 +4268,34 @@ pub fn divine_turtle_movement() -> MovementConfig {
     }
 }
 
-/// White Tiger movement: Range in sideways and forward-right, simple 2 in forward/backward
-/// Directions are relative to piece color (Black moves up, White moves down)
-/// For Black: sideways = E (4), W (64) = 68 = 0x44
-/// For Black: forward-right = NE (2)
-/// Combined range: E (4) | W (64) | NE (2) = 70 = 0x46
-/// Simple forward/backward: N (1) | S (16) = 17 = 0x11
-/// For White: adjusted automatically
+/// White Tiger movement: Range in sideways and forward-left, simple 2 in forward/backward
+/// Directions are written from Black's side and rotated for White
 pub fn white_tiger_movement() -> MovementConfig {
-    use crate::movement::types::BlockingMode;
-
     MovementConfig {
         capabilities: vec![
-            // Range movement in sideways and forward-right
-            // For Black: E (4) | W (64) | NE (2) = 70 = 0x46
-            // For White: adjusted automatically
             range_capability(
-                0x46, // E, W, NE (for Black) - will be adjusted for White
+                0xC4, // E, W, NW
                 BlockingMode::NoJump,
             ),
-            // Simple movement up to 2 spaces in forward and backward
-            // For Black: N (1), S (16) = 17 = 0x11
-            // For White: adjusted automatically
             MovementCapability::Simple {
-                directions: 0x11, // N, S (for Black) - will be adjusted for White
+                directions: 0x11, // N, S
                 max_distance: 2,
             },
         ],
     }
 }
 
-/// Divine Tiger movement: Range in sideways, forward-right, and forward, simple 2 in backward
-/// Directions are relative to piece color (Black moves up, White moves down)
-/// For Black: sideways = E (4), W (64) = 68 = 0x44
-/// For Black: forward-right = NE (2), forward = N (1)
-/// Combined range: E (4) | W (64) | NE (2) | N (1) = 71 = 0x47
-/// Simple backward: S (16) = 16 = 0x10
-/// For White: adjusted automatically
+/// Divine Tiger movement: Range in sideways, forward-left, and forward, simple 2 in backward
+/// Directions are written from Black's side and rotated for White
 pub fn divine_tiger_movement() -> MovementConfig {
-    use crate::movement::types::BlockingMode;
-
     MovementConfig {
         capabilities: vec![
-            // Range movement in sideways, forward-right, and forward
-            // For Black: E (4) | W (64) | NE (2) | N (1) = 71 = 0x47
-            // For White: adjusted automatically
             range_capability(
-                0x47, // E, W, NE, N (for Black) - will be adjusted for White
+                0xC5, // N, E, W, NW
                 BlockingMode::NoJump,
             ),
-            // Simple movement up to 2 spaces in backward
-            // For Black: S (16) = 16 = 0x10
-            // For White: adjusted automatically
             MovementCapability::Simple {
-                directions: 0x10, // S (16) for Black - will be adjusted for White
+                directions: 0x10, // S
                 max_distance: 2,
             },
         ],
@@ -6259,53 +6126,27 @@ pub fn mountain_witch_movement() -> MovementConfig {
 }
 
 /// Flying Chicken movement: Simple 1 space forward diagonal and sideways
-/// Directions are relative to piece color (Black moves up, White moves down)
-/// Forward diagonals: For Black: NE (2) | NW (128) = 130 = 0x82
-///                    For White: SE (8) | SW (32) = 40 = 0x28 (adjusted automatically)
-/// Sideways: E (4) | W (64) = 68 = 0x44 (same for both colors)
-/// Combined: For Black: 0x82 | 0x44 = 214 = 0xD6
-///           For White: 0x28 | 0x44 = 108 = 0x6C (adjusted automatically)
+/// Directions are written from Black's side and rotated for White
 pub fn flying_chicken_movement() -> MovementConfig {
-    use crate::movement::types::MovementCapability;
-
     MovementConfig {
-        capabilities: vec![
-            // Simple movement: 1 space forward diagonal and sideways
-            // For Black: NE (2) | NW (128) | E (4) | W (64) = 214 = 0xD6
-            // For White: SE (8) | SW (32) | E (4) | W (64) = 108 = 0x6C (adjusted automatically)
-            MovementCapability::Simple {
-                directions: 0xD6, // NE, NW, E, W (for Black) - will be adjusted for White
-                max_distance: 1,
-            },
-        ],
+        capabilities: vec![MovementCapability::Simple {
+            directions: 0xC6, // NE, E, W, NW
+            max_distance: 1,
+        }],
     }
 }
 
 /// Raiding Hawk movement: Same as Flying Chicken, plus range movement straight forwards
-/// Directions are relative to piece color (Black moves up, White moves down)
-/// Forward diagonals: For Black: NE (2) | NW (128) = 130 = 0x82
-///                    For White: SE (8) | SW (32) = 40 = 0x28 (adjusted automatically)
-/// Sideways: E (4) | W (64) = 68 = 0x44 (same for both colors)
-/// Straight forwards: For Black: N (1) = 1 = 0x01
-///                    For White: S (16) = 16 = 0x10 (adjusted automatically)
+/// Directions are written from Black's side and rotated for White
 pub fn raiding_hawk_movement() -> MovementConfig {
-    use crate::movement::types::BlockingMode;
-    use crate::movement::types::MovementCapability;
-
     MovementConfig {
         capabilities: vec![
-            // Simple movement: 1 space forward diagonal and sideways (same as Flying Chicken)
-            // For Black: NE (2) | NW (128) | E (4) | W (64) = 214 = 0xD6
-            // For White: SE (8) | SW (32) | E (4) | W (64) = 108 = 0x6C (adjusted automatically)
             MovementCapability::Simple {
-                directions: 0xD6, // NE, NW, E, W (for Black) - will be adjusted for White
+                directions: 0xC6, // NE, E, W, NW
                 max_distance: 1,
             },
-            // Range movement: straight forwards
-            // For Black: N (1) = 1 = 0x01
-            // For White: S (16) = 16 = 0x10 (adjusted automatically)
             range_capability(
-                0x01, // N (for Black) - will be adjusted for White
+                0x01, // N
                 BlockingMode::NoJump,
             ),
         ],
@@ -7291,54 +7132,13 @@ pub fn daiba_movement() -> MovementConfig {
     }
 }
 
-/// King of Teachings movement: Jump up to 3 spaces in all directions
-/// Directions are relative to piece color (Black moves up, White moves down)
-/// All 8 directions at distances 1, 2, and 3
+/// King of Teachings movement: Range in all directions, jumping over up to 3 pieces
 pub fn king_of_teachings_movement() -> MovementConfig {
-    use crate::movement::types::MovementCapability;
-
     MovementConfig {
-        capabilities: vec![
-            // Jumping movement: up to 3 spaces in all directions
-            // For each of the 8 directions, include offsets for distances 1, 2, and 3
-            // The system automatically adjusts rank_delta for White
-            MovementCapability::Jumping {
-                offsets: vec![
-                    // N direction: (0, 1), (0, 2), (0, 3)
-                    (0, 1),
-                    (0, 2),
-                    (0, 3),
-                    // NE direction: (1, 1), (2, 2), (3, 3)
-                    (1, 1),
-                    (2, 2),
-                    (3, 3),
-                    // E direction: (1, 0), (2, 0), (3, 0)
-                    (1, 0),
-                    (2, 0),
-                    (3, 0),
-                    // SE direction: (1, -1), (2, -2), (3, -3)
-                    (1, -1),
-                    (2, -2),
-                    (3, -3),
-                    // S direction: (0, -1), (0, -2), (0, -3)
-                    (0, -1),
-                    (0, -2),
-                    (0, -3),
-                    // SW direction: (-1, -1), (-2, -2), (-3, -3)
-                    (-1, -1),
-                    (-2, -2),
-                    (-3, -3),
-                    // W direction: (-1, 0), (-2, 0), (-3, 0)
-                    (-1, 0),
-                    (-2, 0),
-                    (-3, 0),
-                    // NW direction: (-1, 1), (-2, 2), (-3, 3)
-                    (-1, 1),
-                    (-2, 2),
-                    (-3, 3),
-                ],
-            },
-        ],
+        capabilities: vec![range_capability(
+            DIRECTION_SET_ALL,
+            BlockingMode::JumpUpTo(3),
+        )],
     }
 }
 
@@ -7403,87 +7203,44 @@ pub fn buddhist_spirit_movement() -> MovementConfig {
     }
 }
 
-/// Gold Bird movement: Simple 3 sideways and backward diagonals, range vertically, jump up to 3 forward diagonals
-/// Directions are relative to piece color (Black moves up, White moves down)
-/// Sideways: E (4), W (64) = 68 = 0x44 (same for both colors)
-/// Backward diagonals: For Black SW (32), SE (8) = 40 = 0x28, For White NW (128), NE (2) = 130 = 0x82 (adjusted automatically)
-/// Vertically: N (1), S (16) = 17 = 0x11 (same for both colors)
-/// Forward diagonals: For Black NE (2), NW (128) = 130 = 0x82, For White SE (8), SW (32) = 40 = 0x28 (adjusted automatically)
+/// Gold Bird movement: Simple 3 sideways and backward diagonals, range vertically, range forward diagonally jumping over up to 3 pieces
+/// Directions are written from Black's side and rotated for White
 pub fn gold_bird_movement() -> MovementConfig {
-    use crate::movement::types::BlockingMode;
-
     MovementConfig {
         capabilities: vec![
-            // Simple movement: up to 3 spaces sideways and backward diagonals
-            // Sideways: E (4), W (64) = 68 = 0x44 (same for both colors)
-            // Backward diagonals: For Black SW (32), SE (8) = 40 = 0x28, For White NW (128), NE (2) = 130 = 0x82 (adjusted automatically)
-            // Combined: 0x44 | 0x28 = 0x6C (for Black), 0x44 | 0x82 = 0xC6 (for White, adjusted automatically)
             MovementCapability::Simple {
-                directions: 0x6C, // E, W, SW, SE (for Black) - will be adjusted for White
+                directions: 0x6C, // E, SE, SW, W
                 max_distance: 3,
             },
-            // Range movement: vertically
-            // N (1), S (16) = 17 = 0x11 (same for both colors)
             range_capability(
-                0x11, // N, S (same for both colors)
+                0x11, // N, S
                 BlockingMode::NoJump,
             ),
-            // Jumping movement: up to 3 spaces in forward diagonal directions
-            // For Black: NE, NW
-            // For White: SE, SW (adjusted automatically)
-            MovementCapability::Jumping {
-                offsets: vec![
-                    // NE direction: (1, 1), (2, 2), (3, 3)
-                    (1, 1),
-                    (2, 2),
-                    (3, 3),
-                    // NW direction: (-1, 1), (-2, 2), (-3, 3)
-                    (-1, 1),
-                    (-2, 2),
-                    (-3, 3),
-                ],
-            },
+            range_capability(
+                0x82, // NE, NW
+                BlockingMode::JumpUpTo(3),
+            ),
         ],
     }
 }
 
-/// Free Bird movement: Range sideways, simple 3 backward diagonals, range vertically, jump up to 3 forward diagonals
+/// Free Bird movement: Range sideways and vertically, simple 3 backward diagonals, range forward diagonally jumping over up to 3 pieces
 /// Same as Gold Bird except sideways is range movement instead of simple up to 3 spaces
 pub fn free_bird_movement() -> MovementConfig {
-    use crate::movement::types::BlockingMode;
-
     MovementConfig {
         capabilities: vec![
-            // Range movement: sideways and vertically
-            // Sideways: E (4), W (64) = 68 = 0x44 (same for both colors)
-            // Vertically: N (1), S (16) = 17 = 0x11 (same for both colors)
-            // Combined: 0x44 | 0x11 = 0x55 (same for both colors)
             range_capability(
-                0x55, // E, W, N, S (same for both colors)
+                0x55, // N, E, S, W
                 BlockingMode::NoJump,
             ),
-            // Simple movement: up to 3 spaces in backward diagonal directions
-            // For Black: SW (32), SE (8) = 40 = 0x28
-            // For White: NW (128), NE (2) = 130 = 0x82 (adjusted automatically)
             MovementCapability::Simple {
-                directions: 0x28, // SW, SE (for Black) - will be adjusted for White
+                directions: 0x28, // SE, SW
                 max_distance: 3,
             },
-            // Jumping movement: up to 3 spaces in forward diagonal directions
-            // For Black: NE, NW
-            // For White: SE, SW (adjusted automatically)
-            MovementCapability::Jumping {
-                offsets: vec![
-                    // NE direction: (1, 1), (2, 2), (3, 3)
-                    (1, 1),
-                    (2, 2),
-                    (3, 3),
-                    // NW direction: (-1, 1), (-2, 2), (-3, 3)
-                    (-1, 1),
-                    (-2, 2),
-                    (-3, 3),
-                ],
-            },
+            range_capability(
+                0x82, // NE, NW
+                BlockingMode::JumpUpTo(3),
+            ),
         ],
     }
 }
@@ -7801,24 +7558,13 @@ pub fn soldier_movement() -> MovementConfig {
 }
 
 /// Cavalier movement: Range all directions except backwards diagonals
-/// Directions are relative to piece color (Black moves up, White moves down)
-/// All directions except backwards diagonals: N (1) | NE (2) | E (4) | SE (8) | S (16) | W (64) | NW (128) = 223 = 0xDF
-/// Backwards diagonals: For Black SW (32), SE (8) = 40 = 0x28, For White NW (128), NE (2) = 130 = 0x82 (excluded)
-/// Note: For Black, backwards diagonals are SW (32) and SE (8), so all except those = N (1) | NE (2) | E (4) | S (16) | W (64) | NW (128) = 223 = 0xDF
-/// For White, backwards diagonals are NW (128) and NE (2), so all except those (adjusted automatically)
+/// Directions are written from Black's side and rotated for White
 pub fn cavalier_movement() -> MovementConfig {
-    use crate::movement::types::BlockingMode;
-
     MovementConfig {
-        capabilities: vec![
-            // Range movement: all directions except backwards diagonals
-            // For Black: All except SW (32), SE (8) = N (1) | NE (2) | E (4) | S (16) | W (64) | NW (128) = 223 = 0xDF
-            // For White: All except NW (128), NE (2) (adjusted automatically)
-            range_capability(
-                0xDF, // All directions except SW, SE (for Black) - will be adjusted for White
-                BlockingMode::NoJump,
-            ),
-        ],
+        capabilities: vec![range_capability(
+            0xD7, // All directions except SE, SW
+            BlockingMode::NoJump,
+        )],
     }
 }
 
@@ -7850,36 +7596,20 @@ pub fn vertical_tiger_movement() -> MovementConfig {
 }
 
 /// Mountain Hawk movement: Simple 2 backwards diagonals, range all other directions, jump 2 straight ahead
-/// Directions are relative to piece color (Black moves up, White moves down)
-/// Backwards diagonals: For Black SW (32), SE (8) = 40 = 0x28, For White NW (128), NE (2) = 130 = 0x82 (adjusted automatically)
-/// All other directions: N (1) | NE (2) | E (4) | S (16) | W (64) | NW (128) = 223 = 0xDF (for Black)
-/// Jump: 2 spaces straight ahead (N for Black, S for White)
+/// Directions are written from Black's side and rotated for White
 pub fn mountain_hawk_movement() -> MovementConfig {
-    use crate::movement::types::BlockingMode;
-
     MovementConfig {
         capabilities: vec![
-            // Simple movement: up to 2 spaces in backwards diagonal directions
-            // For Black: SW (32), SE (8) = 40 = 0x28
-            // For White: NW (128), NE (2) = 130 = 0x82 (adjusted automatically)
             MovementCapability::Simple {
-                directions: 0x28, // SW, SE (for Black) - will be adjusted for White
+                directions: 0x28, // SE, SW
                 max_distance: 2,
             },
-            // Range movement: all other directions (all except backwards diagonals)
-            // For Black: All except SW (32), SE (8) = N (1) | NE (2) | E (4) | S (16) | W (64) | NW (128) = 223 = 0xDF
-            // For White: All except NW (128), NE (2) (adjusted automatically)
             range_capability(
-                0xDF, // All directions except SW, SE (for Black) - will be adjusted for White
+                0xD7, // All directions except SE, SW
                 BlockingMode::NoJump,
             ),
-            // Jump movement: 2 spaces straight ahead
-            // For Black: N (0, 2)
-            // For White: S (0, -2) (adjusted automatically)
             MovementCapability::Jumping {
-                offsets: vec![
-                    (0, 2), // N for Black - will be adjusted for White
-                ],
+                offsets: vec![(0, 2)], // N
             },
         ],
     }
@@ -8723,33 +8453,185 @@ pub fn reverse_chariot_movement() -> MovementConfig {
     }
 }
 
-/// Free Eagle movement: Range movement in all 8 directions, plus complex multi-move patterns
-/// The Free Eagle has:
-/// 1. Standard range movement in all 8 directions
-/// 2. Multi-move patterns that can capture multiple pieces along a path
-///    - Forward diagonals: up to 4 spaces
-///    - Other directions: up to 3 spaces
-/// 3. Special patterns:
-///    - Forward diagonals: 3 forward + 1 back (only if capture on 3rd space)
-///    - Any direction: 2 forward + 1 back (only if capture on 2nd space)
-///    - Stay in place: capture enemy 1 space away in any direction
-///    - Stay in place: capture enemies on 1st or 2nd space along forward diagonals (only if 2nd space has capture)
+/// Free Eagle: slides in all 8 directions, or makes several short legs along
+/// one line, as the `movement::free_eagle` module describes.
 pub fn free_eagle_movement() -> MovementConfig {
     use crate::movement::direction::DIRECTION_SET_ALL;
     use crate::movement::types::{BlockingMode, MovementCapability};
 
+    let [max_distance_forward_diagonal, max_distance_other] = super::free_eagle::LIMITS;
     MovementConfig {
         capabilities: vec![
-            // Standard range movement in all 8 directions
-            range_capability(
-                DIRECTION_SET_ALL, // All 8 directions
-                BlockingMode::NoJump,
-            ),
-            // Free Eagle multi-move capability
+            range_capability(DIRECTION_SET_ALL, BlockingMode::NoJump),
             MovementCapability::FreeEagleMultiMove {
-                max_distance_forward_diagonal: 4,
-                max_distance_other: 3,
+                max_distance_forward_diagonal,
+                max_distance_other,
             },
         ],
+    }
+}
+
+#[cfg(test)]
+mod corrected_rule_tests {
+    use super::*;
+    use crate::board::Board;
+    use crate::movement::MovementGenerator;
+    use crate::piece::{Color, Piece};
+    use crate::position::Position;
+
+    /// Landings on an 11x11 window seen from the mover's side, forward at the top.
+    /// `#` marks the piece, `o` a landing, `.` none.
+    fn diagram(piece: Piece, blockers: &[(i8, i8, Color)]) -> Vec<String> {
+        let sign = if piece.color == Color::Black { 1 } else { -1 };
+        let at = |x: i8, y: i8| piece.position.offset(sign * x, sign * y).unwrap();
+        let mut board = Board::new();
+        board.place_piece(piece);
+        for &(x, y, color) in blockers {
+            board.place_piece(Piece::new(PieceType::Pawn, color, at(x, y)));
+        }
+        let config = MovementConfig::for_piece(&piece);
+        let landings = MovementGenerator::generate_targets(&piece, &board, &config.capabilities);
+        (-5..=5i8)
+            .rev()
+            .map(|y| {
+                (-5..=5i8)
+                    .map(|x| match (x, y) {
+                        (0, 0) => '#',
+                        _ if landings.contains(&at(x, y)) => 'o',
+                        _ => '.',
+                    })
+                    .collect()
+            })
+            .collect()
+    }
+
+    fn center() -> Position {
+        Position::new(17, 17).unwrap()
+    }
+
+    #[test]
+    fn corrected_pieces_move_as_agreed_on_an_empty_board() {
+        use PieceType::*;
+        let all = "o....o....o .o...o...o. ..o..o..o.. ...o.o.o... ....ooo.... ooooo#ooooo";
+        let cases = [
+            (RoaringDog, format!("{all} ....ooo.... ...o.o.o... ..o..o..o.. .....o..... .....o.....")),
+            (MountainHawk, format!("{all} ....ooo.... ...o.o.o... .....o..... .....o..... .....o.....")),
+            (Cavalier, format!("{all} .....o..... .....o..... .....o..... .....o..... .....o.....")),
+            (StrongBear, format!("{all} ....ooo.... ...o.o.o... ..o.....o.. .o.......o. o.........o")),
+            (GreatMaster, format!("{all} ....ooo.... ...o.o.o... ..o..o..o.. .o...o...o. o....o....o")),
+            (KingOfTeachings, format!("{all} ....ooo.... ...o.o.o... ..o..o..o.. .o...o...o. o....o....o")),
+            (FreeBird, format!("{all} ....ooo.... ...o.o.o... ..o..o..o.. .....o..... .....o.....")),
+            (GoldBird, "o....o....o .o...o...o. ..o..o..o.. ...o.o.o... ....ooo.... ..ooo#ooo.. ....ooo.... ...o.o.o... ..o..o..o.. .....o..... .....o.....".into()),
+            (GreatElephant, ".....o..... .....o..... ..o..o..o.. ...o.o.o... ....ooo.... ooooo#ooooo ....ooo.... ...o.o.o... ..o..o..o.. .o...o...o. o....o....o".into()),
+            (FlyingChicken, "........... ........... ........... ........... ....o.o.... ....o#o.... ........... ........... ........... ........... ...........".into()),
+            (RaidingHawk, ".....o..... .....o..... .....o..... .....o..... ....ooo.... ....o#o.... ........... ........... ........... ........... ...........".into()),
+            (WhiteTiger, "o.......... .o......... ..o........ ...o.o..... ....oo..... ooooo#ooooo .....o..... .....o..... ........... ........... ...........".into()),
+            (DivineTiger, "o....o..... .o...o..... ..o..o..... ...o.o..... ....oo..... ooooo#ooooo .....o..... .....o..... ........... ........... ...........".into()),
+            (SquareMover, ".....o..... .....o..... .....o..... .....o..... .....o..... ooooo#ooooo .....o..... .....o..... .....o..... .....o..... .....o.....".into()),
+        ];
+        for (kind, expected) in cases {
+            for color in [Color::Black, Color::White] {
+                let rows = diagram(Piece::new(kind, color, center()), &[]);
+                assert_eq!(rows.join(" "), expected, "{kind:?} {color:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn exact_jumps_clear_a_full_ring_of_blockers() {
+        use PieceType::*;
+        for color in [Color::Black, Color::White] {
+            let ring: Vec<_> = crate::movement::direction::Direction::ALL
+                .iter()
+                .map(|d| d.to_offset())
+                .map(|(x, y)| (x, y, color))
+                .collect();
+            for (kind, expected) in [
+                (
+                    RoaringDog,
+                    vec!["..o..o..o..", "..o..#..o..", ".....o....."],
+                ),
+                (GreatMaster, vec!["..o..o..o.."]),
+                (MountainHawk, vec![".....o....."]),
+            ] {
+                let mut rows = diagram(Piece::new(kind, color, center()), &ring);
+                rows.retain(|row| row.contains('o'));
+                assert_eq!(rows, expected, "{kind:?} {color:?}");
+            }
+        }
+    }
+
+    /// A limited jumper passes over three pieces of either color, may capture
+    /// the fourth, and never goes past it.
+    #[test]
+    fn limited_jumpers_stop_at_the_fourth_piece() {
+        use PieceType::*;
+        for (kind, x, y) in [
+            (GreatElephant, 0, 1),
+            (GreatElephant, 1, -1),
+            (GoldBird, 1, 1),
+            (FreeBird, -1, 1),
+            (KingOfTeachings, 0, -1),
+        ] {
+            for color in [Color::Black, Color::White] {
+                let sign = if color == Color::Black { 1 } else { -1 };
+                let enemy = color.opposite();
+                let piece = Piece::new(kind, color, center());
+                let caps = &MovementConfig::for_piece(&piece).capabilities;
+                let at = |n: i8| center().offset(sign * x * n, sign * y * n).unwrap();
+                for fourth in [color, enemy] {
+                    let mut board = Board::new();
+                    board.place_piece(piece);
+                    for (n, owner) in [(1, color), (4, enemy), (6, color), (9, fourth)] {
+                        board.place_piece(Piece::new(Pawn, owner, at(n)));
+                    }
+                    let landings = MovementGenerator::generate_targets(&piece, &board, caps);
+                    for n in 1..=12 {
+                        let expected = match n {
+                            1 | 6 => false,
+                            9 => fourth == enemy,
+                            _ => n < 9,
+                        };
+                        assert_eq!(
+                            landings.contains(&at(n)),
+                            expected,
+                            "{kind:?} {color:?} {n}"
+                        );
+                        assert_eq!(
+                            MovementGenerator::can_reach_target(&piece, &board, caps, at(n)),
+                            expected,
+                            "{kind:?} {color:?} {n}"
+                        );
+                    }
+                    assert_eq!(
+                        board.is_position_attacked_by_color(at(9), color),
+                        fourth == enemy
+                    );
+                    assert!(!board.is_position_attacked_by_color(at(11), color));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn promoted_cloud_eagle_has_shorter_diagonals() {
+        let forward_diagonal = Position::new(20, 20).unwrap();
+        let mut promoted = Piece::new(PieceType::OwlMover, Color::Black, center());
+        promoted.promote();
+        for (piece, expected) in [
+            (
+                Piece::new(PieceType::CloudEagle, Color::Black, center()),
+                true,
+            ),
+            (promoted, false),
+        ] {
+            assert_eq!(piece.piece_type, PieceType::CloudEagle);
+            let mut board = Board::new();
+            board.place_piece(piece);
+            assert_eq!(
+                board.is_position_attacked_by_color(forward_diagonal, Color::Black),
+                expected
+            );
+        }
     }
 }

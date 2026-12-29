@@ -37,6 +37,15 @@ Buddhist Spirit has ordinary slides in all eight directions and separate jumps
 to squares at Chebyshev distance two. It cannot take an extra step after sliding.
 Range-capturing pieces still capture all intervening pieces, including friendly ones.
 
+## Free Eagle
+
+Besides sliding, the Free Eagle can make several legs along one line, forward or
+back. The legs add up to at most 3 squares, or 4 on a forward diagonal, and each
+is shorter than that total. It captures only where it lands and jumps over
+anything else. Returning to its starting square ends the move, and passes the turn
+if nothing was captured. This follows Shogitter; Wikipedia describes a different
+rule. The code is in `movement/free_eagle.rs`.
+
 ## TSFEN / TM1
 
 Portable strings for sharing positions/moves. **JSON remains the on-disk canonical form** (`BoardPosition`, `GameRecordV2`); TSFEN/TM1 is the clipboard / protocol layer.
@@ -68,7 +77,7 @@ Free Eagle tokens repeat the origin so even one- and two-leg paths retain their
 move kind. Existing unmarked routes with three or more legs remain accepted;
 an unmarked two-leg token uses the two-step syntax and its exact intermediate
 is respected when the mover is a Free Eagle. Internal Free Eagle paths include
-the origin and final landing.
+the origin and every landing; squares it jumps are left out.
 
 ```bash
 cargo run --release -- position tsfen --start opening

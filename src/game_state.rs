@@ -1228,7 +1228,7 @@ impl GameState {
             (21, 8, Some(PieceType::TileGeneral)),   // T - Tile General
             (22, 8, Some(PieceType::LeopardSoldier)), // LP - Leopard Soldier
             (23, 8, Some(PieceType::StoneGeneral)),  // SG - Stone General
-            (24, 8, Some(PieceType::SideGeneral)),   // BS - Side General
+            (24, 8, Some(PieceType::BoarSoldier)),   // BS - Boar Soldier
             (25, 8, Some(PieceType::EarthGeneral)),  // EA - Earth General
             (26, 8, Some(PieceType::OxSoldier)),     // OS - Ox Soldier
             (27, 8, Some(PieceType::WoodGeneral)),   // GN - Wood General
@@ -1971,15 +1971,19 @@ impl GameState {
                 path: [mv.from, mv.intermediate().unwrap(), mv.to].into(),
             };
         } else if piece.piece_type == PieceType::FreeEagle && !mv.is_free_eagle() && validate {
-            // Checked/recorded destination-only callers retain legacy route
-            // normalization. Trusted generated Standard ranges can apply
-            // directly: any equivalent multi-leg prefix has empty squares.
-            let generated = self
-                .generate_free_eagle_moves(&piece)
-                .into_iter()
-                .find(|m| m.to == mv.to)?;
-            if generated.is_free_eagle() {
-                mv.data = generated.data;
+            // A destination alone means the plain slide where there is one,
+            // then the walk that takes everything on the way, then a jump.
+            if !self.is_free_eagle_slide(&piece, mv.to) {
+                let mut walk = MovePath::from([mv.from]);
+                path_utils::path_positions(mv.from, mv.to).for_each(|square| walk.push(square));
+                mv.data = if self.is_free_eagle_route(&piece, &walk) {
+                    MoveData::FreeEagle { path: walk }
+                } else {
+                    self.generate_free_eagle_moves(&piece)
+                        .into_iter()
+                        .find(|m| m.to == mv.to)?
+                        .data
+                };
             }
         } else if validate
             // Multi-leg moves are validated per leg below; direct from→to is often unreachable.
@@ -2099,7 +2103,7 @@ impl GameState {
                 || path
                     .windows(2)
                     .any(|leg| leg[0] == leg[1] || !self.can_land(&piece, leg[1]))
-                || (validate && !self.generate_free_eagle_moves(&piece).contains(&mv))
+                || (validate && !self.is_free_eagle_route(&piece, path))
             {
                 return None;
             }
@@ -2316,292 +2320,60 @@ impl GameState {
         moves
     }
 
-    /// The Free Eagle path builders below already check reach, blockers and
-    /// the destination. This preserves the two remaining `is_legal_move`
-    /// conditions without regenerating every potential target per candidate.
-    fn free_eagle_candidate_allowed(&self, piece: &Piece, target: Position) -> bool {
-        piece.color == self.current_turn
-            && (target == piece.position
-                || !self
-                    .board
-                    .get_piece(target)
-                    .is_some_and(|p| p.color == piece.color))
-    }
-
+    /// Every distinct result once: slides as plain moves, the rest as routes.
     fn generate_free_eagle_moves_unfiltered(&self, piece: &Piece) -> Vec<Move> {
-        use crate::movement::direction::Direction;
+        use crate::movement::types::MovementCapability;
 
         let mut moves = Vec::new();
-
-        // Forward diagonals for this color
-        let forward_diagonals = match piece.color {
-            Color::Black => [Direction::NE, Direction::NW],
-            Color::White => [Direction::SE, Direction::SW],
-        };
-
-        // Other directions (orthogonal and backward diagonals)
-        let other_directions = match piece.color {
-            Color::Black => [
-                Direction::N,
-                Direction::S,
-                Direction::E,
-                Direction::W,
-                Direction::SE,
-                Direction::SW,
-            ],
-            Color::White => [
-                Direction::N,
-                Direction::S,
-                Direction::E,
-                Direction::W,
-                Direction::NE,
-                Direction::NW,
-            ],
-        };
-
-        // Pattern 1: Forward diagonal multi-move (up to 4 spaces)
-        for direction in &forward_diagonals {
-            let (file_delta, rank_delta) = direction.to_offset();
-            let mut path = MovePath::from([piece.position]);
-            let mut current = piece.position;
-
-            for _ in 1..=4 {
-                let Some(next) = current.offset(file_delta, rank_delta) else {
-                    break;
-                };
-
-                if let Some(p) = self.board.get_piece(next) {
-                    if p.color == piece.color {
-                        break; // Blocked by friendly
-                    }
-                    // Enemy piece - capture and continue
-                    path.push(next);
-                    current = next;
-                    // Generate move to this position
-                    if self.free_eagle_candidate_allowed(piece, next) {
-                        moves.push(Move::new_free_eagle(piece.position, next, path.clone()));
-                    }
-                } else {
-                    // Empty square
-                    path.push(next);
-                    current = next;
-                    // Generate move to this position
-                    if self.free_eagle_candidate_allowed(piece, next) {
-                        moves.push(Move::new_free_eagle(piece.position, next, path.clone()));
-                    }
-                }
-            }
+        if piece.color != self.current_turn {
+            return moves;
         }
-
-        // Pattern 2: Other directions multi-move (up to 3 spaces)
-        for direction in &other_directions {
-            let (file_delta, rank_delta) = direction.to_offset();
-            let mut path = MovePath::from([piece.position]);
-            let mut current = piece.position;
-
-            for _ in 1..=3 {
-                let Some(next) = current.offset(file_delta, rank_delta) else {
-                    break;
-                };
-
-                if let Some(p) = self.board.get_piece(next) {
-                    if p.color == piece.color {
-                        break; // Blocked by friendly
-                    }
-                    // Enemy piece - capture and continue
-                    path.push(next);
-                    current = next;
-                    // Generate move to this position
-                    if self.free_eagle_candidate_allowed(piece, next) {
-                        moves.push(Move::new_free_eagle(piece.position, next, path.clone()));
-                    }
-                } else {
-                    // Empty square
-                    path.push(next);
-                    current = next;
-                    // Generate move to this position
-                    if self.free_eagle_candidate_allowed(piece, next) {
-                        moves.push(Move::new_free_eagle(piece.position, next, path.clone()));
-                    }
-                }
-            }
-        }
-
-        // Pattern 3: Forward diagonal special (3 forward + 1 back) - only if capture on 3rd space
-        for direction in &forward_diagonals {
-            let (file_delta, rank_delta) = direction.to_offset();
-            let back_delta = (-file_delta, -rank_delta);
-
-            // Build forward path
-            let mut forward_path = MovePath::from([piece.position]);
-            let mut pos3 = piece.position;
-            let mut valid = true;
-
-            for _ in 0..3 {
-                let Some(next) = pos3.offset(file_delta, rank_delta) else {
-                    valid = false;
-                    break;
-                };
-                if let Some(p) = self.board.get_piece(next) {
-                    if p.color == piece.color {
-                        valid = false;
-                        break;
-                    }
-                }
-                forward_path.push(next);
-                pos3 = next;
-            }
-
-            if !valid {
-                continue;
-            }
-
-            // Check if there's a capture on the 3rd space
-            if let Some(p) = self.board.get_piece(pos3) {
-                if p.color != piece.color {
-                    // Pattern is valid - move 1 space back
-                    if let Some(final_pos) = pos3.offset(back_delta.0, back_delta.1) {
-                        if let Some(p) = self.board.get_piece(final_pos) {
-                            if p.color == piece.color {
-                                continue; // Cannot land on friendly
-                            }
-                        }
-
-                        let mut path = forward_path.clone();
-                        path.push(final_pos);
-
-                        if self.free_eagle_candidate_allowed(piece, final_pos) {
-                            moves.push(Move::new_free_eagle(piece.position, final_pos, path));
-                        }
-                    }
-                }
-            }
-        }
-
-        // Pattern 4: Any direction special (2 forward + 1 back) - only if capture on 2nd space
-        let all_directions = Direction::ALL;
-        for direction in all_directions {
-            let (file_delta, rank_delta) = direction.to_offset();
-            let back_delta = (-file_delta, -rank_delta);
-
-            // Build forward path
-            let mut forward_path = MovePath::from([piece.position]);
-            let mut pos2 = piece.position;
-            let mut valid = true;
-
-            for _ in 0..2 {
-                let Some(next) = pos2.offset(file_delta, rank_delta) else {
-                    valid = false;
-                    break;
-                };
-                if let Some(p) = self.board.get_piece(next) {
-                    if p.color == piece.color {
-                        valid = false;
-                        break;
-                    }
-                }
-                forward_path.push(next);
-                pos2 = next;
-            }
-
-            if !valid {
-                continue;
-            }
-
-            // Check if there's a capture on the 2nd space
-            if let Some(p) = self.board.get_piece(pos2) {
-                if p.color != piece.color {
-                    // Pattern is valid - move 1 space back
-                    if let Some(final_pos) = pos2.offset(back_delta.0, back_delta.1) {
-                        if let Some(p) = self.board.get_piece(final_pos) {
-                            if p.color == piece.color {
-                                continue; // Cannot land on friendly
-                            }
-                        }
-
-                        let mut path = forward_path.clone();
-                        path.push(final_pos);
-
-                        if self.free_eagle_candidate_allowed(piece, final_pos) {
-                            moves.push(Move::new_free_eagle(piece.position, final_pos, path));
-                        }
-                    }
-                }
-            }
-        }
-
-        // Pattern 5: Every adjacent capture-and-return route matters: identical
-        // endpoints can remove different victims. Do not stop at the first one.
-        for direction in Direction::ALL {
-            let (df, dr) = direction.to_offset();
-            let Some(victim) = piece.position.offset(df, dr) else {
-                continue;
-            };
-            if self
-                .board
-                .get_piece(victim)
-                .is_some_and(|p| p.color != piece.color)
-                && self.free_eagle_candidate_allowed(piece, piece.position)
-            {
-                moves.push(Move::new_free_eagle(
-                    piece.position,
-                    piece.position,
-                    [piece.position, victim, piece.position],
-                ));
-            }
-        }
-
-        // Pattern 6: Both forward diagonals can supply a two-square return
-        // capture, provided the first square is empty or an enemy.
-        for direction in &forward_diagonals {
-            let (df, dr) = direction.to_offset();
-            let Some(first) = piece.position.offset(df, dr) else {
-                continue;
-            };
-            let Some(second) = first.offset(df, dr) else {
-                continue;
-            };
-            if self
-                .board
-                .get_piece(first)
-                .is_some_and(|p| p.color == piece.color)
-            {
-                continue;
-            }
-            if self
-                .board
-                .get_piece(second)
-                .is_some_and(|p| p.color != piece.color)
-                && self.free_eagle_candidate_allowed(piece, piece.position)
-            {
-                moves.push(Move::new_free_eagle(
-                    piece.position,
-                    piece.position,
-                    [piece.position, first, second, piece.position],
-                ));
-            }
-        }
-
-        // Also generate standard range moves (Pattern 0)
-        let config = MovementConfig::for_piece(piece);
-        for capability in &config.capabilities {
-            if let crate::movement::types::MovementCapability::Range { .. } = capability {
-                let potential_targets = crate::movement::MovementGenerator::generate_targets(
-                    piece,
-                    &self.board,
-                    std::slice::from_ref(capability),
+        for capability in &MovementConfig::for_piece(piece).capabilities {
+            if let MovementCapability::Range { .. } = capability {
+                moves.extend(
+                    crate::movement::MovementGenerator::capability_landings(
+                        piece,
+                        &self.board,
+                        capability,
+                    )
+                    .into_iter()
+                    .map(|target| Move::new(piece.position, target)),
                 );
-
-                for target in potential_targets {
-                    if self.free_eagle_candidate_allowed(piece, target) {
-                        // Standard range move - no path needed
-                        moves.push(Move::new(piece.position, target));
-                    }
-                }
             }
         }
-
+        let limits = crate::movement::free_eagle::LIMITS;
+        crate::movement::free_eagle::visit_routes(piece, &self.board, limits, |route| {
+            if !route.plain_slide {
+                let mut path = MovePath::from([piece.position]);
+                route.landings().for_each(|square| path.push(square));
+                moves.push(Move::new_free_eagle(piece.position, route.to, path));
+            }
+        });
         moves
+    }
+
+    fn is_free_eagle_slide(&self, piece: &Piece, to: Position) -> bool {
+        to != piece.position
+            && MovementConfig::for_piece(piece)
+                .capabilities
+                .iter()
+                .any(|capability| {
+                    matches!(
+                        capability,
+                        crate::movement::types::MovementCapability::Range { .. }
+                    ) && crate::movement::MovementGenerator::can_reach_target(
+                        piece,
+                        &self.board,
+                        std::slice::from_ref(capability),
+                        to,
+                    )
+                })
+    }
+
+    /// Whether the rules allow this explicit route, starting with the origin.
+    fn is_free_eagle_route(&self, piece: &Piece, path: &[Position]) -> bool {
+        let limits = crate::movement::free_eagle::LIMITS;
+        crate::movement::free_eagle::is_route(piece, &self.board, limits, path)
     }
 }
 
@@ -2610,62 +2382,37 @@ mod free_eagle_gate_tests {
     use super::*;
 
     #[test]
-    fn trusted_free_eagle_ranges_match_legacy_normalization_on_seeded_boards() {
-        use rand::{Rng, SeedableRng};
-        let mut rng = rand::rngs::StdRng::seed_from_u64(0x000f_4eee_a61e);
-        for color in [Color::Black, Color::White] {
-            for fixture in 0..64 {
-                let mut board = Board::new();
-                let from = Position::new(rng.gen_range(0..36), rng.gen_range(0..36)).unwrap();
-                let eagle = Piece::new(PieceType::FreeEagle, color, from);
-                board.place_piece(eagle);
-                for _ in 0..if fixture % 2 == 0 { 32 } else { 800 } {
-                    let square = Position::new(rng.gen_range(0..36), rng.gen_range(0..36)).unwrap();
-                    if square != from {
-                        board.place_piece(Piece::new(
-                            PieceType::Pawn,
-                            if rng.gen_bool(0.5) {
-                                color
-                            } else {
-                                color.opposite()
-                            },
-                            square,
-                        ));
-                    }
-                }
+    fn a_free_eagle_destination_alone_takes_what_is_on_the_way() {
+        // Friend `f` and enemy `x` pieces on a forward diagonal, the distance
+        // to move, and the enemies left afterwards.
+        for (line, distance, left) in [
+            ("..xx", 3, vec![4]),
+            ("x.x", 2, vec![3]),
+            ("xx.x", 3, vec![4]),
+            ("fx", 3, vec![2]),
+        ] {
+            for (color, forward) in [(Color::Black, 1), (Color::White, -1)] {
+                let from = Position::new(18, 18).unwrap();
+                let at = |n: i8| from.offset(n, n * forward).unwrap();
                 let mut state = GameState::new();
-                state.restore_position(board, color, 17);
-                let generated = state.generate_free_eagle_moves(&eagle);
-                for mv in generated.iter().filter(|mv| !mv.is_free_eagle()) {
-                    // Reproduce the previous trusted endpoint normalization,
-                    // including the first matching route rather than choosing
-                    // an arbitrary route with the same endpoint.
-                    let mut legacy = mv.clone();
-                    if let Some(path) = generated
-                        .iter()
-                        .find(|candidate| candidate.to == mv.to)
-                        .and_then(Move::free_eagle_path)
-                    {
-                        legacy.data = MoveData::FreeEagle { path: path.into() };
-                    }
-                    let mut reference = state.clone();
-                    reference.make_move_for_search(legacy).unwrap();
-                    let before_hash = state.hash();
-                    let undo = state.make_move_for_search(mv.clone()).unwrap();
-                    assert_eq!(state.hash(), reference.hash());
-                    assert_eq!(state.hash(), crate::zobrist::compute(&state));
-                    assert_eq!(
-                        crate::notation::tsfen_encode(
-                            &crate::board_position::BoardPosition::from_state(&state),
-                        ),
-                        crate::notation::tsfen_encode(
-                            &crate::board_position::BoardPosition::from_state(&reference),
-                        )
-                    );
-                    state.unmake_move_for_search(undo);
-                    assert_eq!(state.hash(), before_hash);
-                    assert_eq!(state.hash(), crate::zobrist::compute(&state));
+                state.place_piece(Piece::new(PieceType::FreeEagle, color, from));
+                for (n, mark) in (1..).zip(line.chars()) {
+                    let owner = match mark {
+                        'f' => color,
+                        'x' => color.opposite(),
+                        _ => continue,
+                    };
+                    state.place_piece(Piece::new(PieceType::Pawn, owner, at(n)));
                 }
+                state.set_current_turn(color);
+                state.make_move(Move::new(from, at(distance)));
+                assert_eq!(state.get_current_turn(), color.opposite(), "{line}");
+                let enemies = (1..=4).filter(|&n| {
+                    state
+                        .get_board()
+                        .has_piece_of_color(at(n), color.opposite())
+                });
+                assert_eq!(enemies.collect::<Vec<_>>(), left, "{line}");
             }
         }
     }
@@ -2925,11 +2672,15 @@ mod tests {
             let from = Position::new(18, 18).unwrap();
             let eagle = Piece::new(PieceType::FreeEagle, color, from);
             state.place_piece(eagle);
-            state.place_piece(Piece::new(
-                PieceType::Pawn,
-                color.opposite(),
-                Position::new(19, 19).unwrap(),
-            ));
+            // Taking all four needs a leg for each.
+            for n in 1..=4 {
+                let forward = if color == Color::Black { n } else { -n };
+                state.place_piece(Piece::new(
+                    PieceType::Pawn,
+                    color.opposite(),
+                    from.offset(n, forward).unwrap(),
+                ));
+            }
             let prefix_from = Position::new(5, 5).unwrap();
             let prefix_to = prefix_from
                 .offset(0, if color == Color::Black { -1 } else { 1 })

@@ -100,8 +100,7 @@ impl MovementGenerator {
 
     /// Directed probe: can `piece` reach `target` without materializing full fan-out.
     ///
-    /// Simple / Range / Jumping / conditional jumps walk only the relevant ray
-    /// or offset. TwoStep and custom Free Eagle configurations use full generation.
+    /// All but TwoStep walk only the relevant ray or offset.
     pub fn can_reach_target<B: BoardLike>(
         piece: &Piece,
         board: &B,
@@ -161,7 +160,7 @@ impl MovementGenerator {
                     blocking,
                     cannot_jump_over,
                 } => match blocking {
-                    BlockingMode::NoJump | BlockingMode::Jump => {
+                    BlockingMode::NoJump | BlockingMode::Jump | BlockingMode::JumpUpTo(_) => {
                         if Self::capability_reaches(piece, board, capability, victim) {
                             landings.push(victim);
                         }
@@ -288,6 +287,7 @@ impl MovementGenerator {
                     // One-direction range walk (same rules as generate_range).
                     let (file_delta, rank_delta) = dir.to_offset();
                     let mut distance = 1u8;
+                    let mut passed = 0u8;
                     let mut ray_has_enemy_capture = false;
                     loop {
                         let Some(pos) = piece
@@ -323,6 +323,17 @@ impl MovementGenerator {
                                 }
                                 if pos == target {
                                     return lands;
+                                }
+                            }
+                            BlockingMode::JumpUpTo(limit) => {
+                                if pos == target {
+                                    return !is_friendly;
+                                }
+                                if !is_empty {
+                                    if passed == *limit {
+                                        return false;
+                                    }
+                                    passed += 1;
                                 }
                             }
                             BlockingMode::Capturing => {
@@ -402,38 +413,15 @@ impl MovementGenerator {
                             .is_some_and(|p| board.is_empty(p)))
             }
             MovementCapability::FreeEagleMultiMove {
-                max_distance_forward_diagonal: 4,
-                max_distance_other: 3,
-            } => {
-                // Non-origin return-pattern landings are already within the
-                // ordinary multi-move rays. Enemies are traversable; a friendly
-                // square blocks the rest of the ray.
-                let Some(direction) =
-                    crate::attack_utils::get_direction_toward(piece.position, target)
-                else {
-                    return false;
-                };
-                let (df, dr) = direction.to_offset();
-                let distance = target
-                    .file()
-                    .abs_diff(piece.position.file())
-                    .max(target.rank().abs_diff(piece.position.rank()));
-                let forward_diagonal =
-                    df != 0 && dr == if piece.color == Color::Black { 1 } else { -1 };
-                if distance > if forward_diagonal { 4 } else { 3 } {
-                    return false;
-                }
-                (1..=distance).all(|n| {
-                    piece
-                        .position
-                        .offset(df * n as i8, dr * n as i8)
-                        .is_some_and(|p| {
-                            !board.get_piece(p).is_some_and(|p| p.color == piece.color)
-                        })
-                })
-            }
+                max_distance_forward_diagonal,
+                max_distance_other,
+            } => super::free_eagle::reaches(
+                piece,
+                board,
+                [*max_distance_forward_diagonal, *max_distance_other],
+                target,
+            ),
             MovementCapability::TwoStep { .. }
-            | MovementCapability::FreeEagleMultiMove { .. }
             | MovementCapability::ConditionalDiagonalJump { .. } => {
                 Self::generate_for_capability(piece, board, capability, false).contains(&target)
             }
@@ -504,13 +492,18 @@ impl MovementGenerator {
             MovementCapability::FreeEagleMultiMove {
                 max_distance_forward_diagonal,
                 max_distance_other,
-            } => targets.extend(Self::generate_free_eagle_multi_move(
-                piece,
-                board,
-                *max_distance_forward_diagonal,
-                *max_distance_other,
-                captures_only,
-            )),
+            } => {
+                let limits = [*max_distance_forward_diagonal, *max_distance_other];
+                let mut landings = Vec::new();
+                super::free_eagle::visit_routes(piece, board, limits, |route| {
+                    if !captures_only || route.captures {
+                        landings.push(route.to);
+                    }
+                });
+                landings.sort();
+                landings.dedup();
+                targets.append(&mut landings);
+            }
         }
     }
 
@@ -641,6 +634,7 @@ impl MovementGenerator {
             }
             let (file_delta, rank_delta) = direction.to_offset();
             let mut distance = 1;
+            let mut passed = 0;
             let mut ray_has_enemy_capture = false;
 
             loop {
@@ -665,6 +659,17 @@ impl MovementGenerator {
                     BlockingMode::Jump => {
                         if is_enemy || (!is_friendly && !captures_only) {
                             visit(target);
+                        }
+                    }
+                    BlockingMode::JumpUpTo(limit) => {
+                        if is_enemy || (is_empty && !captures_only) {
+                            visit(target);
+                        }
+                        if !is_empty {
+                            if passed == *limit {
+                                break;
+                            }
+                            passed += 1;
                         }
                     }
                     BlockingMode::Capturing => {
@@ -948,269 +953,6 @@ impl MovementGenerator {
 
         targets
     }
-
-    /// Generate Free Eagle multi-move patterns
-    /// Returns positions that can be reached via multi-move patterns
-    /// Note: The actual Move objects with paths will be created in game_state.rs
-    fn generate_free_eagle_multi_move<B: BoardLike>(
-        piece: &Piece,
-        board: &B,
-        max_distance_forward_diagonal: u8,
-        max_distance_other: u8,
-        captures_only: bool,
-    ) -> Vec<Position> {
-        let mut targets = Vec::new();
-
-        // Forward diagonals for this color
-        let forward_diagonals = match piece.color {
-            Color::Black => [Direction::NE, Direction::NW],
-            Color::White => [Direction::SE, Direction::SW],
-        };
-
-        // Other directions (orthogonal and backward diagonals)
-        let other_directions = match piece.color {
-            Color::Black => [
-                Direction::N,
-                Direction::S,
-                Direction::E,
-                Direction::W,
-                Direction::SE,
-                Direction::SW,
-            ],
-            Color::White => [
-                Direction::N,
-                Direction::S,
-                Direction::E,
-                Direction::W,
-                Direction::NE,
-                Direction::NW,
-            ],
-        };
-
-        // Pattern 1 & 2: Multi-move patterns
-        // Generate all possible final destinations for forward diagonals (up to max_distance_forward_diagonal)
-        for direction in &forward_diagonals {
-            let (file_delta, rank_delta) = direction.to_offset();
-            let mut current = piece.position;
-            let mut has_capture = false;
-
-            for _ in 1..=max_distance_forward_diagonal {
-                let Some(next) = current.offset(file_delta, rank_delta) else {
-                    break; // Out of bounds
-                };
-
-                if let Some(p) = board.get_piece(next) {
-                    if p.color == piece.color {
-                        break; // Blocked by friendly piece
-                    }
-                    // Enemy piece - can capture and continue
-                    current = next;
-                    has_capture = true;
-                    targets.push(next);
-                } else {
-                    current = next;
-                    if !captures_only || has_capture {
-                        targets.push(next);
-                    }
-                }
-            }
-        }
-
-        // Generate all possible final destinations for other directions (up to max_distance_other)
-        for direction in other_directions {
-            let (file_delta, rank_delta) = direction.to_offset();
-            let mut current = piece.position;
-            let mut has_capture = false;
-
-            for _ in 1..=max_distance_other {
-                let Some(next) = current.offset(file_delta, rank_delta) else {
-                    break; // Out of bounds
-                };
-
-                if let Some(p) = board.get_piece(next) {
-                    if p.color == piece.color {
-                        break; // Blocked by friendly piece
-                    }
-                    // Enemy piece - can capture and continue
-                    current = next;
-                    has_capture = true;
-                    targets.push(next);
-                } else {
-                    // Empty square
-                    current = next;
-                    if !captures_only || has_capture {
-                        targets.push(next);
-                    }
-                }
-            }
-        }
-
-        // Pattern 3: Special forward diagonal (3 forward + 1 back) - only if capture on 3rd space
-        for direction in &forward_diagonals {
-            let (file_delta, rank_delta) = direction.to_offset();
-            let back_delta = (-file_delta, -rank_delta);
-
-            // Move 3 spaces forward
-            let mut pos3 = piece.position;
-            let mut valid = true;
-            for _ in 0..3 {
-                let Some(next) = pos3.offset(file_delta, rank_delta) else {
-                    valid = false;
-                    break;
-                };
-                if let Some(p) = board.get_piece(next) {
-                    if p.color == piece.color {
-                        valid = false;
-                        break;
-                    }
-                }
-                pos3 = next;
-            }
-
-            if !valid {
-                continue;
-            }
-
-            // Check if there's a capture on the 3rd space
-            if let Some(p) = board.get_piece(pos3) {
-                if p.color != piece.color {
-                    // There's an enemy piece on the 3rd space - pattern is valid
-                    // Move 1 space back
-                    if let Some(final_pos) = pos3.offset(back_delta.0, back_delta.1) {
-                        if let Some(p) = board.get_piece(final_pos) {
-                            if p.color != piece.color {
-                                targets.push(final_pos); // Can capture on backward step
-                            }
-                        } else {
-                            targets.push(final_pos); // Empty square
-                        }
-                    }
-                }
-            }
-        }
-
-        // Pattern 4: Special any direction (2 forward + 1 back) - only if capture on 2nd space
-        let all_directions = Direction::ALL;
-        for direction in all_directions {
-            let (file_delta, rank_delta) = direction.to_offset();
-            let back_delta = (-file_delta, -rank_delta);
-
-            // Move 2 spaces forward
-            let mut pos2 = piece.position;
-            let mut valid = true;
-            for _ in 0..2 {
-                let Some(next) = pos2.offset(file_delta, rank_delta) else {
-                    valid = false;
-                    break;
-                };
-                if let Some(p) = board.get_piece(next) {
-                    if p.color == piece.color {
-                        valid = false;
-                        break;
-                    }
-                }
-                pos2 = next;
-            }
-
-            if !valid {
-                continue;
-            }
-
-            // Check if there's a capture on the 2nd space
-            if let Some(p) = board.get_piece(pos2) {
-                if p.color != piece.color {
-                    // There's an enemy piece on the 2nd space - pattern is valid
-                    // Move 1 space back
-                    if let Some(final_pos) = pos2.offset(back_delta.0, back_delta.1) {
-                        if let Some(p) = board.get_piece(final_pos) {
-                            if p.color != piece.color {
-                                targets.push(final_pos); // Can capture on backward step
-                            }
-                        } else {
-                            targets.push(final_pos); // Empty square
-                        }
-                    }
-                }
-            }
-        }
-
-        // Pattern 5: Stay in place while capturing enemy 1 space away in any direction
-        if Self::check_pattern5(piece, board).is_some() {
-            targets.push(piece.position);
-        }
-
-        // Pattern 6: Stay in place while capturing on 2nd space along forward diagonal
-        if Self::check_pattern6(piece, board).is_some() {
-            targets.push(piece.position);
-        }
-
-        // Remove duplicates
-        targets.sort();
-        targets.dedup();
-        targets
-    }
-
-    /// Check if Pattern 5 is valid (enemy 1 space away in any direction)
-    /// Returns Some(capture_pos) if valid, None otherwise
-    pub fn check_pattern5<B: BoardLike>(piece: &Piece, board: &B) -> Option<Position> {
-        use crate::movement::direction::Direction;
-
-        for direction in Direction::ALL {
-            let (file_delta, rank_delta) = direction.to_offset();
-
-            if let Some(capture_pos) = piece.position.offset(file_delta, rank_delta) {
-                if let Some(target_piece) = board.get_piece(capture_pos) {
-                    if target_piece.color != piece.color {
-                        return Some(capture_pos);
-                    }
-                }
-            }
-        }
-        None
-    }
-
-    /// Check if Pattern 6 is valid (capture on 2nd space along forward diagonal)
-    /// Returns Some((pos1, pos2)) if valid, None otherwise
-    /// pos1 may be None if the first position is empty
-    pub fn check_pattern6<B: BoardLike>(
-        piece: &Piece,
-        board: &B,
-    ) -> Option<(Option<Position>, Position)> {
-        use crate::movement::direction::Direction;
-
-        let forward_diagonals = match piece.color {
-            Color::Black => [Direction::NE, Direction::NW],
-            Color::White => [Direction::SE, Direction::SW],
-        };
-
-        for direction in &forward_diagonals {
-            let (file_delta, rank_delta) = direction.to_offset();
-
-            // Check position 1 space away
-            let pos1 = piece.position.offset(file_delta, rank_delta);
-
-            // Check position 2 spaces away (only if we can reach it)
-            if let Some(pos1) = pos1 {
-                // Check if position 1 is empty or has an enemy (can jump over enemy)
-                let can_reach_pos2 = if let Some(p) = board.get_piece(pos1) {
-                    p.color != piece.color // Can jump over enemy at pos1
-                } else {
-                    true // Empty at pos1, can continue
-                };
-
-                if can_reach_pos2 {
-                    if let Some(pos2) = pos1.offset(file_delta, rank_delta) {
-                        if let Some(p) = board.get_piece(pos2) {
-                            if p.color != piece.color {
-                                return Some((Some(pos1), pos2));
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        None
-    }
 }
 
 #[cfg(test)]
@@ -1466,6 +1208,8 @@ mod linear_simple_tests {
                             for blocking in [
                                 BlockingMode::NoJump,
                                 BlockingMode::Jump,
+                                BlockingMode::JumpUpTo(1),
+                                BlockingMode::JumpUpTo(2),
                                 BlockingMode::Capturing,
                             ] {
                                 let capability = MovementCapability::Range {
@@ -1494,6 +1238,14 @@ mod linear_simple_tests {
                                                             && (!captures || enemy_here)
                                                     }
                                                     BlockingMode::Jump => !captures || enemy_here,
+                                                    BlockingMode::JumpUpTo(limit) => {
+                                                        occupants
+                                                            .iter()
+                                                            .filter(|p| p.0 < distance)
+                                                            .count()
+                                                            <= usize::from(limit)
+                                                            && (!captures || enemy_here)
+                                                    }
                                                     BlockingMode::Capturing => {
                                                         distance < first_prohibited
                                                             && (!captures
@@ -1663,6 +1415,7 @@ mod linear_simple_tests {
             for blocking in [
                 BlockingMode::NoJump,
                 BlockingMode::Jump,
+                BlockingMode::JumpUpTo(1),
                 BlockingMode::Capturing,
             ] {
                 let capability = MovementCapability::Range {
@@ -1676,6 +1429,8 @@ mod linear_simple_tests {
                         (BlockingMode::NoJump, true) => vec![],
                         (BlockingMode::Jump, false) => (1..36).filter(|file| *file != 2).collect(),
                         (BlockingMode::Jump, true) => vec![4, 6],
+                        (BlockingMode::JumpUpTo(_), false) => vec![1, 3, 4],
+                        (BlockingMode::JumpUpTo(_), true) => vec![4],
                         (BlockingMode::Capturing, false) => vec![1, 3, 4, 5],
                         (BlockingMode::Capturing, true) => vec![4, 5],
                     };

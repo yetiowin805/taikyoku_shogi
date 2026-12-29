@@ -1,5 +1,6 @@
 pub mod config;
 pub mod direction;
+pub(crate) mod free_eagle;
 pub mod generator;
 pub mod irreversible;
 pub mod types;
