@@ -121,6 +121,7 @@
   }
 
   async function runAnalysis(epoch) {
+    if (snapshot?.legacy_replay) return;
     try {
       const started = await api.startAnalysis({
         depth: Math.max(1, Number(analysisMaxDepth) || 16),
@@ -164,6 +165,7 @@
   }
 
   function startAnalysis() {
+    if (snapshot?.legacy_replay) return;
     if (!snapshot) return;
     replaying = false;
     analysisSearch = null;
@@ -178,6 +180,7 @@
   }
 
   function restartAnalysis() {
+    if (snapshot?.legacy_replay) return;
     analysisSearch = null;
     analysisElapsedMs = 0;
     candidateIndex = null;
@@ -348,7 +351,8 @@
     if (!navIsCurrent(epoch)) return;
     clearGesture();
     applyResult(res, false, { clearSearch: true, reset: true });
-    if (res.ok) restartAnalysis();
+    if (res.ok && snapshot?.legacy_replay) stopAnalysis();
+    else if (res.ok) restartAnalysis();
     if (res.ok && res.eval_series) {
       log(
         `Eval chart: ${res.eval_series.source} (${res.eval_series.points?.length || 0} pts)`,
@@ -365,6 +369,7 @@
   }
 
   async function onSuggest() {
+    if (snapshot?.legacy_replay) return;
     const epoch = beginNav();
     const side = snapshot?.turn || 'Black';
     const agent = side === 'White' ? whiteController : blackController;
@@ -513,6 +518,7 @@
   }
 
   async function onCellClick({ file, rank }) {
+    if (snapshot?.legacy_replay) return;
     if (!snapshot || navigating) return;
     replaying = false;
     if (mode === 'play') {
@@ -631,6 +637,7 @@
   }
 
   async function playOnce() {
+    if (snapshot?.legacy_replay) return;
     replaying = false;
     const epoch = beginNav();
     const turn = snapshot?.turn || 'Black';
@@ -711,7 +718,11 @@
       onclick={() => setMode('debug')}>Debug</button
     >
     <button onclick={onNew}>New game</button>
-    <button onclick={onSave}>Save</button>
+    <button onclick={onSave} disabled={snapshot?.legacy_replay}>Save</button>
+    {#if snapshot?.legacy_replay}
+      <strong role="status" style="color: #925013">Legacy rules · Replay only</strong>
+      <span>Piece rules changed. Start a new game to play or analyze.</span>
+    {/if}
     <span class="spacer"></span>
     {#if snapshot}
       <span
@@ -744,7 +755,7 @@
     </div>
 
     <div class="side">
-      {#if mode === 'analysis'}
+      {#if mode === 'analysis' && !snapshot?.legacy_replay}
         <AnalysisPanel
           {kanji}
           bind:active={analysisActive}
@@ -783,14 +794,14 @@
         onForward={stepForward}
       />
 
-      {#if mode === 'debug'}
+      {#if mode === 'debug' && !snapshot?.legacy_replay}
         <div class="panel">
           <button type="button" onclick={onSuggest}>Suggest mi</button>
           <button type="button" onclick={playOnce}>Play mi here</button>
         </div>
       {/if}
 
-      {#if mode !== 'analysis' || !snapshot?.timeline_len}
+      {#if mode !== 'analysis' || !snapshot?.timeline_len || snapshot?.legacy_replay}
       <div class="panel games-panel">
         <h3>
           Games
@@ -829,7 +840,7 @@
       </div>
       {/if}
 
-      {#if mode === 'play'}
+      {#if mode === 'play' && !snapshot?.legacy_replay}
         <div class="panel">
           <h3>Controllers</h3>
           <div class="row">

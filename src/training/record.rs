@@ -90,10 +90,21 @@ pub struct GameStats {
     pub elapsed_ms: Option<u64>,
 }
 
+/// Missing on games written before the piece corrections in #349.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RulesVersion {
+    #[default]
+    Legacy,
+    PieceRules349,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GameRecordV2 {
     #[serde(deserialize_with = "deserialize_format_version")]
     pub format_version: u32,
+    #[serde(default)]
+    pub rules_version: RulesVersion,
     pub game_id: String,
     pub seed: u64,
     pub black: AgentSpec,
@@ -207,6 +218,7 @@ pub fn legacy_to_v2(legacy: GameRecord) -> GameRecordV2 {
     let move_count = legacy.moves.len();
     GameRecordV2 {
         format_version: FORMAT_VERSION,
+        rules_version: RulesVersion::Legacy,
         game_id: format!("legacy-{}", legacy.timestamp),
         seed: 0,
         black: AgentSpec::new("unknown"),

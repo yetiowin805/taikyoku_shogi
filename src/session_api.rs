@@ -153,6 +153,7 @@ impl EvalSeriesDto {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SessionSnapshot {
+    pub legacy_replay: bool,
     pub cursor: usize,
     pub timeline_len: usize,
     pub turn: String,
@@ -214,7 +215,11 @@ impl DebugTool {
 
         let black_in_check = self.check_color(Color::Black);
         let white_in_check = self.check_color(Color::White);
-        let legal_move_count = self.game_state_ref().generate_legal_moves().len();
+        let legal_move_count = if self.legacy_replay {
+            0
+        } else {
+            self.game_state_ref().generate_legal_moves().len()
+        };
         let winner = self.game_state_ref().get_winner().map(color_name);
         let draw = if self.game_state_ref().is_draw_by_progress_rule() {
             Some("100-move rule".to_string())
@@ -227,6 +232,7 @@ impl DebugTool {
         };
 
         SessionSnapshot {
+            legacy_replay: self.legacy_replay,
             cursor: self.cursor_ply(),
             timeline_len: self.timeline_length(),
             turn: color_name(self.game_state_ref().get_current_turn()),
@@ -236,7 +242,11 @@ impl DebugTool {
             winner,
             draw,
             legal_move_count,
-            status_text: self.status_summary_with(black_in_check, white_in_check, legal_move_count),
+            status_text: if self.legacy_replay {
+                "Legacy rules — replay only".into()
+            } else {
+                self.status_summary_with(black_in_check, white_in_check, legal_move_count)
+            },
             recorded: self.recorded_evals(),
         }
     }
@@ -298,7 +308,7 @@ impl DebugTool {
                     .get_piece(mv.from)
                     .map(|piece| format!("{:?}", piece.piece_type));
                 state.set_current_turn(record.color);
-                state.make_move(mv);
+                state.apply_recorded_move(mv, self.legacy_replay);
                 if state.get_current_turn() == record.color {
                     replay = None;
                 }
@@ -324,6 +334,9 @@ impl DebugTool {
     }
 
     pub fn legal_moves_dto(&self, from: Option<(u8, u8)>) -> Result<Vec<MoveDto>, String> {
+        if self.legacy_replay {
+            return Ok(Vec::new());
+        }
         let moves = if let Some((sf, sr)) = from {
             let pos = self.parse_shogi_position(sf, sr)?;
             if let Some(piece) = self.game_state_ref().get_board().get_piece(pos) {
@@ -379,6 +392,7 @@ impl DebugTool {
         via: Option<(u8, u8)>,
         direct: bool,
     ) -> Result<String, String> {
+        self.require_current_rules()?;
         let from = self.parse_shogi_position(from_file, from_rank)?;
         let to = self.parse_shogi_position(to_file, to_rank)?;
         let via = match via {
@@ -416,6 +430,7 @@ impl DebugTool {
         name: &str,
         opts: &crate::player::AgentOptions,
     ) -> Result<(String, Option<crate::search::SearchInfo>), String> {
+        self.require_current_rules()?;
         if matches!(name, "ab" | "search") {
             let player = crate::alphabeta_player::AlphaBetaPlayer::from_options(opts);
             let info = player.search_info(self.game_state_ref());
@@ -453,6 +468,7 @@ impl DebugTool {
         name: &str,
         opts: &crate::player::AgentOptions,
     ) -> Result<(String, Option<crate::search::SearchInfo>), String> {
+        self.require_current_rules()?;
         if matches!(name, "ab" | "search") {
             let player = crate::alphabeta_player::AlphaBetaPlayer::from_options(opts);
             let side = match self.game_state_ref().get_current_turn() {
@@ -579,6 +595,7 @@ mod tests {
         );
         let v2 = GameRecordV2 {
             format_version: FORMAT_VERSION,
+            rules_version: crate::training::record::RulesVersion::PieceRules349,
             game_id: "t".into(),
             seed: 0,
             black: AgentSpec::new("ab"),
@@ -612,6 +629,8 @@ mod tests {
             "../tests/fixtures/progress_draw_free_tiger.json"
         ))
         .unwrap();
+        // This test exercises a live branch from a rules-independent fixture.
+        game.rules_version = crate::training::record::RulesVersion::PieceRules349;
         for (n, record) in game.moves.iter_mut().enumerate() {
             record.eval = Some(n as i32);
         }

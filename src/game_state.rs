@@ -1766,7 +1766,7 @@ impl GameState {
     }
 
     /// Check if a move is legal
-    fn is_legal_move(&self, from: Position, to: Position) -> bool {
+    fn is_legal_move(&self, from: Position, to: Position, legacy: bool) -> bool {
         // Get the piece making the move
         let Some(piece) = self.board.get_piece(from) else {
             return false;
@@ -1780,8 +1780,15 @@ impl GameState {
         // This gate validates a Standard move. Full two-step reachability can
         // require a turn or an intermediate capture which Standard does not
         // execute, so only the first leg is available without an explicit route.
-        let config = MovementConfig::for_piece(&piece);
-        let reachable = config.capabilities.iter().any(|capability| {
+        let archived = if legacy {
+            crate::movement::config::legacy::v1_capabilities(&piece)
+        } else {
+            None
+        };
+        let capabilities = archived
+            .as_ref()
+            .unwrap_or_else(|| &MovementConfig::for_piece(&piece).capabilities);
+        let reachable = capabilities.iter().any(|capability| {
             let capability = match capability {
                 crate::movement::MovementCapability::TwoStep { first, .. } => first.as_ref(),
                 other => other,
@@ -1830,7 +1837,11 @@ impl GameState {
     /// Apply a checked move, including route and promotion validation.
     /// Executes a move and returns the intermediate position if this was a two-step move, None otherwise
     pub fn make_move(&mut self, mv: Move) -> Option<Position> {
-        let result = self.apply_move(mv, MoveMode::Play)?;
+        self.apply_recorded_move(mv, false)
+    }
+
+    pub(crate) fn apply_recorded_move(&mut self, mv: Move, legacy: bool) -> Option<Position> {
+        let result = self.apply_move(mv, MoveMode::Play, legacy)?;
         self.eval_inc = None;
         self.nnue = None;
         self.recompute_hash();
@@ -1876,7 +1887,7 @@ impl GameState {
         let original_mover = self.board.get_piece(mv.from)?;
         let mut removed = Vec::new();
         let final_to = self
-            .apply_move(mv, MoveMode::Search(&mut removed))?
+            .apply_move(mv, MoveMode::Search(&mut removed), false)?
             .final_to;
 
         // Incremental Zobrist: XOR out prior side/draw/mover/captures; XOR in
@@ -1957,7 +1968,12 @@ impl GameState {
         self.eval_inc = undo.prev_eval_inc;
     }
 
-    fn apply_move(&mut self, mut mv: Move, mut mode: MoveMode<'_>) -> Option<AppliedMove> {
+    fn apply_move(
+        &mut self,
+        mut mv: Move,
+        mut mode: MoveMode<'_>,
+        legacy: bool,
+    ) -> Option<AppliedMove> {
         let piece = self.board.get_piece(mv.from)?;
         let validate = matches!(mode, MoveMode::Play);
         if validate && piece.color != self.current_turn {
@@ -1989,7 +2005,7 @@ impl GameState {
             // Multi-leg moves are validated per leg below; direct from→to is often unreachable.
             && !mv.is_two_step()
             && !mv.is_free_eagle()
-            && !self.is_legal_move(mv.from, mv.to)
+            && !self.is_legal_move(mv.from, mv.to, legacy)
         {
             return None;
         }
@@ -2513,7 +2529,7 @@ mod free_eagle_gate_tests {
                         // A destination-only reach probe rejects the origin;
                         // complete capture-and-return paths must bypass it.
                         if mv.from != mv.to {
-                            assert!(state.is_legal_move(mv.from, mv.to));
+                            assert!(state.is_legal_move(mv.from, mv.to, false));
                         }
                         let mut child = state.clone();
                         child.make_move(mv.clone());

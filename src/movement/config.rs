@@ -1,3 +1,4 @@
+pub(crate) mod legacy;
 use crate::movement::direction::DIRECTION_SET_ALL;
 use crate::movement::types::{BlockingMode, MovementCapability, PieceTypeSet};
 use crate::piece::PieceType;
