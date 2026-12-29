@@ -30,20 +30,20 @@ The [original promotion study](../../research/promotion-walks.md) predates these
 - `index.json` gives the cutoff, tournament total, every agent's [generation, fitted rating] and all 1,156 completed games involving v10 or v10_experiments. A null generation preserves a missing legacy label. All these games used 60 seconds plus one second per move. Score is Black's (1, 0.5 or 0). Ratings are retrospective. The rest of the tournament's games are outside this sample.
 - `moves.jsonl.xz` has one JSON object per slot in index order, including the actual start and column arrays of equal length. Both eval fields are Black-positive, supplied by the moving agent. A static score and a search score can reflect different horizons. Compare the same positions with common evaluators when possible. The columns include move coordinates, special move data, promotion, depth and milliseconds. Missing annotations are null. Node counts and iteration traces are omitted.
 - Use one-based **turn index** for analysis. A two-leg turn counts once even though the record counter advances twice. Use exact starts, preserve color, and hold out whole games and their reverse legs when fitting. Check whether a signal survives excluding the first 50 plies and conditioning on material, phase and opponent. Don't assume the two legs have highly correlated outcomes.
-- `parents/` contains sanitized original checkpoints. `study.py` uses the actual [roster generator](../../deploy/v10_agents.py) to reconstruct all 75 cases. It writes only to a temporary directory and stdout. Replay output is an analysis input with synthetic IDs, model names in place of server paths and no clock history. Read elapsed times from the column file.
+- `parents/` contains sanitized original checkpoints. `eval_handoff.py` uses the actual [roster generator](../../deploy/v10_agents.py) to reconstruct all 75 cases. It writes only to a temporary directory and stdout. Replay output is an analysis input with synthetic IDs, model names in place of server paths and no clock history. Read elapsed times from the column file.
 
 Run from this directory with Python 3.10+. Reading games needs no networks. Download only the network for the requested base. The helper verifies the file hash. The analyzer must come from a checkout with v10 support.
 
 ```sh
-python3 study.py replay 19921 > /tmp/slot19921.json
+python3 eval_handoff.py replay 19921 > /tmp/slot19921.json
 assets=https://github.com/yetiowin805/taikyoku_shogi/releases/download
 curl -fL "$assets/policy-v1-lab-20261228/6Cm.nnue" -o /tmp/6Cm.nnue
-python3 study.py model v10x_6CmB_CQ40_P10 /tmp/6Cm.nnue > /tmp/cq.json
+python3 eval_handoff.py model v10x_6CmB_CQ40_P10 /tmp/6Cm.nnue > /tmp/cq.json
 # From this directory, with a release build of analyze_position:
 ../../target/release/analyze_position /tmp/slot19921.json 40 /tmp/cq.json 2 1000
 # Optional for either Ao base:
 curl -fL "$assets/search-lab-20261224/s3ao-p01.nnue" -o /tmp/s3ao.nnue
-python3 study.py model v10_AoShiL_W40 /tmp/s3ao.nnue > /tmp/ao.json
+python3 eval_handoff.py model v10_AoShiL_W40 /tmp/s3ao.nnue > /tmp/ao.json
 ```
 
 Slot 19921 is a useful counterexample to simply picking the highest rating. C40_P10 beat CQ40_P10 with Black in 339 plies. Both use 6CmB. Inspect the reverse leg and look for other comparable decisions before attributing anything to the curve.
