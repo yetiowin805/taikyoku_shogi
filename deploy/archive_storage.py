@@ -107,6 +107,13 @@ class Archive:
         self.root = Path(config["root"])
         if not self.root.is_absolute():
             raise ValueError("Archive root must be absolute")
+        temporary = config.get("maintenance", {}).get("temporary_dataset_roots", [])
+        self.temporary_dataset_roots = []
+        for name in temporary:
+            path = Path(name)
+            if not path.is_absolute() or path.resolve() == Path("/"):
+                raise ValueError("Temporary dataset roots must be absolute directories below /")
+            self.temporary_dataset_roots.append(path.resolve())
         for mount in config.get("required_mounts", []):
             if not os.path.ismount(mount):
                 raise ValueError("Archive volume is not mounted: " + mount)
@@ -186,8 +193,15 @@ class Archive:
             if row is None or row[0] != expected_sha256:
                 raise ValueError("Missing or mismatched archived dataset dependency: " + path)
 
+    def temporary_dataset(self, root):
+        # Registrations store resolved paths. Don't follow a replacement symlink
+        # when classifying a previously registered (possibly missing) directory.
+        return any(Path(root).is_relative_to(parent) for parent in self.temporary_dataset_roots)
+
     def register_dataset(self, root):
         root = Path(root).resolve()
+        if self.temporary_dataset(root):
+            return
         sha = digest(root / "dataset.json")
         with self.locked() as db:
             saved = db.execute("SELECT sha256 FROM datasets WHERE path=?", (str(root),)).fetchone()
