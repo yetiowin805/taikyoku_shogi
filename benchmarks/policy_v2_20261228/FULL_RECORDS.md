@@ -30,8 +30,7 @@ for game in replays():
     for move in game["moves"]:
         player = game[move["color"].lower()]["model"]
         for it in move["iteration_timings"]:
-            print(game["slot"], player, move["move_number"], it["depth"],
-                  it["elapsed_us"], it["completed"])
+            print(game["slot"], player, move["move_number"], it["depth"], it["elapsed_us"], it["completed"])
 ```
 
 All **183,901 plies** retain their iteration lists, totaling **823,725 iterations**. [Search](../../src/search.rs) records microseconds spent in each iteration, including unfinished attempts. The per-move clock uses milliseconds. Sum iteration durations only when you want time inside those iterations. Use the recorded clock for actual time charged. Evaluations use Black's perspective. Board state, seed, move data, results, game ID, timestamp, engine hashes and clocks are preserved. The export adds `slot`, substitutes agent IDs for private model paths and omits server build descriptions. The engine did not save full variations or lists of rejected candidates.
