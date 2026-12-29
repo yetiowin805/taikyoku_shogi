@@ -85,6 +85,14 @@ def rescore():
     print("Top-ten sets differing from saved ranks across", n, "positions", dict(diffs))
 
 
+def parents():
+    """List direct comparisons with the original evaluator and search."""
+    snap = json.loads((HERE / "tournament.json").read_text())
+    for g in snap["games"]:
+        if g["own_parent"]:
+            print(g["slot"], g["black"], g["white"], g["result"], g["plies"])
+
+
 def matches():
     snap = json.loads((HERE / "matches.json").read_text())
     groups = defaultdict(list)
@@ -118,7 +126,7 @@ def matches():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["matches", "measure", "rescore", "replay"])
+    parser.add_argument("action", choices=["parents", "matches", "measure", "rescore", "replay"])
     parser.add_argument("slot", type=int, nargs="?")
     args = parser.parse_args()
     if args.action == "replay":
@@ -126,9 +134,9 @@ def main():
             if g["slot"] == args.slot:
                 print(json.dumps(g))
                 return
-        parser.error("Select a replay slot listed in the README.")
+        parser.error("Select a completed slot from tournament.json.")
     else:
-        {"measure": measure, "matches": matches, "rescore": rescore}[args.action]()
+        {"parents": parents, "measure": measure, "matches": matches, "rescore": rescore}[args.action]()
 
 
 if __name__ == "__main__":
