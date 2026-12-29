@@ -1,4 +1,4 @@
-"""Build the v10 and v8_experiments_5 cohorts from frozen tournament checkpoints."""
+"""Build the original v10 waves or the follow-up conventional promotion trials."""
 
 import argparse
 import copy
@@ -40,7 +40,28 @@ V8X5 = {
 WAVES = {"v10": ("v10", V10), "v8_experiments_5": ("v8x5", V8X5)}
 
 
-def cohort(run):
+EXPERIMENTS = "v10_experiments"
+FOLLOW_UP = {
+    "C40_P10": "chariot_p10",
+    "Q40_P10": "quadratic_p10",
+    "CQ40_P10": "chariot_quadratic_p10",
+    "C20_P10": "chariot_half_p10",
+    "FG60_P10": "generals_p10",
+    "S20_P10": "serpent_p10",
+    "W40_P03": "walk40_p03",
+}
+
+
+def follow_up(label):
+    terms = FOLLOW_UP.copy()
+    if label in {"6CmB", "AoShiL"}:
+        terms["BLOCK"] = "block_p10"
+    if label == "6CmB":
+        terms["DENSE"] = "dense_p10"
+    return {EXPERIMENTS: ("v10x", {name: (term, {}) for name, term in terms.items()})}
+
+
+def cohort(run, *, experiments=False):
     entrants = json.loads((run / "state.json").read_text())["entrants"]
     models = {entry["id"]: Path(entry["model"]) for entry in entrants}
     for label, parent_id in PARENTS.items():
@@ -55,7 +76,8 @@ def cohort(run):
             or round(w["piece"]["GreatGeneral"]) != 855
         ):
             raise ValueError(f"Unexpected v10 parent: {parent_id}")
-        for generation, (prefix, recipes) in WAVES.items():
+        waves = follow_up(label) if experiments else WAVES
+        for generation, (prefix, recipes) in waves.items():
             for suffix, (term, prices) in recipes.items():
                 child = copy.deepcopy(parent)
                 name = f"{prefix}_{label}_{suffix}"
@@ -84,8 +106,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--experiments", action="store_true", help="Build only the 24 v10_experiments agents")
     args = parser.parse_args()
-    write_cohort(args.output, cohort(args.run), WAVES)
+    write_cohort(
+        args.output, cohort(args.run, experiments=args.experiments), [EXPERIMENTS] if args.experiments else WAVES
+    )
 
 
 if __name__ == "__main__":

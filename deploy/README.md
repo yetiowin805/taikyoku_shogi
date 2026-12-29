@@ -989,6 +989,31 @@ Soldier to the ordinary seven walkers. GG1700 also increases the walking
 gain for the Fire General. W40Order applies only the change in walking
 credit to quiet history ordering. See [promotion research](../research/promotion-walks.md).
 
+### v10_experiments
+
+Run `python3 deploy/v10_agents.py "$RUN" "$OUT" --experiments` to build
+only this generation. Use a fresh output directory. Validate the roster on
+both binaries with the new v10 trial variants before admission. The
+original v10 protocol alone does not guarantee support for these variants.
+
+The 24 `v10x` agents inherit the original conventional search and material
+settings from 6CmB (9), AoShiL (8) and AoB1 (7). Each starts from W40 with
+a 10% NNUE residual unless noted. Each family gets these seven variants.
+
+- C40 adds the Chariot Soldier at 40% credit. C20 gives only that piece 20%.
+- Q40 squares progress for the original walkers. CQ40 also includes the
+  Chariot Soldier and applies the same curve to it.
+- FG60 gives the Fire and Water Generals 60% credit. S20 gives the
+  Poisonous Serpent 20%. Other walkers retain 40% in both cases.
+- W40_P03 keeps standard walking credit with a 3% residual.
+
+BLOCK (6CmB and AoShiL) halves a walker's credit if every forward first
+step is off the board or occupied by a friendly piece. An enemy capture
+counts as a way forward. This geometric check ignores royal safety.
+It consults the current board at evaluation time because an unrelated
+move can open the path. DENSE (6CmB only) scales total walking credit
+linearly from half at 804 pieces to full at 402 or fewer.
+
 ### policy_v1
 
 Run `python3 deploy/policy_v1_agents.py "$RUN" "$NETWORK_DIR" "$OUT"`.

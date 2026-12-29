@@ -21,13 +21,32 @@ pub enum Trial {
     P03,
     P10,
     Walk40P10,
+    // v10_experiments: conventional search on the same three P01 parents.
+    ChariotP10,
+    QuadraticP10,
+    ChariotQuadraticP10,
+    ChariotHalfP10,
+    GeneralsP10,
+    SerpentP10,
+    Walk40P03,
+    BlockP10,
+    DenseP10,
 }
 
 impl Trial {
     pub fn residual_multiplier(self) -> f32 {
         match self {
-            Self::P03 => 3.,
-            Self::P10 | Self::Walk40P10 => 10.,
+            Self::P03 | Self::Walk40P03 => 3.,
+            Self::P10
+            | Self::Walk40P10
+            | Self::ChariotP10
+            | Self::QuadraticP10
+            | Self::ChariotQuadraticP10
+            | Self::ChariotHalfP10
+            | Self::GeneralsP10
+            | Self::SerpentP10
+            | Self::BlockP10
+            | Self::DenseP10 => 10.,
             _ => 1.,
         }
     }
@@ -42,7 +61,17 @@ impl Trial {
         let home = match p.piece_type {
             PoisonousSerpent | FireGeneral | WaterGeneral => 5,
             OldKite => 2,
-            ChariotSoldier if self == Self::WalkChariot => 8,
+            ChariotSoldier
+                if matches!(
+                    self,
+                    Self::WalkChariot
+                        | Self::ChariotP10
+                        | Self::ChariotQuadraticP10
+                        | Self::ChariotHalfP10
+                ) =>
+            {
+                8
+            }
             DrunkenElephant if self != Self::WalkMajor => 1,
             WesternBarbarian if self != Self::WalkMajor => 6,
             FierceEagle if self != Self::WalkMajor => 5,
@@ -59,7 +88,10 @@ impl Trial {
         let fraction = match self {
             Self::Walk20 => 0.2,
             Self::Walk80 => 0.8,
-            Self::WalkQuadratic => 0.4 * progress,
+            Self::WalkQuadratic | Self::QuadraticP10 | Self::ChariotQuadraticP10 => 0.4 * progress,
+            Self::ChariotHalfP10 if p.piece_type == ChariotSoldier => 0.2,
+            Self::GeneralsP10 if matches!(p.piece_type, FireGeneral | WaterGeneral) => 0.6,
+            Self::SerpentP10 if p.piece_type == PoisonousSerpent => 0.2,
             _ => 0.4,
         };
         (gain * fraction * progress).round() as i32
@@ -72,6 +104,34 @@ impl Trial {
             Self::P03 | Self::P10 | Self::OrderOnly => 0,
             _ => self.credit(p, p.position.rank(), w),
         }
+    }
+
+    // Occupancy can change without the walker moving. Only BLOCK pays for
+    // this board-dependent correction. A forward capture is an available move.
+    fn blocked_credit(board: &Board, color: Color, w: &EvalWeights) -> i32 {
+        let dy = if color == Color::Black { 1 } else { -1 };
+        board
+            .pieces_by_color(color)
+            .iter()
+            .map(|p| {
+                let credit = Self::Walk40.contribution(p, w);
+                if credit == 0 {
+                    return 0;
+                }
+                // All W40 walkers step diagonally forward. Only the Old Kite
+                // lacks a straight step. Longer paths require a clear first step.
+                let blocked = |dx| {
+                    p.position
+                        .offset(dx, dy)
+                        .is_none_or(|pos| board.has_piece_of_color(pos, color))
+                };
+                if (p.piece_type == PieceType::OldKite || blocked(0)) && blocked(-1) && blocked(1) {
+                    credit
+                } else {
+                    0
+                }
+            })
+            .sum()
     }
 
     pub(super) fn score(self, board: &Board, w: &EvalWeights, sums: [i32; 2]) -> f32 {
@@ -90,6 +150,16 @@ impl Trial {
                     |c| sums[color_idx(c)].min(i32::from(board.royal_count(c).saturating_sub(1)));
                 (spare(Color::Black) - spare(Color::White)) as f32
                     * (value - w.piece_value(PieceType::CrownPrince))
+            }
+            Self::BlockP10 => {
+                let penalty = Self::blocked_credit(board, Color::Black, w)
+                    - Self::blocked_credit(board, Color::White, w);
+                (sums[0] - sums[1]) as f32 - 0.5 * penalty as f32
+            }
+            Self::DenseP10 => {
+                // 402 pieces per side initially. Full credit at half material by count.
+                let scale = (1.5 - count() / 804.).clamp(0.5, 1.);
+                (sums[0] - sums[1]) as f32 * scale
             }
             Self::HookOpening => {
                 let fraction = ((count() - 500.) / 200.).clamp(0., 1.);
