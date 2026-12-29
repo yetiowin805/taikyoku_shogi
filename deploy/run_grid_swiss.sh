@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
-# 11 royal-s2 knockout title-winners, 3s/move continuous seeded knockout.
+# Generate one weight grid, then run a continuous seeded knockout over it.
+#
+#   ./deploy/run_grid_swiss.sh GRID --detach --jobs N --time-ms 1000 --depth 8
+#
+# GRID is one of the names in deploy/README.md. It selects the generator command
+# (GRID-grid), models/GRID-grid, data/run/GRID-swiss.{log,pid,lock} and the run id
+# prefix (GRID-swiss-...).
 #
 # Stop anytime:  touch data/run/TOURNEY_STOP   (or Ctrl-C)
-# Resume:        ./deploy/run_royal_s2_champs_swiss.sh --detach --resume --run-id ID --skip-gen
+# Resume:        ./deploy/run_grid_swiss.sh GRID --detach --resume --run-id ID --skip-gen
 # Seed knockout from a prior run: --init-ratings data/raw/tourney/RUN/ratings.json
 #
-# Survives SSH logout when started with:
-#   ./deploy/run_royal_s2_champs_swiss.sh --detach
+# --detach survives SSH logout.
 set -euo pipefail
 
 # Ignore hangup so a bare `... &` is less likely to die on terminal close.
@@ -17,23 +22,30 @@ cd "$ROOT"
 
 source "$ROOT/deploy/tournament_launch.sh"
 
+TAIKYOKU_LAUNCH_STEP="arguments"
+tourney_check_grid "${1:-}"
+GRID="$1"
+shift
+NAME="$GRID-swiss"
+
 BIN="${BIN:-$ROOT/target/release/taikyoku_shogi}"
 NOTIFY="${NOTIFY:-$ROOT/deploy/notify.sh}"
 JOBS="${JOBS:-$(nproc 2>/dev/null || echo 2)}"
 DEPTH="${DEPTH:-2}"
 # Soft AB budget (ms). Empty = fixed depth only. When set, omit DEPTH to default ceiling 8 in CLI.
 TIME_MS="${TIME_MS:-}"
-MANIFEST="${MANIFEST:-models/royal-s2-champs-grid/manifest.json}"
+MANIFEST="${MANIFEST:-models/$GRID-grid/manifest.json}"
 OUTDIR="${OUTDIR:-data/raw/tourney}"
 SEED_MODEL="${SEED_MODEL:-models/ab-seed.json}"
-GRID_OUT="${GRID_OUT:-models/royal-s2-champs-grid}"
+GRID_OUT="${GRID_OUT:-models/$GRID-grid}"
 RUN_ID="${RUN_ID:-}"
+# Env (systemd) or CLI flags may set these.
 RESUME="${RESUME:-0}"
 SKIP_GEN="${SKIP_GEN:-0}"
 DETACH="${DETACH:-0}"
 INIT_RATINGS="${INIT_RATINGS:-}"
-PID_FILE="${PID_FILE:-data/run/royal-s2-champs-swiss.pid}"
-LOCK_FILE="${LOCK_FILE:-data/run/royal-s2-champs-swiss.lock}"
+PID_FILE="${PID_FILE:-data/run/$NAME.pid}"
+LOCK_FILE="${LOCK_FILE:-data/run/$NAME.lock}"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -76,7 +88,7 @@ fi
 TAIKYOKU_LAUNCH_STEP="lock"
 exec 9>"$LOCK_FILE"
 if ! flock -n 9; then
-  echo "Another royal-s2-champs-swiss wrapper holds $LOCK_FILE" >&2
+  echo "Another $NAME wrapper holds $LOCK_FILE" >&2
   exit 3
 fi
 
@@ -88,7 +100,7 @@ fi
 
 TAIKYOKU_LAUNCH_STEP="grid generation"
 if [[ "$SKIP_GEN" != "1" && "$RESUME" != "1" ]]; then
-  "$BIN" royal-s2-champs-grid --seed "$SEED_MODEL" --out "$GRID_OUT"
+  "$BIN" "$GRID-grid" --seed "$SEED_MODEL" --out "$GRID_OUT"
   MANIFEST="$GRID_OUT/manifest.json"
 fi
 
@@ -104,7 +116,7 @@ if [[ -z "$RUN_ID" ]]; then
     echo "--resume requires --run-id" >&2
     exit 2
   fi
-  RUN_ID="royal-s2-champs-swiss-$(date -u +%Y%m%dT%H%M%SZ)"
+  RUN_ID="$NAME-$(date -u +%Y%m%dT%H%M%SZ)"
 fi
 
 if [[ "$RESUME" == "1" && ! -f "$OUTDIR/$RUN_ID/state.json" ]]; then
@@ -136,8 +148,8 @@ if [[ "$DETACH" == "1" ]]; then
     --seed "$SEED_MODEL" --grid-out "$GRID_OUT" --bin "$BIN")
   [[ -n "$TIME_MS" ]] && args+=(--time-ms "$TIME_MS")
   [[ -n "$INIT_RATINGS" ]] && args+=(--init-ratings "$INIT_RATINGS")
-  log="${ROYAL_S2_CHAMPS_SWISS_LOG:-data/run/royal-s2-champs-swiss.log}"
-  tourney_detach "$log" "$0" "${args[@]}"
+  log="${SWISS_LOG:-data/run/$NAME.log}"
+  tourney_detach "$log" "$0" "$GRID" "${args[@]}"
   exit 0
 fi
 
@@ -145,7 +157,7 @@ TAIKYOKU_LAUNCH_STEP="tournament"
 
 echo "Starting continuous knockout run_id=$RUN_ID jobs=$JOBS depth=$DEPTH${TIME_MS:+ time_ms=$TIME_MS}"
 echo "Stop: touch data/run/TOURNEY_STOP   or Ctrl-C"
-echo "Detach-safe launch: $0 --detach --resume --run-id $RUN_ID --skip-gen"
+echo "Detach-safe launch: $0 $GRID --detach --resume --run-id $RUN_ID --skip-gen"
 
 set +e
 tourney_run "$BIN" "${ARGS[@]}"
@@ -194,9 +206,9 @@ PY
 fi
 
 if [[ "$RC" -eq 0 ]]; then
-  SUBJECT="royal-s2-champs-swiss stopped — $RUN_ID"
+  SUBJECT="$NAME stopped — $RUN_ID"
 else
-  SUBJECT="royal-s2-champs-swiss failed (rc=$RC) — $RUN_ID"
+  SUBJECT="$NAME failed (rc=$RC) — $RUN_ID"
 fi
 
 "$NOTIFY" "$SUBJECT" "${PROGRESS}
@@ -207,7 +219,7 @@ ${STANDINGS}
 
 Stop/resume:
   touch data/run/TOURNEY_STOP
-  ./deploy/run_royal_s2_champs_swiss.sh --detach --resume --run-id $RUN_ID --skip-gen
+  ./deploy/run_grid_swiss.sh $GRID --detach --resume --run-id $RUN_ID --skip-gen
 "
 
 exit "$RC"

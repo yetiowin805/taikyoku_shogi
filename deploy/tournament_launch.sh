@@ -4,6 +4,14 @@
 
 TAIKYOKU_LAUNCH_STEP=preflight
 
+tourney_check_grid() {
+  local grids="loud pst file-pst two-mob two-mob-q top4-mix hang-q-ab q-rs top11-c2 royal-s2 royal-s2-champs royal-s2-twins"
+  if [[ -z "$1" || " $grids " != *" $1 "* ]]; then
+    echo "First argument must be a grid: $grids" >&2
+    exit 2
+  fi
+}
+
 tourney_abort_child() {
   if [[ -n "${TAIKYOKU_LAUNCH_PID:-}" ]]; then
     pkill -KILL -P "$TAIKYOKU_LAUNCH_PID" 2>/dev/null || true
