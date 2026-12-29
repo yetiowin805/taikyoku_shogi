@@ -1,9 +1,9 @@
-//! Endpoint-equivalent generated FreeEagle representations, no engine changes.
+//! Endpoint-equivalent FreeEagle representations, no engine changes.
 use std::hint::black_box;
 use std::time::Instant;
 
 use serde_json::json;
-use taikyoku_shogi::game_state::{GameState, MoveData};
+use taikyoku_shogi::game_state::{GameState, Move, MoveData};
 use taikyoku_shogi::piece::{Color, Piece, PieceType};
 use taikyoku_shogi::position::Position;
 
@@ -16,11 +16,7 @@ fn main() {
     initial.place_piece(Piece::new(PieceType::FreeEagle, Color::Black, p(18, 18)));
     initial.place_piece(Piece::new(PieceType::Pawn, Color::White, p(19, 19)));
     let generated = initial.generate_legal_moves();
-    let path = generated
-        .iter()
-        .find(|mv| mv.to == p(19, 19) && matches!(mv.data, MoveData::FreeEagle { .. }))
-        .unwrap()
-        .clone();
+    let path = Move::new_free_eagle(p(18, 18), p(19, 19), [p(18, 18), p(19, 19)]);
     let standard = generated
         .iter()
         .find(|mv| mv.to == path.to && matches!(mv.data, MoveData::Standard))

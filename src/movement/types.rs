@@ -105,11 +105,11 @@ pub enum MovementCapability {
         base_jump: u8,              // Base jump distance (e.g., 3)
         conditional_jumps: Vec<u8>, // Conditional jump distances (e.g., [4, 5])
     },
-    /// Free Eagle multi-move: Can move up to max_distance_forward_diagonal in forward diagonals,
-    /// or up to max_distance_other in other directions, capturing all enemy pieces along the path
+    /// Free Eagle: several legs along one line, forward or back. The
+    /// `movement::free_eagle` module has the rule.
     FreeEagleMultiMove {
-        max_distance_forward_diagonal: u8, // 4 for forward diagonals
-        max_distance_other: u8,            // 3 for orthogonal and backward diagonals
+        max_distance_forward_diagonal: u8, // total length of the legs, 4
+        max_distance_other: u8,            // the same for the other directions, 3
     },
 }
 

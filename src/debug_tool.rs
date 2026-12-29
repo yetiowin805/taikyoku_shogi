@@ -275,7 +275,17 @@ impl DebugTool {
                 )
             }
             crate::game_state::MoveData::FreeEagle { path } => {
-                format!(" free-eagle path_len={}", path.len())
+                let stops = path.get(1..path.len().saturating_sub(1)).unwrap_or(&[]);
+                stops
+                    .iter()
+                    .map(|stop| {
+                        format!(
+                            " via {},{}",
+                            Self::internal_to_shogi_file(stop.file()),
+                            Self::internal_to_shogi_rank(stop.rank())
+                        )
+                    })
+                    .collect()
             }
             crate::game_state::MoveData::Standard => String::new(),
         };

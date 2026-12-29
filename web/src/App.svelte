@@ -1,6 +1,6 @@
 <script>
   import { englishName } from './lib/board.js';
-  import { declineSquare, hasVia, moveMarks } from './lib/gestures.js';
+  import { declineSquare, hasVia, moveMarks, remaining, sameSquare } from './lib/gestures.js';
   import Board from './lib/Board.svelte';
   import AnalysisPanel from './lib/AnalysisPanel.svelte';
   import ReviewPanel from './lib/ReviewPanel.svelte';
@@ -18,29 +18,19 @@
   let selected = $state(null);
   let highlights = $state([]);
   let pendingMoves = $state([]);
-  let leg = $state(null);
+  let legs = $state([]); // landings chosen so far in the current move
   let promoPrompt = $state(null);
 
   let boardPieces = $derived.by(() => {
     const pieces = snapshot?.pieces || [];
-    if (!leg || !selected) return pieces;
+    if (!legs.length || !selected) return pieces;
+    const at = legs[legs.length - 1];
     return pieces
-      .filter(
-        (p) =>
-          !(
-            p.file === leg.file &&
-            p.rank === leg.rank &&
-            p.color !== snapshot.turn
-          ),
-      )
-      .map((p) =>
-        p.file === selected.file && p.rank === selected.rank
-          ? { ...p, file: leg.file, rank: leg.rank }
-          : p,
-      );
+      .filter((p) => p.color === snapshot.turn || !legs.some((leg) => sameSquare(p, leg)))
+      .map((p) => (sameSquare(p, selected) ? { ...p, file: at.file, rank: at.rank } : p));
   });
   let kanji = $state(false);
-  let boardSelected = $derived(leg || selected);
+  let boardSelected = $derived(legs[legs.length - 1] || selected);
   let blackController = $state('human');
   let whiteController = $state('mi');
   let autoPlay = $state(false);
@@ -113,12 +103,12 @@
     selected = null;
     highlights = [];
     pendingMoves = [];
-    leg = null;
+    legs = [];
     promoPrompt = null;
   }
 
   function currentMarks() {
-    return moveMarks(pendingMoves, snapshot?.pieces || [], leg);
+    return moveMarks(pendingMoves, snapshot?.pieces || [], legs);
   }
 
   function stopAnalysis(message = 'Analysis paused') {
@@ -438,6 +428,16 @@
   async function sendMove(matches, promote, via) {
     if (!selected || !matches?.length) return;
     const dest = matches[0];
+    // Routes to the same square can differ in what they capture. The server
+    // lists them in the same order.
+    const routes = pendingMoves.filter(
+      (m) =>
+        !hasVia(m) &&
+        m.to_file === dest.to_file &&
+        m.to_rank === dest.to_rank &&
+        (promote == null || m.promoted === promote),
+    );
+    const chosen = routes.findIndex((m) => String(m.path) === String(dest.path));
     replaying = false;
     const epoch = beginNav();
     const res = await api.applyMove({
@@ -446,7 +446,7 @@
       to_file: dest.to_file,
       to_rank: dest.to_rank,
       promote,
-      path_index: matches.length > 1 && !via ? 0 : null,
+      path_index: routes.length > 1 && !via ? Math.max(chosen, 0) : null,
       via_file: via?.file ?? null,
       via_rank: via?.rank ?? null,
       direct: !via,
@@ -494,7 +494,7 @@
       return;
     }
     selected = { file, rank };
-    leg = null;
+    legs = [];
     promoPrompt = null;
     const epoch = beginNav();
     const res = await api.getMoves(file, rank);
@@ -506,7 +506,7 @@
     }
     pendingMoves = res.moves || [];
     highlights = currentMarks();
-    const twoStep = pendingMoves.some(hasVia);
+    const twoStep = pendingMoves.some((m) => remaining(m, []).length > 1);
     log(
       `Selected ${englishName(piece.piece_type)} at ${file},${rank} — ${pendingMoves.length} moves${twoStep ? ' (first step)' : ''}`,
     );
@@ -551,88 +551,51 @@
       return;
     }
 
-    if (!leg && selected.file === file && selected.rank === rank) {
+    const here = { file, rank };
+    if (!legs.length && sameSquare(selected, here)) {
       clearGesture();
       return;
     }
 
-    if (leg && selected.file === file && selected.rank === rank) {
-      leg = null;
-      highlights = currentMarks();
-      return;
-    }
-
-    if (
-      piece &&
-      piece.color === snapshot.turn &&
-      !(leg && file === leg.file && rank === leg.rank)
-    ) {
-      await selectPiece(file, rank, piece);
-      return;
-    }
-
-    if (leg) {
-      if (file === leg.file && rank === leg.rank) {
-        const stops = pendingMoves.filter(
-          (m) => !hasVia(m) && m.to_file === file && m.to_rank === rank,
-        );
-        if (!stops.length) {
-          log('This piece has to take a second step', 'err');
-          return;
-        }
-        offerPromotion(stops, null);
-        return;
-      }
-      const cont = pendingMoves.filter(
-        (m) =>
-          hasVia(m) &&
-          m.via_file === leg.file &&
-          m.via_rank === leg.rank &&
-          m.to_file === file &&
-          m.to_rank === rank,
-      );
-      if (!cont.length) {
-        log('Not a legal second square', 'err');
-        return;
-      }
-      offerPromotion(cont, { file: leg.file, rank: leg.rank });
-      return;
-    }
-
-    const twoStep = pendingMoves.some(hasVia);
-    if (twoStep) {
-      const cont = pendingMoves.filter(
-        (m) => hasVia(m) && m.via_file === file && m.via_rank === rank,
-      );
-      const stops = pendingMoves.filter(
-        (m) => !hasVia(m) && m.to_file === file && m.to_rank === rank,
-      );
-      if (!cont.length && !stops.length) {
-        log('Not a legal destination', 'err');
-        return;
-      }
-      if (cont.length) {
-        leg = { file, rank };
-        highlights = currentMarks();
-        log(
-          stops.length
-            ? 'Click this square again to stop, or choose the second square'
-            : 'Choose the second square',
-        );
+    if (legs.length && sameSquare(legs[legs.length - 1], here)) {
+      const stops = pendingMoves.filter((m) => remaining(m, legs)?.length === 0);
+      if (!stops.length) {
+        log('This piece has to take another step', 'err');
         return;
       }
       offerPromotion(stops, null);
       return;
     }
 
-    const matches = pendingMoves.filter(
-      (m) => !hasVia(m) && m.to_file === file && m.to_rank === rank,
-    );
-    if (!matches.length) {
-      log('Not a legal destination', 'err');
+    const next = pendingMoves.filter((m) => sameSquare(remaining(m, legs)?.[0], here));
+    if (next.length) {
+      if (next.some((m) => remaining(m, legs).length > 1)) {
+        const canStop = next.some((m) => remaining(m, legs).length === 1);
+        legs = [...legs, here];
+        highlights = currentMarks();
+        log(
+          canStop
+            ? 'Click this square again to stop, or choose the next square'
+            : 'Choose the next square',
+        );
+        return;
+      }
+      offerPromotion(next, hasVia(next[0]) ? legs[0] : null);
       return;
     }
-    offerPromotion(matches, null);
+
+    if (piece && piece.color === snapshot.turn && !sameSquare(selected, here)) {
+      await selectPiece(file, rank, piece);
+      return;
+    }
+
+    if (legs.length) {
+      legs = [];
+      highlights = currentMarks();
+      log('Went back to the first step');
+      return;
+    }
+    log('Not a legal destination', 'err');
   }
 
   async function navigate(request) {

@@ -37,7 +37,9 @@ remembers this preference when local storage is available.
 Use **+** and **−** to zoom around a selected piece or the center of the view.
 Scroll to pan and click the percentage to fit the full board again.
 Blue dots show destinations, red outlines show captures, and a green outline
-means a two-step move can stop there. When offered a promotion, click the dark
+means the piece can stop there. For a piece that takes several steps, click each
+landing in turn, then click the last one again to stop. Click the starting square
+to return there where that is allowed, or any other square to start over. When offered a promotion, click the dark
 green square to promote or the light square to keep the current piece.
 
 In **Play**, the **Alpha-beta** panel sets depth / model / time for `ab`. **Runs** can start `ab vs ab` (or vs `mi`) autoplay and stop/save when done.

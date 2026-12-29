@@ -8453,32 +8453,19 @@ pub fn reverse_chariot_movement() -> MovementConfig {
     }
 }
 
-/// Free Eagle movement: Range movement in all 8 directions, plus complex multi-move patterns
-/// The Free Eagle has:
-/// 1. Standard range movement in all 8 directions
-/// 2. Multi-move patterns that can capture multiple pieces along a path
-///    - Forward diagonals: up to 4 spaces
-///    - Other directions: up to 3 spaces
-/// 3. Special patterns:
-///    - Forward diagonals: 3 forward + 1 back (only if capture on 3rd space)
-///    - Any direction: 2 forward + 1 back (only if capture on 2nd space)
-///    - Stay in place: capture enemy 1 space away in any direction
-///    - Stay in place: capture enemies on 1st or 2nd space along forward diagonals (only if 2nd space has capture)
+/// Free Eagle: slides in all 8 directions, or makes several short legs along
+/// one line, as the `movement::free_eagle` module describes.
 pub fn free_eagle_movement() -> MovementConfig {
     use crate::movement::direction::DIRECTION_SET_ALL;
     use crate::movement::types::{BlockingMode, MovementCapability};
 
+    let [max_distance_forward_diagonal, max_distance_other] = super::free_eagle::LIMITS;
     MovementConfig {
         capabilities: vec![
-            // Standard range movement in all 8 directions
-            range_capability(
-                DIRECTION_SET_ALL, // All 8 directions
-                BlockingMode::NoJump,
-            ),
-            // Free Eagle multi-move capability
+            range_capability(DIRECTION_SET_ALL, BlockingMode::NoJump),
             MovementCapability::FreeEagleMultiMove {
-                max_distance_forward_diagonal: 4,
-                max_distance_other: 3,
+                max_distance_forward_diagonal,
+                max_distance_other,
             },
         ],
     }
