@@ -160,12 +160,9 @@ fn range_filter_info(piece: &Piece) -> RangeFilterInfo {
 fn range_filter_table() -> &'static [[[RangeFilterInfo; 2]; 2]] {
     static TABLE: OnceLock<Vec<[[RangeFilterInfo; 2]; 2]>> = OnceLock::new();
     TABLE.get_or_init(|| {
-        let mut table = vec![[[RangeFilterInfo::default(); 2]; 2]; PIECE_TYPE_CACHE_LEN];
+        let mut table = vec![[[RangeFilterInfo::default(); 2]; 2]; PieceType::COUNT];
         for &kind in crate::eval::ALL_PIECE_TYPES {
             let idx = kind as usize;
-            if idx >= table.len() {
-                continue;
-            }
             for promoted in [false, true] {
                 for color in [Color::Black, Color::White] {
                     let mut piece = Piece::new(kind, color, Position::new(0, 0).unwrap());
@@ -221,8 +218,6 @@ enum ReachClass {
     Range,
 }
 
-const PIECE_TYPE_CACHE_LEN: usize = 303;
-
 /// Window radius for [`needs_global_scan`]: every piece that
 /// [`should_check_piece_for_target_position`] can accept is either within this
 /// Chebyshev distance of the target, aligned with it on one of the eight rays,
@@ -245,12 +240,9 @@ pub(crate) fn needs_global_scan(piece: &Piece) -> bool {
 fn global_scan_table() -> &'static [[bool; 2]] {
     static TABLE: OnceLock<Vec<[bool; 2]>> = OnceLock::new();
     TABLE.get_or_init(|| {
-        let mut table = vec![[true; 2]; PIECE_TYPE_CACHE_LEN];
+        let mut table = vec![[true; 2]; PieceType::COUNT];
         for &kind in crate::eval::ALL_PIECE_TYPES {
             let idx = kind as usize;
-            if idx >= table.len() {
-                continue;
-            }
             let mut piece = Piece::new(kind, Color::Black, Position::new(0, 0).unwrap());
             table[idx][0] = needs_global_scan_uncached(&piece);
             piece.is_promoted = true;
@@ -275,12 +267,9 @@ fn needs_global_scan_uncached(piece: &Piece) -> bool {
 fn reach_class_table() -> &'static [[ReachClass; 2]] {
     static TABLE: OnceLock<Vec<[ReachClass; 2]>> = OnceLock::new();
     TABLE.get_or_init(|| {
-        let mut t = vec![[ReachClass::Always; 2]; PIECE_TYPE_CACHE_LEN];
+        let mut t = vec![[ReachClass::Always; 2]; PieceType::COUNT];
         for &pt in crate::eval::ALL_PIECE_TYPES {
             let idx = pt as usize;
-            if idx >= PIECE_TYPE_CACHE_LEN {
-                continue;
-            }
             t[idx][0] = classify_capabilities(&MovementConfig::for_piece_type(pt).capabilities);
             let promo = Piece::new(pt, Color::Black, Position::new(0, 0).unwrap());
             let mut promo = promo;

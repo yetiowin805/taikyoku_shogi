@@ -328,6 +328,9 @@ pub enum PieceType {
 }
 
 impl PieceType {
+    /// Number of piece types, for tables indexed by `piece as usize`.
+    pub const COUNT: usize = PieceType::SwordGeneral as usize + 1;
+
     /// Get the piece type this piece promotes to, or None if it doesn't promote
     pub fn promotes_to(&self) -> Option<PieceType> {
         match self {

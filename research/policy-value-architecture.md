@@ -107,7 +107,7 @@ band 2 moves. Another sample of 220 games near the same cutoff gave
 
 ## Use current rules for every new model
 
-Use the current [movement configuration](../src/movement/config.rs) and
+Use the current [movement configuration](../src/movement/pieces.rs) and
 [move generator](../src/movement/generator.rs) as the authority for both
 training and inference. Give new features their own version and mapping
 fingerprint. Reject a mismatched dataset or checkpoint. Keep the
