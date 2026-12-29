@@ -11,6 +11,7 @@ has the details behind every line below that has no link of its own.
 | Candidate squares, occupancy masks and cached royal squares (September) | 33% less time than the engine before them |
 | [NNUE row and move-delta caches, shared rows, AVX-VNNI](../benchmarks/nnue_followup/COMPREHENSIVE.md) (October) | 1.4–2.0× faster on consecutive positions of a game |
 | [Line words, a cheaper promotion gate, mimalloc](../benchmarks/line_occupancy_20261224/README.md) (December) | 26% less CPU time |
+| Capture targets and promoters tracked on the board, then fewer repeated royal checks (December) | 8–9% less CPU time, then 3% more; 6% in portable builds |
 | PGO release builds (`deploy/build_pgo.sh`) | 6–7% less time for networks, 11–13% for handcrafted agents |
 
 Each effect was measured against the engine of its time, so do not multiply them.
