@@ -8,10 +8,10 @@ The code, labels and networks behind [What policy_v2 should be](../../benchmarks
 | [`src/bin/lab.rs`](../../src/bin/lab.rs) | Command-line access to all of that |
 | `lab.py` | Prepares games and inputs, labels positions, and runs the single-decision tests |
 | `train.py` | Trains, scores and exports networks |
-| `labels/` | A search score for every legal move in 12,037 positions |
+| `labels/` | A search score for every legal move in 12,040 positions |
 | `networks/` | Four trained networks, and `x8big.bin`, the engine's copy of the two that use exact captures |
 
-With no switches given, the engine is meant to play exactly as `main` does. The changes to `src/` outside `lab.rs` read the switches at the places in the search where they act.
+With no switches given, the engine is meant to play exactly as `main` does. The changes to `src/` outside `lab.rs` read the switches at the places in the search where they act. The exception is `src/nnue/`, which gains support for the newer evaluator format from the `codex/nnue-v7-full` branch. The study needed it to load the evaluator that labelled v1's training data. The agents here use the older format, which loads as before.
 
 ## Set up
 
@@ -93,6 +93,6 @@ This branch is a tidied version of the scratch code that produced the report, so
 - **Labels.** Relabelling 12 training positions gave identical scores for every move.
 - **Inputs.** The rebuilt exact-capture inputs for `v1`, and all inputs for `ot`, match the originals byte for byte.
 - **Networks.** `export` reproduces `x8big.bin` exactly, and `evaluate` gives the report's losses. Retraining `x8big_s0` from the files here gives a network with the same losses on `ot` and `gta`.
-- **Tests.** `cargo clippy` with warnings as errors, all 630 Rust tests that run by default, and `ruff` pass.
+- **Tests.** `cargo clippy` with warnings as errors, `ruff`, all 630 Rust tests that run by default and the deploy tests pass.
 
 The report's timed results depend on the machine: they came from one core of a cloud server for each search.
