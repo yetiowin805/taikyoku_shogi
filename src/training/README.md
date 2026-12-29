@@ -45,10 +45,10 @@ Inspect: `cat data/run/status.json`, or `serve` + SSH tunnel → `GET /api/train
 | `eval-trace` | Rank interesting eval swings in saved games |
 | `texel-fit` | Logistic Texel on featurized rows (default: range two-movers + capturers only) |
 | `match` / `tournament` | Head-to-head; RR / Swiss / knockout (`--format`) |
-| `scale-sample`, `*-grid` | Write checkpoint grids for Swiss (loud, PST, file-PST, two-mob, top4-mix, hang-q-ab, top11-c2, q-rs, …) |
+| `scale-sample`, `*-grid` | Write checkpoint grids for a knockout ([list](../../deploy/README.md#weight-grid-knockouts)) |
 | `mobility-seed` | Mobility-based init checkpoint |
 
-Knockout is the tournament default (seeded 1v16 until stop). `--init-ratings` copies Glicko r/RD from a prior Swiss `ratings.json` or `state.json`.
+Current tournaments use [`--format adaptive`](#adaptive-pairing). The default without `--format` is a knockout (seeded 1v16 until stop). `--init-ratings` copies Glicko r/RD from a prior Swiss `ratings.json` or `state.json`.
 
 Knockout matches start with color-swapped pairs. After ten tied games, sudden
 death starts with a seeded random color for the first-listed agent, then follows
@@ -330,6 +330,18 @@ models must still be registered in the run's entrants and manifest; merely
 writing a checkpoint does not register it.
 
 ## Adaptive pairing
+
+In short: workers always play the most useful next pair of games. The first goal
+below that still needs games decides the pair.
+
+1. Link all agents by 1+1 results, so that one rating scale covers them.
+2. Give every agent basic 1+1 coverage: 20 games, six opponents, other generations.
+3. Compare close rivals in more 1+1 games, then link the generations firmly and
+   give the leaders of each generation extra games.
+4. Do the same for 15+5: link the agents, then cover each one.
+5. Spend everything else on 15+5 games, most of them between the top-rated agents.
+
+The rest of this section gives the exact rules.
 
 `--format adaptive` replaces brackets with committed two-game, reversed-color
 pairs. Every worker uses the same allocator. Strong connectivity takes priority:

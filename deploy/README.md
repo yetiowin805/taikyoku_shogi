@@ -1,6 +1,14 @@
-# Cloud continuous Texel workers
+# Running on a server
 
-Run self-play on a cheap Linux VPS (Hetzner first), accumulate games under `data/raw/games`, then featurize / texel-fit on a quiet window. Same binary and systemd unit work later on a second host (including Oracle Always Free).
+| To do | Read |
+|---|---|
+| Run the current tournament: adaptive pairing, 1+1 and 15+5 clocks | [Tournament with continuous swing analysis](#tournament-with-continuous-swing-analysis-four-linux-cpus), then [how pairs are chosen](../src/training/README.md#adaptive-pairing) and [Fischer clocks](../FISCHER_TIME_CONTROL.md) |
+| Add an agent or a new engine to it | [Incremental completed-model admission](#incremental-completed-model-admission) and [rolling engines](ROLLING_ENGINES.md) |
+| Look after a running tournament | [Live tournament tasks](LIVE_TOURNAMENT_TASKS.md), [disk reserve and checkpoints](#disk-reserve-and-durable-tournament-checkpoints), [archive](#verified-archive-and-training-cache) |
+| Set up a server from nothing, or run Texel self-play workers | The next sections |
+| Run an earlier weight-grid knockout | [Weight-grid knockouts](#weight-grid-knockouts) |
+
+Self-play workers collect games under `data/raw/games`. Featurize and texel-fit them in a quiet window. The same binary and systemd unit work on a second host.
 
 Local worker / Texel / tournament CLI: [`src/training/README.md`](../src/training/README.md).
 
