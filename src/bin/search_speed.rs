@@ -84,7 +84,7 @@ fn main() -> Result<(), String> {
         }
     }
     let player = if let Some(path) = model {
-        AlphaBetaPlayer::from_checkpoint(EvalCheckpoint::load_path(path)?)
+        AlphaBetaPlayer::from_checkpoint(EvalCheckpoint::load_path(path)?)?
     } else {
         AlphaBetaPlayer::seed()
     };
