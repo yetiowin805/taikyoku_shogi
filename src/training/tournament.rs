@@ -1,16 +1,18 @@
 //! Round-robin / continuous Swiss / continuous knockout with Glicko-1, checkpoint/resume, and cooperative stop.
 
 use crate::game_history::GameResult;
+use crate::training::compute_gate::ComputeGate;
 use crate::training::knockout::{
     fill_knockout_queue, on_knockout_slot_finished, pending_slot_claim_index, KnockoutTree,
 };
 use crate::training::paths::ensure_data_dirs;
-use crate::training::pool::parse_starts_spec;
-use crate::training::record::{AgentSpec, GameStart};
+use crate::training::pool::{parse_starts_spec, StartsSource};
+use crate::training::record::{AgentSpec, GameRecordV2, GameStart};
 use crate::training::worker::{play_one_game, WorkerConfig};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fs;
+use std::ops::ControlFlow;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -1610,18 +1612,11 @@ fn recover_adaptive_results(state: &mut TourneyState, dir: &Path) -> Result<(), 
 }
 
 /// Run or resume a tournament. Returns final state (possibly partial on stop).
-pub fn run_tournament(cfg: &TourneyConfig) -> Result<TourneyState, String> {
-    if let Some(pointer) = std::env::var_os("TAIKYOKU_ENGINE_POINTER") {
-        crate::training::game_process::EngineBundle::load(Path::new(&pointer))?;
-    }
-    ensure_data_dirs()?;
-    let dir = run_dir(cfg);
-    fs::create_dir_all(&dir).map_err(|e| format!("create {}: {e}", dir.display()))?;
-    let _ = fs::remove_file(&cfg.stop_file);
-
-    let mut state = if cfg.resume && state_path(cfg).exists() {
+/// Resumes the saved run, or schedules a new one.
+fn load_or_create_state(cfg: &TourneyConfig, dir: &Path) -> Result<TourneyState, String> {
+    if cfg.resume && state_path(cfg).exists() {
         let mut s = load_state(&state_path(cfg))?;
-        recover_adaptive_results(&mut s, &dir)?;
+        recover_adaptive_results(&mut s, dir)?;
         if cfg.format == TourneyFormat::Adaptive && s.format != TourneyFormat::Adaptive {
             super::adaptive::migrate(&mut s)?;
         }
@@ -1636,23 +1631,302 @@ pub fn run_tournament(cfg: &TourneyConfig) -> Result<TourneyState, String> {
             }
         }
         ensure_ratings(&mut s);
-        s
-    } else {
-        if cfg.entrants.len() < 2 {
-            return Err("tournament needs at least 2 entrants".into());
+        return Ok(s);
+    }
+    if cfg.entrants.len() < 2 {
+        return Err("tournament needs at least 2 entrants".into());
+    }
+    let mut s = build_schedule(cfg);
+    if let Some(path) = &cfg.init_ratings {
+        let imported = load_ratings_file(path)?;
+        let n = apply_imported_ratings(&mut s, &imported);
+        eprintln!(
+            "tournament: imported {n}/{} ratings from {}",
+            s.entrants.len(),
+            path.display()
+        );
+    }
+    Ok(s)
+}
+
+/// What the worker threads share for the length of a run.
+struct Workers<'a> {
+    cfg: &'a TourneyConfig,
+    jobs: usize,
+    top_two_enabled: bool,
+    state: &'a Mutex<TourneyState>,
+    compute_gate: Option<&'a ComputeGate>,
+    light_starts: &'a StartsSource,
+    games_dir: &'a Path,
+    /// Set when no new game may start, while running games still finish.
+    admission_failed: &'a AtomicBool,
+}
+
+/// A game to play, copied out of the state so that the lock is free meanwhile.
+struct ClaimedGame {
+    slot_id: usize,
+    model_a: String,
+    model_b: String,
+    a_is_black: bool,
+    config: WorkerConfig,
+}
+
+impl Workers<'_> {
+    /// Plays games until the run stops or nothing is left to play.
+    fn run(&self, worker_index: usize) {
+        loop {
+            if let Some(gate) = self.compute_gate {
+                if let Err(e) = gate.pin(worker_index) {
+                    eprintln!("compute affinity failed: {e}");
+                    self.stop();
+                    return;
+                }
+            }
+            // Hold the lease through one game, never through idle queue waits.
+            let Some((slot_id, _lease)) = self.claim_slot(worker_index) else {
+                return;
+            };
+            if self.stopped() {
+                self.abort(slot_id);
+                return;
+            }
+            let game = match self.prepare(slot_id) {
+                Ok(game) => game,
+                Err(e) => {
+                    eprintln!("slot {slot_id} cannot start: {e}");
+                    self.abort(slot_id);
+                    continue;
+                }
+            };
+            if self.play(&game).is_break() {
+                return;
+            }
         }
-        let mut s = build_schedule(cfg);
-        if let Some(path) = &cfg.init_ratings {
-            let imported = load_ratings_file(path)?;
-            let n = apply_imported_ratings(&mut s, &imported);
-            eprintln!(
-                "tournament: imported {n}/{} ratings from {}",
-                s.entrants.len(),
-                path.display()
-            );
+    }
+
+    fn stopped(&self) -> bool {
+        self.cfg.stop.load(Ordering::Relaxed)
+    }
+
+    fn stop(&self) {
+        self.cfg.stop.store(true, Ordering::Relaxed);
+    }
+
+    /// Lets running games finish but starts no new ones.
+    fn drain(&self) {
+        self.admission_failed.store(true, Ordering::Relaxed);
+    }
+
+    fn abort(&self, slot_id: usize) {
+        abort_claimed_slot(self.cfg, &mut self.state.lock().unwrap(), slot_id);
+    }
+
+    /// Waits for a game and claims it, together with the CPU lease it needs.
+    /// `None` means this worker is finished.
+    fn claim_slot(&self, worker_index: usize) -> Option<(usize, Option<fs::File>)> {
+        let wait = |ms| std::thread::sleep(std::time::Duration::from_millis(ms));
+        loop {
+            if self.admission_failed.load(Ordering::Relaxed) {
+                return None;
+            }
+            poll_stop_file(self.cfg);
+            if self.stopped() {
+                return None;
+            }
+            let mut lease = None;
+            if worker_index == 3 || self.jobs == 8 {
+                if let Some(gate) = self.compute_gate {
+                    match gate.claim_worker(worker_index) {
+                        Ok(Some(file)) => lease = Some(file),
+                        Ok(None) => {
+                            wait(100);
+                            continue;
+                        }
+                        Err(e) => {
+                            eprintln!("compute admission failed: {e}");
+                            self.stop();
+                            return None;
+                        }
+                    }
+                }
+            }
+            let mut st = self.state.lock().unwrap();
+            if self.adaptive_failed(&st) {
+                return None;
+            }
+            if st.runtime_control.assignments_paused {
+                drop(st);
+                drop(lease);
+                wait(100);
+                continue;
+            }
+            let claim = claim_for_worker(&mut st, self.cfg, worker_index, self.top_two_enabled);
+            if self.adaptive_failed(&st) {
+                let _ = save_state(self.cfg, &st);
+                return None;
+            }
+            let Some(id) = claim else {
+                if !format_is_continuous(st.format) {
+                    return None;
+                }
+                drop(st);
+                drop(lease);
+                wait(50);
+                continue;
+            };
+            let default_clock = st.time_control;
+            let slot = st.slots.iter_mut().find(|s| s.id == id).unwrap();
+            slot.time_control = slot.time_control.or(default_clock);
+            if let Err(e) = save_state(self.cfg, &st) {
+                eprintln!("cannot persist claimed game: {e}; draining workers");
+                self.drain();
+                return None;
+            }
+            return Some((id, lease));
         }
-        s
-    };
+    }
+
+    fn adaptive_failed(&self, st: &TourneyState) -> bool {
+        let Some(error) = st.adaptive.as_ref().and_then(|a| a.error.as_ref()) else {
+            return false;
+        };
+        eprintln!("adaptive scheduling failed: {error}; draining games; no new games will start");
+        self.drain();
+        true
+    }
+
+    fn prepare(&self, slot_id: usize) -> Result<ClaimedGame, String> {
+        let st = self.state.lock().unwrap();
+        let slot = st
+            .slots
+            .iter()
+            .find(|s| s.id == slot_id)
+            .ok_or("the slot is missing")?
+            .clone();
+        let a = agent_for(&st, &slot.model_a, st.depth)?;
+        let b = agent_for(&st, &slot.model_b, st.depth)?;
+        let (format, starts_spec) = (st.format, st.starts_spec.clone());
+        // Building the starting position can take a while.
+        drop(st);
+        let start = resolve_start(
+            format,
+            slot.start_mode,
+            &starts_spec,
+            slot.start_seed,
+            self.light_starts,
+        )?;
+        let (black, white) = if slot.a_is_black { (a, b) } else { (b, a) };
+        Ok(ClaimedGame {
+            slot_id,
+            model_a: slot.model_a,
+            model_b: slot.model_b,
+            a_is_black: slot.a_is_black,
+            config: WorkerConfig {
+                time_control: slot.time_control,
+                black,
+                white,
+                start,
+                seed: slot.start_seed.wrapping_add(u64::from(!slot.a_is_black)),
+                max_moves: self.cfg.max_moves,
+                verbose: self.cfg.verbose && self.jobs == 1,
+                stop: Some(Arc::clone(&self.cfg.stop)),
+            },
+        })
+    }
+
+    /// Plays and records one game. `Break` means this worker must end.
+    fn play(&self, game: &ClaimedGame) -> ControlFlow<()> {
+        let slot_id = game.slot_id;
+        let pointer = std::env::var_os("TAIKYOKU_ENGINE_POINTER");
+        let result = catch_unwind(AssertUnwindSafe(|| match &pointer {
+            Some(pointer) => crate::training::game_process::play(
+                &game.config,
+                Path::new(pointer),
+                &self.games_dir.join("analysis/game-workers"),
+                slot_id as u64,
+            ),
+            None => play_one_game(&game.config).map_err(|e| e.message),
+        }));
+        match result {
+            Ok(Ok(record)) => return self.record(game, &record),
+            Ok(Err(e)) => {
+                self.abort(slot_id);
+                if e != "stopped" {
+                    eprintln!("slot {slot_id} failed: {e}");
+                    if pointer.is_some() {
+                        self.drain();
+                        return ControlFlow::Break(());
+                    }
+                }
+            }
+            Err(_) => {
+                eprintln!("slot {slot_id} panicked; restarting worker immediately");
+                self.abort(slot_id);
+            }
+        }
+        if self.stopped() {
+            ControlFlow::Break(())
+        } else {
+            ControlFlow::Continue(())
+        }
+    }
+
+    /// Saves the game file first, then the result and the new ratings.
+    fn record(&self, game: &ClaimedGame, record: &GameRecordV2) -> ControlFlow<()> {
+        let ClaimedGame {
+            slot_id,
+            model_a,
+            model_b,
+            a_is_black,
+            ..
+        } = game;
+        let (slot_id, a_is_black) = (*slot_id, *a_is_black);
+        let path = game_path(self.games_dir, slot_id, model_a, model_b, a_is_black);
+        if let Err(e) = record.save_path(&path) {
+            eprintln!("slot {slot_id} could not save game: {e}");
+            self.abort(slot_id);
+            self.drain();
+            return ControlFlow::Break(());
+        }
+        let score_a = score_from_result(a_is_black, &record.result);
+        let mut st = self.state.lock().unwrap();
+        if let Some(slot) = st.slots.iter_mut().find(|s| s.id == slot_id) {
+            slot.status = SlotStatus::Done;
+            slot.score_a = Some(score_a);
+            slot.game_path = Some(path.display().to_string());
+        }
+        st.updated_at = now_secs();
+        if st.format == TourneyFormat::Adaptive {
+            st.runtime_control.ratings_error = Some("result recorded; ratings pending".into());
+            if let Err(e) = checkpoint(self.cfg, &st) {
+                eprintln!("cannot checkpoint game {slot_id}: {e}; draining workers");
+                self.drain();
+                return ControlFlow::Break(());
+            }
+        }
+        rate_finished_slot(&mut st, slot_id, model_a, model_b, score_a);
+        if let Err(e) = save_state(self.cfg, &st) {
+            eprintln!("cannot persist completed game: {e}; draining workers");
+            self.drain();
+            return ControlFlow::Break(());
+        }
+        if self.cfg.verbose {
+            println!("slot {slot_id} done {model_a} vs {model_b} score_a={score_a:.1}");
+        }
+        ControlFlow::Continue(())
+    }
+}
+
+pub fn run_tournament(cfg: &TourneyConfig) -> Result<TourneyState, String> {
+    if let Some(pointer) = std::env::var_os("TAIKYOKU_ENGINE_POINTER") {
+        crate::training::game_process::EngineBundle::load(Path::new(&pointer))?;
+    }
+    ensure_data_dirs()?;
+    let dir = run_dir(cfg);
+    fs::create_dir_all(&dir).map_err(|e| format!("create {}: {e}", dir.display()))?;
+    let _ = fs::remove_file(&cfg.stop_file);
+
+    let mut state = load_or_create_state(cfg, &dir)?;
     if state.adaptive.is_none()
         && state.format != TourneyFormat::Adaptive
         && (cfg.top_two_worker || !state.top_two_pairs.is_empty())
@@ -1681,7 +1955,7 @@ pub fn run_tournament(cfg: &TourneyConfig) -> Result<TourneyState, String> {
 
     let light_starts = parse_starts_spec("light")?;
     let jobs = cfg.jobs.max(1);
-    let compute_gate = crate::training::compute_gate::ComputeGate::from_env(jobs)?;
+    let compute_gate = ComputeGate::from_env(jobs)?;
     let state_mu = Arc::new(Mutex::new(state));
     // A broken rolling build drains other games rather than aborting them or
     // repeatedly claiming slots with a known-bad executable.
@@ -1696,7 +1970,16 @@ pub fn run_tournament(cfg: &TourneyConfig) -> Result<TourneyState, String> {
         None
     };
     let cfg_stop = cfg.stop.clone();
-    let games_dir = dir.clone();
+    let workers = Workers {
+        cfg,
+        jobs,
+        top_two_enabled,
+        state: &state_mu,
+        compute_gate: compute_gate.as_ref(),
+        light_starts: &light_starts,
+        games_dir: &dir,
+        admission_failed: &admission_failed,
+    };
 
     let stop_for_handler = cfg_stop.clone();
     let _ = ctrlc::set_handler(move || {
@@ -1718,252 +2001,8 @@ pub fn run_tournament(cfg: &TourneyConfig) -> Result<TourneyState, String> {
     loop {
         std::thread::scope(|scope| {
             for worker_index in 0..jobs {
-                let admission_failed = Arc::clone(&admission_failed);
-                let compute_gate = &compute_gate;
-                let state_mu = Arc::clone(&state_mu);
-                let cfg_stop = Arc::clone(&cfg_stop);
-                let light_starts = &light_starts;
-                let games_dir = &games_dir;
-                scope.spawn(move || loop {
-                    if let Some(gate) = compute_gate {
-                        if let Err(e) = gate.pin(worker_index) {
-                            eprintln!("compute affinity failed: {e}");
-                            cfg_stop.store(true, Ordering::Relaxed);
-                            return;
-                        }
-                    }
-                    // Hold this descriptor through one game, never through idle queue waits.
-                    let mut shared_lease = None;
-                    let slot_id = loop {
-                        if admission_failed.load(Ordering::Relaxed) {
-                            return;
-                        }
-                        poll_stop_file(cfg);
-                        if cfg_stop.load(Ordering::Relaxed) {
-                            return;
-                        }
-                        if worker_index == 3 || jobs == 8 {
-                            if let Some(gate) = compute_gate {
-                                match gate.claim_worker(worker_index) {
-                                    Ok(Some(lease)) => shared_lease = Some(lease),
-                                    Ok(None) => {
-                                        std::thread::sleep(std::time::Duration::from_millis(100));
-                                        continue;
-                                    }
-                                    Err(e) => {
-                                        eprintln!("compute admission failed: {e}");
-                                        cfg_stop.store(true, Ordering::Relaxed);
-                                        return;
-                                    }
-                                }
-                            }
-                        }
-                        let mut st = state_mu.lock().unwrap();
-                        if let Some(error) = st.adaptive.as_ref().and_then(|a| a.error.as_ref()) {
-                            eprintln!("adaptive scheduling failed: {error}; draining games; no new games will start");
-                            admission_failed.store(true, Ordering::Relaxed);
-                            return;
-                        }
-                        if st.runtime_control.assignments_paused {
-                            drop(st);
-                            shared_lease.take();
-                            std::thread::sleep(std::time::Duration::from_millis(100));
-                            continue;
-                        }
-                        let claim = claim_for_worker(&mut st, cfg, worker_index, top_two_enabled);
-                        if let Some(error) = st.adaptive.as_ref().and_then(|a| a.error.as_ref()) {
-                            eprintln!("adaptive scheduling failed: {error}; draining games; no new games will start");
-                            let _ = save_state(cfg, &st);
-                            admission_failed.store(true, Ordering::Relaxed);
-                            return;
-                        }
-                        match claim {
-                            Some(id) => {
-                                let default_clock = st.time_control;
-                                let slot = st.slots.iter_mut().find(|s| s.id == id).unwrap();
-                                slot.time_control = slot.time_control.or(default_clock);
-                                if let Err(e) = save_state(cfg, &st) {
-                                    eprintln!("cannot persist claimed game: {e}; draining workers");
-                                    admission_failed.store(true, Ordering::Relaxed);
-                                    return;
-                                }
-                                break id;
-                            }
-                            None if format_is_continuous(st.format) => {
-                                drop(st);
-                                shared_lease.take();
-                                std::thread::sleep(std::time::Duration::from_millis(50));
-                            }
-                            None => return,
-                        }
-                    };
-
-                    let (
-                        model_a,
-                        model_b,
-                        start_seed,
-                        a_is_black,
-                        depth,
-                        start_mode,
-                        format,
-                        starts_spec,
-                        time_control,
-                    ) = {
-                        let st = state_mu.lock().unwrap();
-                        let Some(slot) = st.slots.iter().find(|s| s.id == slot_id) else {
-                            eprintln!("tournament: missing slot id {slot_id}");
-                            continue;
-                        };
-                        (
-                            slot.model_a.clone(),
-                            slot.model_b.clone(),
-                            slot.start_seed,
-                            slot.a_is_black,
-                            st.depth,
-                            slot.start_mode,
-                            st.format,
-                            st.starts_spec.clone(),
-                            slot.time_control,
-                        )
-                    };
-
-                    if cfg_stop.load(Ordering::Relaxed) {
-                        let mut st = state_mu.lock().unwrap();
-                        abort_claimed_slot(cfg, &mut st, slot_id);
-                        return;
-                    }
-
-                    let start = match resolve_start(
-                        format,
-                        start_mode,
-                        &starts_spec,
-                        start_seed,
-                        light_starts,
-                    ) {
-                        Ok(s) => s,
-                        Err(e) => {
-                            eprintln!("tourney start error: {e}");
-                            let mut st = state_mu.lock().unwrap();
-                            abort_claimed_slot(cfg, &mut st, slot_id);
-                            continue;
-                        }
-                    };
-
-                    let (black, white) = {
-                        let st = state_mu.lock().unwrap();
-                        let a = match agent_for(&st, &model_a, depth) {
-                            Ok(a) => a,
-                            Err(e) => {
-                                eprintln!("{e}");
-                                drop(st);
-                                let mut st = state_mu.lock().unwrap();
-                                abort_claimed_slot(cfg, &mut st, slot_id);
-                                continue;
-                            }
-                        };
-                        let b = match agent_for(&st, &model_b, depth) {
-                            Ok(b) => b,
-                            Err(e) => {
-                                eprintln!("{e}");
-                                drop(st);
-                                let mut st = state_mu.lock().unwrap();
-                                abort_claimed_slot(cfg, &mut st, slot_id);
-                                continue;
-                            }
-                        };
-                        if a_is_black {
-                            (a, b)
-                        } else {
-                            (b, a)
-                        }
-                    };
-
-                    let play_seed = start_seed.wrapping_add(if a_is_black { 0 } else { 1 });
-                    let play_cfg = WorkerConfig {
-                        time_control,
-                        black,
-                        white,
-                        start,
-                        seed: play_seed,
-                        max_moves: cfg.max_moves,
-                        verbose: cfg.verbose && jobs == 1,
-                        stop: Some(Arc::clone(&cfg_stop)),
-                    };
-                    let play = catch_unwind(AssertUnwindSafe(|| {
-                        if let Some(pointer) = std::env::var_os("TAIKYOKU_ENGINE_POINTER") {
-                            crate::training::game_process::play(
-                                &play_cfg,
-                                Path::new(&pointer),
-                                &games_dir.join("analysis/game-workers"),
-                                slot_id as u64,
-                            )
-                        } else {
-                            play_one_game(&play_cfg).map_err(|e| e.message)
-                        }
-                    }));
-                    match play {
-                        Ok(Ok(rec)) => {
-                            let path = game_path(games_dir, slot_id, &model_a, &model_b, a_is_black);
-                            if let Err(e) = rec.save_path(&path) {
-                                eprintln!("slot {slot_id} could not save game: {e}");
-                                let mut st = state_mu.lock().unwrap();
-                                abort_claimed_slot(cfg, &mut st, slot_id);
-                                admission_failed.store(true, Ordering::Relaxed);
-                                return;
-                            }
-                            let score_a = score_from_result(a_is_black, &rec.result);
-                            let mut st = state_mu.lock().unwrap();
-                            if let Some(slot) = st.slots.iter_mut().find(|s| s.id == slot_id) {
-                                slot.status = SlotStatus::Done;
-                                slot.score_a = Some(score_a);
-                                slot.game_path = Some(path.display().to_string());
-                            }
-                            st.updated_at = now_secs();
-                            if st.format == TourneyFormat::Adaptive {
-                                st.runtime_control.ratings_error = Some("result recorded; ratings pending".into());
-                                if let Err(e) = checkpoint(cfg, &st) {
-                                    eprintln!("cannot checkpoint game {slot_id}: {e}; draining workers");
-                                    admission_failed.store(true, Ordering::Relaxed);
-                                    return;
-                                }
-                            }
-                            rate_finished_slot(&mut st, slot_id, &model_a, &model_b, score_a);
-                            if let Err(e) = save_state(cfg, &st) {
-                                eprintln!("cannot persist completed game: {e}; draining workers");
-                                admission_failed.store(true, Ordering::Relaxed);
-                                return;
-                            }
-                            if cfg.verbose {
-                                println!(
-                                    "slot {slot_id} done {} vs {} score_a={score_a:.1}",
-                                    model_a, model_b
-                                );
-                            }
-                        }
-                        Ok(Err(e)) => {
-                            let mut st = state_mu.lock().unwrap();
-                            abort_claimed_slot(cfg, &mut st, slot_id);
-                            if e != "stopped" {
-                                eprintln!("slot {slot_id} failed: {e}");
-                                if std::env::var_os("TAIKYOKU_ENGINE_POINTER").is_some() {
-                                    admission_failed.store(true, Ordering::Relaxed);
-                                    return;
-                                }
-                            }
-                            if cfg_stop.load(Ordering::Relaxed) {
-                                return;
-                            }
-                        }
-                        Err(_) => {
-                            eprintln!("slot {slot_id} panicked; restarting worker immediately");
-                            let mut st = state_mu.lock().unwrap();
-                            abort_claimed_slot(cfg, &mut st, slot_id);
-                            if cfg_stop.load(Ordering::Relaxed) {
-                                return;
-                            }
-                        }
-                    }
-                });
+                let workers = &workers;
+                scope.spawn(move || workers.run(worker_index));
             }
         });
 
@@ -2694,12 +2733,11 @@ mod tests {
 
 #[cfg(test)]
 mod start_seed_tests {
-    use crate::training::pool::parse_starts_spec;
     use crate::training::record::GameStart;
 
     #[test]
     fn light_start_is_deterministic_for_seed() {
-        let src = parse_starts_spec("light").unwrap();
+        let src = crate::training::pool::parse_starts_spec("light").unwrap();
         let seed = 42u64;
         let a = src.start_for_seed(seed).unwrap();
         let b = src.start_for_seed(seed).unwrap();
