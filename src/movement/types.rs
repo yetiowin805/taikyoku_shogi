@@ -1,10 +1,7 @@
 use crate::movement::direction::DirectionSet;
 use crate::piece::PieceType;
 
-/// Words needed to cover every current `PieceType` discriminant, including
-/// `SwordGeneral`. Spare bits in the last word absorb a few later variants;
-/// a discriminant past this array panics on insert.
-const PIECE_TYPE_SET_WORDS: usize = (PieceType::SwordGeneral as usize + 64) / 64;
+const PIECE_TYPE_SET_WORDS: usize = PieceType::COUNT.div_ceil(64);
 
 /// Capturing-ray blocker membership. Replaces `HashSet<PieceType>` on the
 /// per-square path check. `Debug` stays set-shaped so nested two-step NNUE
@@ -31,6 +28,17 @@ impl PieceTypeSet {
         Self {
             bits: [0; PIECE_TYPE_SET_WORDS],
         }
+    }
+
+    pub const fn of(pieces: &[PieceType]) -> Self {
+        let mut set = Self::new();
+        let mut n = 0;
+        while n < pieces.len() {
+            let i = pieces[n] as usize;
+            set.bits[i / 64] |= 1 << (i % 64);
+            n += 1;
+        }
+        set
     }
 
     pub fn insert(&mut self, piece: PieceType) -> bool {
@@ -141,10 +149,7 @@ mod piece_type_set_tests {
 
     #[test]
     fn discriminants_match_the_piece_list() {
-        assert_eq!(
-            crate::eval::ALL_PIECE_TYPES.len(),
-            PieceType::SwordGeneral as usize + 1
-        );
+        assert_eq!(crate::eval::ALL_PIECE_TYPES.len(), PieceType::COUNT);
         let mut seen = vec![false; PIECE_TYPE_SET_WORDS * 64];
         for (n, &piece) in crate::eval::ALL_PIECE_TYPES.iter().enumerate() {
             let i = piece as usize;

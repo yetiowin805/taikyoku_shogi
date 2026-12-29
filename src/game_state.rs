@@ -26,12 +26,9 @@ fn has_multi_leg_moves(piece: &Piece) -> bool {
     }
     static TABLE: OnceLock<Vec<[bool; 2]>> = OnceLock::new();
     let table = TABLE.get_or_init(|| {
-        let mut flags = vec![[false; 2]; 303];
+        let mut flags = vec![[false; 2]; PieceType::COUNT];
         for &kind in crate::eval::ALL_PIECE_TYPES {
             let idx = kind as usize;
-            if idx >= flags.len() {
-                continue;
-            }
             let mut candidate = Piece::new(kind, Color::Black, Position::new(0, 0).unwrap());
             for promoted in [false, true] {
                 candidate.is_promoted = promoted;
@@ -66,7 +63,7 @@ fn step_only_dirs(piece: &Piece) -> Option<u8> {
         return None;
     }
     let table = TABLE.get_or_init(|| {
-        let mut t = vec![[None; 2]; 303];
+        let mut t = vec![[None; 2]; PieceType::COUNT];
         for &pt in crate::eval::ALL_PIECE_TYPES {
             let mut dirs = 0u8;
             let mut ok = true;
