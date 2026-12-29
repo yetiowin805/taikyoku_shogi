@@ -965,31 +965,27 @@ impl PieceType {
         serde_json::from_str(&format!("\"{}\"", name)).ok()
     }
 
-    /// Check if this piece type must promote when moving to the target rank
-    /// This is piece-specific: some pieces (like pawns and dogs) must promote on the final rank
-    pub fn must_promote_on_rank(&self, target_rank: u8, color: Color) -> bool {
+    /// Whether this piece must promote on `square`, because it could never move
+    /// again from there.
+    pub fn must_promote_at(&self, square: Position, color: Color) -> bool {
+        let (ranks_ahead, files_to_left) = match color {
+            Color::Black => (35 - square.rank(), square.file()),
+            Color::White => (square.rank(), 35 - square.file()),
+        };
         match self {
             PieceType::Pawn
             | PieceType::Dog
             | PieceType::Lance
+            | PieceType::OxChariot
+            | PieceType::WoodGeneral
             | PieceType::IronGeneral
             | PieceType::StoneGeneral
-            | PieceType::FierceTiger => {
-                // Pawns, dogs, iron general, and stone general must promote on the final rank
-                match color {
-                    Color::Black => target_rank == 35, // Final rank for Black
-                    Color::White => target_rank == 0,  // Final rank for White
-                }
-            }
-            PieceType::Knight => {
-                // Knight must promote on the last 2 ranks (cannot move backwards from there)
-                // Black advances toward high ranks; White toward low ranks.
-                match color {
-                    Color::Black => target_rank >= 34, // Last 2 ranks for Black (34, 35)
-                    Color::White => target_rank <= 1,  // Last 2 ranks for White (0, 1)
-                }
-            }
-            _ => false, // Other pieces don't have mandatory promotion
+            | PieceType::FierceTiger => ranks_ahead == 0,
+            PieceType::Knight => ranks_ahead <= 1,
+            // These have no move left in one far corner.
+            PieceType::LeftChariot => ranks_ahead == 0 && files_to_left == 0,
+            PieceType::RightChariot => ranks_ahead == 0 && files_to_left == 35,
+            _ => false,
         }
     }
 }
@@ -1075,6 +1071,7 @@ impl Piece {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::game_state::{GameState, Move};
 
     #[test]
     fn test_king_movement() {
@@ -1149,19 +1146,45 @@ mod tests {
     }
 
     #[test]
-    fn test_knight_must_promote_on_last_two_ranks() {
-        // Black advances toward high ranks — mandatory on 34 and 35, not home ranks.
-        assert!(PieceType::Knight.must_promote_on_rank(34, Color::Black));
-        assert!(PieceType::Knight.must_promote_on_rank(35, Color::Black));
-        assert!(!PieceType::Knight.must_promote_on_rank(0, Color::Black));
-        assert!(!PieceType::Knight.must_promote_on_rank(1, Color::Black));
-        assert!(!PieceType::Knight.must_promote_on_rank(33, Color::Black));
+    fn promotion_is_forced_exactly_where_a_piece_could_never_move_again() {
+        for &kind in crate::eval::ALL_PIECE_TYPES {
+            for color in [Color::Black, Color::White] {
+                for rank in 0..36 {
+                    for file in [0, 17, 35] {
+                        let square = Position::new(file, rank).unwrap();
+                        let mut state = GameState::new();
+                        state.place_piece(Piece::new(kind, color, square));
+                        state.set_current_turn(color);
+                        let moves = state.generate_legal_moves();
+                        assert_eq!(
+                            kind.must_promote_at(square, color),
+                            moves.is_empty(),
+                            "{kind:?} {color:?} at {square:?}"
+                        );
+                        for mv in moves.iter().filter(|mv| !mv.promoted) {
+                            assert!(!kind.must_promote_at(mv.to, color), "{kind:?} {mv:?}");
+                        }
+                    }
+                }
+            }
+        }
+    }
 
-        // White advances toward low ranks — mandatory on 0 and 1, not home ranks.
-        assert!(PieceType::Knight.must_promote_on_rank(0, Color::White));
-        assert!(PieceType::Knight.must_promote_on_rank(1, Color::White));
-        assert!(!PieceType::Knight.must_promote_on_rank(34, Color::White));
-        assert!(!PieceType::Knight.must_promote_on_rank(35, Color::White));
-        assert!(!PieceType::Knight.must_promote_on_rank(2, Color::White));
+    #[test]
+    fn a_move_that_leaves_a_piece_stuck_is_refused() {
+        let square = |file, rank| Position::new(file, rank).unwrap();
+        for (kind, from, to) in [
+            (PieceType::OxChariot, square(8, 30), square(8, 35)),
+            (PieceType::WoodGeneral, square(8, 33), square(10, 35)),
+            (PieceType::LeftChariot, square(0, 30), square(0, 35)),
+        ] {
+            let mut state = GameState::new();
+            state.place_piece(Piece::new(kind, Color::Black, from));
+            state.set_current_turn(Color::Black);
+            state.make_move(Move::new_with_promotion(from, to, false));
+            assert!(state.get_board().get_piece(from).is_some(), "{kind:?}");
+            state.make_move(Move::new_with_promotion(from, to, true));
+            assert!(state.get_board().get_piece(to).unwrap().is_promoted);
+        }
     }
 }

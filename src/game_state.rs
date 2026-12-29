@@ -1616,9 +1616,7 @@ impl GameState {
         if !can_promote {
             moves.push(Move::new_with_promotion(piece.position, target, false));
         } else {
-            let must_promote = piece
-                .piece_type
-                .must_promote_on_rank(target.rank(), piece.color);
+            let must_promote = piece.piece_type.must_promote_at(target, piece.color);
             if must_promote {
                 moves.push(Move::new_with_promotion(piece.position, target, true));
             } else {
@@ -1648,9 +1646,7 @@ impl GameState {
                 seen_empty_routes.as_deref_mut(),
             );
         } else {
-            let must_promote = piece
-                .piece_type
-                .must_promote_on_rank(target.rank(), piece.color);
+            let must_promote = piece.piece_type.must_promote_at(target, piece.color);
             if must_promote {
                 self.push_two_step_variant(
                     moves,
@@ -1694,10 +1690,7 @@ impl GameState {
         };
         if self.can_promote(piece, piece.position, target) {
             mark(true, seen);
-            if !piece
-                .piece_type
-                .must_promote_on_rank(target.rank(), piece.color)
-            {
+            if !piece.piece_type.must_promote_at(target, piece.color) {
                 mark(false, seen);
             }
         } else {
@@ -2002,9 +1995,7 @@ impl GameState {
             if (mv.promoted && !can_promote)
                 || (!mv.promoted
                     && can_promote
-                    && piece
-                        .piece_type
-                        .must_promote_on_rank(mv.to.rank(), piece.color))
+                    && piece.piece_type.must_promote_at(mv.to, piece.color))
             {
                 return None;
             }
