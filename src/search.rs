@@ -14,6 +14,7 @@ use crate::movement::{BlockingMode, MovementCapability, MovementConfig, Movement
 use crate::path_utils;
 use crate::piece::{Color, Piece};
 use crate::position::Position;
+mod evasion;
 mod experiments;
 pub mod policy_v1;
 mod v8x3;
@@ -759,9 +760,16 @@ fn color_last_royal_resolved(state: &GameState, color: Color) -> bool {
         .is_some_and(|sq| !board.is_position_attacked_by_color_for_check(sq, color.opposite()))
 }
 
-fn move_resolves_last_royal_check(state: &mut GameState, mv: &Move) -> bool {
+fn move_resolves_last_royal_check(
+    state: &mut GameState,
+    mv: &Move,
+    check: Option<&evasion::Check>,
+) -> bool {
     if capture_takes_last_enemy_royal(state, mv) {
         return true;
+    }
+    if check.is_some_and(|c| !c.may_resolve(state, mv)) {
+        return false;
     }
     let us = state.get_current_turn();
     state.with_rule_only_probe(|state| {
@@ -782,7 +790,8 @@ fn last_royal_evasions(state: &mut GameState) -> Option<Vec<Move>> {
 
 fn moves_resolving_last_royal_check(state: &mut GameState) -> Vec<Move> {
     let mut moves = state.generate_legal_moves();
-    moves.retain(|mv| move_resolves_last_royal_check(state, mv));
+    let check = evasion::Check::find(state);
+    moves.retain(|mv| move_resolves_last_royal_check(state, mv, check.as_ref()));
     moves
 }
 
@@ -2064,17 +2073,20 @@ pub fn search_with_progress(
     pos.ensure_eval_inc(weights);
     pos.prepare_search(large_victim_kinds(weights));
     let mut in_lr_check = stm_last_royal_in_check(&pos);
-    let mut moves = pos.generate_legal_moves();
-    if in_lr_check {
-        moves.retain(|mv| move_resolves_last_royal_check(&mut pos, mv));
+    let mut moves = if in_lr_check {
+        let moves = moves_resolving_last_royal_check(&mut pos);
         // Empty evasions is mate for interior nodes, but the game is not over
         // until the royal is actually taken. Returning `best_move: None` here
         // makes the worker abort (`Player ab returned no move with N legal`).
         if moves.is_empty() {
             in_lr_check = false;
-            moves = pos.generate_legal_moves();
+            pos.generate_legal_moves()
+        } else {
+            moves
         }
-    }
+    } else {
+        pos.generate_legal_moves()
+    };
     if moves.is_empty() {
         let score = if in_lr_check {
             -weights.mate_score
