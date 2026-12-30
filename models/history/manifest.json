@@ -240,6 +240,12 @@
       "git": "e99798b67395d950da21f3f024d7f1cfa6f476de",
       "kind": "logic",
       "summary": "Before the last-royal evasion prefilter and policy_v3 null, refutation and frontier trials."
+    },
+    {
+      "id": "LOGIC_PRE_POLICY_V4",
+      "git": "b8908bacdad529f416126a66a718e1b294ed33c0",
+      "kind": "logic",
+      "summary": "Before policy_v4 root and frontier giveaway experiments on three policy_v3 parents."
     }
   ]
 }
