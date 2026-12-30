@@ -3,6 +3,13 @@
 Start here for unfinished work. The [archive](archive/README.md) preserves
 earlier proposals, including experiments that have since run.
 
+## Current policy investigations
+
+The [30 December offline kit](../benchmarks/policy_next_20261230/README.md) includes
+corrected-rules replays, ratings and all sixteen policy v3 controls. Use it to
+[compare tree search with alpha–beta](../benchmarks/policy_next_20261230/search.md)
+or [decide what the next evaluator should learn](../benchmarks/policy_next_20261230/value.md).
+
 ## Evaluation
 
 - [Which material values survive a change of playing style?](material-outcomes.md)
