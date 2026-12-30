@@ -2,8 +2,11 @@
 use std::io::{self, Write};
 use std::time::Instant;
 use taikyoku_shogi::{
-    alphabeta_player::AlphaBetaPlayer, game_history::GameHistory, notation::move_encode,
-    piece::Color, player::AgentOptions, training::record::GameRecordV2,
+    alphabeta_player::AlphaBetaPlayer,
+    notation::move_encode,
+    piece::Color,
+    player::AgentOptions,
+    training::{record::GameRecordV2, worker::replay_to_ply},
 };
 
 fn run() -> Result<(), String> {
@@ -37,16 +40,14 @@ fn run() -> Result<(), String> {
     if ply == 0 || ply > rec.moves.len() {
         return Err("ply out of bounds".into());
     }
-    let mut state = rec.start.to_state()?;
-    for mv in &rec.moves[..ply - 1] {
-        if state.get_current_turn() != mv.color {
-            return Err("replay color mismatch".into());
-        }
-        let turn = state.get_current_turn();
-        state.make_move(GameHistory::record_to_move(mv)?);
-        if state.get_current_turn() == turn {
-            return Err("replay failed".into());
-        }
+    // The requested turn is one-based. Replay its prefix under the recorded
+    // rules, then let today's search generate moves on that historical board.
+    let state = replay_to_ply(&rec, ply - 1)?;
+    if rec.moves[..ply]
+        .windows(2)
+        .any(|pair| pair[0].color == pair[1].color)
+    {
+        return Err("replay color mismatch".into());
     }
     let color = state.get_current_turn();
     if color != rec.moves[ply - 1].color {

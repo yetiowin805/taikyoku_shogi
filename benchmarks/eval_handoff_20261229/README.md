@@ -4,6 +4,40 @@
 
 **Research only.** Leave the roster, scheduler, training and live games alone. We're testing policy_v2 and want to decide what deserves tournament time later. No VPS access is needed.
 
+## Rule changes and replay
+
+The original 1,156 games predate [#349](https://github.com/yetiowin805/taikyoku_shogi/pull/349).
+Keep them for hypothesis generation. For example, none of the eight pieces
+receiving advancement credit or their promotion targets had its own movement
+changed. But a route that used to be safe can now be attacked or blocked.
+Recheck mobility, safety and promotion feasibility before choosing coefficients.
+
+- [audit349.csv](audit349.csv) covers the original sample. Starting from each
+  **actual historical board**, 1,099 games (95.1%) contain a move rejected
+  under #349, 374 by turn 50 and 587 by turn 100. Roaring Dog and Square Mover
+  account for 901 of 972 rejected moves in the first 100 turns. Counts include
+  later moves on the recorded line, continuing past each rejection. Blank
+  first-turn fields mean no observed rejection. The audit excludes #351 and
+  does not replace the original Side General with the new Boar Soldier.
+- At target turn T the analyzer replays T−1 turns. To exclude prefixes with
+  incompatible moves, keep blanks or T ≤ first_incompatible_turn. At equality,
+  the recorded choice itself is incompatible. Earlier positions can still have
+  different alternatives, and the opening setup changed. This is a legality
+  screen, not an estimate of how many outcomes would change.
+- [corrected.jsonl.xz](corrected.jsonl.xz) adds 13 complete color-reversed
+  pairs, 23,827 turns. These are the v10/v10x vs policy_v2 pairs in slots
+  20379–20418 under #349, before #351 forced additional promotions.
+  Each line is a replay record with the original start, agent IDs, moves,
+  results and available scores, depths and node counts. Use these as a
+  cross-check on individual decisions. The opposition differs from the
+  original study and there are no direct v10 vs v10x controls here.
+
+Use the analyzer from this PR or later. It reconstructs the board with
+the recorded rules and searches from there with current rules. This does
+not reproduce the historical search. Never retag old games to force a replay.
+The helper’s `replay` command accepts both samples. Its `replays()` iterator
+still returns only the original study so existing analyses keep their cohort.
+
 ## Two independent questions
 
 1. Which cheap evaluation features are we missing? Look for mechanisms our current scores miss even when the search avoids immediate tactical blunders. Think independently. The most useful finding might be something nobody suggested.
@@ -45,6 +79,8 @@ python3 eval_handoff.py model v10x_6CmB_CQ40_P10 /tmp/6Cm.nnue > /tmp/cq.json
 curl -fL "$assets/search-lab-20261224/s3ao-p01.nnue" -o /tmp/s3ao.nnue
 python3 eval_handoff.py model v10_AoShiL_W40 /tmp/s3ao.nnue > /tmp/ao.json
 ```
+
+Try the same turn in slots 19922 and 20383. At turn 40 the first two games already include old Roaring Dog moves (turns 34 and 32 respectively). Slot 20383 uses the corrected moves.
 
 Slot 19921 is a useful counterexample to simply picking the highest rating. C40_P10 beat CQ40_P10 with Black in 339 plies. Both use 6CmB. Inspect the reverse leg and look for other comparable decisions before attributing anything to the curve.
 
