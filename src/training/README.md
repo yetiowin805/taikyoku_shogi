@@ -45,10 +45,10 @@ Inspect: `cat data/run/status.json`, or `serve` + SSH tunnel → `GET /api/train
 | `eval-trace` | Rank interesting eval swings in saved games |
 | `texel-fit` | Logistic Texel on featurized rows (default: range two-movers + capturers only) |
 | `match` / `tournament` | Head-to-head; RR / Swiss / knockout (`--format`) |
-| `scale-sample`, `*-grid` | Write checkpoint grids for Swiss (loud, PST, file-PST, two-mob, top4-mix, hang-q-ab, top11-c2, q-rs, …) |
+| `scale-sample`, `*-grid` | Write checkpoint grids for a knockout ([list](../../deploy/README.md#weight-grid-knockouts)) |
 | `mobility-seed` | Mobility-based init checkpoint |
 
-Knockout is the tournament default (seeded 1v16 until stop). `--init-ratings` copies Glicko r/RD from a prior Swiss `ratings.json` or `state.json`.
+Current tournaments use [`--format adaptive`](#adaptive-pairing). The default without `--format` is a knockout (seeded 1v16 until stop). `--init-ratings` copies Glicko r/RD from a prior Swiss `ratings.json` or `state.json`.
 
 Knockout matches start with color-swapped pairs. After ten tied games, sudden
 death starts with a seeded random color for the first-listed agent, then follows
@@ -75,8 +75,12 @@ Draws contribute half a point. The fit updates from completed results; it does
 not need a previously settled rating list.
 
 Only within-SCC results identify finite strength differences and color advantage.
-One-way edges retain the existing provisional 100-Elo component embedding. Active
-agents still define each connected group's displayed mean of 1500. Historical
+One-way edges retain the existing provisional 100-Elo component embedding. After
+embedding, each weakly connected group shifts uniformly so the pooled mean of
+the historical entrants in `rating_reference.txt` is 800. The list freezes the
+341 entrants on 2026-12-22 outside v3_search, v7.5, v8 and v8_experiments.
+Future additions do not join the reference. Each reference entrant counts once,
+including retirees. Groups with no references retain their 1500 mean. Historical
 results against retired agents remain evidence. Rating JSON additionally exposes
 `black_advantage_elo`, `color_fit_status`, and `color_fit_games`.
 
@@ -118,7 +122,7 @@ in `standings.md`. It fits the shared-color Bradley–Terry model described abov
 with equal game weights; draws contribute
 half a win in each direction. It does not model a separate draw probability,
 import prior ratings, weight recent results more, or change bracket seeding.
-Ratings use the conventional 400-point logistic scale, centered at mean 1500.
+Ratings use the conventional 400-point logistic scale with the historical reference above.
 Different engine revisions under one entrant name are deliberately pooled.
 
 Before fitting, wins create winner-to-loser edges and draws create both edges.
@@ -281,8 +285,8 @@ Entrants in SCCs smaller than nine remain eligible for connectivity repair.
 Rival comparisons are restricted to the candidate's own SCC. The report exposes
 `minimum_scc_agents` and `eligible_components`; its legacy `core` field identifies
 the largest nontrivial SCC for older consumers. All historical results are
-retained; ordinary standings still count completed games against all opponents. The active entrants define rating centering, so reactivation may
-translate displayed ratings without changing relative strengths. No old retirement
+retained; ordinary standings still count completed games against all opponents. Reactivation alone
+does not change the reference group. No old retirement
 is grandfathered past the new evidence requirements. `tournament_ratings STATE`
 includes the policy ID, coverage and rival counts, and inactive set for inspection.
 
@@ -308,10 +312,10 @@ version or experiment suffix will be recognized. Old manifests and state files
 need no rewrite. The report's `generations` includes sorted membership and the
 representative; `retained_by_generation` identifies ordinary retirement candidates
 rescued by the rule. Leaders are recomputed on every fit, with lexicographically
-smaller IDs winning exact ties. Selection uses the fit before eligibility-based
-centering to avoid circular retirement decisions. Ratings across disconnected
+smaller IDs winning exact ties. Selection uses the same historical reference
+regardless of retirement status. Ratings across disconnected
 groups remain provisional and are not directly comparable; once connected, cohort
-ranking is invariant to the active-pool centering shift. All historical games
+ranking is invariant to the common rating shift. All historical games
 still enter the same equal-weight fit.
 
 The canonical `training_admission.py --search-variants` path explicitly pins
@@ -327,6 +331,18 @@ writing a checkpoint does not register it.
 
 ## Adaptive pairing
 
+In short: workers always play the most useful next pair of games. The first goal
+below that still needs games decides the pair.
+
+1. Link all agents by 1+1 results, so that one rating scale covers them.
+2. Give every agent basic 1+1 coverage: 20 games, six opponents, other generations.
+3. Compare close rivals in more 1+1 games, then link the generations firmly and
+   give the leaders of each generation extra games.
+4. Do the same for 15+5: link the agents, then cover each one.
+5. Spend everything else on 15+5 games, most of them between the top-rated agents.
+
+The rest of this section gives the exact rules.
+
 `--format adaptive` replaces brackets with committed two-game, reversed-color
 pairs. Every worker uses the same allocator. Strong connectivity takes priority:
 the allocator adds both directed edges for every running or committed pending
@@ -338,59 +354,124 @@ interrupted attempts and their return legs for retry; aborted attempts are not r
 
 The allocator tries the following stages in order. Allocation uses completed-game combined ratings. Reserved and running legs occupy scheduling volume and supply temporary connectivity edges. They never contribute a win, draw, or published rating.
 
+Coverage uses the current combined ratings, recomputed after each result. Count
+a game toward basic 1+1, generation leader or 15+5 coverage only when the
+absolute gap is at most 500 Elo, with the exceptions below. Apply the same limit when choosing opponents
+and reserving games. This includes the positive score and opponent counts.
+All results still affect ratings, connectivity, 1+1 comparisons and final
+15+5 rank allocation. A matchup can enter or leave coverage as ratings move.
+
+Calculate exceptions separately for each player over the full registered
+roster. Break equal rating gaps by ascending agent ID. Pending games reserve
+credit under the same rules as completed games.
+
+- With one to five in-range opponents, use the six closest for fast coverage.
+  With none, require the 20 games against the closest opponent alone.
+  The same opponents qualify for generation leader totals.
+- If those opponents (or all in-range opponents in a normal pool) belong to
+  one generation, allow the nearest rival outside that opponent generation
+  for just the four outside games. Those games do not substitute for the
+  20 games, the opponent target, a positive score or leader totals.
+- Slow coverage keeps its two-opponent requirement. If fewer than two
+  opponents are in range, use the closest two.
+
 1. Repair 1+1 connectivity. Connect the leaders of the two smallest nonempty weak groups by eligible population. Within a weak group, pair the lowest eligible member of the leader’s SCC with the highest eligible outsider. Historical agents can lie on connecting paths.
-2. Sample an agent short of 1+1 coverage. Require 40 games, six opponents played twice and 20 games outside the largest opponent generation. Maximize the number of unmet criteria advanced, then sample with weight 1 / (max(1, absolute Elo difference) × (previous games + 2)). A scoreless agent that has the counts targets an expected cumulative score closest to half.
-3. Repair 15+5 connectivity using the same rule, among active agents with completed fast coverage and positive fast score.
-4. Sample a slow-eligible agent short of two distinct slow opponents or without a positive slow score. Choose a previously unplayed slow opponent minimizing the expected post-pair score’s distance from half.
-5. Allocate 15+5 using arithmetic target deficits. Rank weights are 1 for first, 1/2 for second and third, 1/4 for fourth through seventh, and so on. Count all slow games. For opponents, remove the selected agent, renormalize, and use its direct matchup counts only.
+2. For basic 1+1 coverage, require 20 games, six opponents played twice and four games outside the largest opponent generation. Give each possible pair one point for each unmet count it advances on each side (up to six). Among the highest-scoring pairs, choose the player advancing the most of their own unmet counts in that pairing. For example, a 3+0 pair takes precedence over a 2+1 pair, and the player gaining three chooses the opponent. Break ties by the largest combined rating plus one standard deviation. The deviation comes from the same paired uncertainty fit used for top-five probabilities, relative to the component mean. Components with at most five members use the regularized scheduling estimate. Among partners preserving both maximum total progress and the chosen player's progress, choose the one maximizing [p(1−p)]² / (max(1, absolute Elo difference) × (previous games + 2)). Break exact priority and weight ties by agent ID in ascending order. When no count can advance, a scoreless agent with complete counts targets an expected cumulative score closest to half.
+3. Complete 1+1 comparisons as described below.
+4. Strengthen connections within and between generations with 1+1 games as described below.
+5. Top up generation leaders with 1+1 games (`fast_leaders`). Rank each full generation by current combined rating, breaking ties by ascending agent ID. The representative needs 100 fast games total and ranks two through five need 40 each. All previous fast coverage counts. Pick the basic-ready player with the largest remaining shortfall, preferring an opponent who also needs games. Use the basic matchup weight within that pool, falling back to another basic-ready opponent when necessary.
+6. Repair 15+5 connectivity using the same rule, among active agents with completed fast coverage and positive fast score.
+7. Sample a slow-eligible agent short of two distinct slow opponents or without a positive slow score. Choose a previously unplayed slow opponent minimizing the expected post-pair score’s distance from half.
+8. Allocate 15+5 using arithmetic target deficits. Rank weights are 1 for first, 1/2 for second and third, 1/4 for fourth through seventh, and so on. Count all slow games. For opponents, remove the selected agent, renormalize, and use its direct matchup counts only.
 
-Coverage-needing players can have at most one unfinished pair, even as opponents. An unavailable stage yields to the next. Retirement uses only completed same-SCC games, requires at least nine registered SCC members and a positive score at each clock, and retains prior protections and uncertainty thresholds.
-At each clock separately, retirement also requires a cumulative score below
-50% against two distinct opponents, including at least one from a different
-known generation. Draws count half. Each completed game counts once, and a
-later recovery to 50% removes that losing record. An otherwise retiring agent
-missing this evidence enters coverage at the corresponding clock, with one
-unfinished pair at a time. Regular fast eligibility still unlocks slow play.
-The scheduler seeks an opponent against whom the agent has no losing record,
-requiring another generation when needed. It prefers the smallest win surplus,
-then the fewest meetings, then the highest combined rating. Ordinary slow
-opponent and positive-score coverage precedes this extra slow check.
+Players can play several opponents concurrently. Any pending or running leg
+reserves that unordered matchup across all stages and both clocks. The return
+leg keeps its place. A new pair between those players can start once neither
+leg is pending or running. Try other valid opponents before moving on to the
+next stage. If all matchups are reserved, wait for a result.
 
-Inactivation requires the 95% Monte Carlo upper
-bound for top-five probability to be below `clamp(5 / active_agents, 0.0005, 0.01)` (8,192 joint draws);
-`active_agents` counts registered, non-inactive entrants before the eligibility
-pass. The cutoff is capped at 1% (up to 500 active entrants), is 0.5% at
-1,000 entrants, and has a floor of 0.05% (10,000 or more active entrants).
-The denominator is frozen for the whole pass, and the applied count and cutoff
-are saved in `adaptive.retirement_threshold` and the retirement report. Eligibility
-changes do not trigger another pass until new completed evidence or entrant /
-generation metadata arrives; this avoids processing-order effects and immediate
-self-induced cascades. The formula compensates for pool size but does not make
-top-five probability invariant to opponent strengths or uncertainty. With fixed
-8,192 draws, the zero-hit Wilson upper bound is approximately 0.0469%, just below
-the 0.05% floor; the Monte Carlo guard remains in force at every pool size.
-On first reading an older scheduler checkpoint without the saved threshold,
-previous inactivation decisions are rechecked against the new cutoff. Reactivation
-uses that same dynamic cutoff on the top-five probability estimate, or occurs
-for insufficient exposure or protection. At each clock independently (1+1 and
-15+5), the agent must belong to a strongly connected component containing
-strictly more than half of all registered entrants, counting active, retired,
-and unplayed entrants in the denominator. Only completed games supply edges.
-This gate applies to both new and existing retirements on refresh.
-Inactivation still requires the Monte Carlo upper bound to fall below the
-cutoff; a previously inactive agent can stay inactive within the resulting
-sampling-uncertainty band. The applied reactivation cutoff is saved alongside
-the inactivation cutoff, including when upgrading a v2 checkpoint with unchanged
-evidence. This
-interval controls sampling noise, not model error. Inactive agents retain all
-evidence and receive no scheduled audit games. Generation champions, up to two
-bridge agents between distant adjacent generations, and confirmed champion
-counters remain protected. Counter confirmation uses four fresh paired starts
-after a positive discovery signal, with a 100-Elo interaction prior; it is an
-approximate residual check, not a multiple-testing guarantee.
+All registered agents participate. The first successful adaptive refresh also
+clears retirements saved by older versions. Top-five estimates remain available
+for analysis. They do not control eligibility.
+
+### Generation connections
+
+Use only 1+1 games for fast coverage, including the SCC boundary for game
+counts, comparisons and leader targets. Combined ratings still determine ranks
+and matchup weights. The `fast_generation` stage uses basic-ready players
+and checks the full registered rosters in two ways.
+
+1. Inside each generation, use only games between its members. Wins point from
+   winner to loser and draws connect both ways. Require one strongly connected
+   component per generation. Prefer pairing a source SCC with a sink it can
+   reach, so a reverse result closes a cycle. If necessary, connect other
+   distinct SCCs with available players.
+2. Between generations, a link needs 100 fast games between opponents at
+   most 500 combined Elo apart, regardless of score. Each leg counts once.
+   The highest and lowest rated agents in each generation must each have
+   four games against the other generation. Use the same gap for each
+   endpoint independently. If it has no opponent in range, only games with
+   its closest opponent in that generation count for that endpoint (equal
+   closest distances qualify). A busy rival still counts when finding
+   the nearest opponent. Endpoint credit alone never adds to the 100 games.
+   If an entire generation has no in-range opponent in any other generation,
+   its lowest-rated member against the highest-rated player outside that
+   generation is its designated exception for the 100-game count. All four
+   endpoint requirements still apply independently. Skip links that have
+   neither an in-range pair nor a designated matchup. Rank the full roster
+   by descending combined rating, then ascending ID. Recompute eligible
+   games, exceptions and endpoints after results.
+   A–B and B–C qualifying together suffice to connect A to C.
+   Across disconnected components, prefer the playable link with most games.
+   This repairs 100+ links before building volume elsewhere. Prefer pairings
+   that advance both endpoints, then one. At 100+ skip pairings that advance
+   neither. Skip reserved matchups and try other productive pairings.
+
+Within each priority tier use the basic opponent formula with prior fast games,
+then ascending agent IDs. A pending or running fast game temporarily reserves
+a bidirectional internal link or eligible external credit. Only completed results
+establish connectivity. Recheck after every result.
+
+### Extra 1+1 comparisons
+
+Current combined ratings determine rank (ID breaks exact ties). Completed fast
+games within the existing coverage component supply evidence, one game per leg.
+Recompute after each result. Work down the ranking, taking the first available
+comparison for each agent. The leader checks counters, then nearby opponents,
+then generation representatives before moving on to second place. Everyone
+else checks records before nearby opponents. Count reserved fast games toward
+volume for scheduling only. Skip matchups with either leg pending or running.
+A pending result cannot establish a win or a loss.
+
+* Below second place, earn credit against two distinct opponents. A losing
+  head-to-head record earns credit at any rating, as do 24 games against a
+  currently higher-rated opponent. Both credits can come from any generation,
+  including the agent’s own. Seek new credits only against stronger opponents,
+  with at most two record pairs in flight per requesting agent. Second place
+  needs only the leader, one pair at a time, even in a rating tie.
+* For ranks three and below, prefer the strongest unplayed opponent, then the
+  strongest with an even record. With a one-win lead, prefer the lowest
+  head-to-head performance rating of the requesting agent. With a larger lead,
+  prefer the most games, then the highest such performance. For score fraction
+  `s`, performance is `opponent Elo + 400 log10(s / (1 - s))`. A perfect score
+  gives positive infinity. Remaining ties favor the higher-ranked opponent.
+* Everyone needs four completed 1+1 games in total against nearby rivals.
+  All four may come from one opponent. Rivals within 100 Elo qualify. If
+  fewer than two are in range, expand the eligible pool with the neighbor
+  on the missing side or walk inward at the ends of the ranking. Prefer fewer
+  meetings, breaking ties by rating distance.
+* The leader must play four games against each other generation representative.
+  Prioritize rematches against each opponent the leader has faced at 1+1
+  until the leader has a winning record or they have played 24 games at 1+1.
+  Tied records qualify. Choose the opponent against whom the leader has the
+  lowest head-to-head performance rating using the formula above. Zero scores
+  give negative infinity. Break ties by fewer games, then lower opponent Elo.
+* The new reasons are `fast_records`, `fast_nearby`, `fast_representatives`
+  and `fast_counters`. The saved comparisons describe the next needed matchup
+  before checking worker availability. Neither clock retires agents.
 
 `adaptive-scheduler.json` records allocation counts, actual/assumed SCC counts,
-exposure, protection, archived assignments, and each pair's reason, seed and
+exposure, comparison needs, archived assignments, and each pair's reason, seed and
 assumed-draw slot IDs. The authoritative copy is in `state.json`. The adaptive
 retirement report uses `adaptive_exposure`; legacy rival-count fields are zero
 and are not evidence for this policy. Invalid fits stop new assignments and

@@ -3,7 +3,52 @@ use crate::piece::{Color, Piece};
 use crate::position::Position;
 use crate::tengu_attack;
 
+mod lines;
 mod search_cache;
+
+/// One bit per square, plus padding.
+type Mask = [u64; 21];
+
+/// Sets of pieces that the board tracks by square, so that queries which only
+/// concern a few pieces need not visit the whole army. Membership depends on
+/// the piece alone, never on its surroundings, so it survives a move.
+#[derive(Clone, Copy, Debug)]
+enum Group {
+    /// Movers that need unaligned attack probes.
+    Global,
+    /// Movers that `line_attackers` does not cover. Includes `Global`.
+    Probed,
+    /// Unpromoted pieces whose promotion any search policy counts as loud.
+    LoudPromoter,
+    /// Pieces in the running search's [`VictimKinds`]. Empty outside a search.
+    LargeVictim,
+}
+
+/// Piece types, plain and promoted, that a search treats as large hanging
+/// victims. This depends on the evaluation weights, unlike the other groups.
+pub(crate) type VictimKinds = std::sync::Arc<[[bool; 2]]>;
+
+impl Group {
+    const ALL: [Self; 4] = [
+        Self::Global,
+        Self::Probed,
+        Self::LoudPromoter,
+        Self::LargeVictim,
+    ];
+
+    fn contains(self, piece: &Piece, victims: Option<&VictimKinds>) -> bool {
+        match self {
+            Self::Global => crate::attack_utils::needs_global_scan(piece),
+            Self::Probed => lines::needs_probe(piece),
+            Self::LoudPromoter => {
+                !piece.is_promoted && crate::search::promotion_type(piece.piece_type, true)
+            }
+            Self::LargeVictim => victims.is_some_and(|kinds| {
+                kinds[piece.piece_type as usize][usize::from(piece.is_promoted)]
+            }),
+        }
+    }
+}
 
 /// Represents the 36x36 board
 /// Uses a flat vector for efficient access
@@ -11,8 +56,10 @@ mod search_cache;
 pub struct Board {
     search_cache: Option<Box<search_cache::SearchCache>>,
     piece_slots: Box<[u16]>, // square → index in its color list; empty = u16::MAX
-    occupied: [[u64; 21]; 2], // occupied squares by color
-    global_attackers: [[u64; 21]; 2], // movers that need unaligned attack probes
+    occupied: [Mask; 2],     // occupied squares by color
+    groups: [[Mask; Group::ALL.len()]; 2], // by color, then `Group`
+    victim_kinds: Option<VictimKinds>, // set for the duration of a search
+    lines: lines::Lines,     // both colors, by rank, file and diagonal
     royal_count: [u16; 2],   // kings and crown princes by color
     royal_squares: [Vec<Position>; 2], // sparse index for royal-only queries
     single_royal: [Option<Position>; 2], // royal square when count is exactly one
@@ -33,7 +80,9 @@ impl Board {
             search_cache: None,
             piece_slots: vec![u16::MAX; 1296].into_boxed_slice(),
             occupied: [[0; 21]; 2],
-            global_attackers: [[0; 21]; 2],
+            groups: [[[0; 21]; Group::ALL.len()]; 2],
+            victim_kinds: None,
+            lines: lines::Lines::new(),
             royal_count: [0; 2],
             royal_squares: [Vec::new(), Vec::new()],
             single_royal: [None; 2],
@@ -60,8 +109,50 @@ impl Board {
         &self.occupied[(color == Color::White) as usize]
     }
 
-    pub(crate) fn global_attackers_by_color(&self, color: Color) -> &[u64; 21] {
-        &self.global_attackers[(color == Color::White) as usize]
+    fn group(&self, group: Group, color: Color) -> &Mask {
+        &self.groups[(color == Color::White) as usize][group as usize]
+    }
+
+    pub(crate) fn global_attackers_by_color(&self, color: Color) -> &Mask {
+        self.group(Group::Global, color)
+    }
+
+    pub(crate) fn probed_attackers_by_color(&self, color: Color) -> &Mask {
+        self.group(Group::Probed, color)
+    }
+
+    /// Unpromoted pieces whose promotion any search policy counts as loud, in
+    /// board order. Callers narrow this down to their own policy.
+    pub(crate) fn loud_promoters(&self, color: Color) -> impl Iterator<Item = &Piece> {
+        self.pieces_on(*self.group(Group::LoudPromoter, color), color)
+    }
+
+    /// Follow the pieces of these kinds from now on, for [`Self::large_victims`].
+    pub(crate) fn track_large_victims(&mut self, kinds: VictimKinds) {
+        for (color, groups) in [Color::Black, Color::White]
+            .into_iter()
+            .zip(&mut self.groups)
+        {
+            let army = match color {
+                Color::Black => &self.black_pieces,
+                Color::White => &self.white_pieces,
+            };
+            let mask = &mut groups[Group::LargeVictim as usize];
+            *mask = [0; 21];
+            for piece in army {
+                if Group::LargeVictim.contains(piece, Some(&kinds)) {
+                    let square = piece.position.to_index();
+                    mask[square / 64] |= 1u64 << (square % 64);
+                }
+            }
+        }
+        self.victim_kinds = Some(kinds);
+    }
+
+    /// Tracked large victims of `color` in board order, or `None` outside a search.
+    pub(crate) fn large_victims(&self, color: Color) -> Option<impl Iterator<Item = &Piece>> {
+        self.victim_kinds.as_ref()?;
+        Some(self.pieces_on(*self.group(Group::LargeVictim, color), color))
     }
 
     pub(crate) fn royal_count(&self, color: Color) -> u16 {
@@ -92,10 +183,13 @@ impl Board {
         };
         self.piece_slots[index] = list.len() as u16;
         self.occupied[(piece.color == Color::White) as usize][index / 64] |= 1u64 << (index % 64);
-        if crate::attack_utils::needs_global_scan(&piece) {
-            self.global_attackers[(piece.color == Color::White) as usize][index / 64] |=
-                1u64 << (index % 64);
+        for group in Group::ALL {
+            if group.contains(&piece, self.victim_kinds.as_ref()) {
+                self.groups[(piece.color == Color::White) as usize][group as usize][index / 64] |=
+                    1u64 << (index % 64);
+            }
         }
+        self.lines.set(piece.position, true);
         if piece.piece_type.is_royal() {
             let color = (piece.color == Color::White) as usize;
             self.royal_count[color] += 1;
@@ -127,8 +221,10 @@ impl Board {
         self.piece_slots[square] = u16::MAX;
         self.occupied[(piece.color == Color::White) as usize][square / 64] &=
             !(1u64 << (square % 64));
-        self.global_attackers[(piece.color == Color::White) as usize][square / 64] &=
-            !(1u64 << (square % 64));
+        for mask in &mut self.groups[(piece.color == Color::White) as usize] {
+            mask[square / 64] &= !(1u64 << (square % 64));
+        }
+        self.lines.set(piece.position, false);
         if piece.piece_type.is_royal() {
             let color = (piece.color == Color::White) as usize;
             self.royal_count[color] -= 1;
@@ -229,12 +325,16 @@ impl Board {
         let mask = &mut self.occupied[(piece.color == Color::White) as usize];
         mask[from.to_index() / 64] &= !(1u64 << (from.to_index() % 64));
         mask[to.to_index() / 64] |= 1u64 << (to.to_index() % 64);
-        let global = &mut self.global_attackers[(piece.color == Color::White) as usize];
-        let was_global = global[from.to_index() / 64] & (1u64 << (from.to_index() % 64)) != 0;
-        global[from.to_index() / 64] &= !(1u64 << (from.to_index() % 64));
-        if was_global {
-            global[to.to_index() / 64] |= 1u64 << (to.to_index() % 64);
+        let color = (piece.color == Color::White) as usize;
+        for mask in &mut self.groups[color] {
+            let was_set = mask[from.to_index() / 64] & (1u64 << (from.to_index() % 64)) != 0;
+            mask[from.to_index() / 64] &= !(1u64 << (from.to_index() % 64));
+            if was_set {
+                mask[to.to_index() / 64] |= 1u64 << (to.to_index() % 64);
+            }
         }
+        self.lines.set(from, false);
+        self.lines.set(to, true);
         captured
     }
 
@@ -265,40 +365,75 @@ impl Board {
         attacker_color: Color,
         for_check: bool,
     ) -> bool {
-        if let Some(cache) = &self.search_cache {
+        if let Some(cache) = self.search_cache.as_ref() {
             if let Some(answer) = cache.attack(self, position, attacker_color, for_check) {
                 return answer;
             }
         }
+        // A line mover cannot land on its own color. The remaining movers apply
+        // their own landing rules.
+        if !self.has_piece_of_color(position, attacker_color)
+            && self
+                .line_attackers(position, attacker_color)
+                .next()
+                .is_some()
+        {
+            return true;
+        }
         is_position_attacked_by_piece_iter(
             self,
             position,
-            self.candidates(position, attacker_color),
+            self.probed_candidates(position, attacker_color),
             for_check,
         )
     }
 
-    fn candidates(
+    /// The part of [`Self::candidates`] that [`Self::line_attackers`] leaves out.
+    pub(crate) fn probed_candidates(
         &self,
         position: Position,
         attacker_color: Color,
     ) -> impl Iterator<Item = &Piece> {
-        let region = &crate::attack_utils::candidate_square_masks()[position.to_index()];
-        let army = self.pieces_by_color(attacker_color);
+        let probed = self.probed_attackers_by_color(attacker_color);
+        self.candidates_in(position, attacker_color, probed)
+    }
+
+    pub(crate) fn candidates(
+        &self,
+        position: Position,
+        attacker_color: Color,
+    ) -> impl Iterator<Item = &Piece> {
         let occupied = self.occupied_by_color(attacker_color);
+        self.candidates_in(position, attacker_color, occupied)
+    }
+
+    fn candidates_in<'a>(
+        &'a self,
+        position: Position,
+        attacker_color: Color,
+        among: &'a [u64; 21],
+    ) -> impl Iterator<Item = &'a Piece> {
+        let region = &crate::attack_utils::candidate_square_masks()[position.to_index()];
         let global = self.global_attackers_by_color(attacker_color);
-        (0..21).flat_map(move |word| {
-            let mut squares = (region[word] & occupied[word]) | global[word];
-            std::iter::from_fn(move || {
-                if squares == 0 {
-                    return None;
-                }
-                let square = word * 64 + squares.trailing_zeros() as usize;
-                squares &= squares - 1;
-                let slot = self.piece_slots[square] as usize;
-                debug_assert!(slot < army.len());
-                Some(&army[slot])
-            })
+        let squares = std::array::from_fn(|word| (region[word] & among[word]) | global[word]);
+        self.pieces_on(squares, attacker_color)
+    }
+
+    /// Pieces of `color` on `squares`, all of which that color must occupy.
+    fn pieces_on(&self, squares: Mask, color: Color) -> impl Iterator<Item = &Piece> {
+        let army = self.pieces_by_color(color);
+        let mut word = 0;
+        let mut rest = squares[0];
+        std::iter::from_fn(move || {
+            while rest == 0 {
+                word += 1;
+                rest = *squares.get(word)?;
+            }
+            let square = word * 64 + rest.trailing_zeros() as usize;
+            rest &= rest - 1;
+            let slot = self.piece_slots[square] as usize;
+            debug_assert!(slot < army.len());
+            Some(&army[slot])
         })
     }
 }
@@ -309,7 +444,9 @@ impl Clone for Board {
             search_cache: None,
             piece_slots: self.piece_slots.clone(),
             occupied: self.occupied,
-            global_attackers: self.global_attackers,
+            groups: self.groups,
+            victim_kinds: self.victim_kinds.clone(),
+            lines: self.lines.clone(),
             royal_count: self.royal_count,
             royal_squares: self.royal_squares.clone(),
             single_royal: self.single_royal,
@@ -342,7 +479,7 @@ pub(crate) fn is_position_attacked_by_pieces<B: move_simulation::BoardLike>(
     is_position_attacked_by_piece_iter(board, position, attacker_pieces.iter(), for_check)
 }
 
-fn is_position_attacked_by_piece_iter<'a, B, I>(
+pub(crate) fn is_position_attacked_by_piece_iter<'a, B, I>(
     board: &B,
     position: Position,
     attacker_pieces: I,
@@ -1260,14 +1397,16 @@ mod dense_list_tests {
                     sq.is_some_and(|p| p.color == color),
                     "square {i} {color:?}"
                 );
-                let global = b.global_attackers_by_color(color)[i / 64] & (1u64 << (i % 64)) != 0;
-                assert_eq!(
-                    global,
-                    sq.is_some_and(
-                        |p| p.color == color && crate::attack_utils::needs_global_scan(&p)
-                    ),
-                    "global attacker square {i} {color:?}"
-                );
+                for group in Group::ALL {
+                    let marked = b.group(group, color)[i / 64] & (1u64 << (i % 64)) != 0;
+                    assert_eq!(
+                        marked,
+                        sq.is_some_and(
+                            |p| p.color == color && group.contains(&p, b.victim_kinds.as_ref())
+                        ),
+                        "{group:?} square {i} {color:?}"
+                    );
+                }
             }
             if sq.is_none() {
                 assert_eq!(b.piece_slots[i], u16::MAX);
@@ -1306,6 +1445,13 @@ mod dense_list_tests {
     fn square_indices_survive_replacements_moves_removals_and_clone() {
         let mut b = Board::new();
         for i in 0..500 {
+            if i == 100 {
+                assert!(b.large_victims(Color::Black).is_none());
+                let mut kinds = vec![[false; 2]; crate::eval::ALL_PIECE_TYPES.len()];
+                kinds[PieceType::Tengu as usize] = [true; 2];
+                b.track_large_victims(kinds.into());
+                assert!(b.large_victims(Color::Black).unwrap().next().is_some());
+            }
             let from = Position::new((i % 36) as u8, ((i / 36) % 10) as u8).unwrap();
             let to = Position::new(((i * 7) % 36) as u8, 14).unwrap();
             let color = if i % 2 == 0 {

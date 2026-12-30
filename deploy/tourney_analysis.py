@@ -174,7 +174,9 @@ def file_digest(path):
     return h.hexdigest()
 
 
-def validate_model_binding(original, model):
+def validate_model_binding(original, model, *, artifact_digests=None):
+    import artifact_storage
+
     if digest(Path(original).read_bytes()) != model["sha256"]:
         raise ValueError(f"original model changed: {original}")
     expected = model.get("snapshot_sha256", model["sha256"])
@@ -182,11 +184,13 @@ def validate_model_binding(original, model):
         raise ValueError(f"snapshot model changed: {model['snapshot']}")
     for artifact in model.get("artifacts", []):
         for key in ("original", "snapshot"):
-            if file_digest(artifact[key]) != artifact["sha256"]:
-                raise ValueError(f"NNUE artifact changed: {artifact[key]}")
+            path = Path(artifact[key])
+            actual = artifact_storage.checked_digest(path, artifact_digests, file_digest)
+            if actual != artifact["sha256"]:
+                raise ValueError(f"NNUE artifact changed: {path}")
 
 
-def snapshot_model(source, data, control):
+def snapshot_model(source, data, control, *, digests=None):
     """Pin NNUE dependencies and rewrite only the analysis snapshot's blob path."""
     import artifact_storage
 
@@ -197,10 +201,10 @@ def snapshot_model(source, data, control):
     descriptor = checkpoint.get("weights", {}).get("nnue")
     if descriptor:
         original = (source.parent / descriptor["file"]).resolve()
-        if file_digest(original) != descriptor["sha256"]:
+        if artifact_storage.checked_digest(original, digests, file_digest) != descriptor["sha256"]:
             raise ValueError(f"NNUE artifact hash mismatch: {original}")
         blob = control / "models" / (descriptor["sha256"] + ".nnue")
-        artifact_storage.snapshot_blob(original, blob, descriptor["sha256"])
+        artifact_storage.snapshot_blob(original, blob, descriptor["sha256"], digests=digests)
         descriptor["file"] = str(blob)
         data = json.dumps(checkpoint, sort_keys=True).encode()
         binding["snapshot_sha256"] = digest(data)

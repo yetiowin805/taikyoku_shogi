@@ -73,11 +73,12 @@ fn compute_coordinates(piece: &Piece) -> u8 {
 }
 
 fn progress_coordinates(piece: &Piece) -> u8 {
-    // MovementConfig::for_piece currently has two state-dependent exceptions:
-    // promoted RainDragon and Whale originating from ReverseChariot. The audit
-    // test visits every promotion chain and checks cached vs uncached results.
-    const PIECE_TYPES: usize = PieceType::SwordGeneral as usize + 1;
-    static CACHE: [OnceLock<u8>; PIECE_TYPES * 4] = [const { OnceLock::new() }; PIECE_TYPES * 4];
+    // MovementConfig::for_piece has two state-dependent exceptions that matter
+    // here: promoted RainDragon and Whale originating from ReverseChariot. (A
+    // promoted CloudEagle differs only in reach, not direction.) The audit test
+    // visits every promotion chain and checks cached vs uncached results.
+    const LEN: usize = PieceType::COUNT * 4;
+    static CACHE: [OnceLock<u8>; LEN] = [const { OnceLock::new() }; LEN];
     let special = (piece.piece_type == PieceType::RainDragon && piece.is_promoted)
         || (piece.piece_type == PieceType::Whale
             && piece.base_piece_type == Some(PieceType::ReverseChariot));

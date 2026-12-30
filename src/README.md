@@ -5,7 +5,7 @@ Core library (`src/lib.rs`): board, movement, eval, search, training, HTTP sessi
 | Module | Role |
 |---|---|
 | [`game_state.rs`](game_state.rs) / [`board.rs`](board.rs) | Position, make/unmake, legal moves |
-| [`movement/`](movement/) | Per-type configs and generators |
+| [`movement/`](movement/) | How each piece moves ([`pieces.rs`](movement/pieces.rs), one entry per piece) and the generators |
 | [`eval.rs`](eval.rs) | Capability material, PST, tropism, two-mover mobility / alignment, last-royal flight |
 | [`search.rs`](search.rs) | Alpha-beta + PathAware quiescence (details below) |
 | [`notation.rs`](notation.rs) | TSFEN1 / TM1 |
@@ -13,9 +13,9 @@ Core library (`src/lib.rs`): board, movement, eval, search, training, HTTP sessi
 | [`debug_tool.rs`](debug_tool.rs) | REPL used by `cargo run -- debug` |
 | [`server.rs`](server.rs) / [`session_api.rs`](session_api.rs) | Local GUI backend |
 
-Defaults for `ab` (seed checkpoint / `SearchConfig`): **depth 2**, **quiescence depth 2**, **PathAware** capture pruning, no time limit. Override with `--depth`, `--model`, env `TAIKYOKU_AB_DEPTH` / `TAIKYOKU_AB_TIME_MS` / `TAIKYOKU_AB_QDEPTH`.
+Defaults for `ab` (seed checkpoint / `SearchConfig`): **depth 2**, **quiescence depth 2**, **PathAware** capture pruning that keeps only takes of large pieces, no time limit. Override with `--depth`, `--model`, env `TAIKYOKU_AB_DEPTH` / `TAIKYOKU_AB_TIME_MS` / `TAIKYOKU_AB_QDEPTH`.
 
-Eval (capability material, rank PST, multi-royal bonuses) is separate from search. Royal **position** bonuses (Crown Prince / Drunken Elephant approach) were removed so the agent does not march royals into danger without king-safety awareness. Planned holes from knockout games: [`IDEAS_TO_TRY.md`](../IDEAS_TO_TRY.md).
+Eval (capability material, rank PST, multi-royal bonuses) is separate from search. Royal **position** bonuses (Crown Prince / Drunken Elephant approach) were removed so the agent does not march royals into danger without king-safety awareness. [Open research questions](../research/README.md) and historical knockout examples in [`IDEAS_TO_TRY.md`](../research/archive/IDEAS_TO_TRY.md).
 
 ## Coordinates
 
@@ -36,6 +36,15 @@ retain their distinct multi-leg rules.
 Buddhist Spirit has ordinary slides in all eight directions and separate jumps
 to squares at Chebyshev distance two. It cannot take an extra step after sliding.
 Range-capturing pieces still capture all intervening pieces, including friendly ones.
+
+## Free Eagle
+
+Besides sliding, the Free Eagle can make several legs along one line, forward or
+back. The legs add up to at most 3 squares, or 4 on a forward diagonal, and each
+is shorter than that total. It captures only where it lands and jumps over
+anything else. Returning to its starting square ends the move, and passes the turn
+if nothing was captured. This follows Shogitter; Wikipedia describes a different
+rule. The code is in `movement/free_eagle.rs`.
 
 ## TSFEN / TM1
 
@@ -68,7 +77,7 @@ Free Eagle tokens repeat the origin so even one- and two-leg paths retain their
 move kind. Existing unmarked routes with three or more legs remain accepted;
 an unmarked two-leg token uses the two-step syntax and its exact intermediate
 is respected when the mover is a Free Eagle. Internal Free Eagle paths include
-the origin and final landing.
+the origin and every landing; squares it jumps are left out.
 
 ```bash
 cargo run --release -- position tsfen --start opening
@@ -101,7 +110,7 @@ Implementation: [`search.rs`](search.rs). Ultimate Shogi has a huge branching fa
 ### Pipeline overview
 
 1. **Last royal in check** (exactly one King/CP, attacked): search **only** moves that resolve it (including quiets). Empty list is mate. Hang-skip and null-move do not apply. Depth-0 leaves do not stand-pat.
-2. **Iterative deepening** from depth 1 to the configured max; each iteration scores (almost) every legal root move (or only last-royal evasions).
+2. **Iterative deepening** from depth 1 to the configured max; each iteration scores (almost) every legal root move (or only last-royal evasions). From depth 2 it uses an **aspiration window** of ±500 around the previous score. A score outside the window doubles the width and searches the depth again. Agents with a move policy (`weights.policy_v1`, [`search/policy_v1.rs`](search/policy_v1.rs)) search only a shortlist from the policy's starting depth.
 3. Interior nodes use **alpha-beta** with a **transposition table**, **null-move pruning**, **late-move reductions**, and **staged move generation** (defer quiet multi-leg / Free Eagle until needed).
 4. Captures that hang high-value pieces (e.g. Great General mopping a pawn onto a guarded square) are **skipped** in AB, except when the last royal is in check.
 5. At depth 0, the engine does **not** always enter quiescence: only after a **loud** AB capture (enemy material ≥ loud floor ≈ **648**), a **loud promotion**, or a **lesser-valued SimpleTake of a hanging large piece**. Other quiets get **stand-pat eval**.
@@ -109,13 +118,13 @@ Implementation: [`search.rs`](search.rs). Ultimate Shogi has a huge branching fa
 
 ### Iterative deepening and time control
 
-**Mechanism.** `search()` loops `d = 1..=depth`. Each completed iteration reorders the root move list (best first). If `max_time_ms` is set and the deadline fires mid-iteration, the search aborts and returns the **last fully completed** iteration (or a partial best only if no iteration finished).
+**Mechanism.** `search()` loops `d = 1..=depth`. Each completed iteration reorders the root move list (best first). If `max_time_ms` is set and the deadline fires mid-iteration, the search aborts and returns the **last fully completed** iteration (or a partial best only if no iteration finished). After depth 2 it also stops early when twice the last iteration's time exceeds the time left. Fischer clocks have [their own policy](../FISCHER_TIME_CONTROL.md).
 
 **Rationale.** Deeper iterations inherit better move ordering; timed play needs a graceful stop without corrupting the previous result.
 
 **Speedup.** Not a prune by itself; it enables timed search and makes selective search usable under a clock.
 
-**Can miss.** Under a time limit, moves that would only appear as best at an **incomplete** deeper iteration are discarded. Unlimited searches (`max_time_ms: None`) do **not** soft-abort or narrow the root: every legal root move is searched each ID depth (modulo hang-pruned captures and last-royal evasion filtering).
+**Can miss.** Under a time limit, moves that would only appear as best at an **incomplete** deeper iteration are discarded. Unlimited searches (`max_time_ms: None`) without a move policy do **not** soft-abort or narrow the root: every legal root move is searched each ID depth (modulo hang-pruned captures and last-royal evasion filtering).
 
 ### Progress-draw clock (100-move rule)
 
@@ -196,6 +205,8 @@ This skip is about hanging **movers**. Quiet-leaf hang-q (below) is about hangin
 
 **Loud floor.** `seed_loud_capture_floor()` ≈ `max(450×0.6×2.4, 50×8) = 648` (capturing-range / jump tariffs in [`eval.rs`](eval.rs)).
 
+The v8 material experiments can override this with a positive integer `weights.q_capture_floor` in the checkpoint. The same cutoff applies to leaf entry, tactical target selection and capture generation, including combined capture gains. It leaves the separate hanging-piece threshold and material values unchanged. Omit the field to use the seed floor.
+
 **Mechanism.** At AB depth 0:
 
 - If STM’s last royal is in check → search those evasions for one ply (no stand-pat), then continue.
@@ -203,6 +214,7 @@ This skip is about hanging **movers**. Quiet-leaf hang-q (below) is about hangin
 - Else if the side to move has a legal promotion into a two-mover / range-capturer (e.g. FreeKing→GreatGeneral) → enter a **promo-only** quiescence (no full capture fanout). TreacherousFox→MountainCrane is **not** loud (ordinary range, not `is_big_piece`).
 - Else if STM has a dest-take of a hanging large enemy (`stm_has_large_hang_take`) → enter capture q so that take is resolved. Ordinary SimpleTakes still need a cheaper attacker (equal GG trades do not open q). Dest MultiLeg / dest PathClear of a hanging range two-mover count for **any** attacker (A+B, default on), including hook-takes-hook. Corridor dest-beyond PathClear still does not.
 - Else if STM can capture an enemy **King or Crown Prince** (including a two-step dest — **one ply**, both legs in one `make_move`) → enter capture q and keep that take outside PathAware dest-recapture / TopN / delta. Royals are cheap in material (King 100, CP 8) so they miss the loud floor and `is_big_piece`.
+- Else if STM can take the piece that just moved and it is large (`q_own_large_only`, default on) → enter capture q.
 - Otherwise → **stand-pat eval**, no quiescence.
 - **Non-PV** (null-window) leaves use `qdepth = min(config, 1)`; PV / fail-high research uses the full configured q depth.
 - Null-move children clear the loud-capture flag, so they do not gate into q via that path.
@@ -214,13 +226,13 @@ This skip is about hanging **movers**. Quiet-leaf hang-q (below) is about hangin
 
 **Can miss (approximate).**
 
-- Quiet moves that leave a piece hanging **to a corridor PathClear** (victim on the path, dest elsewhere). Dest landings on the two-mover are hang-q (A+B). See remaining corridor ideas in [`IDEAS_TO_TRY.md`](../IDEAS_TO_TRY.md).
+- Quiet moves that leave a piece hanging **to a corridor PathClear** (victim on the path, dest elsewhere). Dest landings on the two-mover are hang-q (A+B). See the original corridor ideas in [`IDEAS_TO_TRY.md`](../research/archive/IDEAS_TO_TRY.md).
 - **Cheap takes** below the loud floor that start a large exchange chain. Last-royal / any King-or-CP capture (including two-step dest) **does** open q.
 - Non-PV nodes only get **one** q ply → shallow recapture fights on scout windows.
 
 ### Quiescence: PathAware capture search (default)
 
-Quiescence is capture-only **plus** promotions into two-movers / range capturers. Experimental modes (`Baseline`, `TopN`, `RecaptureOnly`, …) remain for harnesses; production default is **`QPruneMode::PathAware`**.
+Quiescence is capture-only **plus** promotions into two-movers / range capturers. Experimental modes (`Baseline`, `TopN`, `RecaptureOnly`, …) remain for harnesses; production default is **`QPruneMode::PathAware`**. With `q_own_large_only` (default on), every q ply keeps only takes that land on a large piece, royal takes and loud promotions; the filters below apply to what is left.
 
 Harness note (post–Great General leaf, q=6): PathAware ~**37×** fewer q-nodes vs baseline (58 vs 2158) at nearly the same score; plain TopN ~**4.4×**; RecaptureOnly alone ~**200×** but over-pruned (score collapse) — not shipped alone.
 
@@ -302,7 +314,8 @@ Captures use hang-aware MVV-LVA (`gain × 1000 − mover`, with hanging movers d
 
 ### Intentionally not implemented (yet)
 
-- **Bitboards** — deferred; capability/oracle path preferred for exotic movers on 36×36.
-- **King safety / check extensions** — mate is via royal capture / eval mate scores only; no in-check search extensions. See [`IDEAS_TO_TRY.md`](../IDEAS_TO_TRY.md) experiment L.
-- **Soft root abort / root narrowing** on unlimited searches — full root every ID depth (GUI tree display is capped separately and does not affect the chosen move).
-- **Full SEE**, aspiration windows, razoring, interior PVS, singular extensions.
+- **Bitboard move generation** — moves come from the capability tables. The board does keep occupancy bits for ranks, files and diagonals ([`board/lines.rs`](board/lines.rs)) to answer attack questions.
+- **King safety / check extensions** — mate is via royal capture / eval mate scores only. A last royal in check gets one ply of evasions at a leaf, and checkpoints with `last_royal_mode: scarce_defenses` get one more when a single defence is left. See [`IDEAS_TO_TRY.md`](../research/archive/IDEAS_TO_TRY.md) experiment L.
+- **Full SEE**, razoring, singular extensions.
+
+Checkpoints can switch on experiments through `search_defaults.experiment` and `search_defaults.trial`, such as interior PVS, futility pruning and quiet-move caps. The lists are `SearchExperiment` and `SearchTrial` in [`eval.rs`](eval.rs). A checkpoint without these fields, `models/ab-seed.json` included, runs none of them. Neither does it get the default for new checkpoints, `q_fix`: check evasions inside quiescence and a quiescence cache that separates entries by context.

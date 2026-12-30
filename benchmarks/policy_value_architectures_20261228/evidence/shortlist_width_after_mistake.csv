@@ -1,0 +1,18 @@
+shortlist,mean_moves,mean_points_lost,ci95,within_20_pct,over_100_pct
+captures only,44,148.4,27,42,46
+captures + 30 random quiet,74,117.7,21,51,38
+captures + 30 quiet by hand rule,74,29.5,12,84,10
+best 10 by hand rule,10,74.8,18,65,22
+best 20 by hand rule,20,56.2,14,72,17
+best 40 by hand rule,40,34.2,13,81,11
+best 60 by hand rule,60,25.8,11,84,8
+captures + 30 quiet by av_noids_approx,74,20.8,10,89,6
+best 10 by av_noids_approx,10,43.4,13,72,12
+best 20 by av_noids_approx,20,32.7,10,78,9
+best 40 by av_noids_approx,40,23.8,9,83,6
+best 60 by av_noids_approx,60,22.8,9,85,6
+captures + 30 quiet by av_noids,74,16.2,9,90,5
+best 10 by av_noids,10,39.9,13,77,11
+best 20 by av_noids,20,27.5,10,83,8
+best 40 by av_noids,40,16.7,9,89,5
+best 60 by av_noids,60,15.9,8,90,5

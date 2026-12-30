@@ -12,7 +12,7 @@ Previously neutral ideas remain conditional. Deferred accumulator updates need e
 
 The new byte-dot second layer, fixed-arity cached-row updates, fused narrowing/fit check, quantization shift, output lookup and batched first-layer reduction were concrete attempts to revisit NNUE arithmetic or memory traversal rather than repeat old recommendations. Their individual measured results are in the screen table. Native compiler PGO was re-run because it previously helped the actual full engine; that is compiler training on game searches, not network training.
 
-Historical source-derived estimates in `ENGINE_SPEED_ANALYSIS.md`—including large attack-map and move-generation projections—remain estimates. A new movement-class attack index is a plausible structural next step, but it must pay for mutation, clone and sweep/undo maintenance and beat existing warm memos. The present combined target-filter rewrite did not establish that gain. An early-exit royal-flight scan was included in the material-only package, but all seven benchmark agents have `lr_flight_k == 0`, so this sweep measures no benefit from that particular change.
+Historical source-derived estimates in the [speed log](../../engine_speed_history/README.md)—including large attack-map and move-generation projections—remain estimates. A new movement-class attack index is a plausible structural next step, but it must pay for mutation, clone and sweep/undo maintenance and beat existing warm memos. The present combined target-filter rewrite did not establish that gain. An early-exit royal-flight scan was included in the material-only package, but all seven benchmark agents have `lr_flight_k == 0`, so this sweep measures no benefit from that particular change.
 
 
 ## NNUE research and rejected transplants
@@ -112,7 +112,7 @@ The proposed index would reject impossible *movement classes* before loading
 pieces; it would not maintain attacks or resolve blockers. It is therefore
 different from the older rank/file/diagonal line-word prototype, which sped up
 path checks but added mutation/clone work and was neutral to slower in its first
-integrated run (`ENGINE_SPEED_ANALYSIS.md`, “Set aside” and A1). The subsequent
+integrated run ([speed log](../../engine_speed_history/README.md), “Set aside” and A1). The subsequent
 direction-only result reinforces the need to count update cost; neither result
 adjudicates the untested short-class or capture-generation extensions.
 

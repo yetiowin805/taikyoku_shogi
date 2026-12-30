@@ -54,15 +54,6 @@ models/texel-*.json
 # Test files (if you want to exclude them)
 test_path
 testgame.txt
-*.md
-!README.md
-!**/README.md
-!deploy/README.md
-!AGENTS.md
-!CLAUDE.md
-!.github/pull_request_template.md
-!IDEAS_TO_TRY.md
-!FUTURE_NOTES.md
 
 # Web frontend
 web/node_modules/

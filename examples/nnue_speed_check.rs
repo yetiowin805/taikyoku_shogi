@@ -22,7 +22,7 @@ fn main() -> Result<(), String> {
     let mut state = replay_to_ply(&record, ply)?;
     state.ensure_eval_inc(&cp.weights);
     let static_score = evaluate(&state, &cp.weights);
-    let mut cfg = AlphaBetaPlayer::from_checkpoint(cp.clone())
+    let mut cfg = AlphaBetaPlayer::from_checkpoint(cp.clone())?
         .config()
         .clone();
     cfg.depth = args[5].parse().map_err(|_| "bad depth")?;

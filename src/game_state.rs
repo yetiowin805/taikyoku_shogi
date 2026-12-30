@@ -4,6 +4,7 @@ use crate::movement::MovementConfig;
 use crate::path_utils;
 use crate::piece::{Color, Piece, PieceType};
 use crate::position::Position;
+use crate::training::record::RulesVersion;
 use std::sync::{Arc, OnceLock};
 
 /// Stage B only needs Free Eagles and pieces with a TwoStep capability.
@@ -26,12 +27,9 @@ fn has_multi_leg_moves(piece: &Piece) -> bool {
     }
     static TABLE: OnceLock<Vec<[bool; 2]>> = OnceLock::new();
     let table = TABLE.get_or_init(|| {
-        let mut flags = vec![[false; 2]; 303];
+        let mut flags = vec![[false; 2]; PieceType::COUNT];
         for &kind in crate::eval::ALL_PIECE_TYPES {
             let idx = kind as usize;
-            if idx >= flags.len() {
-                continue;
-            }
             let mut candidate = Piece::new(kind, Color::Black, Position::new(0, 0).unwrap());
             for promoted in [false, true] {
                 candidate.is_promoted = promoted;
@@ -66,7 +64,7 @@ fn step_only_dirs(piece: &Piece) -> Option<u8> {
         return None;
     }
     let table = TABLE.get_or_init(|| {
-        let mut t = vec![[None; 2]; 303];
+        let mut t = vec![[None; 2]; PieceType::COUNT];
         for &pt in crate::eval::ALL_PIECE_TYPES {
             let mut dirs = 0u8;
             let mut ok = true;
@@ -557,12 +555,24 @@ impl RepetitionPrefix {
     }
 }
 
-enum ApplyOutcome {
-    Failed,
-    Ok {
-        intermediate: Option<Position>,
-        final_to: Position,
-    },
+/// Checked play records physical legs. Search trusts generated reachability
+/// and collects captures to undo the move instead of extending game history.
+enum MoveMode<'a> {
+    Play,
+    Search(&'a mut Vec<(Position, Piece)>),
+}
+
+impl MoveMode<'_> {
+    fn capture(&mut self, pos: Position, piece: Piece) {
+        if let Self::Search(removed) = self {
+            removed.push((pos, piece));
+        }
+    }
+}
+
+struct AppliedMove {
+    intermediate: Option<Position>,
+    final_to: Position,
 }
 
 impl Default for GameState {
@@ -634,8 +644,9 @@ impl GameState {
     }
 
     /// Prepare position-dependent caches on the search's private working copy.
-    pub(crate) fn prepare_search(&mut self) {
+    pub(crate) fn prepare_search(&mut self, victims: crate::board::VictimKinds) {
         self.board.prepare_search_cache();
+        self.board.track_large_victims(victims);
         self.prepare_search_repetition();
     }
 
@@ -1216,7 +1227,7 @@ impl GameState {
             (21, 8, Some(PieceType::TileGeneral)),   // T - Tile General
             (22, 8, Some(PieceType::LeopardSoldier)), // LP - Leopard Soldier
             (23, 8, Some(PieceType::StoneGeneral)),  // SG - Stone General
-            (24, 8, Some(PieceType::SideGeneral)),   // BS - Side General
+            (24, 8, Some(PieceType::BoarSoldier)),   // BS - Boar Soldier
             (25, 8, Some(PieceType::EarthGeneral)),  // EA - Earth General
             (26, 8, Some(PieceType::OxSoldier)),     // OS - Ox Soldier
             (27, 8, Some(PieceType::WoodGeneral)),   // GN - Wood General
@@ -1588,16 +1599,12 @@ impl GameState {
         {
             return;
         }
-        if !self.is_legal_move_assuming_reachable(piece, piece.position, intermediate, false) {
+        if !self.can_land(piece, intermediate) {
             return;
         }
-        let mut temp = *piece;
-        temp.position = intermediate;
+        // A return to the origin is possible once the first step vacates it.
         let after_first = BoardAfterStep::new(&self.board, *piece, intermediate);
-        if after_first
-            .get_piece(target)
-            .is_some_and(|p| p.color == temp.color)
-        {
+        if after_first.has_piece_of_color(target, piece.color) {
             return;
         }
         self.push_two_step_moves(moves, piece, intermediate, target, None);
@@ -1608,9 +1615,7 @@ impl GameState {
         if !can_promote {
             moves.push(Move::new_with_promotion(piece.position, target, false));
         } else {
-            let must_promote = piece
-                .piece_type
-                .must_promote_on_rank(target.rank(), piece.color);
+            let must_promote = piece.piece_type.must_promote_at(target, piece.color);
             if must_promote {
                 moves.push(Move::new_with_promotion(piece.position, target, true));
             } else {
@@ -1640,9 +1645,7 @@ impl GameState {
                 seen_empty_routes.as_deref_mut(),
             );
         } else {
-            let must_promote = piece
-                .piece_type
-                .must_promote_on_rank(target.rank(), piece.color);
+            let must_promote = piece.piece_type.must_promote_at(target, piece.color);
             if must_promote {
                 self.push_two_step_variant(
                     moves,
@@ -1686,10 +1689,7 @@ impl GameState {
         };
         if self.can_promote(piece, piece.position, target) {
             mark(true, seen);
-            if !piece
-                .piece_type
-                .must_promote_on_rank(target.rank(), piece.color)
-            {
+            if !piece.piece_type.must_promote_at(target, piece.color) {
                 mark(false, seen);
             }
         } else {
@@ -1740,36 +1740,25 @@ impl GameState {
         ));
     }
 
-    /// Lightweight enemy-capture check used during move generation filtering.
-    fn move_captures_enemy_piece(&self, piece: &Piece, mv: &Move) -> bool {
+    /// Fast, allocation-free capture query shared by move generation and search.
+    pub(crate) fn move_captures_enemy_piece(&self, piece: &Piece, mv: &Move) -> bool {
         let enemy = piece.color.opposite();
-        if self
-            .board
-            .get_piece(mv.to)
-            .is_some_and(|p| p.color == enemy)
-        {
+        let hit = |pos| self.board.has_piece_of_color(pos, enemy);
+        if hit(mv.to) || mv.intermediate().is_some_and(hit) {
             return true;
         }
-        if let Some(inter) = mv.intermediate() {
-            if self
-                .board
-                .get_piece(inter)
-                .is_some_and(|p| p.color == enemy)
-            {
-                return true;
-            }
-        }
         if let Some(path) = mv.free_eagle_path() {
-            return path
-                .iter()
-                .skip(1)
-                .any(|pos| self.board.get_piece(*pos).is_some_and(|p| p.color == enemy));
+            return path.iter().skip(1).copied().any(hit);
         }
-        false
+        MovementConfig::uses_capturing_range(piece, mv.from, mv.to)
+            && self
+                .board
+                .pieces_between(mv.from, mv.to)
+                .any(|p| p.color == enemy)
     }
 
     /// Check if a move is legal
-    fn is_legal_move(&self, from: Position, to: Position) -> bool {
+    fn is_legal_move(&self, from: Position, to: Position, legacy: bool) -> bool {
         // Get the piece making the move
         let Some(piece) = self.board.get_piece(from) else {
             return false;
@@ -1783,8 +1772,15 @@ impl GameState {
         // This gate validates a Standard move. Full two-step reachability can
         // require a turn or an intermediate capture which Standard does not
         // execute, so only the first leg is available without an explicit route.
-        let config = MovementConfig::for_piece(&piece);
-        let reachable = config.capabilities.iter().any(|capability| {
+        let archived = if legacy {
+            crate::movement::config::legacy::v1_capabilities(&piece)
+        } else {
+            None
+        };
+        let capabilities = archived
+            .as_ref()
+            .unwrap_or_else(|| &MovementConfig::for_piece(&piece).capabilities);
+        let reachable = capabilities.iter().any(|capability| {
             let capability = match capability {
                 crate::movement::MovementCapability::TwoStep { first, .. } => first.as_ref(),
                 other => other,
@@ -1796,67 +1792,11 @@ impl GameState {
                 to,
             )
         });
-        if !reachable {
-            return false;
-        }
-
-        // Cannot capture own pieces (skip this check for return-to-start moves)
-        if from != to {
-            if let Some(target_piece) = self.board.get_piece(to) {
-                if target_piece.color == piece.color {
-                    return false;
-                }
-            }
-        }
-
-        // Movement-specific rules (pawn forward-only, dog capture rules, etc.) are handled
-        // by the movement generator, so we don't need explicit checks here
-
-        true
+        reachable && self.can_land(&piece, to)
     }
 
-    /// Optimized legality check that assumes:
-    /// - The piece at `from` exists and belongs to the current player
-    /// - The piece can reach `to` (target was generated from movement generator)
-    ///
-    /// Only checks: not capturing own piece, and optionally if move leaves king in check
-    /// Uses VirtualBoard for efficient check detection
-    fn is_legal_move_assuming_reachable(
-        &self,
-        piece: &Piece,
-        from: Position,
-        to: Position,
-        check_for_check: bool,
-    ) -> bool {
-        // Cannot capture own pieces (skip this check for return-to-start moves)
-        if from != to {
-            if let Some(target_piece) = self.board.get_piece(to) {
-                if target_piece.color == piece.color {
-                    return false;
-                }
-            }
-        }
-
-        // Optionally check if move leaves own king in check
-        if check_for_check {
-            use crate::game_state::Move;
-            use crate::move_simulation::{simulate_move, BoardLike};
-
-            // Create a move for simulation
-            let mv = Move::new_with_promotion(from, to, false);
-            let virtual_board = simulate_move(&self.board, &mv, piece);
-
-            for &square in self.board.royal_squares(piece.color) {
-                let check_pos = if square == from { to } else { square };
-                if virtual_board
-                    .is_position_attacked_by_color_for_check(check_pos, piece.color.opposite())
-                {
-                    return false;
-                }
-            }
-        }
-
-        true
+    fn can_land(&self, piece: &Piece, to: Position) -> bool {
+        piece.position == to || !self.board.has_piece_of_color(to, piece.color)
     }
 
     /// Check if a piece can promote (starts OR ends in promotion zone)
@@ -1889,16 +1829,20 @@ impl GameState {
     /// Apply a checked move, including route and promotion validation.
     /// Executes a move and returns the intermediate position if this was a two-step move, None otherwise
     pub fn make_move(&mut self, mv: Move) -> Option<Position> {
-        match self.apply_move(mv, true, true, None) {
-            ApplyOutcome::Failed => None,
-            ApplyOutcome::Ok { intermediate, .. } => {
-                self.eval_inc = None;
-                self.nnue = None;
-                self.recompute_hash();
-                self.push_repetition_key();
-                intermediate
-            }
-        }
+        self.apply_recorded_move(mv, RulesVersion::CURRENT)
+    }
+
+    pub(crate) fn apply_recorded_move(
+        &mut self,
+        mv: Move,
+        rules: RulesVersion,
+    ) -> Option<Position> {
+        let result = self.apply_move(mv, MoveMode::Play, rules)?;
+        self.eval_inc = None;
+        self.nnue = None;
+        self.recompute_hash();
+        self.push_repetition_key();
+        result.intermediate
     }
 
     /// Apply a move produced by `generate_legal_moves` during search.
@@ -1938,10 +1882,9 @@ impl GameState {
         let prev_eval_inc = self.eval_inc.clone();
         let original_mover = self.board.get_piece(mv.from)?;
         let mut removed = Vec::new();
-        let final_to = match self.apply_move(mv, false, false, Some(&mut removed)) {
-            ApplyOutcome::Failed => return None,
-            ApplyOutcome::Ok { final_to, .. } => final_to,
-        };
+        let final_to = self
+            .apply_move(mv, MoveMode::Search(&mut removed), RulesVersion::CURRENT)?
+            .final_to;
 
         // Incremental Zobrist: XOR out prior side/draw/mover/captures; XOR in
         // final piece + new side/draw. Path shape does not matter.
@@ -2024,15 +1967,13 @@ impl GameState {
     fn apply_move(
         &mut self,
         mut mv: Move,
-        validate: bool,
-        record_history: bool,
-        mut removed_out: Option<&mut Vec<(Position, Piece)>>,
-    ) -> ApplyOutcome {
-        let Some(piece) = self.board.get_piece(mv.from) else {
-            return ApplyOutcome::Failed;
-        };
+        mut mode: MoveMode<'_>,
+        rules: RulesVersion,
+    ) -> Option<AppliedMove> {
+        let piece = self.board.get_piece(mv.from)?;
+        let validate = matches!(mode, MoveMode::Play);
         if validate && piece.color != self.current_turn {
-            return ApplyOutcome::Failed;
+            return None;
         }
 
         if piece.piece_type == PieceType::FreeEagle && mv.is_two_step() {
@@ -2041,28 +1982,28 @@ impl GameState {
             mv.data = MoveData::FreeEagle {
                 path: [mv.from, mv.intermediate().unwrap(), mv.to].into(),
             };
-        } else if piece.piece_type == PieceType::FreeEagle
-            && !mv.is_free_eagle()
-            && (validate || record_history)
-        {
-            // Checked/recorded destination-only callers retain legacy route
-            // normalization. Trusted generated Standard ranges can apply
-            // directly: any equivalent multi-leg prefix has empty squares.
-            let free_eagle_moves = self.generate_free_eagle_moves(&piece);
-            if let Some(matching_move) = free_eagle_moves.iter().find(|m| m.to == mv.to) {
-                if let Some(path) = matching_move.free_eagle_path() {
-                    mv.data = MoveData::FreeEagle { path: path.into() };
-                }
-            } else {
-                return ApplyOutcome::Failed;
+        } else if piece.piece_type == PieceType::FreeEagle && !mv.is_free_eagle() && validate {
+            // A destination alone means the plain slide where there is one,
+            // then the walk that takes everything on the way, then a jump.
+            if !self.is_free_eagle_slide(&piece, mv.to) {
+                let mut walk = MovePath::from([mv.from]);
+                path_utils::path_positions(mv.from, mv.to).for_each(|square| walk.push(square));
+                mv.data = if self.is_free_eagle_route(&piece, &walk) {
+                    MoveData::FreeEagle { path: walk }
+                } else {
+                    self.generate_free_eagle_moves(&piece)
+                        .into_iter()
+                        .find(|m| m.to == mv.to)?
+                        .data
+                };
             }
         } else if validate
             // Multi-leg moves are validated per leg below; direct from→to is often unreachable.
             && !mv.is_two_step()
             && !mv.is_free_eagle()
-            && !self.is_legal_move(mv.from, mv.to)
+            && !self.is_legal_move(mv.from, mv.to, rules == RulesVersion::Legacy)
         {
-            return ApplyOutcome::Failed;
+            return None;
         }
 
         if validate {
@@ -2071,13 +2012,13 @@ impl GameState {
                     .intermediate()
                     .is_some_and(|via| self.can_promote(&piece, mv.from, via));
             if (mv.promoted && !can_promote)
+                // Archived games may leave a piece where it can never move again.
                 || (!mv.promoted
                     && can_promote
-                    && piece
-                        .piece_type
-                        .must_promote_on_rank(mv.to.rank(), piece.color))
+                    && rules == RulesVersion::PieceRules351
+                    && piece.piece_type.must_promote_at(mv.to, piece.color))
             {
-                return ApplyOutcome::Failed;
+                return None;
             }
         }
 
@@ -2089,14 +2030,19 @@ impl GameState {
             if !config.capabilities.iter().any(|cap| {
                 cap.allows_two_step_continuation(&self.board, mv.from, intermediate, mv.to)
             }) {
-                return ApplyOutcome::Failed;
+                return None;
+            }
+            // Reject an occupied landing before the first capture. Moving
+            // back to the origin alone would not restore that victim.
+            let after_first = BoardAfterStep::new(&self.board, piece, intermediate);
+            if after_first.has_piece_of_color(mv.to, piece.color) {
+                return None;
             }
             if validate {
                 // Validate each leg via the TwoStep capability pair. Full
                 // `can_reach` from the intermediate is wrong: it would require
                 // starting a fresh multi-leg move (e.g. Peacock cannot
                 // `can_reach` a pure second-leg diagonal landing).
-                let after_first = BoardAfterStep::new(&self.board, piece, intermediate);
                 let legs_ok = config.capabilities.iter().any(|cap| {
                     if let crate::movement::types::MovementCapability::TwoStep { first, second } =
                         cap
@@ -2127,33 +2073,19 @@ impl GameState {
                     }
                 });
                 if !legs_ok {
-                    return ApplyOutcome::Failed;
-                }
-                if let Some(target_piece) = after_first.get_piece(mv.to) {
-                    if target_piece.color == piece.color {
-                        return ApplyOutcome::Failed;
-                    }
+                    return None;
                 }
             }
 
             let first_move = Move::new(mv.from, intermediate);
-            let (first_success, first_capture, _) =
-                self.execute_single_move(first_move, record_history, removed_out.as_deref_mut());
-            if !first_success {
-                return ApplyOutcome::Failed;
-            }
+            let first_capture = self.execute_single_move(first_move, &mut mode)?;
 
             let second_move = Move::new_with_promotion(intermediate, mv.to, mv.promoted);
-            let (second_success, second_capture, second_promotion) =
-                self.execute_single_move(second_move, record_history, removed_out.as_deref_mut());
-            if !second_success {
-                self.board.move_piece(intermediate, mv.from);
-                return ApplyOutcome::Failed;
-            }
+            let second_capture = self.execute_single_move(second_move, &mut mode)?;
 
             if first_capture
                 || second_capture
-                || second_promotion
+                || mv.promoted
                 || crate::movement::move_is_directionally_irreversible(
                     &piece,
                     mv.from,
@@ -2167,20 +2099,25 @@ impl GameState {
             }
 
             self.current_turn = self.current_turn.opposite();
-            return ApplyOutcome::Ok {
+            return Some(AppliedMove {
                 intermediate: Some(intermediate),
                 final_to: mv.to,
-            };
+            });
         }
 
         if let Some(path) = mv.free_eagle_path() {
-            // Validate the entire route before mutating any square. Otherwise
-            // an invalid later landing can leave earlier victims captured.
-            if validate
-                && (piece.piece_type != PieceType::FreeEagle
-                    || !self.generate_free_eagle_moves(&piece).contains(&mv))
+            // Check all landings before moving. Only the mover vacates a
+            // friendly square, so a later return to the origin is allowed.
+            if piece.piece_type != PieceType::FreeEagle
+                || path.len() < 2
+                || path.first() != Some(&mv.from)
+                || path.last() != Some(&mv.to)
+                || path
+                    .windows(2)
+                    .any(|leg| leg[0] == leg[1] || !self.can_land(&piece, leg[1]))
+                || (validate && !self.is_free_eagle_route(&piece, path))
             {
-                return ApplyOutcome::Failed;
+                return None;
             }
             let mut had_capture = false;
             let mut had_promotion = false;
@@ -2188,22 +2125,10 @@ impl GameState {
             for i in 1..path.len() {
                 let from_pos = path[i - 1];
                 let to_pos = path[i];
-
-                let Some(current_piece) = self.board.get_piece(from_pos) else {
-                    return ApplyOutcome::Failed;
-                };
-
-                if let Some(target_piece) = self.board.get_piece(to_pos) {
-                    if target_piece.color == current_piece.color {
-                        return ApplyOutcome::Failed;
-                    }
+                if let Some(victim) = self.board.remove_piece(to_pos) {
+                    mode.capture(to_pos, victim);
                     had_capture = true;
-                    if let Some(out) = removed_out.as_deref_mut() {
-                        out.push((to_pos, target_piece));
-                    }
-                    self.board.remove_piece(to_pos);
                 }
-
                 self.board.move_piece(from_pos, to_pos);
 
                 if i == path.len() - 1 && mv.promoted {
@@ -2218,7 +2143,7 @@ impl GameState {
                 }
             }
 
-            if record_history {
+            if matches!(mode, MoveMode::Play) {
                 // Like TwoStep history, record every physical leg, including
                 // the final landing or a capture-and-return to the origin.
                 for (i, leg) in path.windows(2).enumerate() {
@@ -2240,117 +2165,64 @@ impl GameState {
             }
 
             self.current_turn = self.current_turn.opposite();
-            let final_to = path.last().copied().unwrap_or(mv.to);
-            return ApplyOutcome::Ok {
+            return Some(AppliedMove {
                 intermediate: None,
-                final_to,
-            };
+                final_to: mv.to,
+            });
         }
 
-        let (execute_result, had_capture, had_promotion) =
-            self.execute_single_move(mv.clone(), record_history, removed_out);
-
-        if !execute_result {
-            return ApplyOutcome::Failed;
-        }
-
+        let to = mv.to;
+        let from = mv.from;
+        let promoted = mv.promoted;
+        let had_capture = self.execute_single_move(mv, &mut mode)?;
         if had_capture
-            || had_promotion
-            || crate::movement::move_is_directionally_irreversible(&piece, mv.from, mv.to)
+            || promoted
+            || crate::movement::move_is_directionally_irreversible(&piece, from, to)
         {
             self.turns_without_capture_or_promotion = 0;
         } else {
             self.turns_without_capture_or_promotion += 1;
         }
         self.current_turn = self.current_turn.opposite();
-        ApplyOutcome::Ok {
+        Some(AppliedMove {
             intermediate: None,
-            final_to: mv.to,
-        }
+            final_to: to,
+        })
     }
 
-    /// Execute a single move (helper for make_move)
-    /// Does not change the turn
-    /// Returns (success, had_capture, had_promotion)
-    fn execute_single_move(
-        &mut self,
-        mv: Move,
-        record_history: bool,
-        mut removed_out: Option<&mut Vec<(Position, Piece)>>,
-    ) -> (bool, bool, bool) {
-        // Get the piece making the move
-        let Some(piece) = self.board.get_piece(mv.from) else {
-            return (false, false, false);
-        };
-
-        // Check if there's a capture at the destination
-        let had_capture_dest = self.board.get_piece(mv.to).is_some();
-
-        // Defensive check: cannot capture friendly piece
-        if had_capture_dest {
-            if let Some(target_piece) = self.board.get_piece(mv.to) {
-                if target_piece.color == piece.color {
-                    return (false, false, false); // Cannot capture friendly piece
-                }
-                if let Some(out) = removed_out.as_deref_mut() {
-                    out.push((mv.to, target_piece));
-                }
+    /// Execute one leg without changing turns. Returns whether a capture occurred.
+    fn execute_single_move(&mut self, mv: Move, mode: &mut MoveMode<'_>) -> Option<bool> {
+        let piece = self.board.get_piece(mv.from)?;
+        let target = self.board.get_piece(mv.to);
+        if let Some(victim) = target {
+            if victim.color == piece.color {
+                return None;
             }
+            mode.capture(mv.to, victim);
         }
 
-        // Check if this piece uses capturing range movement
-        let uses_capturing = MovementConfig::uses_capturing_range(&piece, mv.from, mv.to);
-
-        // Track if any captures occurred in the path
-        let mut had_capture_path = false;
-
-        // If using capturing range movement, capture all pieces in the path
-        if uses_capturing {
-            let path_positions = path_utils::path_positions(mv.from, mv.to);
-            // Remove all pieces in the path (excluding start and destination)
-            // Start is excluded because that's where the moving piece is
-            // Destination is excluded because move_piece will handle it
-            for pos in path_positions {
+        let mut captured = target.is_some();
+        if MovementConfig::uses_capturing_range(&piece, mv.from, mv.to) {
+            for pos in path_utils::path_positions(mv.from, mv.to) {
                 if pos != mv.from && pos != mv.to {
                     if let Some(removed) = self.board.remove_piece(pos) {
-                        had_capture_path = true;
-                        if let Some(out) = removed_out.as_deref_mut() {
-                            out.push((pos, removed));
-                        }
+                        captured = true;
+                        mode.capture(pos, removed);
                     }
                 }
             }
         }
 
-        // Move the piece (destination capture already recorded above)
         self.board.move_piece(mv.from, mv.to);
-
-        // Verify the piece was actually moved
-        if self.board.get_piece(mv.from).is_some() {
-            // Piece is still at from - move failed
-            return (false, false, false);
-        }
-        if self.board.get_piece(mv.to).is_none() {
-            // Piece is not at destination - move failed
-            return (false, false, false);
-        }
-
-        // Handle promotion if the move indicates promotion
-        let had_promotion = mv.promoted;
         if mv.promoted {
-            if let Some(mut piece) = self.board.get_piece(mv.to) {
-                piece.promote();
-                // Update the piece on the board
-                self.board.remove_piece(mv.to);
-                self.board.place_piece(piece);
-            }
+            let mut moved = self.board.remove_piece(mv.to)?;
+            moved.promote();
+            self.board.place_piece(moved);
         }
-
-        if record_history {
+        if matches!(mode, MoveMode::Play) {
             self.move_history.push(mv);
         }
-        let had_capture = had_capture_dest || had_capture_path;
-        (true, had_capture, had_promotion)
+        Some(captured)
     }
 
     /// Executed physical legs (TwoStep and Free Eagle routes have multiple entries).
@@ -2430,7 +2302,20 @@ impl GameState {
                 .all(|piece| Self::is_king_crownprince_or_greatgeneral(piece.piece_type))
     }
 
-    /// Check if the game is over (one player has lost, or draw by insufficient material)
+    /// Why the game is drawn, if it is.
+    pub fn draw_reason(&self) -> Option<&'static str> {
+        if self.is_draw_by_progress_rule() {
+            Some("100-move rule")
+        } else if self.is_draw_by_fivefold_repetition() {
+            Some("fivefold repetition")
+        } else if self.is_draw_by_insufficient_material() {
+            Some("insufficient material")
+        } else {
+            None
+        }
+    }
+
+    /// Check if one player has lost every royal piece.
     /// Returns Some(Color) if that color has won, None if game continues
     pub fn get_winner(&self) -> Option<Color> {
         if self.has_lost(Color::Black) {
@@ -2460,292 +2345,60 @@ impl GameState {
         moves
     }
 
-    /// The Free Eagle path builders below already check reach, blockers and
-    /// the destination. This preserves the two remaining `is_legal_move`
-    /// conditions without regenerating every potential target per candidate.
-    fn free_eagle_candidate_allowed(&self, piece: &Piece, target: Position) -> bool {
-        piece.color == self.current_turn
-            && (target == piece.position
-                || !self
-                    .board
-                    .get_piece(target)
-                    .is_some_and(|p| p.color == piece.color))
-    }
-
+    /// Every distinct result once: slides as plain moves, the rest as routes.
     fn generate_free_eagle_moves_unfiltered(&self, piece: &Piece) -> Vec<Move> {
-        use crate::movement::direction::Direction;
+        use crate::movement::types::MovementCapability;
 
         let mut moves = Vec::new();
-
-        // Forward diagonals for this color
-        let forward_diagonals = match piece.color {
-            Color::Black => [Direction::NE, Direction::NW],
-            Color::White => [Direction::SE, Direction::SW],
-        };
-
-        // Other directions (orthogonal and backward diagonals)
-        let other_directions = match piece.color {
-            Color::Black => [
-                Direction::N,
-                Direction::S,
-                Direction::E,
-                Direction::W,
-                Direction::SE,
-                Direction::SW,
-            ],
-            Color::White => [
-                Direction::N,
-                Direction::S,
-                Direction::E,
-                Direction::W,
-                Direction::NE,
-                Direction::NW,
-            ],
-        };
-
-        // Pattern 1: Forward diagonal multi-move (up to 4 spaces)
-        for direction in &forward_diagonals {
-            let (file_delta, rank_delta) = direction.to_offset();
-            let mut path = MovePath::from([piece.position]);
-            let mut current = piece.position;
-
-            for _ in 1..=4 {
-                let Some(next) = current.offset(file_delta, rank_delta) else {
-                    break;
-                };
-
-                if let Some(p) = self.board.get_piece(next) {
-                    if p.color == piece.color {
-                        break; // Blocked by friendly
-                    }
-                    // Enemy piece - capture and continue
-                    path.push(next);
-                    current = next;
-                    // Generate move to this position
-                    if self.free_eagle_candidate_allowed(piece, next) {
-                        moves.push(Move::new_free_eagle(piece.position, next, path.clone()));
-                    }
-                } else {
-                    // Empty square
-                    path.push(next);
-                    current = next;
-                    // Generate move to this position
-                    if self.free_eagle_candidate_allowed(piece, next) {
-                        moves.push(Move::new_free_eagle(piece.position, next, path.clone()));
-                    }
-                }
-            }
+        if piece.color != self.current_turn {
+            return moves;
         }
-
-        // Pattern 2: Other directions multi-move (up to 3 spaces)
-        for direction in &other_directions {
-            let (file_delta, rank_delta) = direction.to_offset();
-            let mut path = MovePath::from([piece.position]);
-            let mut current = piece.position;
-
-            for _ in 1..=3 {
-                let Some(next) = current.offset(file_delta, rank_delta) else {
-                    break;
-                };
-
-                if let Some(p) = self.board.get_piece(next) {
-                    if p.color == piece.color {
-                        break; // Blocked by friendly
-                    }
-                    // Enemy piece - capture and continue
-                    path.push(next);
-                    current = next;
-                    // Generate move to this position
-                    if self.free_eagle_candidate_allowed(piece, next) {
-                        moves.push(Move::new_free_eagle(piece.position, next, path.clone()));
-                    }
-                } else {
-                    // Empty square
-                    path.push(next);
-                    current = next;
-                    // Generate move to this position
-                    if self.free_eagle_candidate_allowed(piece, next) {
-                        moves.push(Move::new_free_eagle(piece.position, next, path.clone()));
-                    }
-                }
-            }
-        }
-
-        // Pattern 3: Forward diagonal special (3 forward + 1 back) - only if capture on 3rd space
-        for direction in &forward_diagonals {
-            let (file_delta, rank_delta) = direction.to_offset();
-            let back_delta = (-file_delta, -rank_delta);
-
-            // Build forward path
-            let mut forward_path = MovePath::from([piece.position]);
-            let mut pos3 = piece.position;
-            let mut valid = true;
-
-            for _ in 0..3 {
-                let Some(next) = pos3.offset(file_delta, rank_delta) else {
-                    valid = false;
-                    break;
-                };
-                if let Some(p) = self.board.get_piece(next) {
-                    if p.color == piece.color {
-                        valid = false;
-                        break;
-                    }
-                }
-                forward_path.push(next);
-                pos3 = next;
-            }
-
-            if !valid {
-                continue;
-            }
-
-            // Check if there's a capture on the 3rd space
-            if let Some(p) = self.board.get_piece(pos3) {
-                if p.color != piece.color {
-                    // Pattern is valid - move 1 space back
-                    if let Some(final_pos) = pos3.offset(back_delta.0, back_delta.1) {
-                        if let Some(p) = self.board.get_piece(final_pos) {
-                            if p.color == piece.color {
-                                continue; // Cannot land on friendly
-                            }
-                        }
-
-                        let mut path = forward_path.clone();
-                        path.push(final_pos);
-
-                        if self.free_eagle_candidate_allowed(piece, final_pos) {
-                            moves.push(Move::new_free_eagle(piece.position, final_pos, path));
-                        }
-                    }
-                }
-            }
-        }
-
-        // Pattern 4: Any direction special (2 forward + 1 back) - only if capture on 2nd space
-        let all_directions = Direction::ALL;
-        for direction in all_directions {
-            let (file_delta, rank_delta) = direction.to_offset();
-            let back_delta = (-file_delta, -rank_delta);
-
-            // Build forward path
-            let mut forward_path = MovePath::from([piece.position]);
-            let mut pos2 = piece.position;
-            let mut valid = true;
-
-            for _ in 0..2 {
-                let Some(next) = pos2.offset(file_delta, rank_delta) else {
-                    valid = false;
-                    break;
-                };
-                if let Some(p) = self.board.get_piece(next) {
-                    if p.color == piece.color {
-                        valid = false;
-                        break;
-                    }
-                }
-                forward_path.push(next);
-                pos2 = next;
-            }
-
-            if !valid {
-                continue;
-            }
-
-            // Check if there's a capture on the 2nd space
-            if let Some(p) = self.board.get_piece(pos2) {
-                if p.color != piece.color {
-                    // Pattern is valid - move 1 space back
-                    if let Some(final_pos) = pos2.offset(back_delta.0, back_delta.1) {
-                        if let Some(p) = self.board.get_piece(final_pos) {
-                            if p.color == piece.color {
-                                continue; // Cannot land on friendly
-                            }
-                        }
-
-                        let mut path = forward_path.clone();
-                        path.push(final_pos);
-
-                        if self.free_eagle_candidate_allowed(piece, final_pos) {
-                            moves.push(Move::new_free_eagle(piece.position, final_pos, path));
-                        }
-                    }
-                }
-            }
-        }
-
-        // Pattern 5: Every adjacent capture-and-return route matters: identical
-        // endpoints can remove different victims. Do not stop at the first one.
-        for direction in Direction::ALL {
-            let (df, dr) = direction.to_offset();
-            let Some(victim) = piece.position.offset(df, dr) else {
-                continue;
-            };
-            if self
-                .board
-                .get_piece(victim)
-                .is_some_and(|p| p.color != piece.color)
-                && self.free_eagle_candidate_allowed(piece, piece.position)
-            {
-                moves.push(Move::new_free_eagle(
-                    piece.position,
-                    piece.position,
-                    [piece.position, victim, piece.position],
-                ));
-            }
-        }
-
-        // Pattern 6: Both forward diagonals can supply a two-square return
-        // capture, provided the first square is empty or an enemy.
-        for direction in &forward_diagonals {
-            let (df, dr) = direction.to_offset();
-            let Some(first) = piece.position.offset(df, dr) else {
-                continue;
-            };
-            let Some(second) = first.offset(df, dr) else {
-                continue;
-            };
-            if self
-                .board
-                .get_piece(first)
-                .is_some_and(|p| p.color == piece.color)
-            {
-                continue;
-            }
-            if self
-                .board
-                .get_piece(second)
-                .is_some_and(|p| p.color != piece.color)
-                && self.free_eagle_candidate_allowed(piece, piece.position)
-            {
-                moves.push(Move::new_free_eagle(
-                    piece.position,
-                    piece.position,
-                    [piece.position, first, second, piece.position],
-                ));
-            }
-        }
-
-        // Also generate standard range moves (Pattern 0)
-        let config = MovementConfig::for_piece(piece);
-        for capability in &config.capabilities {
-            if let crate::movement::types::MovementCapability::Range { .. } = capability {
-                let potential_targets = crate::movement::MovementGenerator::generate_targets(
-                    piece,
-                    &self.board,
-                    std::slice::from_ref(capability),
+        for capability in &MovementConfig::for_piece(piece).capabilities {
+            if let MovementCapability::Range { .. } = capability {
+                moves.extend(
+                    crate::movement::MovementGenerator::capability_landings(
+                        piece,
+                        &self.board,
+                        capability,
+                    )
+                    .into_iter()
+                    .map(|target| Move::new(piece.position, target)),
                 );
-
-                for target in potential_targets {
-                    if self.free_eagle_candidate_allowed(piece, target) {
-                        // Standard range move - no path needed
-                        moves.push(Move::new(piece.position, target));
-                    }
-                }
             }
         }
-
+        let limits = crate::movement::free_eagle::LIMITS;
+        crate::movement::free_eagle::visit_routes(piece, &self.board, limits, |route| {
+            if !route.plain_slide {
+                let mut path = MovePath::from([piece.position]);
+                route.landings().for_each(|square| path.push(square));
+                moves.push(Move::new_free_eagle(piece.position, route.to, path));
+            }
+        });
         moves
+    }
+
+    fn is_free_eagle_slide(&self, piece: &Piece, to: Position) -> bool {
+        to != piece.position
+            && MovementConfig::for_piece(piece)
+                .capabilities
+                .iter()
+                .any(|capability| {
+                    matches!(
+                        capability,
+                        crate::movement::types::MovementCapability::Range { .. }
+                    ) && crate::movement::MovementGenerator::can_reach_target(
+                        piece,
+                        &self.board,
+                        std::slice::from_ref(capability),
+                        to,
+                    )
+                })
+    }
+
+    /// Whether the rules allow this explicit route, starting with the origin.
+    fn is_free_eagle_route(&self, piece: &Piece, path: &[Position]) -> bool {
+        let limits = crate::movement::free_eagle::LIMITS;
+        crate::movement::free_eagle::is_route(piece, &self.board, limits, path)
     }
 }
 
@@ -2754,62 +2407,37 @@ mod free_eagle_gate_tests {
     use super::*;
 
     #[test]
-    fn trusted_free_eagle_ranges_match_legacy_normalization_on_seeded_boards() {
-        use rand::{Rng, SeedableRng};
-        let mut rng = rand::rngs::StdRng::seed_from_u64(0x000f_4eee_a61e);
-        for color in [Color::Black, Color::White] {
-            for fixture in 0..64 {
-                let mut board = Board::new();
-                let from = Position::new(rng.gen_range(0..36), rng.gen_range(0..36)).unwrap();
-                let eagle = Piece::new(PieceType::FreeEagle, color, from);
-                board.place_piece(eagle);
-                for _ in 0..if fixture % 2 == 0 { 32 } else { 800 } {
-                    let square = Position::new(rng.gen_range(0..36), rng.gen_range(0..36)).unwrap();
-                    if square != from {
-                        board.place_piece(Piece::new(
-                            PieceType::Pawn,
-                            if rng.gen_bool(0.5) {
-                                color
-                            } else {
-                                color.opposite()
-                            },
-                            square,
-                        ));
-                    }
-                }
+    fn a_free_eagle_destination_alone_takes_what_is_on_the_way() {
+        // Friend `f` and enemy `x` pieces on a forward diagonal, the distance
+        // to move, and the enemies left afterwards.
+        for (line, distance, left) in [
+            ("..xx", 3, vec![4]),
+            ("x.x", 2, vec![3]),
+            ("xx.x", 3, vec![4]),
+            ("fx", 3, vec![2]),
+        ] {
+            for (color, forward) in [(Color::Black, 1), (Color::White, -1)] {
+                let from = Position::new(18, 18).unwrap();
+                let at = |n: i8| from.offset(n, n * forward).unwrap();
                 let mut state = GameState::new();
-                state.restore_position(board, color, 17);
-                let generated = state.generate_free_eagle_moves(&eagle);
-                for mv in generated.iter().filter(|mv| !mv.is_free_eagle()) {
-                    // Reproduce the previous trusted endpoint normalization,
-                    // including the first matching route rather than choosing
-                    // an arbitrary route with the same endpoint.
-                    let mut legacy = mv.clone();
-                    if let Some(path) = generated
-                        .iter()
-                        .find(|candidate| candidate.to == mv.to)
-                        .and_then(Move::free_eagle_path)
-                    {
-                        legacy.data = MoveData::FreeEagle { path: path.into() };
-                    }
-                    let mut reference = state.clone();
-                    reference.make_move_for_search(legacy).unwrap();
-                    let before_hash = state.hash();
-                    let undo = state.make_move_for_search(mv.clone()).unwrap();
-                    assert_eq!(state.hash(), reference.hash());
-                    assert_eq!(state.hash(), crate::zobrist::compute(&state));
-                    assert_eq!(
-                        crate::notation::tsfen_encode(
-                            &crate::board_position::BoardPosition::from_state(&state),
-                        ),
-                        crate::notation::tsfen_encode(
-                            &crate::board_position::BoardPosition::from_state(&reference),
-                        )
-                    );
-                    state.unmake_move_for_search(undo);
-                    assert_eq!(state.hash(), before_hash);
-                    assert_eq!(state.hash(), crate::zobrist::compute(&state));
+                state.place_piece(Piece::new(PieceType::FreeEagle, color, from));
+                for (n, mark) in (1..).zip(line.chars()) {
+                    let owner = match mark {
+                        'f' => color,
+                        'x' => color.opposite(),
+                        _ => continue,
+                    };
+                    state.place_piece(Piece::new(PieceType::Pawn, owner, at(n)));
                 }
+                state.set_current_turn(color);
+                state.make_move(Move::new(from, at(distance)));
+                assert_eq!(state.get_current_turn(), color.opposite(), "{line}");
+                let enemies = (1..=4).filter(|&n| {
+                    state
+                        .get_board()
+                        .has_piece_of_color(at(n), color.opposite())
+                });
+                assert_eq!(enemies.collect::<Vec<_>>(), left, "{line}");
             }
         }
     }
@@ -2910,7 +2538,7 @@ mod free_eagle_gate_tests {
                         // A destination-only reach probe rejects the origin;
                         // complete capture-and-return paths must bypass it.
                         if mv.from != mv.to {
-                            assert!(state.is_legal_move(mv.from, mv.to));
+                            assert!(state.is_legal_move(mv.from, mv.to, false));
                         }
                         let mut child = state.clone();
                         child.make_move(mv.clone());
@@ -3069,11 +2697,15 @@ mod tests {
             let from = Position::new(18, 18).unwrap();
             let eagle = Piece::new(PieceType::FreeEagle, color, from);
             state.place_piece(eagle);
-            state.place_piece(Piece::new(
-                PieceType::Pawn,
-                color.opposite(),
-                Position::new(19, 19).unwrap(),
-            ));
+            // Taking all four needs a leg for each.
+            for n in 1..=4 {
+                let forward = if color == Color::Black { n } else { -n };
+                state.place_piece(Piece::new(
+                    PieceType::Pawn,
+                    color.opposite(),
+                    from.offset(n, forward).unwrap(),
+                ));
+            }
             let prefix_from = Position::new(5, 5).unwrap();
             let prefix_to = prefix_from
                 .offset(0, if color == Color::Black { -1 } else { 1 })

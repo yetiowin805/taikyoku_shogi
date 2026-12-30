@@ -254,7 +254,9 @@ mod tests {
     fn cached_and_plain_boards_agree_across_search_paths() {
         let mut state = GameState::new();
         state.setup_initial_position();
-        state.prepare_search();
+        state.prepare_search(crate::search::large_victim_kinds(
+            &crate::eval::EvalWeights::seed(),
+        ));
         let mut rng = StdRng::seed_from_u64(19122026);
         let mut path = Vec::new();
         for step in 0..48 {

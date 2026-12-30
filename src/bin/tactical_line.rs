@@ -16,18 +16,12 @@ fn choices(state: &mut GameState) -> Vec<Move> {
 }
 
 fn terminal_reason(state: &GameState) -> Option<&'static str> {
-    if state.is_draw_by_progress_rule() {
-        Some("progress draw")
-    } else if state.is_draw_by_fivefold_repetition() {
-        Some("fivefold repetition")
-    } else if state.is_draw_by_insufficient_material() {
-        Some("insufficient material")
-    } else {
+    state.draw_reason().or_else(|| {
         state.get_winner().map(|winner| match winner {
             Color::Black => "Black wins",
             Color::White => "White wins",
         })
-    }
+    })
 }
 
 fn play_route(state: &mut GameState, route: &str) -> Result<serde_json::Value, String> {
@@ -242,7 +236,7 @@ mod tests {
         state.set_turns_without_capture_or_promotion(
             taikyoku_shogi::game_state::PROGRESS_DRAW_LIMIT,
         );
-        assert_eq!(terminal_reason(&state), Some("progress draw"));
+        assert_eq!(terminal_reason(&state), Some("100-move rule"));
         assert!(play_route(&mut state, "5,5-5,7").is_err());
         assert!(captures(&mut state).is_empty());
     }

@@ -8,6 +8,18 @@ use taikyoku_shogi::{
 
 fn run() -> Result<(), String> {
     let a: Vec<String> = std::env::args().collect();
+    if a.len() == 2
+        && matches!(
+            a[1].as_str(),
+            "tournament-v9-protocol" | "tournament-v10-protocol" | "tournament-policy-v1-protocol"
+        )
+    {
+        println!("1");
+        return Ok(());
+    }
+    if a.len() == 2 && a[1] == "--validate-models" {
+        return taikyoku_shogi::training::game_process::validate_models();
+    }
     if a.len() == 3 && a[1] == "--validate-model" {
         taikyoku_shogi::eval::EvalCheckpoint::load_path(&a[2])?;
         return Ok(());
@@ -52,8 +64,6 @@ fn run() -> Result<(), String> {
             "historical analysis requires its matching helper and --allow-historical".into(),
         );
     }
-    // Validate explicitly: from_options otherwise silently falls back to seed.
-    taikyoku_shogi::eval::EvalCheckpoint::load_path(&a[3])?;
     let opts = AgentOptions {
         model: Some(a[3].clone()),
         depth: Some(a[4].parse().map_err(|_| "invalid depth")?),
@@ -62,7 +72,7 @@ fn run() -> Result<(), String> {
         cpu_percent: None,
         cancel: None,
     };
-    let player = AlphaBetaPlayer::from_options(&opts);
+    let player = AlphaBetaPlayer::from_options(&opts)?;
     let sign = if color == Color::Black { 1 } else { -1 };
     let start = Instant::now();
     let mut emit = |depth,

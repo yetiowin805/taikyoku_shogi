@@ -10,6 +10,28 @@ import storage_maintenance
 
 
 class MaintenanceTests(unittest.TestCase):
+    def test_temporary_datasets_do_not_block_backup_but_declared_inputs_are_required(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            scratch = root / "scratch"
+            scratch.mkdir()
+            config = dict(root=str(root / "archive"), remote=str(root / "remote"), local_remote=True, min_free_bytes=0)
+            old = archive_storage.Archive(config)
+            with tempfile.TemporaryDirectory(dir=scratch) as name:
+                (Path(name) / "dataset.json").write_text("{}")
+                old.register_dataset(name)
+            config["maintenance"] = dict(temporary_dataset_roots=[str(scratch)])
+            archive = archive_storage.Archive(config)
+            with tempfile.TemporaryDirectory(dir=scratch) as other:
+                (Path(other) / "dataset.json").write_text("{}")
+                archive.register_dataset(other)
+            with archive.locked() as db:
+                self.assertEqual([r[0] for r in db.execute("SELECT path FROM datasets")], [str(Path(name).resolve())])
+            storage_maintenance.maintain(archive)
+            config["maintenance"]["datasets"] = [name]
+            with self.assertRaises(FileNotFoundError):
+                storage_maintenance.maintain(archive)
+
     def test_backup_closure_restore_drill_and_feature_eviction_keep_games_hot(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

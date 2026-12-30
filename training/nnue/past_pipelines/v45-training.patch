@@ -1,0 +1,490 @@
+diff --git a/deploy/v45_training.py b/deploy/v45_training.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..fdef497128a64904a838b41e8fbcf23a9b5da874
+--- /dev/null
++++ b/deploy/v45_training.py
+@@ -0,0 +1,89 @@
++"""Run two isolated v4.5 continuations; lease CPUs without stopping games.
++
++Pauses the analysis service, restores it on exit, never admits or replaces models.
++The systemd unit must also restart analysis in ExecStopPost for hard-kill recovery.
++"""
++import argparse
++import fcntl
++import json
++import os
++from pathlib import Path
++import signal
++import subprocess
++import sys
++import time
++
++import tourney_analysis as a
++from v4_training import Pool
++
++
++def terminate(proc):
++    if proc and proc.poll() is None:
++        os.killpg(proc.pid, signal.SIGTERM)
++        proc.wait()
++
++
++def main():
++    p=argparse.ArgumentParser(); p.add_argument('config',type=Path); args=p.parse_args()
++    c=a.read(args.config); out=Path(c['out']); run=Path(c['run']); code=Path(c['code'])
++    out.mkdir(parents=True,exist_ok=True)
++    lock=(out/'supervisor.lock').open('a+'); fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
++    def interrupted(*_): raise InterruptedError('Training stopped; epoch checkpoints are resumable')
++    signal.signal(signal.SIGTERM,interrupted); signal.signal(signal.SIGINT,interrupted)
++    def verify():
++        for path,sha in {**c['code_hashes'],**c['input_hashes']}.items():
++            if a.file_digest(path)!=sha: raise ValueError('Frozen input/code changed: '+path)
++    verify()
++    if not set(c['cpus']) <= os.sched_getaffinity(0): raise ValueError('Unavailable CPUs')
++    pool=Pool(run/'analysis',out,c['cpus']); pool.want=2
++    proc=None; own=None; paused=False; claimed=False
++    def status(state,**kwargs): a.atomic(out/'status.json',dict(state=state,updated=time.time(),**kwargs))
++    def job(command,name):
++        nonlocal proc
++        verify()
++        while not pool.leases:
++            pool.tick(); status('waiting_for_cpu',stage=name,leased=list(pool.leases));time.sleep(1)
++        cpus={c['cpus'][i] for i in pool.leases}
++        def setup():
++            os.sched_setaffinity(0,cpus); a.parent_death_guard(os.getppid())()
++        with (out/(name+'.log')).open('ab') as log:
++            proc=subprocess.Popen(command,stdout=log,stderr=log,start_new_session=True,preexec_fn=setup,
++                pass_fds=tuple(f.fileno() for f in pool.leases.values()),
++                env=dict(os.environ,OMP_NUM_THREADS='2',MKL_NUM_THREADS='2',OPENBLAS_NUM_THREADS='1'))
++            started=time.monotonic()
++            while proc.poll() is None:
++                pool.tick();status('running',stage=name,pid=proc.pid,cpus=[c['cpus'][i] for i in sorted(pool.leases)],elapsed_s=time.monotonic()-started)
++                time.sleep(2)
++            result=proc.returncode;proc=None
++            if result:raise RuntimeError(name+' failed: '+str(result))
++    try:
++        status('pausing_analysis')
++        paused=True
++        subprocess.run(['systemctl','stop','taikyoku-dual-labels.service'],check=True)
++        own=(run/'analysis/dual-label.lock').open('a+');fcntl.flock(own,fcntl.LOCK_EX|fcntl.LOCK_NB)
++        claimed=True
++        dataset=out/'dataset'
++        job([c['python'],str(code/'training/nnue/v45_data.py'),'--source',c['dataset'],
++             '--parent',c['parents']['512'],'--out',str(dataset),'--cpu-file',str(out/'cpus.json')],'prepare')
++        for width in (512,384):
++            model=out/f'NNUE_W{width}_v4.5'
++            if (model/'status.json').exists() and a.read(model/'status.json').get('state')=='completed' and a.read(model/'status.json').get('reason')!='max_epochs':continue
++            command=[c['python'],str(code/'training/nnue/pilot_fit.py'),str(dataset),
++                '--parent',c['parents'][str(width)],'--out',str(model),'--init','parent','--width',str(width),
++                '--loss','wdl','--mix','0','--epochs','0','--epoch-samples','65536','--patience','2',
++                '--lr-reductions','1','--batch','8','--microbatch','1','--threads','2',
++                '--cpu-file',str(out/'cpus.json'),'--seed','20261004']
++            if (model/'recipe.json').exists():
++                command.append('--resume')
++                if a.read(model/'recipe.json').get('epochs', 0): command.append('--remove-budget-cap')
++            job(command,'train-'+str(width))
++        status('completed',models=[str(out/f'NNUE_W{w}_v4.5/model.json') for w in (512,384)])
++    except BaseException as e:
++        status('failed',error=str(e));raise
++    finally:
++        terminate(proc)
++        if claimed:pool.close()
++        if own:own.close()
++        if paused:subprocess.run(['systemctl','start','taikyoku-dual-labels.service'],check=True)
++
++if __name__=='__main__':main()
+diff --git a/training/nnue/README.md b/training/nnue/README.md
+index ee1153d93eb3fe852851e7126d0b430b7318ed3c..208c1989918c59d3749b48ffd3666f47ac70f43a 100644
+--- a/training/nnue/README.md
++++ b/training/nnue/README.md
+@@ -251,3 +251,36 @@ replays/searches against the exported quantized evaluator. Admission requires
+ an actually changed checkpoint, valid hashes/legal search, and exported
+ validation objective within 1% of the parent. Test metrics are reported, not
+ used for checkpoint selection. This is a sanity gate, not evidence of an Elo gain.
++
++### v4.5 recent-data continuations
++
++`v45_data.py --source DATASET --parent MODEL_JSON --out OUTPUT` creates a small
++manifest/label overlay sharing the immutable source feature shards. It samples
++90% representative, 8% mate precursors, and 2% mate claims. Only training samples
++receive fixed parent-error multipliers: 1 below 0.10 probability error, 1.5 from
++0.10 through 0.25, and 2 above 0.25. Renormalization within each stratum/group/game/
++episode cell preserves that cell's original share, so one difficult game cannot
++dominate. Validation and test retain fixed 90/8/2 weights without difficulty boosts.
++Labels, scale, material baseline, and inherited splits are unchanged. Scoring is
++resumable from difficulty.jsonl; output dataset.json is published last.
++
++`deploy/v45_training.py CONFIG` pauses only analysis and uses game-boundary CPU
++leases. It starts on one available CPU and expands to two, training 512 then 384
++from matching v3 parents. 512v3 scores difficulty for both. Passes contain 65,536
++weighted draws, with patience 2 and one learning-rate reduction. There is no elapsed
++time or pass-count cap: `--epochs 0` stops on validation plateau. Service runtime and
++imposed memory limits must also be unlimited. Best models and epoch optimizer state
++are retained; models are not automatically admitted to the tournament.
++
++Use KillMode=control-group and ExecStopPost to restart taikyoku-dual-labels.service
++on service exit. Normal cleanup also restores analysis and releases leases. Explicit
++operator stops and actual computation/integrity errors still stop the pipeline.
++Lease timestamps are diagnostic; a delayed heartbeat alone does not abort training.
++
++`--resume --epochs 0 --remove-budget-cap` explicitly migrates a capped checkpoint
++without changing data, optimizer state, or other hyperparameters. The previous recipe
++is preserved in budget-removal.json. A max-epochs stop is cleared; a validation plateau
++is retained. Existing other experiments keep their original finite defaults.
++
++Validation reports include separate unweighted probability errors for each stratum.
++These are continuation runs, not an isolated width or weighting ablation.
+diff --git a/training/nnue/pilot_fit.py b/training/nnue/pilot_fit.py
+index ced7a865ef7bd61763a9cdc2cd21d1fc1100101b..6beffa7f8570fb8a8673eff0fe4d99359e700c52 100644
+--- a/training/nnue/pilot_fit.py
++++ b/training/nnue/pilot_fit.py
+@@ -1,5 +1,6 @@
+ """Isolated 512 data/loss pilot. Never modifies production checkpoints or trainer defaults."""
+ import argparse
++import itertools
+ from collections import Counter
+ import json
+ import math
+@@ -168,6 +169,7 @@ def evaluate(net, samples, data, ids, batch_size, mode, scale, mix):
+     weights = weights_for(samples, ids)
+     totals = Counter()
+     by_source = {k:Counter() for k in ('historical','recent','analysis')}
++    by_stratum = {}
+     with torch.no_grad():
+         for start in range(0, len(ids), batch_size):
+             group = ids[start:start+batch_size]
+@@ -185,7 +187,10 @@ def evaluate(net, samples, data, ids, batch_size, mode, scale, mix):
+             totals['outcome_count'] += mask.sum().item()
+             # One conversion keeps the same Python summation order while avoiding
+             # a separate tensor indexing/scalar extraction for every position.
+-            for i, error in zip(group, huber.tolist()):
++            for i, error, squared in zip(group, huber.tolist(), (probability-teacher).square().tolist()):
++                stats = by_stratum.setdefault(samples[i].get('stratum', 'unspecified'), Counter())
++                stats['count'] += 1
++                stats['teacher_brier'] += squared
+                 key = 'analysis' if samples[i]['label_source']=='analysis' else samples[i]['source']
+                 by_source[key]['count'] += 1
+                 by_source[key]['huber'] += error
+@@ -193,6 +198,9 @@ def evaluate(net, samples, data, ids, batch_size, mode, scale, mix):
+               for k,v in totals.items() if k!='outcome_count'}
+     result.update(count=len(ids), outcome_count=totals['outcome_count'],
+                   by_source={k:dict(count=v['count'],huber=v['huber']/v['count']) for k,v in by_source.items() if v['count']})
++    if any('stratum' in samples[i] for i in ids):
++        result['by_stratum'] = {k:dict(count=v['count'], teacher_brier=v['teacher_brier']/v['count'])
++                                for k,v in by_stratum.items()}
+     return result
+ 
+ 
+@@ -204,7 +212,8 @@ def main():
+     p.add_argument('--init', choices=['fresh','parent'], required=True)
+     p.add_argument('--loss', choices=['huber','wdl'], required=True)
+     p.add_argument('--mix', type=float, default=0)
+-    p.add_argument('--epochs', type=int, default=12)
++    p.add_argument('--epochs', type=int, default=12, help='0 means no epoch cap; stop on validation plateau')
++    p.add_argument('--remove-budget-cap', action='store_true', help='Explicitly migrate a resumable capped run to uncapped code')
+     p.add_argument('--width', type=int, default=512)
+     p.add_argument('--patience', type=int, default=2)
+     p.add_argument('--lr-reductions', type=int, default=1)
+@@ -223,7 +232,7 @@ def main():
+     a = p.parse_args()
+     if not 0 <= a.mix <= 1 or (a.loss=='huber' and a.mix):
+         raise ValueError('Invalid mixture')
+-    assert a.batch > 0 and a.microbatch > 0
++    assert a.batch > 0 and a.microbatch > 0 and a.epochs >= 0
+     if a.threads < 1: raise ValueError("threads must be positive")
+     torch.set_num_threads(a.threads)
+     torch.set_num_interop_threads(1)
+@@ -266,11 +275,19 @@ def main():
+                   quantization='active-feature-and-head-aware; sparse floating master weights')
+     a.out.mkdir(parents=True, exist_ok=True)
+     if (a.out/'recipe.json').exists():
+-        assert a.resume and json.loads((a.out/'recipe.json').read_text())==recipe
++        previous = json.loads((a.out/'recipe.json').read_text())
++        if a.remove_budget_cap:
++            assert a.resume and a.epochs == 0
++            ignored = {'epochs','code_sha256'}
++            assert {k:v for k,v in previous.items() if k not in ignored} == {k:v for k,v in recipe.items() if k not in ignored}
++            atomic_json(a.out/'budget-removal.json', dict(previous=previous, current=recipe))
++            atomic_json(a.out/'recipe.json', recipe)
++        else:
++            assert a.resume and previous==recipe
+     else:
+         atomic_json(a.out/'recipe.json', recipe)
+     atomic_json(a.out/'calibration.json', cal)
+-    policy = Policy(min_epochs=4, max_epochs=a.epochs, patience=a.patience, lr_reductions=a.lr_reductions)
++    policy = Policy(min_epochs=4, max_epochs=a.epochs or None, patience=a.patience, lr_reductions=a.lr_reductions)
+     first, best, metrics = 0, math.inf, []
+     state = None
+     if a.resume and (a.out/'training.pt').exists():
+@@ -280,6 +297,7 @@ def main():
+         net.load_state_dict(state['net'], assign=True)
+         first, best, metrics = state['epoch'], state['best'], state['metrics']
+         tracker = Plateau(**state['plateau'])
++        if a.epochs == 0 and tracker.stopped == 'max_epochs': tracker.stopped = None
+     else:
+         net = from_quantized(blob, schema['features']) if a.init=='parent' else PilotNet(schema['features'],a.width)
+         initial = evaluate(net,samples,data,val,a.batch,a.loss,cal['scale'],a.mix)
+@@ -299,7 +317,7 @@ def main():
+         emb.load_state_dict(state['emb']); dense.load_state_dict(state['dense']); del state
+     weights = weights_for(samples, train)
+     started = time.monotonic()
+-    for epoch in range(first, a.epochs):
++    for epoch in (range(first, a.epochs) if a.epochs else itertools.count(first)):
+         if tracker.stopped:
+             break
+         order = random.Random(a.seed+epoch).choices(train, weights=[weights[i] for i in train],
+@@ -309,8 +327,8 @@ def main():
+             if a.cpu_file and start % (a.batch*100) == 0:
+                 lease = json.loads(a.cpu_file.read_text())
+                 cpus = set(lease['cpus'])
+-                if not cpus or time.time()-lease['updated'] > 30:
+-                    raise RuntimeError('Training CPU lease expired')
++                if not cpus:
++                    raise RuntimeError('Training CPU lease is empty')
+                 for task in Path('/proc/self/task').iterdir():
+                     try: os.sched_setaffinity(int(task.name), cpus)
+                     except ProcessLookupError: pass
+diff --git a/training/nnue/plateau.py b/training/nnue/plateau.py
+index 4fcf7566aed5510660aa9cceb781df772e235cd0..3ebd6e5cdeea943bdaa4df79649f0709808d6c7a 100644
+--- a/training/nnue/plateau.py
++++ b/training/nnue/plateau.py
+@@ -6,16 +6,17 @@ import math
+ @dataclass(frozen=True)
+ class Policy:
+     min_epochs: int = 8
+-    max_epochs: int = 32
++    max_epochs: int | None = 32
+     patience: int = 3
+     min_improvement: float = 0.005
+     lr_factor: float = 0.5
+     lr_reductions: int = 2
+ 
+     def __post_init__(self):
+-        integers = (self.min_epochs, self.max_epochs, self.patience, self.lr_reductions)
++        integers = (self.min_epochs, self.patience, self.lr_reductions)
++        valid_max = self.max_epochs is None or (type(self.max_epochs) is int and self.max_epochs >= self.min_epochs)
+         if not (all(type(value) is int for value in integers)
+-                and 1 <= self.min_epochs <= self.max_epochs and self.patience >= 1
++                and valid_max and self.min_epochs >= 1 and self.patience >= 1
+                 and 0 < self.min_improvement < 1 and 0 < self.lr_factor < 1
+                 and self.lr_reductions >= 0):
+             raise ValueError("Invalid plateau policy")
+@@ -37,7 +38,7 @@ class Plateau:
+             self.best, self.bad_epochs = loss, 0
+         else:
+             self.bad_epochs += 1
+-        if epoch >= policy.max_epochs:
++        if policy.max_epochs is not None and epoch >= policy.max_epochs:
+             self.stopped = "max_epochs"
+         elif epoch >= policy.min_epochs and self.bad_epochs >= policy.patience:
+             self.bad_epochs = 0
+diff --git a/training/nnue/test_v45_data.py b/training/nnue/test_v45_data.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..b2cdad2f85fced333cc2b030dfa986e63fefbd49
+--- /dev/null
++++ b/training/nnue/test_v45_data.py
+@@ -0,0 +1,76 @@
++import unittest
++from collections import defaultdict
++from v45_data import reweight, multiplier
++
++class WeightingTests(unittest.TestCase):
++    def test_no_epoch_limit_still_stops_on_plateau(self):
++        from plateau import Policy, Plateau
++        policy=Policy(min_epochs=1,max_epochs=None,patience=2,lr_reductions=0)
++        tracker=Plateau(10)
++        self.assertEqual(tracker.observe(1000000,9,policy),"continue")
++        self.assertEqual(tracker.observe(1000001,9,policy),"continue")
++        self.assertEqual(tracker.observe(1000002,9,policy),"plateau")
++
++    def test_boundaries(self):
++        self.assertEqual([multiplier(x) for x in (0,.099,.1,.25,.251,1)], [1,1,1.5,1.5,2,2])
++
++    def test_strata_and_game_mass_preserved_without_holdout_boost(self):
++        samples=[]
++        for split in ('train','validation','test'):
++            for stratum, mass in [('representative',.75),('precursor',.2),('mate',.05)]:
++                for game in ('a','b'):
++                    for difficulty in (1.,2.):
++                        samples.append(dict(split=split,stratum=stratum,group=game,game=game,episode='x',
++                            sampling_weight=mass/4,difficulty_multiplier=difficulty,score=123))
++        reweight(samples)
++        totals=defaultdict(float)
++        for s in samples:
++            totals[s['split'],s['stratum'],s['game']]+=s['sampling_weight']
++            self.assertEqual(s['score'],123)
++        for split in ('train','validation','test'):
++            for k,mass in [('representative',.9),('precursor',.08),('mate',.02)]:
++                self.assertAlmostEqual(totals[split,k,'a'],mass/2)
++                self.assertAlmostEqual(totals[split,k,'b'],mass/2)
++        self.assertAlmostEqual(samples[1]['sampling_weight']/samples[0]['sampling_weight'],2)
++        self.assertAlmostEqual(samples[13]['sampling_weight']/samples[12]['sampling_weight'],1)
++
++class PreparationTests(unittest.TestCase):
++    def test_actual_export_prepare_resume_and_heldout_weights(self):
++        import json, subprocess, sys, tempfile
++        from pathlib import Path
++        import numpy as np
++        import torch
++        from train import Net, export
++        from pilot_data import digest
++        with tempfile.TemporaryDirectory() as tmp:
++            root=Path(tmp); source=root/'source'; source.mkdir()
++            schema=dict(features=16,channels=92,hash='00'*32,names_hash='11'*32)
++            (source/'schema.json').write_text(json.dumps(schema))
++            sha=export(Net(16,32),root/'parent.bin',schema)
++            (root/'parent.json').write_text(json.dumps(dict(weights=dict(nnue=dict(
++                file='parent.bin',sha256=sha,feature_hash=schema['names_hash'],width=32)))))
++            rows=[]
++            for split in ('train','validation','test'):
++                for k,weight in [('representative',.75),('precursor',.20),('mate',.05)]:
++                    rows.append(dict(split=split,stratum=k,group=split,game=split,episode='phase',
++                        sampling_weight=weight,offset=len(rows)*2,us=1,them=1,score=1000.,
++                        material=100.,target_probability=.6,outcome=1.))
++            (source/'samples.jsonl').write_text(''.join(json.dumps(r)+'\n' for r in rows))
++            np.arange(18,dtype='<u4').__mod__(16).tofile(source/'features.bin')
++            (source/'dataset.json').write_text(json.dumps(dict(scale=2822.9057434005167,
++                samples_sha256=digest(source/'samples.jsonl'),schema_sha256=digest(source/'schema.json'),
++                feature_shards=[dict(path=str(source/'features.bin'),sha256=digest(source/'features.bin'))])))
++            command=[sys.executable,str(Path(__file__).with_name('v45_data.py')),'--source',str(source),
++                     '--parent',str(root/'parent.json'),'--out',str(root/'out')]
++            subprocess.run(command,check=True,capture_output=True)
++            result=[json.loads(x) for x in (root/'out/samples.jsonl').read_text().splitlines()]
++            for before,after in zip(rows,result):
++                self.assertEqual(before['score'],after['score'])
++                self.assertEqual(before['target_probability'],after['target_probability'])
++                self.assertAlmostEqual(after['sampling_weight'],dict(representative=.9,precursor=.08,mate=.02)[after['stratum']])
++                self.assertEqual('difficulty_multiplier' in after,after['split']=='train')
++            first=digest(root/'out/samples.jsonl')
++            subprocess.run(command,check=True,capture_output=True)
++            self.assertEqual(first,digest(root/'out/samples.jsonl'))
++
++if __name__=='__main__':unittest.main()
+diff --git a/training/nnue/v45_data.py b/training/nnue/v45_data.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..9352f2d63c3198b2d4da4f351d1da1c6dfb4ad66
+--- /dev/null
++++ b/training/nnue/v45_data.py
+@@ -0,0 +1,122 @@
++"""Frozen v4.5 weights: 90/8/2 strata and bounded parent-error sampling.
++
++No label changes. Difficulty applies only inside training game/episode cells;
++validation/test use fixed weights. Feature shards remain shared and immutable.
++"""
++import argparse
++from collections import Counter, defaultdict
++import json
++import os
++from pathlib import Path
++import shutil
++import time
++
++import torch
++from pilot_data import digest
++from pilot_fit import from_quantized
++from train import batch, atomic_json
++from v4_data import Features
++
++PROPORTIONS = {'representative': .90, 'precursor': .08, 'mate': .02}
++
++
++def multiplier(error):
++    return 1. if error < .10 else 1.5 if error <= .25 else 2.
++
++
++def reweight(samples):
++    totals = Counter()
++    for s in samples:
++        totals[s['split'], s['stratum']] += s['sampling_weight']
++    for s in samples:
++        norm = sum(p for k, p in PROPORTIONS.items() if (s['split'], k) in totals)
++        s['sampling_weight'] *= PROPORTIONS[s['stratum']] / norm / totals[s['split'], s['stratum']]
++    cells = defaultdict(list)
++    for s in samples:
++        if s['split'] == 'train':
++            cells[s['stratum'], s['group'], s['game'], s['episode']].append(s)
++    for rows in cells.values():
++        original = sum(s['sampling_weight'] for s in rows)
++        boosted = sum(s['sampling_weight'] * s['difficulty_multiplier'] for s in rows)
++        for s in rows:
++            s['sampling_weight'] *= s['difficulty_multiplier'] * original / boosted
++    return samples
++
++
++def main():
++    p = argparse.ArgumentParser()
++    for name in ('source', 'parent', 'out'):
++        p.add_argument('--'+name, type=Path, required=True)
++    p.add_argument('--cpu-file', type=Path)
++    a = p.parse_args()
++    torch.set_num_threads(min(2, len(os.sched_getaffinity(0)))); torch.set_num_interop_threads(1)
++    identity = json.loads((a.source/'dataset.json').read_text())
++    schema = json.loads((a.source/'schema.json').read_text())
++    cp = json.loads(a.parent.read_text()); desc = cp['weights']['nnue']
++    blob = a.parent.parent/desc['file']
++    assert digest(blob) == desc['sha256'] and desc['feature_hash'] == schema['names_hash']
++    binding = dict(source_sha256=digest(a.source/'dataset.json'), parent_sha256=digest(a.parent),
++                   parent_weights_sha256=desc['sha256'], code_sha256=digest(__file__), proportions=PROPORTIONS)
++    a.out.mkdir(parents=True, exist_ok=True)
++    if (a.out/'binding.json').exists():
++        assert json.loads((a.out/'binding.json').read_text()) == binding
++        if (a.out/'dataset.json').exists():
++            d = json.loads((a.out/'dataset.json').read_text())
++            assert digest(a.out/'samples.jsonl') == d['samples_sha256']
++            print('Reusing completed v4.5 preparation', flush=True); return
++    atomic_json(a.out/'binding.json', binding)
++    assert digest(a.source/'samples.jsonl') == identity['samples_sha256']
++    assert digest(a.source/'schema.json') == identity['schema_sha256']
++    samples = [json.loads(line) for line in (a.source/'samples.jsonl').open()]
++    data = Features(a.source)
++    net = from_quantized(blob, schema['features']); net.eval()
++    ids = [i for i,s in enumerate(samples) if s['split'] == 'train']
++    cache = a.out/'difficulty.jsonl'
++    scores = {}
++    if cache.exists():
++        for line in cache.open():
++            try: row = json.loads(line)
++            except json.JSONDecodeError: continue  # interrupted final write
++            scores[row['index']] = row
++        # Repair a partial tail before appending further complete records.
++        cache.write_text(''.join(json.dumps(v)+'\n' for v in scores.values()))
++    missing = [i for i in ids if i not in scores]
++    started = time.monotonic()
++    with cache.open('a') as f, torch.no_grad():
++        for start in range(0, len(missing), 8):
++            if a.cpu_file and start % 800 == 0:
++                lease = json.loads(a.cpu_file.read_text())
++                cpus = set(lease['cpus'])
++                if not cpus:
++                    raise RuntimeError('Preparation CPU lease is empty')
++                for task in Path('/proc/self/task').iterdir():
++                    try: os.sched_setaffinity(int(task.name), cpus)
++                    except ProcessLookupError: pass
++                torch.set_num_threads(min(2, len(cpus)))
++            group = missing[start:start+8]
++            x, off, _ = batch(samples, data, group)
++            material = torch.tensor([samples[i]['material'] for i in group])
++            probs = torch.sigmoid((net(x,off)*1000+material)/identity['scale']).tolist()
++            for i, prob in zip(group, probs):
++                error = abs(prob-samples[i]['target_probability'])
++                row = dict(index=i, probability=prob, error=error, multiplier=multiplier(error))
++                scores[i] = row; f.write(json.dumps(row)+'\n')
++            if start % 800 == 0:
++                f.flush()
++                atomic_json(a.out/'status.json', dict(state='scoring',done=len(scores),total=len(ids),elapsed_s=time.monotonic()-started))
++    for i in ids:
++        samples[i]['difficulty_multiplier'] = scores[i]['multiplier']
++        samples[i]['parent_probability_error'] = scores[i]['error']
++    reweight(samples)
++    with (a.out/'samples.jsonl').open('w') as f:
++        for s in samples: f.write(json.dumps(s)+'\n')
++    shutil.copy2(a.source/'schema.json', a.out/'schema.json')
++    identity.update(policy='v4.5-recent-hard-v1', samples_sha256=digest(a.out/'samples.jsonl'),
++                    weighting=binding, source_dataset=str(a.source))
++    atomic_json(a.out/'dataset.json', identity)
++    atomic_json(a.out/'status.json', dict(state='completed',samples=len(samples),
++        difficulty_counts=dict(Counter(str(scores[i]['multiplier']) for i in ids))))
++    print(json.dumps(json.loads((a.out/'status.json').read_text())), flush=True)
++
++
++if __name__ == '__main__': main()

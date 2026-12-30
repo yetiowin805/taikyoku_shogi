@@ -62,7 +62,7 @@ impl Samples {
         if last >= rec.moves.len() || rec.result.is_none() || rec.abort_reason.is_some() {
             return Err(format!("invalid completed game {}", job.game));
         }
-        let mut state = rec.start.to_state()?;
+        let mut state = rec.replay_start()?;
         for (ply, m) in rec.moves.iter().enumerate().take(last + 1) {
             if state.get_current_turn() != m.color {
                 return Err(format!("replay color mismatch {}:{ply}", job.game));

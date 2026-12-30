@@ -54,6 +54,9 @@ fn run() -> Result<(), String> {
 
     if args.len() > 1 {
         match args[1].as_str() {
+            "tournament-v9-protocol"
+            | "tournament-v10-protocol"
+            | "tournament-policy-v1-protocol" => println!("1"),
             "tournament-game-protocol" => println!("1"),
             "tournament-game-clock-protocol" => println!("1"),
             "tournament-search-experiments" => println!(
@@ -62,8 +65,9 @@ fn run() -> Result<(), String> {
             ),
             "tournament-search-trials" => println!(
                 "{}",
-                serde_json::to_string(&taikyoku_shogi::eval::SearchTrial::ALL).unwrap()
+                serde_json::to_string(taikyoku_shogi::eval::SearchTrial::ALL.as_slice()).unwrap()
             ),
+            "--validate-models" => taikyoku_shogi::training::game_process::validate_models()?,
             "tournament-game-validate" => {
                 let result = args
                     .get(2)
@@ -330,22 +334,20 @@ fn play_game(agent: &str) -> Result<(), String> {
     println!("Starting {} self-play game...", player.name());
 
     while move_number <= max_moves {
-        let outcome = if game_state.is_draw_by_progress_rule() {
-            Some((GameResult::Draw, "Draw by 100-move rule"))
-        } else if game_state.is_draw_by_fivefold_repetition() {
-            Some((GameResult::Draw, "Draw by fivefold repetition"))
-        } else if game_state.is_draw_by_insufficient_material() {
-            Some((GameResult::Draw, "Draw by insufficient material"))
+        let outcome = if let Some(reason) = game_state.draw_reason() {
+            Some((GameResult::Draw, format!("Draw by {reason}")))
         } else if let Some(winner) = game_state.get_winner() {
-            Some(match winner {
-                Color::Black => (GameResult::BlackWins, "Black wins by royal capture"),
-                Color::White => (GameResult::WhiteWins, "White wins by royal capture"),
-            })
+            let (result, name) = match winner {
+                Color::Black => (GameResult::BlackWins, "Black"),
+                Color::White => (GameResult::WhiteWins, "White"),
+            };
+            Some((result, format!("{name} wins by royal capture")))
         } else if game_state.generate_legal_moves().is_empty() {
-            Some(match game_state.get_current_turn() {
-                Color::Black => (GameResult::WhiteWins, "Black has no legal moves"),
-                Color::White => (GameResult::BlackWins, "White has no legal moves"),
-            })
+            let (result, name) = match game_state.get_current_turn() {
+                Color::Black => (GameResult::WhiteWins, "Black"),
+                Color::White => (GameResult::BlackWins, "White"),
+            };
+            Some((result, format!("{name} has no legal moves")))
         } else {
             None
         };

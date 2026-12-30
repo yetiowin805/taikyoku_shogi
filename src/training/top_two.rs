@@ -41,7 +41,8 @@ pub fn claim(state: &mut TourneyState) -> Option<usize> {
     let seed = state
         .seed_base
         .wrapping_add((id as u64).wrapping_mul(0x9e3779b97f4a7c15));
-    let start_mode = super::adaptive::start_mode(state, &ranked[0].0, &ranked[1].0);
+    let start_mode =
+        super::adaptive::start_mode(state, &ranked[0].0, &ranked[1].0, state.time_control);
     for offset in 0..2 {
         state.slots.push(TourneySlot {
             time_control: None,

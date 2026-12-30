@@ -1,0 +1,264 @@
+//! Additional 1+1 evidence after basic coverage. Recompute against today's
+//! combined ranking, using completed fast games only.
+use super::{ComparisonRecord, Deserialize, Serialize};
+use std::cmp::Reverse;
+use std::collections::BTreeSet;
+
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
+pub struct Comparisons {
+    pub credits: usize,
+    pub required: usize,
+    /// Always false on refresh. Older rolling coordinators require this field.
+    pub external_missing: bool,
+    pub nearby_games: usize,
+    /// Informational only. All nearby games may be against the same rival.
+    pub nearby_opponents: usize,
+    pub missing_representatives: usize,
+    pub counters: usize,
+    pub next: Option<(Check, String)>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Check {
+    Records,
+    Nearby,
+    Representatives,
+    Counters,
+}
+
+impl Check {
+    pub(super) fn reason(self) -> &'static str {
+        match self {
+            Self::Records => "fast_records",
+            Self::Nearby => "fast_nearby",
+            Self::Representatives => "fast_representatives",
+            Self::Counters => "fast_counters",
+        }
+    }
+}
+
+pub(super) struct Field<'a> {
+    pub names: &'a [String],
+    pub ratings: &'a [f64],
+    pub rank: &'a [usize],
+    pub representatives: BTreeSet<usize>,
+}
+
+// For a played series the score fraction is (n+m)/(2n). Scores of 0% and
+// 100% give negative and positive infinity respectively.
+fn performance_rating(games: usize, margin: i32, opponent_elo: f64) -> f64 {
+    let n = games as f64;
+    let m = f64::from(margin);
+    opponent_elo + 400. * ((n + m) / (n - m)).log10()
+}
+
+fn record_priority(games: usize, margin: i32, opponent_elo: f64) -> (u8, Reverse<usize>, f64) {
+    // The candidate list already runs strongest first. Equal keys retain that order.
+    if games == 0 {
+        return (0, Reverse(0), 0.);
+    }
+    if margin == 0 {
+        return (1, Reverse(0), 0.);
+    }
+    let performance = performance_rating(games, margin, opponent_elo);
+    if margin == 1 {
+        (2, Reverse(0), performance)
+    } else {
+        (3, Reverse(games), -performance)
+    }
+}
+
+impl Field<'_> {
+    fn nearby(&self, place: usize) -> Vec<usize> {
+        let a = self.rank[place];
+        let mut peers: Vec<_> = self
+            .rank
+            .iter()
+            .copied()
+            .filter(|&b| b != a && (self.ratings[b] - self.ratings[a]).abs() <= 100.)
+            .collect();
+        // With one neighbor the adjacent rank on the other side is absent
+        // from the set. At either extreme walk inward instead.
+        if peers.len() < 2 {
+            for pos in [
+                place.checked_sub(1),
+                Some(place + 1),
+                place.checked_sub(2),
+                Some(place + 2),
+            ]
+            .into_iter()
+            .flatten()
+            {
+                if let Some(&i) = self.rank.get(pos) {
+                    if !peers.contains(&i) {
+                        peers.push(i);
+                        if peers.len() == 2 {
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        peers
+    }
+
+    pub(super) fn assess(
+        &self,
+        place: usize,
+        record: &ComparisonRecord,
+        reserved: &super::Reservations,
+    ) -> Comparisons {
+        let a = self.rank[place];
+        let games = |b: usize| record.opponents.get(&b).copied().unwrap_or(0);
+        let margin = |b: usize| record.margins.get(&b).copied().unwrap_or(0);
+        let above = &self.rank[..place];
+        let higher = |b: usize| self.ratings[b] > self.ratings[a];
+        let credited = |b: usize| {
+            margin(b) < 0 || (games(b) >= 24 && (higher(b) || (place == 1 && b == self.rank[0])))
+        };
+        let mut report = Comparisons {
+            required: place.min(2),
+            ..Default::default()
+        };
+        let mut next = None;
+        if place > 0 {
+            for &b in self.rank {
+                if a != b && (place != 1 || b == self.rank[0]) && credited(b) {
+                    report.credits += 1;
+                }
+            }
+            let limit = if place == 1 { 1 } else { 2 };
+            let in_flight = reserved.record_pairs.get(&a).copied().unwrap_or(0);
+            if report.credits < report.required && in_flight < limit {
+                let key = |b: usize| record_priority(games(b), margin(b), self.ratings[b]);
+                let candidate = above
+                    .iter()
+                    .copied()
+                    .filter(|&b| (higher(b) || place == 1) && !credited(b) && reserved.allows(a, b))
+                    .min_by(|&i, &j| {
+                        let (ti, ni, pi) = key(i);
+                        let (tj, nj, pj) = key(j);
+                        (ti, ni).cmp(&(tj, nj)).then_with(|| pi.total_cmp(&pj))
+                    });
+                if let Some(b) = candidate {
+                    next = Some((Check::Records, b));
+                }
+            }
+        }
+        let peers = self.nearby(place);
+        report.nearby_games = peers.iter().map(|&b| games(b)).sum();
+        report.nearby_opponents = peers.iter().filter(|&&b| games(b) > 0).count();
+        if next.is_none() && report.nearby_games < 4 {
+            let gap = |n: usize| (self.ratings[a] - self.ratings[n]).abs();
+            let target = peers
+                .into_iter()
+                .filter(|&b| reserved.allows(a, b))
+                .min_by(|&i, &j| {
+                    games(i)
+                        .cmp(&games(j))
+                        .then_with(|| gap(i).total_cmp(&gap(j)))
+                });
+            if let Some(b) = target {
+                next = Some((Check::Nearby, b));
+            }
+        }
+        if place == 0 {
+            let mut counters = vec![];
+            for &b in &self.rank[1..] {
+                if reserved.allows(a, b) && self.representatives.contains(&b) && games(b) < 4 {
+                    report.missing_representatives += 1;
+                    next.get_or_insert((Check::Representatives, b));
+                }
+                // Keep rematching played opponents until the leader is ahead or reaches the cap.
+                if reserved.allows(a, b) && (1..24).contains(&games(b)) && margin(b) <= 0 {
+                    counters.push(b);
+                }
+            }
+            report.counters = counters.len();
+            let performance = |b: usize| performance_rating(games(b), margin(b), self.ratings[b]);
+            if let Some(&b) = counters.iter().min_by(|&&i, &&j| {
+                performance(i)
+                    .total_cmp(&performance(j))
+                    .then_with(|| games(i).cmp(&games(j)))
+                    .then_with(|| self.ratings[i].total_cmp(&self.ratings[j]))
+            }) {
+                // Rematches take precedence over nearby and representative games.
+                next = Some((Check::Counters, b));
+            }
+        }
+        report.next = next.map(|(why, b)| (why, self.names[b].clone()));
+        report
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn assess(rank: &[usize], place: usize, scores: &[(usize, usize, i32)]) -> Comparisons {
+        let names: Vec<_> = (0..6).map(|i| i.to_string()).collect();
+        let mut ratings = vec![0.; 6];
+        for (n, &i) in rank.iter().enumerate() {
+            ratings[i] = 1500. - n as f64 * 20.;
+        }
+        let mut r = ComparisonRecord::default();
+        for &(b, n, m) in scores {
+            r.opponents.insert(b, n);
+            r.margins.insert(b, m);
+        }
+        Field {
+            names: &names,
+            ratings: &ratings,
+            rank,
+            representatives: BTreeSet::from([0, 2]),
+        }
+        .assess(place, &r, &Default::default())
+    }
+    const ORDER: &[usize] = &[0, 1, 2, 3, 4, 5];
+
+    #[test]
+    fn records_recheck_rank_without_generation_restrictions() {
+        let both = assess(ORDER, 5, &[(0, 24, -2), (1, 4, -2)]);
+        assert_eq!(both.credits, 2);
+        assert!(!both.external_missing);
+        assert_eq!(both.next, None);
+        assert_eq!(assess(ORDER, 5, &[(0, 24, 0), (1, 24, 0)]).next, None);
+        let mixed = assess(ORDER, 4, &[(0, 24, 0), (5, 2, -2)]);
+        assert_eq!(mixed.credits, 2);
+        assert!(!mixed.external_missing);
+        let changed = assess(&[1, 2, 3, 4, 0, 5], 3, &[(0, 24, 0), (5, 2, -2)]);
+        assert_eq!(changed.credits, 1);
+        assert_eq!(changed.next.unwrap().0, Check::Records);
+        let second = assess(ORDER, 1, &[(2, 24, -4)]);
+        assert!(!second.external_missing);
+        assert_eq!(second.next.unwrap().1, "0");
+        // The leader series can also cover all of second place’s nearby games.
+        assert_eq!(assess(ORDER, 1, &[(0, 24, 0)]).next, None);
+    }
+
+    #[test]
+    fn peers_include_boundary_and_fill_the_missing_side() {
+        let names: Vec<_> = (0..6).map(|i| i.to_string()).collect();
+        let f = Field {
+            names: &names,
+            ratings: &[2000., 1800., 1700., 1400., 1100., 1090.],
+            rank: ORDER,
+            representatives: BTreeSet::new(),
+        };
+        assert_eq!(f.nearby(0), [1, 2]);
+        assert_eq!(f.nearby(1), [2, 0]);
+        assert_eq!(f.nearby(2), [1, 3]);
+        assert_eq!(f.nearby(3), [2, 4]);
+        assert_eq!(f.nearby(5), [4, 3]);
+        assert_eq!(assess(ORDER, 3, &[(0, 4, -2), (1, 4, -2)]).nearby_games, 8);
+    }
+
+    #[test]
+    fn leader_checks_representatives_and_prioritizes_counters() {
+        let check = |scores: &[(usize, usize, i32)]| assess(ORDER, 0, scores).next.map(|x| x.0);
+        assert_eq!(check(&[(1, 6, 2), (3, 4, 2)]), Some(Check::Representatives));
+        assert_eq!(check(&[(1, 6, 0), (3, 4, 2)]), Some(Check::Counters));
+        assert_eq!(check(&[(1, 6, 2), (2, 24, -24)]), None);
+    }
+}

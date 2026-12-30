@@ -22,6 +22,17 @@ def digest(path, opener=open):
     return value.hexdigest()
 
 
+def checked_digest(path, cache, reader=digest):
+    """Share reads of an unchanged file within a single preparation or validation pass."""
+    if cache is None:
+        return reader(path)
+    st = Path(path).stat()
+    identity = (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+    if identity not in cache:
+        cache[identity] = reader(path)
+    return cache[identity]
+
+
 def sync_directory(path):
     fd = os.open(path, os.O_DIRECTORY)
     try:
@@ -58,13 +69,13 @@ def copy_verified(source, target, sha):
         temporary.unlink(missing_ok=True)
 
 
-def snapshot_blob(source, target, sha):
+def snapshot_blob(source, target, sha, *, digests=None):
     """Share snapshot copies only; never alias a mutable training source inode."""
     if not re.fullmatch("[0-9a-f]{64}", sha):
         raise ValueError("invalid model hash")
     source, target = Path(source), Path(target)
     config = settings()
-    if target.exists() and digest(target) != sha:
+    if target.exists() and checked_digest(target, digests) != sha:
         raise ValueError(f"corrupt existing NNUE snapshot: {target}")
     if not config.get("model_store"):
         if not target.exists():
@@ -78,7 +89,7 @@ def snapshot_blob(source, target, sha):
     with (store / ".lock").open("a+") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         if canonical.exists():
-            if digest(canonical) != sha:
+            if checked_digest(canonical, digests) != sha:
                 raise ValueError(f"corrupt shared model: {canonical}")
         elif target.is_file() and not target.is_symlink() and target.stat().st_dev == store.stat().st_dev:
             # Existing snapshots are independent immutable copies, not originals.

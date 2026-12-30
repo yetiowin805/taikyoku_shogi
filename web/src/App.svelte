@@ -1,6 +1,6 @@
 <script>
   import { englishName } from './lib/board.js';
-  import { declineSquare, hasVia, moveMarks } from './lib/gestures.js';
+  import { declineSquare, hasVia, moveMarks, remaining, sameSquare } from './lib/gestures.js';
   import Board from './lib/Board.svelte';
   import AnalysisPanel from './lib/AnalysisPanel.svelte';
   import ReviewPanel from './lib/ReviewPanel.svelte';
@@ -18,29 +18,19 @@
   let selected = $state(null);
   let highlights = $state([]);
   let pendingMoves = $state([]);
-  let leg = $state(null);
+  let legs = $state([]); // landings chosen so far in the current move
   let promoPrompt = $state(null);
 
   let boardPieces = $derived.by(() => {
     const pieces = snapshot?.pieces || [];
-    if (!leg || !selected) return pieces;
+    if (!legs.length || !selected) return pieces;
+    const at = legs[legs.length - 1];
     return pieces
-      .filter(
-        (p) =>
-          !(
-            p.file === leg.file &&
-            p.rank === leg.rank &&
-            p.color !== snapshot.turn
-          ),
-      )
-      .map((p) =>
-        p.file === selected.file && p.rank === selected.rank
-          ? { ...p, file: leg.file, rank: leg.rank }
-          : p,
-      );
+      .filter((p) => p.color === snapshot.turn || !legs.some((leg) => sameSquare(p, leg)))
+      .map((p) => (sameSquare(p, selected) ? { ...p, file: at.file, rank: at.rank } : p));
   });
   let kanji = $state(false);
-  let boardSelected = $derived(leg || selected);
+  let boardSelected = $derived(legs[legs.length - 1] || selected);
   let blackController = $state('human');
   let whiteController = $state('mi');
   let autoPlay = $state(false);
@@ -113,55 +103,12 @@
     selected = null;
     highlights = [];
     pendingMoves = [];
-    leg = null;
+    legs = [];
     promoPrompt = null;
   }
 
   function currentMarks() {
-    return moveMarks(pendingMoves, snapshot?.pieces || [], leg);
-  }
-
-  function sameAnalysis(prev, next) {
-    if (!prev || !next) return false;
-    if (
-      prev.depth !== next.depth ||
-      prev.nodes !== next.nodes ||
-      prev.score !== next.score ||
-      prev.best_move !== next.best_move ||
-      prev.side !== next.side
-    ) {
-      return false;
-    }
-    const left = prev.root_moves || [];
-    const right = next.root_moves || [];
-    if (left.length !== right.length) return false;
-    for (let i = 0; i < left.length; i++) {
-      if (
-        left[i].label !== right[i].label ||
-        left[i].score !== right[i].score ||
-        left[i].best !== right[i].best
-      ) {
-        return false;
-      }
-      const a = left[i].mv;
-      const b = right[i].mv;
-      if (!a || !b) {
-        if (a !== b) return false;
-        continue;
-      }
-      if (
-        a.from_file !== b.from_file ||
-        a.from_rank !== b.from_rank ||
-        a.to_file !== b.to_file ||
-        a.to_rank !== b.to_rank ||
-        a.promoted !== b.promoted ||
-        a.via_file !== b.via_file ||
-        a.via_rank !== b.via_rank
-      ) {
-        return false;
-      }
-    }
-    return true;
+    return moveMarks(pendingMoves, snapshot?.pieces || [], legs);
   }
 
   function stopAnalysis(message = 'Analysis paused') {
@@ -174,6 +121,7 @@
   }
 
   async function runAnalysis(epoch) {
+    if (snapshot?.legacy_replay) return;
     try {
       const started = await api.startAnalysis({
         depth: Math.max(1, Number(analysisMaxDepth) || 16),
@@ -193,7 +141,9 @@
         const view = await api.getAnalysis(started.job_id);
         if (!analysisActive || epoch !== analysisEpoch || mode !== 'analysis') return;
         if (!view?.ok) throw new Error(view?.message || 'Analysis update failed');
-        if (view.search && !sameAnalysis(analysisSearch, view.search)) {
+        // The server publishes one update per completed depth. Always take
+        // the final result, even if a partial iteration kept the same depth.
+        if (view.search && (!view.running || view.search.depth !== analysisSearch?.depth)) {
           analysisSearch = view.search;
         }
         analysisElapsedMs = Number(view.elapsed_ms) || 0;
@@ -215,6 +165,7 @@
   }
 
   function startAnalysis() {
+    if (snapshot?.legacy_replay) return;
     if (!snapshot) return;
     replaying = false;
     analysisSearch = null;
@@ -229,6 +180,7 @@
   }
 
   function restartAnalysis() {
+    if (snapshot?.legacy_replay) return;
     analysisSearch = null;
     analysisElapsedMs = 0;
     candidateIndex = null;
@@ -399,7 +351,8 @@
     if (!navIsCurrent(epoch)) return;
     clearGesture();
     applyResult(res, false, { clearSearch: true, reset: true });
-    if (res.ok) restartAnalysis();
+    if (res.ok && snapshot?.legacy_replay) stopAnalysis();
+    else if (res.ok) restartAnalysis();
     if (res.ok && res.eval_series) {
       log(
         `Eval chart: ${res.eval_series.source} (${res.eval_series.points?.length || 0} pts)`,
@@ -416,6 +369,7 @@
   }
 
   async function onSuggest() {
+    if (snapshot?.legacy_replay) return;
     const epoch = beginNav();
     const side = snapshot?.turn || 'Black';
     const agent = side === 'White' ? whiteController : blackController;
@@ -479,6 +433,16 @@
   async function sendMove(matches, promote, via) {
     if (!selected || !matches?.length) return;
     const dest = matches[0];
+    // Routes to the same square can differ in what they capture. The server
+    // lists them in the same order.
+    const routes = pendingMoves.filter(
+      (m) =>
+        !hasVia(m) &&
+        m.to_file === dest.to_file &&
+        m.to_rank === dest.to_rank &&
+        (promote == null || m.promoted === promote),
+    );
+    const chosen = routes.findIndex((m) => String(m.path) === String(dest.path));
     replaying = false;
     const epoch = beginNav();
     const res = await api.applyMove({
@@ -487,7 +451,7 @@
       to_file: dest.to_file,
       to_rank: dest.to_rank,
       promote,
-      path_index: matches.length > 1 && !via ? 0 : null,
+      path_index: routes.length > 1 && !via ? Math.max(chosen, 0) : null,
       via_file: via?.file ?? null,
       via_rank: via?.rank ?? null,
       direct: !via,
@@ -535,7 +499,7 @@
       return;
     }
     selected = { file, rank };
-    leg = null;
+    legs = [];
     promoPrompt = null;
     const epoch = beginNav();
     const res = await api.getMoves(file, rank);
@@ -547,14 +511,14 @@
     }
     pendingMoves = res.moves || [];
     highlights = currentMarks();
-    const twoStep = pendingMoves.some(hasVia);
+    const twoStep = pendingMoves.some((m) => remaining(m, []).length > 1);
     log(
       `Selected ${englishName(piece.piece_type)} at ${file},${rank} — ${pendingMoves.length} moves${twoStep ? ' (first step)' : ''}`,
     );
   }
 
   async function onCellClick({ file, rank }) {
-    if (!snapshot || navigating) return;
+    if (!snapshot || snapshot.legacy_replay || navigating || busy) return;
     replaying = false;
     if (mode === 'play') {
       const ctrl = snapshot.turn === 'Black' ? blackController : whiteController;
@@ -592,88 +556,51 @@
       return;
     }
 
-    if (!leg && selected.file === file && selected.rank === rank) {
+    const here = { file, rank };
+    if (!legs.length && sameSquare(selected, here)) {
       clearGesture();
       return;
     }
 
-    if (leg && selected.file === file && selected.rank === rank) {
-      leg = null;
-      highlights = currentMarks();
-      return;
-    }
-
-    if (
-      piece &&
-      piece.color === snapshot.turn &&
-      !(leg && file === leg.file && rank === leg.rank)
-    ) {
-      await selectPiece(file, rank, piece);
-      return;
-    }
-
-    if (leg) {
-      if (file === leg.file && rank === leg.rank) {
-        const stops = pendingMoves.filter(
-          (m) => !hasVia(m) && m.to_file === file && m.to_rank === rank,
-        );
-        if (!stops.length) {
-          log('This piece has to take a second step', 'err');
-          return;
-        }
-        offerPromotion(stops, null);
-        return;
-      }
-      const cont = pendingMoves.filter(
-        (m) =>
-          hasVia(m) &&
-          m.via_file === leg.file &&
-          m.via_rank === leg.rank &&
-          m.to_file === file &&
-          m.to_rank === rank,
-      );
-      if (!cont.length) {
-        log('Not a legal second square', 'err');
-        return;
-      }
-      offerPromotion(cont, { file: leg.file, rank: leg.rank });
-      return;
-    }
-
-    const twoStep = pendingMoves.some(hasVia);
-    if (twoStep) {
-      const cont = pendingMoves.filter(
-        (m) => hasVia(m) && m.via_file === file && m.via_rank === rank,
-      );
-      const stops = pendingMoves.filter(
-        (m) => !hasVia(m) && m.to_file === file && m.to_rank === rank,
-      );
-      if (!cont.length && !stops.length) {
-        log('Not a legal destination', 'err');
-        return;
-      }
-      if (cont.length) {
-        leg = { file, rank };
-        highlights = currentMarks();
-        log(
-          stops.length
-            ? 'Click this square again to stop, or choose the second square'
-            : 'Choose the second square',
-        );
+    if (legs.length && sameSquare(legs[legs.length - 1], here)) {
+      const stops = pendingMoves.filter((m) => remaining(m, legs)?.length === 0);
+      if (!stops.length) {
+        log('This piece has to take another step', 'err');
         return;
       }
       offerPromotion(stops, null);
       return;
     }
 
-    const matches = pendingMoves.filter(
-      (m) => !hasVia(m) && m.to_file === file && m.to_rank === rank,
-    );
-    if (!matches.length) {
-      log('Not a legal destination', 'err');
+    const next = pendingMoves.filter((m) => sameSquare(remaining(m, legs)?.[0], here));
+    if (next.length) {
+      if (next.some((m) => remaining(m, legs).length > 1)) {
+        const canStop = next.some((m) => remaining(m, legs).length === 1);
+        legs = [...legs, here];
+        highlights = currentMarks();
+        log(
+          canStop
+            ? 'Click this square again to stop, or choose the next square'
+            : 'Choose the next square',
+        );
+        return;
+      }
+      offerPromotion(next, hasVia(next[0]) ? legs[0] : null);
       return;
     }
-    offerPromotion(matches, null);
+
+    if (piece && piece.color === snapshot.turn && !sameSquare(selected, here)) {
+      await selectPiece(file, rank, piece);
+      return;
+    }
+
+    if (legs.length) {
+      legs = [];
+      highlights = currentMarks();
+      log('Went back to the first step');
+      return;
+    }
+    log('Not a legal destination', 'err');
   }
 
   async function navigate(request) {
@@ -709,16 +636,22 @@
   }
 
   async function playOnce() {
+    if (snapshot?.legacy_replay || navigating || busy) return;
     replaying = false;
     const epoch = beginNav();
     const turn = snapshot?.turn || 'Black';
     const ctrl = turn === 'Black' ? blackController : whiteController;
     const agent = ctrl === 'human' ? 'mi' : ctrl;
-    const res = await api.playAgent(agent, agentOptsFor(agent, turn));
-    if (!navIsCurrent(epoch)) return;
-    clearGesture();
-    applyResult(res, false, { played: true });
-    if (res.ok) restartAnalysis();
+    busy = true;
+    try {
+      const res = await api.playAgent(agent, agentOptsFor(agent, turn));
+      if (!navIsCurrent(epoch)) return;
+      clearGesture();
+      applyResult(res, false, { played: true });
+      if (res.ok) restartAnalysis();
+    } finally {
+      busy = false;
+    }
   }
 
   async function startRun(black, white, label, modelsPair) {
@@ -789,7 +722,11 @@
       onclick={() => setMode('debug')}>Debug</button
     >
     <button onclick={onNew}>New game</button>
-    <button onclick={onSave}>Save</button>
+    <button onclick={onSave} disabled={snapshot?.legacy_replay}>Save</button>
+    {#if snapshot?.legacy_replay}
+      <strong role="status" style="color: #925013">Legacy rules · Replay only</strong>
+      <span>Piece rules changed. Start a new game to play or analyze.</span>
+    {/if}
     <span class="spacer"></span>
     {#if snapshot}
       <span
@@ -822,7 +759,7 @@
     </div>
 
     <div class="side">
-      {#if mode === 'analysis'}
+      {#if mode === 'analysis' && !snapshot?.legacy_replay}
         <AnalysisPanel
           {kanji}
           bind:active={analysisActive}
@@ -861,14 +798,14 @@
         onForward={stepForward}
       />
 
-      {#if mode === 'debug'}
+      {#if mode === 'debug' && !snapshot?.legacy_replay}
         <div class="panel">
-          <button type="button" onclick={onSuggest}>Suggest mi</button>
-          <button type="button" onclick={playOnce}>Play mi here</button>
+          <button type="button" onclick={onSuggest} disabled={busy}>Suggest</button>
+          <button type="button" onclick={playOnce} disabled={busy}>Play one AI move</button>
         </div>
       {/if}
 
-      {#if mode !== 'analysis' || !snapshot?.timeline_len}
+      {#if mode !== 'analysis' || !snapshot?.timeline_len || snapshot?.legacy_replay}
       <div class="panel games-panel">
         <h3>
           Games
@@ -907,7 +844,7 @@
       </div>
       {/if}
 
-      {#if mode === 'play'}
+      {#if mode === 'play' && !snapshot?.legacy_replay}
         <div class="panel">
           <h3>Controllers</h3>
           <div class="row">

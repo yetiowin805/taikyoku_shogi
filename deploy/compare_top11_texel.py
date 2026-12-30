@@ -22,7 +22,7 @@ from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import Any
 
-# Mix-tournament top 11 (not leftover-only history). Keep in sync with FUTURE_NOTES.md.
+# Mix-tournament top 11 (not leftover-only history). Keep in sync with research/archive/FUTURE_NOTES.md.
 CHASSIS_IDS: tuple[str, ...] = (
     "T150_P120_T12",
     "H120_P120_T15",

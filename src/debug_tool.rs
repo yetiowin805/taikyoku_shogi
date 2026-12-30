@@ -1,13 +1,13 @@
 use crate::board::Board;
 use crate::board_position::BoardPosition;
-use crate::game_history::{GameHistory, GameRecord, GameResult, MoveRecord};
+use crate::game_history::{GameHistory, GameResult, MoveRecord};
 use crate::game_state::{GameState, Move};
 use crate::piece::{Color, Piece, PieceType};
 use crate::player::player_by_name;
 use crate::position::Position;
 use crate::session_api::EvalSeriesDto;
 use crate::training::record::{
-    load_game_json, AgentSpec, GameRecordV2, GameStart, GameStats, FORMAT_VERSION,
+    load_game_json, AgentSpec, GameRecordV2, GameStart, GameStats, RulesVersion, FORMAT_VERSION,
 };
 use std::io::{self, BufRead, Write};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -20,14 +20,33 @@ struct SetupSnapshot {
     draw_counter: u32,
 }
 
+impl SetupSnapshot {
+    fn of(state: &GameState) -> Self {
+        Self {
+            board: state.clone_board(),
+            turn: state.get_current_turn(),
+            draw_counter: state.get_turns_without_capture_or_promotion(),
+        }
+    }
+}
+
+/// A loaded game, kept whole so the session can return to it or save it again.
+struct Trunk {
+    game: GameRecordV2,
+    /// Its own start position, unless it began from the normal opening.
+    start: Option<SetupSnapshot>,
+}
+
 /// Interactive replay / edit / branch harness.
 ///
 /// Navigation rebuilds from the initial position or a setup snapshot by replaying
 /// MoveRecords — no MoveDelta undo (keeps Free Eagle / two-step trustworthy).
 pub struct DebugTool {
-    trunk: Option<GameRecord>,
+    pub(crate) rules: RulesVersion,
+    trunk: Option<Trunk>,
     /// Index into trunk where divergence starts (trunk prefix length when no setup).
     branch_index: usize,
+    /// Edited start position; replaces the trunk while set.
     setup: Option<SetupSnapshot>,
     branch: Vec<MoveRecord>,
     /// Ply into `effective_moves()` (0 = start position).
@@ -50,6 +69,7 @@ impl DebugTool {
             branch: Vec::new(),
             cursor: 0,
             game_state,
+            rules: RulesVersion::CURRENT,
             game_history: GameHistory::new("games"),
             eval_series: None,
         }
@@ -63,7 +83,7 @@ impl DebugTool {
     fn trunk_prefix(&self) -> &[MoveRecord] {
         match &self.trunk {
             Some(trunk) if self.setup.is_none() => {
-                &trunk.moves[..self.branch_index.min(trunk.moves.len())]
+                &trunk.game.moves[..self.branch_index.min(trunk.game.moves.len())]
             }
             _ => &[],
         }
@@ -90,32 +110,51 @@ impl DebugTool {
         self.trunk_prefix().len() + self.branch.len()
     }
 
+    /// Where the timeline starts, or `None` for the normal opening.
+    fn start(&self) -> Option<&SetupSnapshot> {
+        self.setup
+            .as_ref()
+            .or_else(|| self.trunk.as_ref()?.start.as_ref())
+    }
+
+    /// The loaded game, while the timeline is still exactly that game.
+    fn unchanged_trunk(&self) -> Option<&GameRecordV2> {
+        let game = &self.trunk.as_ref()?.game;
+        (self.setup.is_none() && self.branch.is_empty() && self.branch_index >= game.moves.len())
+            .then_some(game)
+    }
+
     pub(crate) fn initial_state(&self) -> GameState {
         let mut state = GameState::new();
-        if let Some(setup) = &self.setup {
-            state.restore_position(setup.board.clone(), setup.turn, setup.draw_counter);
+        if let Some(start) = self.start() {
+            state.restore_position(start.board.clone(), start.turn, start.draw_counter);
         } else {
             state.setup_initial_position();
+            self.rules.restore_opening(&mut state);
         }
         state
     }
 
-    /// Rebuild live state to the given ply by replaying MoveRecords.
-    pub fn rebuild_to(&mut self, cursor: usize) -> Result<(), String> {
-        let cursor = cursor.min(self.timeline_len());
-        // Keep the displayed board and cursor together if any move fails.
+    /// The state after the first `cursor` plies, found by replaying MoveRecords.
+    fn state_at(&self, cursor: usize) -> Result<GameState, String> {
         let mut state = self.initial_state();
         for (i, record) in self.timeline().take(cursor).enumerate() {
             let mv = GameHistory::record_to_move(record)
                 .map_err(|error| format!("Invalid move at ply {}: {error}", i + 1))?;
             state.set_current_turn(record.color);
-            state.make_move(mv);
+            state.apply_recorded_move(mv, self.rules);
             if state.get_current_turn() == record.color {
                 return Err(format!("Failed to replay move at ply {}", i + 1));
             }
         }
+        Ok(state)
+    }
 
-        self.game_state = state;
+    /// Rebuild live state to the given ply.
+    pub fn rebuild_to(&mut self, cursor: usize) -> Result<(), String> {
+        let cursor = cursor.min(self.timeline_len());
+        // Keep the displayed board and cursor together if any move fails.
+        self.game_state = self.state_at(cursor)?;
         self.cursor = cursor;
         Ok(())
     }
@@ -158,11 +197,7 @@ impl DebugTool {
 
     /// Snapshot current board as a setup root (after edits). Clears forward branch.
     fn diverge_via_edit(&mut self) {
-        self.setup = Some(SetupSnapshot {
-            board: self.game_state.clone_board(),
-            turn: self.game_state.get_current_turn(),
-            draw_counter: self.game_state.get_turns_without_capture_or_promotion(),
-        });
+        self.setup = Some(SetupSnapshot::of(&self.game_state));
         // Trunk becomes reference-only; timeline is setup + branch.
         self.branch.clear();
         self.eval_series = None;
@@ -178,33 +213,16 @@ impl DebugTool {
     }
 
     pub(crate) fn load_game_record_v2(&mut self, v2: GameRecordV2) -> Result<(), String> {
-        let game_id = v2.game_id.clone();
-        let moves = v2.moves;
-        let len = moves.len();
-        let series = EvalSeriesDto::resolve_for_game(&moves, &game_id);
-        match v2.start {
-            GameStart::Opening => {
-                self.trunk = Some(GameRecord {
-                    timestamp: v2.timestamp,
-                    moves,
-                    result: v2.result,
-                });
-                self.branch_index = len;
-                self.setup = None;
-                self.branch.clear();
-            }
-            GameStart::Position { position } => {
-                let state = position.to_state()?;
-                self.setup = Some(SetupSnapshot {
-                    board: state.clone_board(),
-                    turn: state.get_current_turn(),
-                    draw_counter: state.get_turns_without_capture_or_promotion(),
-                });
-                self.trunk = None;
-                self.branch_index = 0;
-                self.branch = moves;
-            }
-        }
+        let start = match &v2.start {
+            GameStart::Opening => None,
+            GameStart::Position { position } => Some(SetupSnapshot::of(&position.to_state()?)),
+        };
+        self.rules = v2.rules_version;
+        let series = EvalSeriesDto::resolve_for_game(&v2.moves, &v2.game_id);
+        self.branch_index = v2.moves.len();
+        self.trunk = Some(Trunk { game: v2, start });
+        self.setup = None;
+        self.branch.clear();
         self.eval_series = series;
         self.rebuild_to(0)
     }
@@ -275,7 +293,17 @@ impl DebugTool {
                 )
             }
             crate::game_state::MoveData::FreeEagle { path } => {
-                format!(" free-eagle path_len={}", path.len())
+                let stops = path.get(1..path.len().saturating_sub(1)).unwrap_or(&[]);
+                stops
+                    .iter()
+                    .map(|stop| {
+                        format!(
+                            " via {},{}",
+                            Self::internal_to_shogi_file(stop.file()),
+                            Self::internal_to_shogi_rank(stop.rank())
+                        )
+                    })
+                    .collect()
             }
             crate::game_state::MoveData::Standard => String::new(),
         };
@@ -339,7 +367,7 @@ impl DebugTool {
             || self
                 .trunk
                 .as_ref()
-                .map(|t| self.branch_index < t.moves.len())
+                .map(|t| self.branch_index < t.game.moves.len())
                 .unwrap_or(false)
         {
             lines.push(format!(
@@ -356,14 +384,8 @@ impl DebugTool {
         if let Some(w) = self.game_state.get_winner() {
             lines.push(format!("Winner: {:?} (all opponent royals captured)", w));
         }
-        if self.game_state.is_draw_by_progress_rule() {
-            lines.push("Draw: 100-move rule".to_string());
-        }
-        if self.game_state.is_draw_by_fivefold_repetition() {
-            lines.push("Draw: fivefold repetition".to_string());
-        }
-        if self.game_state.is_draw_by_insufficient_material() {
-            lines.push("Draw: insufficient material".to_string());
+        if let Some(reason) = self.game_state.draw_reason() {
+            lines.push(format!("Draw: {reason}"));
         }
         lines.push(format!("Black in check: {}", black_in_check));
         lines.push(format!("White in check: {}", white_in_check));
@@ -371,8 +393,18 @@ impl DebugTool {
         lines.join("\n")
     }
 
+    pub(crate) fn require_current_rules(&self) -> Result<(), String> {
+        if self.rules != RulesVersion::CURRENT {
+            return Err(
+                "Legacy rules — replay only. Start a new game to play under current rules.".into(),
+            );
+        }
+        Ok(())
+    }
+
     /// Apply a live move onto the branch at the current cursor.
     fn apply_live_move(&mut self, mv: Move) -> Result<String, String> {
+        self.require_current_rules()?;
         let color = self.game_state.get_current_turn();
         let move_number = self.cursor + 1;
         let turn_before = color;
@@ -423,35 +455,48 @@ impl DebugTool {
             .collect()
     }
 
-    fn build_save_record(&self) -> GameRecord {
-        let timestamp = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_secs();
+    fn build_save_record(&self, timestamp: u64) -> Result<GameRecordV2, String> {
+        // Agents, seed and the recorded result only describe the game as it was played.
+        if let Some(game) = self.unchanged_trunk() {
+            return Ok(game.clone());
+        }
 
         let mut moves = self.effective_moves();
-        // Renumber
         for (i, mv) in moves.iter_mut().enumerate() {
             mv.move_number = i + 1;
         }
 
-        let result = match self.game_state.get_winner() {
+        // All moves are saved, so the result is the one at the end of the line,
+        // wherever the cursor is.
+        let end = self.state_at(moves.len())?;
+        let result = match end.get_winner() {
             Some(Color::Black) => Some(GameResult::BlackWins),
             Some(Color::White) => Some(GameResult::WhiteWins),
-            None if self.game_state.is_draw_by_progress_rule()
-                || self.game_state.is_draw_by_fivefold_repetition()
-                || self.game_state.is_draw_by_insufficient_material() =>
-            {
-                Some(GameResult::Draw)
-            }
-            None => None,
+            None => end.draw_reason().map(|_| GameResult::Draw),
         };
 
-        GameRecord {
-            timestamp,
+        Ok(GameRecordV2 {
+            format_version: FORMAT_VERSION,
+            rules_version: RulesVersion::CURRENT,
+            game_id: GameRecordV2::new_id(timestamp),
+            seed: 0,
+            black: AgentSpec::new("unknown"),
+            white: AgentSpec::new("unknown"),
+            start: match self.start() {
+                None => GameStart::Opening,
+                Some(_) => GameStart::Position {
+                    position: BoardPosition::from_state(&self.initial_state()),
+                },
+            },
+            stats: GameStats {
+                move_count: moves.len(),
+                ..GameStats::default()
+            },
             moves,
             result,
-        }
+            timestamp,
+            abort_reason: None,
+        })
     }
 
     pub fn game_state_ref(&self) -> &GameState {
@@ -511,47 +556,19 @@ impl DebugTool {
         self.game_history.list_games_all()
     }
 
+    /// Write the whole timeline, not only the plies up to the cursor.
     pub fn save_current(&self, filename: Option<&str>) -> Result<String, String> {
-        let record = self.build_save_record();
-        if self.setup.is_some() {
-            let position = BoardPosition::from_state(&self.initial_state());
-            let GameRecord {
-                timestamp,
-                moves,
-                result,
-            } = record;
-            let move_count = moves.len();
-            let v2 = GameRecordV2 {
-                format_version: FORMAT_VERSION,
-                game_id: GameRecordV2::new_id(timestamp),
-                seed: 0,
-                black: AgentSpec::new("unknown"),
-                white: AgentSpec::new("unknown"),
-                start: GameStart::Position { position },
-                moves,
-                result,
-                stats: GameStats {
-                    clock: None,
-                    move_count,
-                    elapsed_ms: None,
-                },
-                timestamp,
-                abort_reason: None,
-            };
-            let path = match filename {
-                Some(name) => self.game_history.resolve_game_path(name),
-                None => self
-                    .game_history
-                    .resolve_game_path(&format!("game_{timestamp}.json")),
-            };
-            v2.save_path(&path)?;
-            Ok(format!(
-                "{} (saved as GameRecordV2 with start position)",
-                path.display()
-            ))
-        } else {
-            self.game_history.save_game(&record, filename)
-        }
+        self.require_current_rules()?;
+        let timestamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
+        let default_name = format!("game_{timestamp}.json");
+        let path = self
+            .game_history
+            .resolve_game_path(filename.unwrap_or(&default_name));
+        self.build_save_record(timestamp)?.save_path(&path)?;
+        Ok(path.display().to_string())
     }
 
     /// Start a fresh game from the initial setup (clears trunk/branch).
@@ -601,6 +618,12 @@ impl DebugTool {
             return Ok(Some(String::new()));
         }
 
+        if matches!(
+            parts[0],
+            "turn" | "remove" | "place" | "clear" | "reset" | "move" | "suggest" | "play" | "save"
+        ) {
+            self.require_current_rules()?;
+        }
         match parts[0] {
             "help" => Ok(Some(self.help_text())),
             "quit" | "exit" => Ok(Some("__QUIT__".to_string())),
@@ -664,7 +687,7 @@ impl DebugTool {
                 let trunk_info = if let Some(t) = &self.trunk {
                     format!(
                         "Trunk: {} move records (branch_index={})",
-                        t.moves.len(),
+                        t.game.moves.len(),
                         self.branch_index
                     )
                 } else {
@@ -898,12 +921,7 @@ impl DebugTool {
             "reset" => {
                 self.setup = None;
                 self.branch.clear();
-                if let Some(trunk) = &self.trunk {
-                    self.branch_index = trunk.moves.len();
-                } else {
-                    self.branch_index = 0;
-                    self.trunk = None;
-                }
+                self.branch_index = self.trunk.as_ref().map_or(0, |t| t.game.moves.len());
                 self.rebuild_to(0)?;
                 Ok(Some(
                     "Reset to start of trunk (or initial position).".to_string(),
@@ -1051,6 +1069,67 @@ impl Default for DebugTool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::game_history::GameRecord;
+    use crate::training::record::legacy_to_v2;
+
+    #[test]
+    fn archived_square_mover_replays_but_cannot_branch() {
+        let mut tool = DebugTool::new();
+        let from = Position::new(12, 12).unwrap();
+        let to = Position::new(14, 14).unwrap();
+        let mut state = GameState::new();
+        state.clear_board();
+        state.place_piece(Piece::new(PieceType::SquareMover, Color::Black, from));
+        let mv = Move::new(from, to);
+        let mut game = tool.build_save_record(0).unwrap();
+        game.start = GameStart::Position {
+            position: BoardPosition::from_state(&state),
+        };
+        game.moves = vec![GameHistory::move_to_record(&mv, Color::Black, 1)];
+        let mut json = serde_json::to_value(&game).unwrap();
+        json.as_object_mut().unwrap().remove("rules_version");
+        tool.load_game_record_v2(load_game_json(&json.to_string()).unwrap())
+            .unwrap();
+        tool.forward(1).unwrap();
+        assert!(tool.game_state.get_board().get_piece(to).is_some());
+        tool.back(1).unwrap();
+        assert!(tool.snapshot().legacy_replay);
+        assert!(tool.apply_live_move(mv).is_err());
+        assert!(tool.save_current(None).is_err());
+        game.rules_version = RulesVersion::PieceRules349;
+        tool.load_game_record_v2(game).unwrap();
+        assert!(tool.forward(1).is_err());
+        tool.new_game();
+        assert!(!tool.snapshot().legacy_replay);
+    }
+
+    #[test]
+    fn archived_game_may_leave_a_piece_stuck_without_promoting() {
+        let mut state = GameState::new();
+        state.clear_board();
+        let from = Position::new(12, 34).unwrap();
+        let to = Position::new(12, 35).unwrap();
+        state.place_piece(Piece::new(PieceType::OxChariot, Color::Black, from));
+        let mut game = DebugTool::new().build_save_record(0).unwrap();
+        game.start = GameStart::Position {
+            position: BoardPosition::from_state(&state),
+        };
+        game.moves = vec![GameHistory::move_to_record(
+            &Move::new(from, to),
+            Color::Black,
+            1,
+        )];
+        for (rules, replays) in [
+            (RulesVersion::Legacy, true),
+            (RulesVersion::PieceRules349, true),
+            (RulesVersion::PieceRules351, false),
+        ] {
+            game.rules_version = rules;
+            let mut tool = DebugTool::new();
+            tool.load_game_record_v2(game.clone()).unwrap();
+            assert_eq!(tool.forward(1).is_ok(), replays, "{rules:?}");
+        }
+    }
 
     #[test]
     fn borrowed_timeline_lookup_matches_owned_trunk_branch_and_setup() {
@@ -1064,10 +1143,13 @@ mod tests {
                 )
             })
             .collect();
-        tool.trunk = Some(GameRecord {
-            timestamp: 0,
-            moves: moves[..4].to_vec(),
-            result: None,
+        tool.trunk = Some(Trunk {
+            game: legacy_to_v2(GameRecord {
+                timestamp: 0,
+                moves: moves[..4].to_vec(),
+                result: None,
+            }),
+            start: None,
         });
         tool.branch = moves[4..].to_vec();
         let check = |tool: &DebugTool| {
@@ -1156,6 +1238,66 @@ mod tests {
         assert_eq!(BoardPosition::from_state(loaded.game_state_ref()), start);
         loaded.forward(1).unwrap();
         assert_eq!(BoardPosition::from_state(loaded.game_state_ref()), after);
+    }
+
+    /// A two-royal position that Black wins on the first move.
+    fn won_in_one() -> DebugTool {
+        let mut tool = DebugTool::new();
+        for command in [
+            "clear",
+            "turn black",
+            "place black King 1 36",
+            "place black Rook 10 10",
+            "place white King 10 1",
+            "move 10 10 10 1 n",
+        ] {
+            tool.process_command(command).unwrap();
+        }
+        assert_eq!(tool.game_state_ref().get_winner(), Some(Color::Black));
+        tool
+    }
+
+    #[test]
+    fn saving_from_an_earlier_ply_keeps_the_winner() {
+        let temp = crate::test_support::TempDir::new();
+        let path = temp.path().join("won.json");
+        let mut tool = won_in_one();
+        tool.back(1).unwrap();
+        tool.save_current(path.to_str()).unwrap();
+
+        let saved = GameRecordV2::load_path(&path).unwrap();
+        assert_eq!(saved.moves.len(), 1);
+        assert!(matches!(saved.result, Some(GameResult::BlackWins)));
+    }
+
+    #[test]
+    fn loaded_game_keeps_its_start_players_and_result() {
+        let temp = crate::test_support::TempDir::new();
+        let path = temp.path().join("copy.json");
+        let mut game = won_in_one().build_save_record(0).unwrap();
+        game.black = AgentSpec::new("ab");
+        game.seed = 7;
+        // A recorded result can come from outside the position, such as a time loss.
+        game.result = Some(GameResult::WhiteWins);
+
+        let mut tool = DebugTool::new();
+        tool.load_game_record_v2(game).unwrap();
+        let start = BoardPosition::from_state(tool.game_state_ref());
+        tool.save_current(path.to_str()).unwrap();
+        let copy = GameRecordV2::load_path(&path).unwrap();
+        assert_eq!((copy.black.name.as_str(), copy.seed), ("ab", 7));
+        assert!(matches!(copy.result, Some(GameResult::WhiteWins)));
+
+        tool.process_command("remove 10 10").unwrap();
+        tool.process_command("reset").unwrap();
+        assert_eq!(BoardPosition::from_state(tool.game_state_ref()), start);
+        assert_eq!(tool.timeline_len(), 1);
+
+        // A different continuation is no longer that game.
+        tool.process_command("move 10 10 10 5 n").unwrap();
+        let other = tool.build_save_record(0).unwrap();
+        assert_eq!((other.black.name.as_str(), other.seed), ("unknown", 0));
+        assert!(other.result.is_none());
     }
 
     #[test]

@@ -179,7 +179,7 @@ impl Network {
             .map_err(|_| "NNUE cache poisoned")?;
         let key = (path.clone(), d.sha256.clone(), d.output_mode);
         if let Some((cached_key, network)) = cache.as_ref() {
-            if cached_key == &key {
+            if cached_key == &key && network.width == d.width {
                 return Ok(Arc::clone(network));
             }
         }
@@ -288,22 +288,18 @@ impl Accumulator {
         self.change_cached(p, sign);
     }
     pub fn residual(&self, stm: Color) -> i32 {
+        self.scaled_residual(stm, 1.)
+    }
+    // Scale the P01 output before integer rounding, keeping the shared network immutable.
+    pub(crate) fn scaled_residual(&self, stm: Color, multiplier: f32) -> i32 {
         let w = self.net.width;
         let first = usize::from(stm == Color::White);
         INPUT.with(|input| {
             let mut x = input.borrow_mut();
             x.resize(2 * w, 0);
             for side in 0..2 {
-                for (d, &a) in x[side * w..(side + 1) * w]
-                    .iter_mut()
-                    .zip(&self.sums[(first ^ side) * w..((first ^ side) + 1) * w])
-                {
-                    // Exact i32 form of ((a*127+2048)/4096).clamp(0,127): below -16 the
-                    // quotient is <= 0 and above 4128 it is >= 127, so pre-clamping a
-                    // keeps the product in i32 and lets the loop vectorize.
-                    let a = a.clamp(-16, 4128);
-                    *d = ((a * 127 + 2048) / 4096).clamp(0, 127) as u8;
-                }
+                let sums = &self.sums[(first ^ side) * w..((first ^ side) + 1) * w];
+                packed::activate(sums, &mut x[side * w..(side + 1) * w]);
             }
             let mut h = [0i32; 32];
             packed::affine32(&x, &self.net.h1, &mut h);
@@ -320,7 +316,9 @@ impl Accumulator {
                 result += ((sum + self.net.b2[j] + 32) / 64).clamp(0, 127) as f32 / 127.
                     * self.net.out[j];
             }
-            (result * 1000.).round().clamp(-100_000., 100_000.) as i32
+            (result * 1000. * multiplier)
+                .round()
+                .clamp(-100_000., 100_000.) as i32
         })
     }
     pub fn matches_rebuild(&self, board: &Board) -> bool {
@@ -331,7 +329,10 @@ pub fn material(board: &Board, weights: &crate::eval::EvalWeights) -> f32 {
     let mut sums = [0f32; 2];
     for (i, c) in [Color::Black, Color::White].into_iter().enumerate() {
         for p in board.pieces_by_color(c) {
-            sums[i] += crate::eval::material_piece_value(p, weights);
+            sums[i] += weights.v9.as_ref().map_or_else(
+                || crate::eval::material_piece_value(p, weights),
+                |model| model.price(p),
+            );
         }
     }
     sums[0] - sums[1]
@@ -741,6 +742,9 @@ pub(crate) mod tests {
         assert!(Arc::ptr_eq(&still_cached, &loaded_again));
         drop(still_cached);
         drop(loaded_again);
+        let mut wrong_width = d.clone();
+        wrong_width.width = 64;
+        assert!(Network::load(&dir.join("model.json"), &wrong_width).is_err());
         let mut wrong_mode = d.clone();
         wrong_mode.output_mode = OutputMode::Total;
         assert!(Network::load(&dir.join("model.json"), &wrong_mode).is_err());

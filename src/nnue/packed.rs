@@ -1,5 +1,34 @@
 //! Exact byte dot products for the first dense layer, with a portable fallback.
 
+/// Rounds accumulator sums to the first layer's inputs, `0..=127`.
+pub(super) fn activate(sums: &[i32], out: &mut [u8]) {
+    #[cfg(target_arch = "x86_64")]
+    if is_x86_feature_detected!("avx2") {
+        // SAFETY: runtime detection guarantees AVX2.
+        unsafe { activate_avx2(sums, out) };
+        return;
+    }
+    activate_portable(sums, out);
+}
+
+// The same loop, compiled for AVX2 even when the rest of the build is not.
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx2")]
+unsafe fn activate_avx2(sums: &[i32], out: &mut [u8]) {
+    activate_portable(sums, out);
+}
+
+#[inline(always)]
+fn activate_portable(sums: &[i32], out: &mut [u8]) {
+    for (d, &a) in out.iter_mut().zip(sums) {
+        // Exact i32 form of ((a*127+2048)/4096).clamp(0,127): below -16 the
+        // quotient is <= 0 and above 4128 it is >= 127, so pre-clamping a
+        // keeps the product in i32 and lets the loop vectorize.
+        let a = a.clamp(-16, 4128);
+        *d = ((a * 127 + 2048) / 4096).clamp(0, 127) as u8;
+    }
+}
+
 fn scalar(x: &[u8], weights: &[i8]) -> i32 {
     x.iter()
         .zip(weights)
@@ -125,6 +154,22 @@ pub(super) fn dot(x: &[u8], weights: &[i8]) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn activation_matches_the_exact_formula_in_every_lane() {
+        let sums: Vec<i32> = (-200..5000)
+            .chain([i32::MIN, i32::MAX, -1_000_000, 1_000_000])
+            .collect();
+        let expected: Vec<u8> = sums
+            .iter()
+            .map(|&a| ((i64::from(a) * 127 + 2048) / 4096).clamp(0, 127) as u8)
+            .collect();
+        for skip in 0..8 {
+            let mut out = vec![0; sums.len() - skip];
+            activate(&sums[skip..], &mut out);
+            assert_eq!(out, expected[skip..]);
+        }
+    }
 
     #[cfg(target_arch = "x86_64")]
     #[test]

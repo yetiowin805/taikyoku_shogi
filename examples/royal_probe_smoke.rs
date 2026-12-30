@@ -190,7 +190,7 @@ fn run() -> Result<(), String> {
                 let before = BoardPosition::from_state(state);
                 let legal = state.generate_legal_moves();
                 for cp in &cells {
-                    let player = AlphaBetaPlayer::from_checkpoint(cp.clone());
+                    let player = AlphaBetaPlayer::from_checkpoint(cp.clone()).unwrap();
                     let mut cfg = player.config().clone();
                     cfg.depth = 8;
                     cfg.max_time_ms = Some(100);
@@ -293,7 +293,7 @@ fn run() -> Result<(), String> {
                         let mut cp = cp.clone();
                         cp.weights = weights(&cp.weights, v);
                         cp.search_defaults.q_own_large_only = true;
-                        let player = AlphaBetaPlayer::from_checkpoint(cp);
+                        let player = AlphaBetaPlayer::from_checkpoint(cp).unwrap();
                         let mut cfg = player.config().clone();
                         cfg.depth = 8;
                         cfg.max_time_ms = Some(3000);

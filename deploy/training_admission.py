@@ -27,19 +27,27 @@ from supervise import BoundaryLeases
 
 def freeze_models(models, control, *, search_variants=False, generation=None):
     entries, bindings = [], {}
+    digests = {}
     (control / "models").mkdir(exist_ok=True)
     for directory in models:
         source = directory / "model.json"
         checkpoint = a.read(source)
         name = directory.name
-        if checkpoint.get("name") != name or not checkpoint.get("weights", {}).get("nnue"):
+        descriptor = checkpoint.get("weights", {}).get("nnue")
+        material_trial = (
+            generation == "v9"
+            and name.startswith("v9_")
+            and name.endswith("_Mat")
+            and checkpoint.get("weights", {}).get("v9")
+        ) or (generation == "v8_experiments_2" and name.startswith("v8x2_LateMat_"))
+        if checkpoint.get("name") != name or not (descriptor or material_trial):
             raise ValueError("Completed NNUE model identity missing: " + str(source))
-        descriptor = checkpoint["weights"]["nnue"]
-        export = source.parent / descriptor["file"]
-        artifact_storage.snapshot_blob(export, export, descriptor["sha256"])
+        if descriptor:
+            export = source.parent / descriptor["file"]
+            artifact_storage.snapshot_blob(export, export, descriptor["sha256"], digests=digests)
         # Copy into the immutable model store, then use a stable admission path
         # independent of the training output's retention or future continuations.
-        snapshot = a.snapshot_model(source, source.read_bytes(), control)
+        snapshot = a.snapshot_model(source, source.read_bytes(), control, digests=digests)
         frozen = a.read(snapshot["snapshot"])
         target = control / "admitted-models" / name / "model.json"
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -47,7 +55,7 @@ def freeze_models(models, control, *, search_variants=False, generation=None):
             raise ValueError("Admitted model changed: " + name)
         if not target.exists():
             a.atomic(target, frozen)
-        bindings[str(target)] = a.snapshot_model(target, target.read_bytes(), control)
+        bindings[str(target)] = a.snapshot_model(target, target.read_bytes(), control, digests=digests)
         entry = dict(id=name, model=str(target))
         if generation is not None:
             entry["generation"] = generation
@@ -70,7 +78,9 @@ def check_storage(models, control, run):
     requirements = {control: 3 * sum((run / p).stat().st_size for p in paths if (run / p).exists()) + 1024**2}
     missing = {}
     for directory in models:
-        descriptor = a.read(directory / "model.json")["weights"]["nnue"]
+        descriptor = a.read(directory / "model.json")["weights"].get("nnue")
+        if not descriptor:
+            continue
         if not (store / (descriptor["sha256"] + ".nnue")).exists():
             missing[descriptor["sha256"]] = (directory / descriptor["file"]).stat().st_size
     requirements[store] = requirements.get(store, 0) + sum(missing.values())
@@ -87,21 +97,13 @@ def check_storage(models, control, run):
 
 
 def validate_entries(bundle, entries, bindings, smoke=None):
-    defaults = [a.read(e["model"]).get("search_defaults", {}) for e in entries]
-    policies = [settings.get("experiment", "baseline") for settings in defaults]
-    trials = [settings.get("trial", "none") for settings in defaults]
-    engine_updates.require_search_support(bundle["engine_bin"], policies, trials)
-    for entry in entries:
-        path = entry["model"]
-        a.validate_model_binding(path, bindings[path])
-        for command in (
-            [bundle["engine_bin"], "tournament-game-validate", path],
-            [bundle["analyzer_bin"], "--validate-model", path],
-        ):
-            subprocess.run(command, check=True, capture_output=True, text=True)
-        if smoke is not None:
-            if a.file_digest(Path(smoke["game"])) != smoke["sha256"]:
-                raise ValueError("Admission smoke game changed")
+    pinned = [(Path(e["model"]), [bindings[e["model"]]]) for e in entries]
+    engine_updates.validate_pinned(a, bundle, pinned)
+    if smoke is not None:
+        if a.file_digest(Path(smoke["game"])) != smoke["sha256"]:
+            raise ValueError("Admission smoke game changed")
+        for entry in entries:
+            path = entry["model"]
             result = subprocess.run(
                 [bundle["analyzer_bin"], smoke["game"], str(smoke["ply"]), path, "1", "120000"],
                 check=True,
@@ -255,8 +257,8 @@ def admit_checkpoints(run, models, report, *, search_variants=False, generation=
         for entry in entries:
             binding = bindings[entry["model"]]
             files = {entry["model"]: binding["sha256"]}
-            nnue = a.read(entry["model"])["weights"]["nnue"]
-            files[nnue["file"]] = nnue["sha256"]
+            if nnue := a.read(entry["model"])["weights"].get("nnue"):
+                files[nnue["file"]] = nnue["sha256"]
             pinned.append(dict(entrant=entry, files=files))
         command = dict(kind="admit", entrants=pinned)
         intent = report / "live-intent.json"
@@ -307,11 +309,14 @@ def confirmed_admission(config, name):
 
 
 def prepare_search_variants(config, *, bundle=None):
-    """Derive immutable search arms from registered baselines, sharing NNUE files.
+    """Derive immutable search arms from registered checkpoints, sharing NNUE files.
 
     A string policy uses base_entrant; an object explicitly selects another
-    base_entrant, experiment and an optional October 2026 generation-three trial.
-    Distinct (base, policy, trial) tuples allow one search
+    base_entrant, experiment and an optional trial. Omission means no trial,
+    including when the source checkpoint uses one.
+    Non-baseline sources require an exact experiment and trial in source_search.
+    An optional quiescence_depth overrides the inherited checkpoint depth. Distinct
+    (base, policy, trial, effective depth) tuples allow one search
     package to be tested on several networks in a single coordinator transaction.
     """
     run, out = Path(config["run"]), Path(config["out"])
@@ -319,17 +324,20 @@ def prepare_search_variants(config, *, bundle=None):
     variants = config["search_variants"]
     if not isinstance(variants, dict) or not variants:
         raise ValueError("Require distinct search policies")
+    required = {"base_entrant", "experiment"}
+    allowed = required | {"trial", "quiescence_depth"}
     resolved = []
-    seen = set()
     for name, spec in variants.items():
+        depth = None
         if isinstance(spec, str):
             base_id, policy, trial = config["base_entrant"], spec, "none"
-        elif isinstance(spec, dict) and set(spec) in (
-            {"base_entrant", "experiment"},
-            {"base_entrant", "experiment", "trial"},
-        ):
+        elif isinstance(spec, dict) and required <= spec.keys() <= allowed:
             base_id, policy = spec["base_entrant"], spec["experiment"]
             trial = spec.get("trial", "none")
+            if "quiescence_depth" in spec:
+                depth = spec["quiescence_depth"]
+                if type(depth) is not int or not 0 <= depth <= 2**32 - 1:
+                    raise ValueError("Invalid quiescence depth")
         else:
             raise ValueError("Invalid search variant specification")
         if not isinstance(base_id, str) or not isinstance(policy, str) or not policy or policy == "baseline":
@@ -338,19 +346,17 @@ def prepare_search_variants(config, *, bundle=None):
             raise ValueError("Invalid search trial")
         if Path(name).name != name or name in (".", "..", base_id):
             raise ValueError("Invalid search entrant identity or policy")
-        if (base_id, policy, trial) in seen:
-            raise ValueError("Require distinct search policies per baseline")
-        seen.add((base_id, policy, trial))
-        resolved.append((name, base_id, policy, trial))
+        resolved.append((name, base_id, policy, trial, depth))
     bundle = engine_updates.verify(a, bundle) if bundle is not None else engine_updates.active(a, run)
     engine_updates.require_search_support(
         bundle["engine_bin"],
-        [policy for _, _, policy, _ in resolved],
-        [trial for _, _, _, trial in resolved],
+        [policy for _, _, policy, _, _ in resolved],
+        [trial for _, _, _, trial, _ in resolved],
     )
     bases = {}
+    source_search = config.get("source_search", {})
     # Validate every source before writing any candidate descriptor.
-    for _, base_id, _, _ in resolved:
+    for _, base_id, _, _, _ in resolved:
         if base_id in bases:
             continue
         base = next(e for e in state["entrants"] if e["id"] == base_id)
@@ -358,23 +364,42 @@ def prepare_search_variants(config, *, bundle=None):
             raise ValueError("Search variants require a current-engine NNUE baseline")
         source = Path(base["model"])
         checkpoint = a.read(source)
-        if checkpoint.get("search_defaults", {}).get("experiment", "baseline") not in ("baseline", "q_fix"):
-            raise ValueError("Search baseline must use the baseline or corrected baseline policy")
-        if checkpoint.get("search_defaults", {}).get("trial", "none") != "none":
-            raise ValueError("Search baseline must use the unchanged trial")
+        defaults = checkpoint.get("search_defaults", {})
+        inherited = dict(experiment=defaults.get("experiment", "baseline"), trial=defaults.get("trial", "none"))
+        if base_id in source_search:
+            if inherited != source_search[base_id]:
+                raise ValueError(f"Search variant source search settings changed: {base_id}")
+        else:
+            if inherited["experiment"] not in ("baseline", "q_fix"):
+                raise ValueError("Search baseline must use the baseline or corrected baseline policy")
+            if inherited["trial"] != "none":
+                raise ValueError("Search baseline must use the unchanged trial")
         descriptor = checkpoint["weights"]["nnue"]
         network = (source.parent / descriptor["file"]).resolve()
         if a.file_digest(network) != descriptor["sha256"]:
             raise ValueError("Baseline NNUE hash mismatch")
         bases[base_id] = (base, source, checkpoint, network)
+    seen = set()
+    for _, base_id, policy, trial, depth in resolved:
+        defaults = bases[base_id][2].get("search_defaults", {})
+        inherited_depth = defaults.get("quiescence_depth", 2)
+        effective = (policy, trial, inherited_depth if depth is None else depth)
+        if (base_id, effective) in seen:
+            raise ValueError("Require distinct search policies per baseline")
+        seen.add((base_id, effective))
+        if effective == (defaults.get("experiment", "baseline"), defaults.get("trial", "none"), inherited_depth):
+            raise ValueError(f"Search variant duplicates the source search settings: {base_id}")
     models = []
-    for name, base_id, policy, trial in resolved:
+    for name, base_id, policy, trial, depth in resolved:
         _, _, checkpoint, network = bases[base_id]
         model = copy.deepcopy(checkpoint)
         model["name"] = name
-        model.setdefault("search_defaults", {})["experiment"] = policy
-        if trial != "none":
-            model["search_defaults"]["trial"] = trial
+        defaults = model.setdefault("search_defaults", {})
+        defaults["experiment"] = policy
+        if trial != "none" or "trial" in defaults:
+            defaults["trial"] = trial
+        if depth is not None:
+            defaults["quiescence_depth"] = depth
         model["weights"]["nnue"]["file"] = str(network)
         directory = out / name
         directory.mkdir(parents=True, exist_ok=True)
