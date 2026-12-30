@@ -97,8 +97,8 @@ The drop in giveaways is partly true by construction. The matches are the real t
 | Root rule | 200 ms a move | 1.5 | 100 | **66.0% ± 3.7** |
 
 At 200 ms about half the moves only finish depth 1, against fewer than 1% in the tournament, so that row could have
-come from depth-1 blunders. The depth-2 row rules that out, and it gives the rules no credit for the time they save. The gain
-does not visibly shrink between mean depths 1.5 and 2.7.
+come from depth-1 blunders. The depth-2 row rules that out, and it gives the rules no credit for the time they save. With both
+rules, the gain does not visibly shrink between depth 2 and a mean depth of 2.7.
 The harness can detect losses too: the same base without its walking credit scored 38% ± 5 in 46 games, matching the tournament.
 
 **The queued policy v3 fix does not cover this.** [#359](../search_control_study_20261230/README.md) found that the null move
