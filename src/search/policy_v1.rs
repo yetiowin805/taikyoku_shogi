@@ -102,6 +102,8 @@ impl RootCuts {
 struct Descriptor {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     control: Option<super::policy_v3::Control>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    giveaway: Option<super::Giveaway>,
     recipe: Recipe,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     first: Option<net::Weights>,
@@ -188,6 +190,10 @@ fn rank(indices: &mut [usize], score: impl Fn(usize) -> f32) {
 impl Policy {
     pub(super) fn control(&self) -> Option<super::policy_v3::Control> {
         self.0.data.control
+    }
+
+    pub(super) fn giveaway(&self) -> Option<super::Giveaway> {
+        self.0.data.giveaway
     }
 
     fn recipe(&self) -> Recipe {

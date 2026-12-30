@@ -396,6 +396,7 @@ struct SearchContext {
     killers: Vec<[Option<MoveKey>; 2]>,
     // Policy v3 only. The last sibling cutoff can be a capture or a quiet.
     control: Option<Control>,
+    giveaway: Option<Giveaway>,
     refute: Vec<Option<MoveKey>>,
     policy_path: policy_v1::Path,
     /// Quiet history: (from_index << 16) | to_index → score.
@@ -514,6 +515,7 @@ impl SearchContext {
             q_tt,
             killers: Vec::new(),
             control: None,
+            giveaway: None,
             refute: Vec::new(),
             policy_path: policy_v1::Path::default(),
             history: HashMap::default(),
@@ -804,6 +806,37 @@ fn moves_resolving_last_royal_check(state: &mut GameState) -> Vec<Move> {
 
 pub fn royal_probe_evasions(state: &mut GameState) -> Option<Vec<Move>> {
     last_royal_evasions(state)
+}
+
+/// Policy v4, #361. Test the two giveaway rules independently of NQ/NQF.
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+enum Giveaway {
+    Root,
+    Frontier,
+    Both,
+}
+
+/// Before moving: even after crediting the sweep, losing the mover costs
+/// more than 20 points. Ignore already attacked pieces and royal captures.
+fn risks_material(state: &GameState, weights: &EvalWeights, mv: &Move, floor: f32) -> bool {
+    let Some(piece) = state.get_board().get_piece(mv.from) else {
+        return false;
+    };
+    let price = material_piece_value(&piece, weights);
+    if price < floor {
+        return false;
+    }
+    let (enemy, own) = capture_material_exchange(state, weights, mv);
+    price + own - enemy > 20.
+        && !capture_takes_enemy_royal(state, mv)
+        && !attacked_memo(state, mv.from, state.get_current_turn().opposite())
+}
+
+/// After moving: include newly opened lines. Preserve forcing checks.
+fn exposed_landing(pos: &GameState, mv: &Move) -> bool {
+    pos.get_board()
+        .is_position_attacked_by_color(mv.to, pos.get_current_turn())
+        && !stm_last_royal_in_check(pos)
 }
 
 /// True when a capture hangs a high-value mover and should be skipped in AB.
@@ -2078,6 +2111,10 @@ pub fn search_with_progress(
         .policy_v1
         .as_ref()
         .and_then(policy_v1::Policy::control);
+    ctx.giveaway = weights
+        .policy_v1
+        .as_ref()
+        .and_then(policy_v1::Policy::giveaway);
     let max_depth = ctx.search_depth;
 
     let mut pos = nnue_root.take().unwrap_or_else(|| state.clone());
@@ -2185,6 +2222,9 @@ pub fn search_with_progress(
     }
     let mut policy_defenses = Vec::new();
     let mut policy_cuts = policy_v1::RootCuts::default();
+    // Previous completed score of the same parity. Depth two compares
+    // against stand pat, depth one has no room for a recapture.
+    let mut horizons = [static_eval, MATE_SCORE_BAND - 1];
     'depths: for d in 1..=max_depth {
         if ctx.timed_out() {
             break;
@@ -2239,6 +2279,10 @@ pub fn search_with_progress(
             );
         }
         policy_cuts.narrow(d, &mut moves, &completed_best);
+        let parity = (d % 2) as usize;
+        let mut guard_root = matches!(ctx.giveaway, Some(Giveaway::Root | Giveaway::Both))
+            && !in_lr_check
+            && moves.len() > 1;
         let active_policy = root_policy.filter(|p| p.active(d, &ctx));
         if let Some(policy) = active_policy.filter(|p| !p.selects()) {
             // Reordering at the end of an iteration changes these indices.
@@ -2261,6 +2305,7 @@ pub fn search_with_progress(
             let mut iter_lines: Vec<(Move, i32)> = Vec::with_capacity(moves.len());
             let mut finished_iteration = true;
             let mut sib_reps: HashMap<u64, (i32, i32)> = HashMap::default();
+            let mut rejected = false;
             let mut root_searched = 0usize;
             let mut exact_root_lines = Vec::new();
             // Do not let endpoint aliases select a different two-leg route as the incumbent.
@@ -2390,6 +2435,12 @@ pub fn search_with_progress(
                     ctx.sib_reduced += 1;
                 }
 
+                let bar = (guard_root
+                    && proven_check != Some(mv)
+                    && exposed_landing(&pos, mv)
+                    && risks_material(state, weights, mv, 0.))
+                .then_some(horizons[parity]);
+
                 // Root PVS: first move full window (PV); later moves null-window then
                 // full-window research on fail-high (research keeps full q depth).
                 let candidate_start_alpha = alpha;
@@ -2414,6 +2465,7 @@ pub fn search_with_progress(
                 } else {
                     ctx.root_pvs_tried += 1;
                     let probe_a = rel_expected.map(|exp| alpha.max(exp)).unwrap_or(alpha);
+                    let probe_a = bar.map_or(probe_a, |limit| probe_a.max(limit));
                     let nw_beta = probe_a.saturating_add(1);
                     let mut s = if reduction > 0 {
                         let reduced = child_depth - reduction;
@@ -2482,6 +2534,12 @@ pub fn search_with_progress(
                     finished_iteration = false;
                     break;
                 }
+                // A failed scout at the higher threshold is only a bound.
+                // Never copy it to the incumbent, history or a sibling.
+                if bar.is_some_and(|limit| score <= limit && score < MATE_SCORE_BAND) {
+                    rejected = true;
+                    continue;
+                }
                 if let Some(k) = wipe_key {
                     sib_reps.entry(k).or_insert((score, e_i));
                 }
@@ -2547,6 +2605,13 @@ pub fn search_with_progress(
                 }
                 break 'depths;
             }
+            // If only rejected lines might avoid mate, try this depth again
+            // without the filter. Never record an artificial loss or sentinel.
+            if rejected && iter_score <= -MATE_SCORE_BAND {
+                guard_root = false;
+                width = i32::MAX;
+                continue;
+            }
             if width != i32::MAX && (iter_score <= low || iter_score >= high) {
                 width = if iter_score.abs() >= MATE_SCORE_BAND {
                     i32::MAX
@@ -2562,6 +2627,7 @@ pub fn search_with_progress(
             completed_score = iter_score;
             completed_depth = d;
             actual_completed_depth = d;
+            horizons[parity] = iter_score;
             let duration = iteration_started.elapsed();
             previous_iteration_duration = last_iteration_duration;
             last_iteration_duration = Some(duration);
@@ -3404,9 +3470,18 @@ fn search_move_list(
         let previous_move = ctx.experiments.previous_move;
         let incoming_move = experiments::incoming_move(state, mv, ctx);
         let quiet_entry = (!is_capture).then(|| QuietEntry::new(mv));
+        let guard_landing = depth == 1
+            && matches!(ctx.giveaway, Some(Giveaway::Frontier | Giveaway::Both))
+            && !in_check
+            && (actually_searched > 0 || i + 1 < moves.len())
+            && risks_material(state, weights, mv, 240.);
         let Some(undo) = state.make_move_for_search_with_weights(mv.clone(), weights) else {
             continue;
         };
+        if guard_landing && exposed_landing(state, mv) {
+            state.unmake_move_for_search(undo);
+            continue;
+        }
         ctx.experiments.quiet_entry = quiet_entry;
         ctx.experiments.previous_move = incoming_move;
         if weights.policy_v1.is_some() {
