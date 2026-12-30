@@ -8,8 +8,8 @@ seen the threat land, so the giveaway looks like a defence. The threat is still 
 
 - It happens 11 times per side per game and costs about 1,070 points, more than a Great General.
 - Two small rules remove most of it and make the search 25–33% *cheaper* at equal depth on ordinary positions.
-- With both rules, `v10_6CmB_W40_P10` scored 69% ± 4 against itself without them at fixed depth 2, and is ahead at
-  1 second a move ([results](#two-rules)). The tournament searches about one ply deeper than that, so it still needs a real test.
+- `v10_6CmB_W40_P10` with both rules beat itself without them: 69% ± 4 at fixed depth 2, and 68% ± 5 at 1 second
+  a move ([results](#two-rules)). The tournament searches about one ply deeper, so this still needs a real test.
 
 Among the refinements in the [handoff](../eval_handoff_20261229/README.md), one is worth a slot: fade the network
 as pieces leave the board. The rest should be dropped or are too small to measure (see [the table](#the-refinements)).
@@ -19,7 +19,7 @@ as pieces leave the board. The rest should be dropped or are too small to measur
 | Priority | Entrant | Question it settles |
 |---|---|---|
 | 1 | `v10_6CmB_W40_P10` with both rules | Does the gain survive at tournament depth? |
-| 2 | One strong policy v2 agent with both rules | Does it transfer? Policy agents make the same mistake at the same depths. |
+| 2 | The best policy v2 or v3 agent with both rules | Does it transfer? Policy v2 agents make the same mistake at the same depths. |
 | 3 | `v10_6CmB_W40_P10`, network 10% early and 2% late | Is the network's late contribution noise? |
 
 Pair each with its own parent, colours swapped, for about 100 games. That gives ±32 Elo. The usual 20 games give
@@ -92,13 +92,20 @@ The drop in giveaways is partly true by construction. The matches are the real t
 
 | Against `v10_6CmB_W40_P10` | Limit | Mean depth | Games | Score |
 |---|---|---:|---:|---:|
-| Both rules | 1,000 ms a move | 2.7 | 33 | **63.6% ± 6.3** |
+| Both rules | 1,000 ms a move | 2.7 | 41 | **67.7% ± 5.3** |
 | Both rules | Depth 2 | 2.0 | 100 | **69.4% ± 3.8** |
 | Root rule | 200 ms a move | 1.5 | 100 | **66.0% ± 3.7** |
 
 At 200 ms about half the moves only finish depth 1, against fewer than 1% in the tournament, so that row could have
-come from depth-1 blunders. The depth-2 row rules that out. It also ignores the time the rules save.
+come from depth-1 blunders. The depth-2 row rules that out, and it gives the rules no credit for the time they save. The gain
+does not visibly shrink between mean depths 1.5 and 2.7.
 The harness can detect losses too: the same base without its walking credit scored 38% ± 5 in 46 games, matching the tournament.
+
+**The queued policy v3 fix does not cover this.** [#359](../search_control_study_20261230/README.md) found that the null move
+trusts scores that ignore hanging pieces, and [#360](https://github.com/yetiowin805/taikyoku_shogi/pull/360) is testing a check for it (`NQ`).
+I added that check to this base and repeated the 60 giveaway positions. At depth 3 it still gave a piece away in 43% of
+them. With both rules on top that fell to 7%, the same as without the check. I did not test depth 4 and beyond, where the null move matters more.
+The root rule also avoids the odd-even score swing from that study, because it compares depths two apart.
 
 **What could still sink it**
 
@@ -197,7 +204,8 @@ pieces out of reach. Re-measure it once the rules are in, because the two may sh
 It needs numpy and pandas.
 
 [`lab.patch`](lab.patch) adds the two rules, the network fade and an offline probe to a disposable checkout. It
-applies to `de8f0d3` and never belongs in a tournament build.
+applies to `de8f0d3`, where everything here ran, and to `8968290`, where I ran the `NQ` check by also setting
+`ctx.control` to `Control::Nq`. It never belongs in a tournament build.
 
 ```sh
 work=$(mktemp -d)
