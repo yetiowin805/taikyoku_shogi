@@ -76,6 +76,12 @@ def sacrifices():
     table = delay.groupby("sample").given.agg(["size", "sum"]).div(sides, axis=0).round(1)
     print(table.join(delay.groupby("sample")[["threat_before", "threat_after"]].mean().round(0)).to_string())
 
+    pending = losing[(losing.was_attacked == 0) & (losing.threat_before >= 100)]
+    pending = pending[pending.net_after_move - pending.landed_value <= -20]
+    left = (pending.threat_after / pending.threat_before).groupby(pending["sample"])
+    print("Share with at least 80%, and with under 20%, of the threat left")
+    print(left.agg([lambda x: (x >= 0.8).mean(), lambda x: (x < 0.2).mean()]).round(3).to_string(header=False))
+
     print("\nDelay sacrifices per 1,000 moves by completed depth")
     turns["group"] = np.where(turns.agent.str.startswith("pol2"), "corrected, policy_v2", turns["sample"])
     turns.loc[turns.group == "corrected", "group"] = "corrected, v10/v10x"

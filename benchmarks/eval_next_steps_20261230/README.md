@@ -8,7 +8,8 @@ seen the threat land, so the giveaway looks like a defence. The threat is still 
 
 - It happens 11 times per side per game and costs about 1,070 points, more than a Great General.
 - Two small rules remove most of it and make the search 25–33% *cheaper* at equal depth on ordinary positions.
-- The first rule alone scored 66% ± 4 over 100 scratch games at 200 ms a move. A deeper test of both is running.
+- With both rules, `v10_6CmB_W40_P10` scored 69% ± 4 against itself without them at fixed depth 2, and is ahead at
+  1 second a move ([results](#two-rules)). The tournament searches about one ply deeper than that, so it still needs a real test.
 
 Among the refinements in the [handoff](../eval_handoff_20261229/README.md), one is worth a slot: fade the network
 as pieces leave the board. The rest should be dropped or are too small to measure (see [the table](#the-refinements)).
@@ -22,8 +23,8 @@ as pieces leave the board. The rest should be dropped or are too small to measur
 | 3 | `v10_6CmB_W40_P10`, network 10% early and 2% late | Is the network's late contribution noise? |
 
 Pair each with its own parent, colours swapped, for about 100 games. That gives ±32 Elo. The usual 20 games give
-±75, which cannot separate any of the variants discussed here. Stop if entrant 1 is not ahead after 100 games, and
-only then consider entrant 2.
+±75, which cannot separate any of the variants discussed here. Run entrant 1 first, and add entrant 2 only if it is
+ahead.
 
 ## The giveaway
 
@@ -32,16 +33,16 @@ promotes a Flying General deep in Black's camp and loses it to the very next mov
 The 2,299-point threat has not changed. Two turns later it does the same with its other Flying General.
 Fresh searches of both positions choose a giveaway at depths 1 to 3 and stop at depth 4.
 
-I count a giveaway when a piece that was safe is taken by the next move, that costs at least 20
-points net, and a threat of at least 100 elsewhere is still there.
+I count a giveaway when a safe piece is taken by the very next move, at a net cost of at least 20 points, while a threat
+of at least 100 elsewhere stays on the board. The threat nearly always does: a giveaway got rid of it 1% of the time.
 
 | | 1,156 games, old rules | 26 games, corrected rules |
 |---|---:|---:|
 | Giveaways per side per game | 11.2 | 8.4 |
 | Points lost per side per game | 1,070 | 923 |
-| Largest threat before → after | 466 → 486 | 543 → 577 |
+| Threat still there after the recapture, at 80% of its size or more | 96% | 94% |
 
-**Depth is the main factor.** Depth 3 or less accounts for 43% of the original sample's moves.
+**Shallow searches do it most.** In the original sample, 43% of moves were searched to depth 3 or less.
 
 | Giveaways per 1,000 moves, by completed depth | 2 | 3 | 4 | 5 |
 |---|---:|---:|---:|---:|
@@ -91,9 +92,13 @@ The drop in giveaways is partly true by construction. The matches are the real t
 
 | Against `v10_6CmB_W40_P10` | Limit | Mean depth | Games | Score |
 |---|---|---:|---:|---:|
-| Root rule | 200 ms | 1.5 | 100 | **66.0% ± 3.7** |
+| Both rules | 1,000 ms a move | 2.7 | 33 | **63.6% ± 6.3** |
+| Both rules | Depth 2 | 2.0 | 100 | **69.4% ± 3.8** |
+| Root rule | 200 ms a move | 1.5 | 100 | **66.0% ± 3.7** |
 
-At 200 ms about half the moves only finish depth 1, against fewer than 1% in the tournament.
+At 200 ms about half the moves only finish depth 1, against fewer than 1% in the tournament, so that row could have
+come from depth-1 blunders. The depth-2 row rules that out. It also ignores the time the rules save.
+The harness can detect losses too: the same base without its walking credit scored 38% ± 5 in 46 games, matching the tournament.
 
 **What could still sink it**
 
@@ -183,7 +188,8 @@ pieces out of reach. Re-measure it once the rules are in, because the two may sh
 - Everything here uses the 6CmB base. **The AoB1 and AoShiL networks do not load on `main`**, so the handoff's optional
   Ao step fails with "NNUE descriptor feature names differ". They need input version 2, which exists only in
   [#225](https://github.com/yetiowin805/taikyoku_shogi/pull/225).
-- `±` is one standard error. Position-level errors treat each game as one observation.
+- `±` is one standard error, clustered by game for positions and by colour-swapped pair for matches. For ratings it is one
+  posterior standard deviation.
 
 ## Reproduce
 
