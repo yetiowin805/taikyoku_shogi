@@ -32,9 +32,9 @@ From the repo root, Python 3.10+ with the standard library. The precomputed CSV 
 
 ```sh
 lab=benchmarks/royal_escape_20261230
-python3 "$lab/study.py"
+python3 "$lab/royal_escape_kit.py"
 work=$(mktemp -d)
-python3 "$lab/study.py" --slot 20642 > "$work/game.json"
+python3 "$lab/royal_escape_kit.py" --slot 20642 > "$work/game.json"
 ```
 
 The [previous kit](../policy_next_20261230/README.md#start-here) gives the public evaluator download and checkpoint instructions. With that evaluator in the same scratch directory, a fresh search before original turn 423 is:
@@ -52,7 +52,7 @@ To recreate the CSV after the library build, use the same Rust toolchain and def
 ```sh
 rustc --edition=2021 -O -L dependency=target/release/deps \
   --extern taikyoku_shogi=target/release/libtaikyoku_shogi.rlib "$lab/geometry.rs" -o "$work/geometry"
-python3 "$lab/study.py" --extract "$work/endings" > "$work/decisive.txt"
+python3 "$lab/royal_escape_kit.py" --extract "$work/endings" > "$work/decisive.txt"
 "$work/geometry" < "$work/decisive.txt" > "$work/geometry.csv"
 diff -u "$lab/geometry.csv" "$work/geometry.csv"
 ```
