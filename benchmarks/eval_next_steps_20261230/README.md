@@ -8,7 +8,7 @@ seen the threat land, so the giveaway looks like a defence. The threat is still 
 
 - It happens 11 times per side per game and costs about 1,070 points, more than a Great General.
 - Two small rules remove most of it and make the search 25–33% *cheaper* at equal depth on ordinary positions.
-- `v10_6CmB_W40_P10` with both rules beat itself without them: 69% ± 4 at fixed depth 2, and 68% ± 5 at 1 second
+- `v10_6CmB_W40_P10` with both rules beat itself without them: 69% ± 4 at fixed depth 2, and 68% ± 3 at 1 second
   a move ([results](#two-rules)). The tournament searches about one ply deeper, so this still needs a real test.
 
 Among the refinements in the [handoff](../eval_handoff_20261229/README.md), one is worth a slot: fade the network
@@ -92,10 +92,11 @@ The drop in giveaways is partly true by construction. The matches are the real t
 
 | Against `v10_6CmB_W40_P10` | Limit | Mean depth | Games | Score |
 |---|---|---:|---:|---:|
-| Both rules | 1,000 ms a move | 2.7 | 41 | **67.7% ± 5.3** |
+| Both rules | 1,000 ms a move | 2.7 | 88 | **68.2% ± 3.4** |
 | Both rules | Depth 2 | 2.0 | 100 | **69.4% ± 3.8** |
 | Root rule | 200 ms a move | 1.5 | 100 | **66.0% ± 3.7** |
 
+The 1-second match ran until its time was up: 88 of 228 planned games.
 At 200 ms about half the moves only finish depth 1, against fewer than 1% in the tournament, so that row could have
 come from depth-1 blunders. The depth-2 row rules that out, and it gives the rules no credit for the time they save. With both
 rules, the gain does not visibly shrink between depth 2 and a mean depth of 2.7.
