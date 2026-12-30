@@ -3,6 +3,7 @@
 use crate::board_position::BoardPosition;
 use crate::eval::{EvalCheckpoint, EvalWeights, ALL_PIECE_TYPES};
 use crate::game_state::GameState;
+use crate::move_simulation::move_to_delta;
 use crate::movement::{BlockingMode, MovementCapability, MovementConfig};
 use crate::piece::{Color, Piece, PieceType};
 use crate::position::Position;
@@ -56,25 +57,20 @@ fn is_capturer(pt: PieceType) -> bool {
 
 fn occupancy(state: &GameState) -> usize {
     let b = state.get_board();
-    b.get_pieces_by_color(Color::Black).len() + b.get_pieces_by_color(Color::White).len()
+    b.pieces_by_color(Color::Black).len() + b.pieces_by_color(Color::White).len()
 }
 
 fn random_empty_square(state: &GameState, rng: &mut StdRng) -> Option<Position> {
-    let mut empties = Vec::new();
-    for file in 0..36u8 {
-        for rank in 0..36u8 {
-            if let Some(pos) = Position::new(file, rank) {
-                if state.get_board().get_piece(pos).is_none() {
-                    empties.push(pos);
-                }
-            }
-        }
+    let empty = 36 * 36 - occupancy(state);
+    if empty == 0 {
+        return None;
     }
-    if empties.is_empty() {
-        None
-    } else {
-        Some(empties[rng.gen_range(0..empties.len())])
-    }
+    // Keep file-major order and the same single RNG draw as the original list.
+    let index = rng.gen_range(0..empty);
+    (0..36)
+        .flat_map(|file| (0..36).filter_map(move |rank| Position::new(file, rank)))
+        .filter(|&pos| state.get_board().is_empty(pos))
+        .nth(index)
 }
 
 fn sample_base_position(cfg: &MobilitySeedConfig, rng: &mut StdRng) -> Result<GameState, String> {
@@ -88,16 +84,18 @@ fn sample_base_position(cfg: &MobilitySeedConfig, rng: &mut StdRng) -> Result<Ga
     let remove_n = rng.gen_range(20..80);
     for _ in 0..remove_n {
         let board = state.get_board();
-        let all: Vec<_> = board
-            .get_pieces_by_color(Color::Black)
-            .iter()
-            .chain(board.get_pieces_by_color(Color::White).iter())
-            .copied()
-            .collect();
-        if all.is_empty() {
+        let black = board.pieces_by_color(Color::Black);
+        let white = board.pieces_by_color(Color::White);
+        let count = black.len() + white.len();
+        if count == 0 {
             break;
         }
-        let p = all[rng.gen_range(0..all.len())];
+        let index = rng.gen_range(0..count);
+        let p = if index < black.len() {
+            black[index]
+        } else {
+            white[index - black.len()]
+        };
         if p.piece_type.is_royal() {
             continue;
         }
@@ -107,45 +105,27 @@ fn sample_base_position(cfg: &MobilitySeedConfig, rng: &mut StdRng) -> Result<Ga
 }
 
 fn measure_mobility(
-    state: &GameState,
+    mut probe: GameState,
     pt: PieceType,
     pos: Position,
     color: Color,
 ) -> (usize, usize) {
-    let mut probe = state.clone();
-    // Clear landing square if occupied (should be empty).
-    probe.remove_piece(pos);
     let piece = Piece::new(pt, color, pos);
     probe.place_piece(piece);
     probe.set_current_turn(color);
-    let moves = probe.generate_legal_moves();
-    let from_moves: Vec<_> = moves.into_iter().filter(|m| m.from == pos).collect();
-    let mobility = from_moves.len();
-    let mut attacks = 0usize;
-    let board = probe.get_board();
-    for mv in &from_moves {
-        if board
-            .get_piece(mv.to)
-            .map(|p| p.color != color)
-            .unwrap_or(false)
-        {
-            attacks += 1;
-        }
-        // Path clears count as attacks along the path.
-        for p in crate::path_utils::get_path_positions(mv.from, mv.to) {
-            if p == mv.from || p == mv.to {
-                continue;
-            }
-            if board
-                .get_piece(p)
-                .map(|x| x.color != color)
-                .unwrap_or(false)
-            {
-                attacks += 1;
-            }
-        }
-    }
-    (mobility, attacks)
+    let moves = probe.generate_legal_moves_for_pieces(&[piece]);
+    // Count each actual enemy victim once per route, including multi-captures.
+    let attacks = moves
+        .iter()
+        .map(|mv| {
+            move_to_delta(probe.get_board(), mv, &piece)
+                .pieces_removed
+                .iter()
+                .filter(|(_, victim)| victim.color != color)
+                .count()
+        })
+        .sum();
+    (moves.len(), attacks)
 }
 
 /// Estimate mobility-based seed values; capturers keep explicit overrides / seed defaults.
@@ -181,9 +161,9 @@ pub fn run_mobility_seed(
             } else {
                 Color::White
             };
-            let (m, a) = measure_mobility(&base, pt, pos, color);
             // Density-normalize lightly.
             let dens = (occupancy(&base) as f64 / 720.0).clamp(0.1, 1.0);
+            let (m, a) = measure_mobility(base, pt, pos, color);
             mob_sum += m as f64 / dens;
             atk_sum += a as f64 / dens;
             n += 1;
@@ -216,4 +196,36 @@ pub fn run_mobility_seed(
 
     let _ = paths::ensure_data_dirs();
     Ok((cp, stats))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sampled_attack_counts_follow_executed_moves() {
+        let at = |x, y| Position::new(x, y).unwrap();
+        for kind in [
+            PieceType::ViceGeneral,
+            PieceType::Lion,
+            PieceType::FreeEagle,
+        ] {
+            let from = at(18, 18);
+            let mut base = GameState::new();
+            for pos in [at(18, 19), at(19, 18), at(20, 20)] {
+                base.place_piece(Piece::new(PieceType::Pawn, Color::White, pos));
+            }
+            let measured = measure_mobility(base.clone(), kind, from, Color::Black);
+            base.place_piece(Piece::new(kind, Color::Black, from));
+            let moves = base.generate_legal_moves();
+            let mut removed = 0;
+            for mv in &moves {
+                let mut next = base.clone();
+                next.make_move(mv.clone());
+                assert_eq!(next.get_current_turn(), Color::White);
+                removed += occupancy(&base) - occupancy(&next);
+            }
+            assert_eq!(measured, (moves.len(), removed), "{kind:?}");
+        }
+    }
 }
