@@ -234,6 +234,12 @@
       "git": "271d8d1a7bbe982f24c9cf281e82d9a0c8a24545",
       "kind": "logic",
       "summary": "Before policy_v2 full-network selection, progressive narrowing and reply experiments."
+    },
+    {
+      "id": "LOGIC_PRE_POLICY_V3",
+      "git": "e99798b67395d950da21f3f024d7f1cfa6f476de",
+      "kind": "logic",
+      "summary": "Before the last-royal evasion prefilter and policy_v3 null, refutation and frontier trials."
     }
   ]
 }

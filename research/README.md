@@ -35,6 +35,12 @@ earlier proposals, including experiments that have since run.
   from choosing its own move better in the opening, and that it gains nothing after ply 400.
   It recommends two changes that need no retraining, then one retraining, with the games each needs.
 
+- [Where does a one-second search lose value?](../benchmarks/search_control_study_20261230/README.md)
+  Mostly below the root: about 7% of Full60H's loss comes from moves missing from its shortlist.
+  The study recommends faster escapes from check, a check for hanging pieces after the null move,
+  and a clock with a minimum depth. It also proposes a loop that learns from positions where a
+  longer search changes its mind. All of it is offline; none is built.
+
 - [Which policy and value models are worth training?](policy-value-architecture.md)
   The [architecture report](../benchmarks/policy_value_architectures_20261228/README.md) recommends
   a small network that scores each move, trained on scores from our own search, with an

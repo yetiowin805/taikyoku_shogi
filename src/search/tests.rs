@@ -3289,7 +3289,10 @@ fn royal_probe_preserves_evaluators_and_matches_normal_simulation() {
         } else {
             false
         };
-        assert_eq!(move_resolves_last_royal_check(&mut fast, &mv), expected);
+        assert_eq!(
+            move_resolves_last_royal_check(&mut fast, &mv, None),
+            expected
+        );
         assert_eq!(fast.eval_inc(), initial.eval_inc());
         assert_eq!(fast.eval_inc(), reference.eval_inc());
         assert!(fast
@@ -3849,5 +3852,39 @@ mod reusable_tt_tests {
             let table = TranspositionTable::with_clusters(1024, clusters);
             assert!((0..3072).all(|key| table.probe(key).is_none()));
         }
+    }
+}
+
+#[test]
+fn filtered_escapes_match_exhaustive_probes_in_order() {
+    use PieceType::*;
+    for (kind, file, rank) in [
+        (Rook, 18, 5),
+        (Bishop, 3, 5),
+        (HookMover, 3, 5),
+        (Tengu, 4, 4),
+        (Shitennou, 18, 5),
+    ] {
+        let mut s = GameState::new();
+        for (piece, side, f, r) in [
+            (King, Color::White, 18, 20),
+            (Rook, Color::White, 11, 12),
+            (Bishop, Color::White, 8, 15),
+            (FreeEagle, Color::White, 5, 6),
+            (King, Color::Black, 10, 2),
+            (kind, Color::Black, file, rank),
+        ] {
+            s.place_piece(Piece::new(piece, side, Position::new(f, r).unwrap()));
+        }
+        s.set_current_turn(Color::White);
+        assert!(stm_last_royal_in_check(&s), "{kind:?}");
+        let mut reference = s.clone();
+        let mut expected = reference.generate_legal_moves();
+        expected.retain(|mv| move_resolves_last_royal_check(&mut reference, mv, None));
+        assert_eq!(
+            moves_resolving_last_royal_check(&mut s),
+            expected,
+            "{kind:?}"
+        );
     }
 }
