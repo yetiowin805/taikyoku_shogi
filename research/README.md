@@ -42,6 +42,8 @@ earlier proposals, including experiments that have since run.
   400 ms a move it has not clearly beaten the capped search in scratch games. The
   [first round of experiments](../benchmarks/policy_value_architectures_20261228/README.md#9-a-first-round-of-experiments)
   starts by asking why.
+  The [implementation details](../benchmarks/policy_value_architectures_20261228/details.md) define the
+  features and explain why the evaluator should wait. The [experiment code](policy_value_lab/README.md) is available.
 - [Can existing games give neural tree search a head start?](neural-mcts.md)
   Train a move policy and value model on tournament games. Check whether
   they help alpha–beta and whether MCTS can improve on the policy at 1+1

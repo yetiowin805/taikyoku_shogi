@@ -1,8 +1,12 @@
 # Neural networks for choosing moves and judging positions
 
-28 December 2026. Engine at `d1f89aa`, current movement rules. This answers the
+28 December 2026. Engine at `8f769b8` plus experiment code, with the same movement rules as `d1f89aa`. This answers the
 [architecture brief](../../research/policy-value-architecture.md) from PR #336. All experiments ran in a scratch
 copy on four CPU cores. Nothing was rented, and the engine and tournament are unchanged.
+
+**Update, later the same day.** [Implementation details](details.md) defines every input and gives timings. It also lowers my estimate of the threat
+evaluator: most of its signal comes from an exact two-ply exchange, too slow for a leaf. Hold the evaluator until the
+move network has been tested. The [code](../../research/policy_value_lab/README.md) is now in the repository.
 
 ## 1. Short answer
 
@@ -28,7 +32,7 @@ and at 400 ms with everything counted 55.5% ± 10. Finding out why should be the
 | Direction | Verdict | Main reason |
 |---|---|---|
 | [Move network on search scores](#51-move-network-with-reply-features-trained-on-search-scores) | **First** | Largest measured gain in move choice, trains in two minutes on one core |
-| [NNUE-style evaluator with threat inputs](#52-incremental-evaluator-with-threat-inputs) | **Second, start alongside** | It could see what search has no time to reach. Threat summaries explained 28% of the material change four plies ahead, against 1% for material. Piece placement added nothing measurable on 168 games |
+| [NNUE-style evaluator with threat inputs](#52-incremental-evaluator-with-threat-inputs) | **Second, after the move network** | It could see what search has no time to reach. Threat and other summaries explained 28% of the material change four plies ahead, against 1% for material, but the affordable part explained 14%. Piece placement added nothing measurable on 168 games |
 | [Convolutional or attention network](#53-convolutional-or-attention-network-first-as-an-offline-teacher) | One comparison, on more labels | Small gain on quiet moves that grew with data |
 | [Tree search guided by the move network](#54-tree-search-guided-by-the-move-network-not-yet) | Not yet | A first prototype scored 60%, 42.5% and 34% against our search at 100, 400 and 1,600 ms a move |
 | [Ray network](#55-ray-network) | Not now | Built for our sliders, but gained nothing measurable |
@@ -250,7 +254,7 @@ on the same split. The table shows the share of variance explained on unseen gam
 | Inputs | 4 plies | 16 plies | 64 plies | 256 plies | Log loss, winner |
 |---|---:|---:|---:|---:|---:|
 | Material and piece counts | 1% | 0% | 0% | 3% | 0.433 |
-| Plus 26 threat and exchange summaries | 28% | 16% | 8% | 6% | 0.400 |
+| Plus [26 board summaries](details.md#1-the-26-value-inputs), mostly threats and exchanges | 28% | 16% | 8% | 6% | 0.400 |
 | Plus piece on square (NNUE style) | 26% | 16% | 8% | 7% | 0.396 |
 | Plus a convolutional board | 23% | 15% | 7% | 7% | 0.402 |
 
@@ -652,7 +656,7 @@ alpha–beta engine.
 
 ## 13. How this was done, and its limits
 
-- **Code.** A scratch copy of the engine at `d1f89aa` with the capped search, plus Python training
+- **Code.** A scratch copy of the engine at `8f769b8` with the capped search, plus Python training
   scripts. Nothing in the production engine or the tournament changed, and nothing was rented.
 - **Machine.** Four shared cloud CPU cores. Timings vary by perhaps 20% between runs.
 - **Judges share our evaluator.** Both judges use the material evaluator with a 1% network and the
@@ -677,4 +681,5 @@ alpha–beta engine.
 | [shortlist_width_after_mistake.csv](evidence/shortlist_width_after_mistake.csv) | The same on 194 positions one bad move off the games |
 | [matches.csv](evidence/matches.csv) | Every match, with settings |
 | [value.csv](evidence/value.csv) | Material-change and result prediction |
+| [value_ablation.csv](evidence/value_ablation.csv) | Which board summaries carry the signal |
 | [nodes_by_depth.csv](evidence/nodes_by_depth.csv), [latency.csv](evidence/latency.csv) | Where the search spends its nodes, and network timings |
