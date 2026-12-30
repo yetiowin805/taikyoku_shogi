@@ -1,0 +1,24 @@
+shortlist,mean_moves,median_moves,mean_points_lost,ci95,within_20_pct,over_100_pct
+captures only,78,55,107.0,18,36,31
+today: captures + 30 quiet by order,108,85,75.4,15,54,21
+captures + 100 quiet by order,177,155,52.0,13,69,15
+captures + 10 quiet by rule,88,65,25.6,9,78,7
+captures + 30 quiet by rule,108,85,15.2,7,86,3
+captures + 10 quiet by av_approx,88,65,26.1,10,80,7
+captures + 30 quiet by av_approx,108,85,11.8,6,91,3
+best 10 by av_approx,10,10,37.9,11,72,10
+best 20 by av_approx,20,20,26.9,9,82,8
+best 40 by av_approx,40,40,14.8,7,90,4
+best 60 by av_approx,60,60,11.5,7,93,3
+best 10 by av_ids,10,10,35.8,10,75,10
+best 20 by av_ids,20,20,21.0,9,84,5
+best 40 by av_ids,40,40,11.4,7,92,2
+best 60 by av_ids,60,60,8.6,6,94,2
+best 10 by av_ft_cnn,10,10,28.7,10,78,8
+best 20 by av_ft_cnn,20,20,18.3,8,85,4
+best 40 by av_ft_cnn,40,40,9.2,7,92,2
+best 60 by av_ft_cnn,60,60,5.9,4,95,1
+best 10 by rule,10,10,66.0,13,58,22
+best 20 by rule,20,20,40.9,11,70,13
+best 40 by rule,40,40,27.0,9,80,8
+best 60 by rule,60,60,22.1,9,83,7

@@ -1,0 +1,77 @@
+{
+  "generation": "v7_search_2",
+  "source_search": {
+    "NNUE_W256_v7_S3_E": {
+      "experiment": "history_tactical_lmr_q_fix_history_reduction",
+      "trial": "none"
+    },
+    "NNUE_W256_v7_S3_Ao": {
+      "experiment": "history_tactical_lmr_q_fix_history_reduction",
+      "trial": "none"
+    },
+    "NNUE_W384_v7_S3_C": {
+      "experiment": "history_tactical_lmr_q_fix",
+      "trial": "major_threat_lmr"
+    },
+    "NNUE_W256_v7_S3_Cu": {
+      "experiment": "history_tactical_lmr_q_fix_history_reduction",
+      "trial": "none"
+    },
+    "NNUE_W256_v7_S3_C": {
+      "experiment": "history_tactical_lmr_q_fix_history_reduction",
+      "trial": "none"
+    }
+  },
+  "search_variants": {
+    "NNUE_W256_v7_S3_Cu_HLF_G3ATKHI": {
+      "base_entrant": "NNUE_W256_v7_S3_Cu",
+      "experiment": "history_tactical_lmr_q_fix",
+      "trial": "major_threat_high_value"
+    },
+    "NNUE_W256_v7_S3_C_HLF_G3ATKHI": {
+      "base_entrant": "NNUE_W256_v7_S3_C",
+      "experiment": "history_tactical_lmr_q_fix",
+      "trial": "major_threat_high_value"
+    },
+    "NNUE_W256_v7_S3_E_HLF_HR_G3CF": {
+      "base_entrant": "NNUE_W256_v7_S3_E",
+      "experiment": "history_tactical_lmr_q_fix_history_reduction",
+      "trial": "context_retry"
+    },
+    "NNUE_W256_v7_S3_Ao_HLF_G3RFQH": {
+      "base_entrant": "NNUE_W256_v7_S3_Ao",
+      "experiment": "history_tactical_lmr_q_fix",
+      "trial": "q_refill_history"
+    },
+    "NNUE_W256_v7_S3_Ao_HLF_HR_G3ATKHI": {
+      "base_entrant": "NNUE_W256_v7_S3_Ao",
+      "experiment": "history_tactical_lmr_q_fix_history_reduction",
+      "trial": "major_threat_high_value"
+    },
+    "NNUE_W384_v7_S3_C_HLF_HR_G3ATKHI": {
+      "base_entrant": "NNUE_W384_v7_S3_C",
+      "experiment": "history_tactical_lmr_q_fix_history_reduction",
+      "trial": "major_threat_high_value"
+    },
+    "NNUE_W256_v7_S3_E_HLF_G3ATKHIPR": {
+      "base_entrant": "NNUE_W256_v7_S3_E",
+      "experiment": "history_tactical_lmr_q_fix",
+      "trial": "high_value_partial_root"
+    },
+    "NNUE_W384_v7_S3_C_HLF_HR_G3RFQH": {
+      "base_entrant": "NNUE_W384_v7_S3_C",
+      "experiment": "history_tactical_lmr_q_fix_history_reduction",
+      "trial": "q_refill_history"
+    },
+    "NNUE_W256_v7_S3_E_HLF_G3ATKHIRFQH": {
+      "base_entrant": "NNUE_W256_v7_S3_E",
+      "experiment": "history_tactical_lmr_q_fix",
+      "trial": "high_value_refill_history"
+    },
+    "NNUE_W256_v7_S3_C_HLF_G3PVPR": {
+      "base_entrant": "NNUE_W256_v7_S3_C",
+      "experiment": "history_tactical_lmr_q_fix",
+      "trial": "promote_partial_root"
+    }
+  }
+}

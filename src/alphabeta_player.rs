@@ -1,15 +1,13 @@
 //! Alpha-beta player wired to eval checkpoints.
 
-use crate::eval::{load_checkpoint_or_seed, EvalCheckpoint, EvalWeights, DEFAULT_MODEL_PATH};
+use crate::eval::{load_default_checkpoint, EvalCheckpoint, EvalWeights, SearchDefaults};
 use crate::game_state::{GameState, Move};
 use crate::piece::Color;
 use crate::player::{AgentOptions, MoveAnnotation};
 use crate::search::{
-    search_info_for_display, search_with_progress, QPruneMode, SearchConfig, SearchProgress,
-    SearchResult,
+    search_info_for_display, search_with_progress, SearchConfig, SearchProgress, SearchResult,
 };
 use std::env;
-use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 /// Convert STM-relative scores to black-absolute.
@@ -21,14 +19,52 @@ fn stm_to_black_abs(stm: Color, score: i32) -> i32 {
 }
 
 /// Cached default seed weights (avoids re-parsing JSON every request).
-fn cached_seed_weights() -> &'static EvalWeights {
-    static WEIGHTS: OnceLock<EvalWeights> = OnceLock::new();
-    WEIGHTS.get_or_init(|| {
-        let path = env::var("TAIKYOKU_AB_MODEL")
-            .map(PathBuf::from)
-            .unwrap_or_else(|_| PathBuf::from(DEFAULT_MODEL_PATH));
-        load_checkpoint_or_seed(&path).weights
-    })
+fn cached_seed_weights() -> Result<&'static EvalWeights, String> {
+    static WEIGHTS: OnceLock<Result<EvalWeights, String>> = OnceLock::new();
+    WEIGHTS
+        .get_or_init(|| load_default_checkpoint().map(|cp| cp.weights))
+        .as_ref()
+        .map_err(Clone::clone)
+}
+
+/// Explicit options override environment settings, then checkpoint defaults.
+/// An environment setting that is needed but unreadable is an error: ignoring a
+/// mistyped time limit would search without one.
+/// Pass a lookup so tests need not mutate process-wide environment variables.
+fn search_config(
+    defaults: SearchDefaults,
+    opts: &AgentOptions,
+    env_value: impl Fn(&str) -> Option<String>,
+) -> Result<SearchConfig, String> {
+    fn setting<T: std::str::FromStr>(
+        explicit: Option<T>,
+        name: &str,
+        env_value: impl Fn(&str) -> Option<String>,
+    ) -> Result<Option<T>, String> {
+        if explicit.is_some() {
+            return Ok(explicit);
+        }
+        env_value(name)
+            .map(|value| {
+                value
+                    .parse()
+                    .map_err(|_| format!("{name}={value:?} is not a valid number"))
+            })
+            .transpose()
+    }
+    let mut config = SearchConfig::from(defaults);
+    config.cancel = opts.cancel.clone();
+    config.cpu_percent = opts.cpu_percent.unwrap_or(100).clamp(10, 100);
+    if let Some(depth) = setting(opts.depth, "TAIKYOKU_AB_DEPTH", &env_value)? {
+        config.depth = depth.max(1);
+    }
+    if let Some(ms) = setting(opts.max_time_ms, "TAIKYOKU_AB_TIME_MS", &env_value)? {
+        config.max_time_ms = Some(ms);
+    }
+    if let Some(q) = setting(opts.quiescence_depth, "TAIKYOKU_AB_QDEPTH", &env_value)? {
+        config.quiescence_depth = q;
+    }
+    Ok(config)
 }
 
 pub struct AlphaBetaPlayer {
@@ -51,143 +87,44 @@ impl AlphaBetaPlayer {
         Self::new(EvalWeights::seed(), SearchConfig::default())
     }
 
-    /// Load from `models/ab-seed.json` if present, else built-in seed.
-    /// Honors `TAIKYOKU_AB_MODEL` and `TAIKYOKU_AB_DEPTH` / `TAIKYOKU_AB_TIME_MS`.
-    pub fn from_env_or_default() -> Self {
-        Self::from_options(&AgentOptions::default())
+    /// Build from explicit options (GUI/API), falling back to `TAIKYOKU_AB_MODEL`,
+    /// `TAIKYOKU_AB_DEPTH`, `TAIKYOKU_AB_TIME_MS` and `TAIKYOKU_AB_QDEPTH`, then
+    /// checkpoint defaults. A requested model that cannot be loaded is an error;
+    /// only the default one falls back to the built-in seed.
+    pub fn from_options(opts: &AgentOptions) -> Result<Self, String> {
+        let path = opts
+            .model
+            .clone()
+            .or_else(|| env::var("TAIKYOKU_AB_MODEL").ok());
+        if let Some(path) = path {
+            let checkpoint = EvalCheckpoint::load_path(&path)
+                .map_err(|e| format!("cannot load model {path}: {e}"))?;
+            return Self::from_checkpoint_with_overrides(checkpoint, opts);
+        }
+
+        // The built-in agent caches seed weights only. A legacy checkpoint
+        // may omit fields whose serde defaults differ from current policy.
+        Ok(Self::new(
+            cached_seed_weights()?.clone(),
+            search_config(SearchDefaults::default(), opts, |name| env::var(name).ok())?,
+        ))
     }
 
-    /// Build from explicit options (GUI/API), falling back to env then checkpoint defaults.
-    pub fn from_options(opts: &AgentOptions) -> Self {
-        let using_default_model = opts.model.is_none() && env::var("TAIKYOKU_AB_MODEL").is_err();
-        let checkpoint = if using_default_model {
-            None
-        } else {
-            let model_path = opts
-                .model
-                .as_ref()
-                .map(PathBuf::from)
-                .or_else(|| env::var("TAIKYOKU_AB_MODEL").ok().map(PathBuf::from))
-                .unwrap_or_else(|| PathBuf::from(DEFAULT_MODEL_PATH));
-            Some(load_checkpoint_or_seed(&model_path))
-        };
-        let weights = checkpoint
-            .as_ref()
-            .map(|cp| cp.weights.clone())
-            .unwrap_or_else(|| cached_seed_weights().clone());
-        let checkpoint_defaults = checkpoint
-            .as_ref()
-            .map(|cp| cp.search_defaults.clone())
-            .unwrap_or_default();
-
-        let mut config = SearchConfig {
-            depth: checkpoint_defaults.depth.max(1),
-            max_time_ms: checkpoint_defaults.max_time_ms,
-            cancel: opts.cancel.clone(),
-            cpu_percent: opts.cpu_percent.unwrap_or(100).clamp(10, 100),
-            collect_trace: false,
-            quiescence_depth: checkpoint_defaults.quiescence_depth,
-            q_prune_mode: QPruneMode::PathAware,
-            sibling_mode: checkpoint_defaults.sibling_mode,
-            q_loud_promo_simple_only: checkpoint_defaults.q_loud_promo_simple_only,
-            hang_q_dest_multileg: checkpoint_defaults.hang_q_dest_multileg,
-            hang_q_dest_pathclear: checkpoint_defaults.hang_q_dest_pathclear,
-            q_open_large_mover: checkpoint_defaults.q_open_large_mover,
-            q_open_any_capture: checkpoint_defaults.q_open_any_capture,
-            q_recapture_only: checkpoint_defaults.q_recapture_only,
-            q_own_large_only: checkpoint_defaults.q_own_large_only,
-            experiment: checkpoint_defaults.experiment,
-            trial: checkpoint_defaults.trial,
-            ..Default::default()
-        };
-        if let Ok(d) = env::var("TAIKYOKU_AB_DEPTH") {
-            if let Ok(v) = d.parse::<u32>() {
-                config.depth = v.max(1);
-            }
-        }
-        if let Ok(t) = env::var("TAIKYOKU_AB_TIME_MS") {
-            config.max_time_ms = t.parse::<u64>().ok();
-        }
-        if let Ok(q) = env::var("TAIKYOKU_AB_QDEPTH") {
-            if let Ok(v) = q.parse::<u32>() {
-                config.quiescence_depth = v;
-            }
-        }
-        if let Some(d) = opts.depth {
-            config.depth = d.max(1);
-        }
-        if let Some(t) = opts.max_time_ms {
-            config.max_time_ms = Some(t);
-        }
-        if let Some(q) = opts.quiescence_depth {
-            config.quiescence_depth = q;
-        }
-        Self::new(weights, config)
-    }
-
-    pub fn from_checkpoint(checkpoint: EvalCheckpoint) -> Self {
+    pub fn from_checkpoint(checkpoint: EvalCheckpoint) -> Result<Self, String> {
         Self::from_checkpoint_with_overrides(checkpoint, &AgentOptions::default())
     }
 
-    fn from_checkpoint_with_overrides(checkpoint: EvalCheckpoint, opts: &AgentOptions) -> Self {
-        let mut config = SearchConfig {
-            depth: checkpoint.search_defaults.depth.max(1),
-            max_time_ms: checkpoint.search_defaults.max_time_ms,
-            cancel: opts.cancel.clone(),
-            cpu_percent: opts.cpu_percent.unwrap_or(100).clamp(10, 100),
-            collect_trace: false,
-            quiescence_depth: checkpoint.search_defaults.quiescence_depth,
-            q_prune_mode: QPruneMode::PathAware,
-            sibling_mode: checkpoint.search_defaults.sibling_mode,
-            q_loud_promo_simple_only: checkpoint.search_defaults.q_loud_promo_simple_only,
-            hang_q_dest_multileg: checkpoint.search_defaults.hang_q_dest_multileg,
-            hang_q_dest_pathclear: checkpoint.search_defaults.hang_q_dest_pathclear,
-            q_open_large_mover: checkpoint.search_defaults.q_open_large_mover,
-            q_open_any_capture: checkpoint.search_defaults.q_open_any_capture,
-            q_recapture_only: checkpoint.search_defaults.q_recapture_only,
-            q_own_large_only: checkpoint.search_defaults.q_own_large_only,
-            experiment: checkpoint.search_defaults.experiment,
-            trial: checkpoint.search_defaults.trial,
-            ..Default::default()
-        };
-        if let Ok(d) = env::var("TAIKYOKU_AB_DEPTH") {
-            if let Ok(v) = d.parse::<u32>() {
-                config.depth = v.max(1);
-            }
-        }
-        if let Ok(t) = env::var("TAIKYOKU_AB_TIME_MS") {
-            config.max_time_ms = t.parse::<u64>().ok();
-        }
-        if let Ok(q) = env::var("TAIKYOKU_AB_QDEPTH") {
-            if let Ok(v) = q.parse::<u32>() {
-                config.quiescence_depth = v;
-            }
-        }
-        // Explicit options win (GUI / API).
-        if let Some(d) = opts.depth {
-            config.depth = d.max(1);
-        }
-        if let Some(t) = opts.max_time_ms {
-            config.max_time_ms = Some(t);
-        }
-        if let Some(q) = opts.quiescence_depth {
-            config.quiescence_depth = q;
-        }
-        Self::new(checkpoint.weights, config)
+    fn from_checkpoint_with_overrides(
+        checkpoint: EvalCheckpoint,
+        opts: &AgentOptions,
+    ) -> Result<Self, String> {
+        let config = search_config(checkpoint.search_defaults, opts, |name| env::var(name).ok())?;
+        Ok(Self::new(checkpoint.weights, config))
     }
 
     pub fn with_depth(mut self, depth: u32) -> Self {
         self.config.depth = depth.max(1);
         self
-    }
-
-    pub fn with_model_path(path: impl AsRef<Path>) -> Self {
-        let checkpoint = load_checkpoint_or_seed(path.as_ref());
-        Self::from_checkpoint(checkpoint)
-    }
-
-    pub fn make_move(game_state: &GameState) -> Option<Move> {
-        Self::from_env_or_default().choose_move_inner(game_state)
     }
 
     pub fn choose_move_inner(&self, game_state: &GameState) -> Option<Move> {
@@ -276,5 +213,96 @@ impl AlphaBetaPlayer {
 
     pub fn config(&self) -> &SearchConfig {
         &self.config
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::eval::{SearchExperiment, SearchTrial};
+
+    #[test]
+    fn checkpoint_policy_survives_runtime_overrides() {
+        let saved = SearchDefaults {
+            depth: 5,
+            max_time_ms: Some(300),
+            quiescence_depth: 3,
+            experiment: SearchExperiment::HistoryTacticalLmrQFixNull,
+            trial: SearchTrial::InternalPvs,
+            q_open_any_capture: true,
+            q_own_large_only: false,
+            ..Default::default()
+        };
+        let env = |key: &str| {
+            Some(
+                match key {
+                    "TAIKYOKU_AB_DEPTH" => "4",
+                    "TAIKYOKU_AB_QDEPTH" => "1",
+                    "TAIKYOKU_AB_TIME_MS" => "200",
+                    _ => unreachable!(),
+                }
+                .to_owned(),
+            )
+        };
+        let explicit = AgentOptions {
+            depth: Some(0),
+            max_time_ms: Some(10),
+            quiescence_depth: Some(0),
+            cpu_percent: Some(2),
+            ..Default::default()
+        };
+        let opts = AgentOptions::default();
+        for (config, expected) in [
+            (
+                search_config(saved.clone(), &opts, |_| None),
+                (5, Some(300), 3, 100),
+            ),
+            (
+                search_config(saved.clone(), &opts, env),
+                (4, Some(200), 1, 100),
+            ),
+            (
+                search_config(saved.clone(), &explicit, env),
+                (1, Some(10), 0, 10),
+            ),
+        ] {
+            let config = config.unwrap();
+            assert_eq!(
+                (
+                    config.depth,
+                    config.max_time_ms,
+                    config.quiescence_depth,
+                    config.cpu_percent
+                ),
+                expected
+            );
+            assert_eq!(
+                (config.experiment, config.trial),
+                (saved.experiment, saved.trial)
+            );
+            assert!(config.q_open_any_capture && !config.q_own_large_only);
+        }
+
+        // An unreadable limit must not become "no limit", but it does not matter
+        // when an explicit option replaces it.
+        let bad = |_: &str| Some("5s".to_owned());
+        let error = search_config(saved.clone(), &opts, bad).unwrap_err();
+        assert!(error.contains("TAIKYOKU_AB_DEPTH"), "{error}");
+        assert!(search_config(saved, &explicit, bad).is_ok());
+    }
+
+    #[test]
+    fn a_requested_model_never_falls_back_to_the_seed() {
+        let dir = crate::test_support::TempDir::new();
+        let malformed = dir.path().join("malformed.json");
+        std::fs::write(&malformed, "{}").unwrap();
+        for path in [dir.path().join("missing.json"), malformed] {
+            let opts = AgentOptions {
+                model: Some(path.display().to_string()),
+                ..Default::default()
+            };
+            let error = AlphaBetaPlayer::from_options(&opts).err().unwrap();
+            assert!(error.contains(opts.model.as_ref().unwrap()), "{error}");
+        }
     }
 }

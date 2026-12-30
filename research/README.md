@@ -1,0 +1,107 @@
+# Open research questions
+
+Start here for unfinished work. The [archive](archive/README.md) preserves
+earlier proposals, including experiments that have since run.
+
+## Evaluation
+
+- [Which material values survive a change of playing style?](material-outcomes.md)
+  In [4,146 self-play games](../benchmarks/piece_prices_20261226/README.md) from randomly
+  altered positions, most current prices held at 100 ms a move. The same test at 15 ms was
+  misleading. Still open: opening bias, and whether the prices hold at one second.
+- [Should the Great General cost more?](../benchmarks/piece_prices_20261226/README.md#the-great-general)
+  **Ready to build.** Pricing it at 1,710 instead of 855 scored 57.9% ± 4.6 over 240
+  scratch games at 100 and 200 ms a move. It changes one number, `weights.piece.GreatGeneral`.
+- [Should slow pieces get credit for walking to promotion?](promotion-walks.md)
+  **In the v10 tournament.** Earlier agents left pieces priced at 4 to 6 at home that could
+  become Hook Movers and Great Generals. Crediting the walk scored 59%
+  over 144 scratch games at 200 and 400 ms a move, and 70% at 50 ms. The note
+  has the term, the tests and the risks.
+- **What is a spare royal worth?** About 900 points in
+  [handicap games](../benchmarks/after_the_cap_20261226/README.md#2-the-spare-royal-is-worth-much-more-than-its-price),
+  against a price of 235, at both 50 and 200 ms a move. Raising it by 750 won
+  nothing in a small match. Try a smaller increase.
+- **Can the evaluator rank alternatives from the same position?** Collect
+  continuations where agents disagree on a sacrifice. Check whether a model
+  that predicts game outcomes better also chooses the better move. Keep these
+  examples separate from the games used for fitting.
+
+## Search
+
+- [What should policy v2 learn from live search?](../benchmarks/policy_v2_20261228/README.md)
+  Start with [201 timed replays and the training inputs](../benchmarks/policy_v2_20261228/FULL_RECORDS.md)
+  or try the offline lab with the trained policies. Compare which moves survive with what wins on the clock.
+  The [follow-up study](../benchmarks/policy_v2_study_20261229/README.md) finds that v1's gain comes
+  from choosing its own move better in the opening, and that it gains nothing after ply 400.
+  It recommends two changes that need no retraining, then one retraining, with the games each needs.
+
+- [Which policy and value models are worth training?](policy-value-architecture.md)
+  The [architecture report](../benchmarks/policy_value_architectures_20261228/README.md) recommends
+  a small network that scores each move, trained on scores from our own search, with an
+  incremental evaluator second. The network picks much better shortlists, but at 45,000 nodes or
+  400 ms a move it has not clearly beaten the capped search in scratch games. The
+  [first round of experiments](../benchmarks/policy_value_architectures_20261228/README.md#9-a-first-round-of-experiments)
+  starts by asking why.
+  The [implementation details](../benchmarks/policy_value_architectures_20261228/details.md) define the
+  features and explain why the evaluator should wait. The [experiment code](policy_value_lab/README.md) is available.
+- [Can existing games give neural tree search a head start?](neural-mcts.md)
+  Train a move policy and value model on tournament games. Check whether
+  they help alpha–beta and whether MCTS can improve on the policy at 1+1
+  before committing compute to self-play. The [architecture report](../benchmarks/policy_value_architectures_20261228/README.md#4-where-i-disagree-with-our-existing-reports)
+  found that search scores teach a policy better than played moves do. Its first tree-search
+  prototype fell from 60% to 34% against the capped search as the time went from 100 to 1,600 ms a move,
+  so fix that before any self-play.
+- [Can the search keep fewer quiet moves below the root?](selective-search.md)
+  **Tried, and it did not help.** Dropping most quiet moves scored about 66% against
+  today's search in short scratch matches, but the 15 capped agents in the 1+1 tournament
+  average 1,866 against 2,013 for their parents. See the
+  [policy v2 study](../benchmarks/policy_v2_study_20261229/README.md#more-depth-did-not-mean-better-moves)
+  before trying another cap.
+- [What is left to gain in engine speed?](engine-speed.md)
+  What is in the engine, what was tried and dropped, and what is worth trying.
+- **Which direction comes after that?** The
+  [search directions report](../benchmarks/search_directions_20261225/README.md#the-directions-ranked-by-how-far-they-could-go)
+  ranks nine by potential, with the evidence and the main risk for each.
+- **Which recaptures deserve another ply?** RetD and RetX already exist.
+  Compare their [destination and route rules](../src/search/v8x3.rs) on fresh
+  games. [Slot 7773](archive/FUTURE_NOTES.md#quiescence-can-stop-one-move-before-a-major-recapture)
+  is a useful regression case.
+- **Can we detect danger to the last royal earlier?** Recheck the
+  [older examples of conversion, traps and jumping attacks](archive/FUTURE_NOTES.md#recurring-game-review-conversion-and-tactical-awareness-2026-11-13)
+  on current agents. In [replays](../benchmarks/after_the_cap_20261226/README.md#6-repeated-attacks-on-the-last-royal),
+  the game was usually not lost yet at the third attack. Start with the [game corpus](../benchmarks/search_review_20261224/corpus/README.md)
+  and [offline position lab](../benchmarks/search_review_20261224/lab/README.md).
+- **Can the last ply be cheaper once the cap is on?** Listing captures first and
+  skipping hopeless ones [scored about 58%](../benchmarks/after_the_cap_20261226/README.md#4-a-cheaper-last-ply)
+  over 64 scratch games.
+- **Is 1% still the right network scale?** No agent has tried 10% since the prices
+  were refitted. [Scratch matches](../benchmarks/after_the_cap_20261226/README.md#5-a-stronger-network-under-the-cap)
+  gave it 52% to 57%.
+- **How often does the 1% network change a decision?** Compare against a
+  material-only control and a tie-breaker of similar magnitude. Check whether
+  skipping network work near the leaves translates into strength at equal time.
+
+## Tournament
+
+- **How much screening can short games support?** Replay admissions using only
+  information available at pairing time. Measure compute saved and how often
+  a later strong player would have been dropped. Check [ranking uncertainty](archive/FUTURE_NOTES.md#check-top-five-probabilities-by-resampling-whole-opening-pairs)
+  by keeping both colors together when resampling.
+- **Can games survive a coordinator restart?** [Policy updates](../deploy/ROLLING_POLICY.md)
+  and [engine updates](../deploy/ROLLING_ENGINES.md) already have separate
+  mechanisms. Independent [worker supervision](archive/FUTURE_NOTES.md#let-tournament-games-survive-coordinator-restarts)
+  matters when the coordinator itself must change.
+
+## Revisit if progress stalls
+
+- [How can agents discover plans we haven't thought of?](strategic-discovery.md)
+  Try to rediscover promotion walks without supplying a walking bonus. Defer
+  this while targeted changes and further material or NNUE training still
+  offer promising gains.
+
+## Maintaining this list
+
+Give each open question a short entry and link longer notes here. When a
+question is answered or its assumptions expire, move its note into the
+archive and record the outcome or reason there. Keep evidence with the
+original benchmark or training run.

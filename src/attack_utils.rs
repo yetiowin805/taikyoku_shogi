@@ -54,11 +54,10 @@ pub fn is_cannon_soldier_in_forward_path(cannon_soldier: &Piece, target: Positio
     }
 }
 
-/// Check if two positions are within a 9x9 square (5 squares in each direction)
-pub fn is_within_9x9_square(piece_pos: Position, target_pos: Position) -> bool {
-    let file_diff = (piece_pos.file() as i8 - target_pos.file() as i8).abs();
-    let rank_diff = (piece_pos.rank() as i8 - target_pos.rank() as i8).abs();
-    file_diff <= 5 && rank_diff <= 5
+/// Whether two squares are at most [`CANDIDATE_WINDOW`] files and ranks apart.
+fn is_within_window(piece_pos: Position, target_pos: Position) -> bool {
+    piece_pos.file().abs_diff(target_pos.file()) <= CANDIDATE_WINDOW
+        && piece_pos.rank().abs_diff(target_pos.rank()) <= CANDIDATE_WINDOW
 }
 
 /// Get the direction from one position to another
@@ -160,12 +159,9 @@ fn range_filter_info(piece: &Piece) -> RangeFilterInfo {
 fn range_filter_table() -> &'static [[[RangeFilterInfo; 2]; 2]] {
     static TABLE: OnceLock<Vec<[[RangeFilterInfo; 2]; 2]>> = OnceLock::new();
     TABLE.get_or_init(|| {
-        let mut table = vec![[[RangeFilterInfo::default(); 2]; 2]; PIECE_TYPE_CACHE_LEN];
+        let mut table = vec![[[RangeFilterInfo::default(); 2]; 2]; PieceType::COUNT];
         for &kind in crate::eval::ALL_PIECE_TYPES {
             let idx = kind as usize;
-            if idx >= table.len() {
-                continue;
-            }
             for promoted in [false, true] {
                 for color in [Color::Black, Color::White] {
                     let mut piece = Piece::new(kind, color, Position::new(0, 0).unwrap());
@@ -213,7 +209,7 @@ fn range_filter_info_uncached(piece: &Piece) -> RangeFilterInfo {
 
 #[derive(Clone, Copy)]
 enum ReachClass {
-    /// Two-step / FE / jumps-plus-range / unknown: use the legacy 9x9 + ray tail.
+    /// Two-step / FE / jumps-plus-range / unknown: use the window and ray checks.
     Always,
     /// No range caps; skip if Chebyshev > max Simple/Jumping reach.
     Short(u8),
@@ -221,12 +217,10 @@ enum ReachClass {
     Range,
 }
 
-const PIECE_TYPE_CACHE_LEN: usize = 303;
-
 /// Window radius for [`needs_global_scan`]: every piece that
 /// [`should_check_piece_for_target_position`] can accept is either within this
 /// Chebyshev distance of the target, aligned with it on one of the eight rays,
-/// or flagged by [`needs_global_scan`]. Matches [`is_within_9x9_square`].
+/// or flagged by [`needs_global_scan`]. Matches [`is_within_window`].
 pub(crate) const CANDIDATE_WINDOW: u8 = 5;
 
 /// Pieces the filter may accept without being near or aligned with the
@@ -245,12 +239,9 @@ pub(crate) fn needs_global_scan(piece: &Piece) -> bool {
 fn global_scan_table() -> &'static [[bool; 2]] {
     static TABLE: OnceLock<Vec<[bool; 2]>> = OnceLock::new();
     TABLE.get_or_init(|| {
-        let mut table = vec![[true; 2]; PIECE_TYPE_CACHE_LEN];
+        let mut table = vec![[true; 2]; PieceType::COUNT];
         for &kind in crate::eval::ALL_PIECE_TYPES {
             let idx = kind as usize;
-            if idx >= table.len() {
-                continue;
-            }
             let mut piece = Piece::new(kind, Color::Black, Position::new(0, 0).unwrap());
             table[idx][0] = needs_global_scan_uncached(&piece);
             piece.is_promoted = true;
@@ -275,12 +266,9 @@ fn needs_global_scan_uncached(piece: &Piece) -> bool {
 fn reach_class_table() -> &'static [[ReachClass; 2]] {
     static TABLE: OnceLock<Vec<[ReachClass; 2]>> = OnceLock::new();
     TABLE.get_or_init(|| {
-        let mut t = vec![[ReachClass::Always; 2]; PIECE_TYPE_CACHE_LEN];
+        let mut t = vec![[ReachClass::Always; 2]; PieceType::COUNT];
         for &pt in crate::eval::ALL_PIECE_TYPES {
             let idx = pt as usize;
-            if idx >= PIECE_TYPE_CACHE_LEN {
-                continue;
-            }
             t[idx][0] = classify_capabilities(&MovementConfig::for_piece_type(pt).capabilities);
             let promo = Piece::new(pt, Color::Black, Position::new(0, 0).unwrap());
             let mut promo = promo;
@@ -405,14 +393,14 @@ pub fn should_check_piece_for_target_position(
         if (file_diff as i16 - rank_diff as i16).abs() <= 2 {
             return true;
         }
-        // Also check if within 9x9 square (covers orthogonal simple + 1 space option)
-        if is_within_9x9_square(piece.position, target_position) {
+        // Also check if inside the window (covers orthogonal simple + 1 space option)
+        if is_within_window(piece.position, target_position) {
             return true;
         }
     }
 
     // Check Cannon Soldier only if it's in the 7-space forward path
-    // (Otherwise it will be caught by 9x9 square filter or can't reach anyway)
+    // (Otherwise it will be caught by window filter or can't reach anyway)
     if is_cannon_soldier(piece) && is_cannon_soldier_in_forward_path(piece, target_position) {
         return true;
     }
@@ -434,15 +422,15 @@ pub fn should_check_piece_for_target_position(
         ReachClass::Always => {}
     }
 
-    // Check if piece is within 9x9 square of target position
-    if is_within_9x9_square(piece.position, target_position) {
+    // Check if piece is inside the window of target position
+    if is_within_window(piece.position, target_position) {
         return true;
     }
 
     // For check detection, skip long-range check for pieces with only capturing range movement
     // (They can't attack royal pieces at range anyway)
     if for_check && has_only_capturing_range_movement(piece) {
-        return false; // Only short-range check (9x9 square) already done above
+        return false; // Only short-range check (the window) already done above
     }
 
     // Check if piece has range movement in direction toward target position

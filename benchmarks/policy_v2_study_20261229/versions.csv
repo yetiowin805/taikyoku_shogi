@@ -1,0 +1,72 @@
+version,description
+parent,"v10_6CmB_W40_P10, the full-list parent"
+top10h,Released Top10H settings
+order,Released Order: the network only sorts moves
+top10r,Released Top10R
+tiny10h,Released Tiny10H
+quiet30,Released Quiet30
+rootonly,"Top10H, network used only for our own move"
+inneronly,"Top10H, network used only below our own move"
+free3,"Top10H, network time not charged to the clock"
+free2,"Top10H, network also used with two plies left, time not charged"
+paid2,"Top10H, network also used with two plies left, time charged"
+parentpart,Parent that keeps a better move found in an unfinished iteration
+qcap30,Top10H with a 30-quiet-move cap for the last two plies
+red1,Top10H without late-move reductions on the shortlist
+k5,"Top10H, 5 network moves and 5 history moves in the tree"
+k20,"Top10H, 20 network moves and 20 history moves in the tree"
+noh,Top10H without the extra history moves
+own,"Top10H, network used only where our side moves"
+opp,"Top10H, network used only where the opponent moves"
+parentqcap,Parent with a 30-quiet-move cap
+inh20_10,"Top10H, lists passed down: 20 quiet moves with two plies left, 10 with one"
+inh40_20,"Lists passed down: 40, then 20"
+inh0_20,Lists passed down at the last ply only: 20
+nonull,Top10H without null move
+parentnonull,Parent without null move
+h20,Top10H with 20 extra history moves
+k40,"Top10H, 40 network moves in the tree"
+free2k30,free2 with 30 moves kept
+free2q30,free2 with 20 moves kept and a 30-quiet-move cap at the last ply
+rpsA,"30 moves kept, depth set by the network score gap (gentle)"
+rpsB,"40 moves kept, depth set by the network score gap (steeper)"
+bf300,"Best-first search guided by the network, narrower"
+bf1000,"Best-first search guided by the network, wider"
+ver3,Top10H plus a three-ply full-list check of its chosen move (900 ms search)
+paid2inh,paid2 plus lists passed down (10)
+kr30,Top10H with 30 moves for our own move
+k10kr5,Top10H with 5 moves for our own move
+gap3,"20 moves, dropping those the network scores far below the best"
+fut64,"Top10H, skipping hopeless quiet moves at the last ply"
+parentfut,"Parent, same skipping"
+fut64sd2,fut64 with the network at two plies left
+fut64inh,fut64sd2 with lists passed down
+parent2x,Parent with twice the time
+parent4x,Parent with four times the time
+top10h2x,Top10H with twice the time
+top10hhalf,Top10H with half the time
+wide200,"Top10H, first cut keeps 200 moves"
+nocut,No first cut (same as wideall)
+inhwide,"Lists passed down (20, 10), first cut widened (200 moves in mixed_1, removed in the opening sets)"
+inhwideall,"nocut plus lists passed down (20, 10)"
+inhesc,inhwideall plus up to eight quiet escapes for attacked pieces
+wideqcap,nocut with the 30-quiet-move cap
+widever3,nocut plus the same check
+wide2x,nocut with twice the time
+funnel60,"No first cut, 60 moves for our own move at depth 3, 20 at depth 4, then 10"
+funnel150,"Same with 150, 40, 10"
+root30,"No first cut, 30 moves for our own move"
+wideall9,"wideall again from a later build, as a repeatability check"
+fx8,"funnel60, first 30 moves (60 on our own move) reordered by the exact-threat networks (v1 labels)"
+fx8all,"Same with networks also trained on 1,000 new positions"
+fk20,funnel60 with 20 network moves in the tree
+fx8ver,fx8all plus the full-list check (850 ms search)
+funnel2x,funnel60 with twice the time
+fk402x,funnel60 with 40 network moves in the tree and twice the time
+top10h3s,Top10H with three seconds a move
+inhwide3s,inhwide with three seconds a move
+inhesc3s,inhesc with three seconds a move
+parent3s,Parent with three seconds a move
+wideall3s,nocut with three seconds a move
+fx8big,"Same with networks trained on v1 labels, 7,743 new general positions and 1,900 openings"
+fx8own,"funnel60, all our own moves reordered once by the networks of fx8big, no exact threats in the tree"

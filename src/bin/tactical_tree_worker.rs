@@ -72,10 +72,7 @@ fn sign(state: &GameState) -> i32 {
 
 /// Follow tournament adjudication, not search's deliberately earlier repetition draw.
 fn terminal(state: &GameState, no_moves: bool) -> Option<i32> {
-    if state.is_draw_by_progress_rule()
-        || state.is_draw_by_fivefold_repetition()
-        || state.is_draw_by_insufficient_material()
-    {
+    if state.draw_reason().is_some() {
         Some(0)
     } else if let Some(winner) = state.get_winner() {
         Some(if winner == Color::Black { 1 } else { -1 })
@@ -401,7 +398,7 @@ fn handle(
     let override_player = req
         .model
         .as_ref()
-        .map(|path| EvalCheckpoint::load_path(path).map(AlphaBetaPlayer::from_checkpoint))
+        .map(|path| EvalCheckpoint::load_path(path).and_then(AlphaBetaPlayer::from_checkpoint))
         .transpose()?;
     let player = override_player.as_ref().unwrap_or(default_player);
     // Checkpoint decoding is setup cost, outside the position/search measurement.
@@ -612,7 +609,7 @@ fn run() -> Result<(), String> {
         // Original immutable records follow the same complete-history replay as analyze_position.
         advance_recorded(&mut base, record)?;
     }
-    let player = AlphaBetaPlayer::from_checkpoint(EvalCheckpoint::load_path(&args[3])?);
+    let player = AlphaBetaPlayer::from_checkpoint(EvalCheckpoint::load_path(&args[3])?)?;
     let actual = game.moves[ply - 1..]
         .iter()
         .take(32)

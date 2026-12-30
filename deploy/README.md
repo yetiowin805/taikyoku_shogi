@@ -1,6 +1,14 @@
-# Cloud continuous Texel workers
+# Running on a server
 
-Run self-play on a cheap Linux VPS (Hetzner first), accumulate games under `data/raw/games`, then featurize / texel-fit on a quiet window. Same binary and systemd unit work later on a second host (including Oracle Always Free).
+| To do | Read |
+|---|---|
+| Run the current tournament: adaptive pairing, 1+1 and 15+5 clocks | [Tournament with continuous swing analysis](#tournament-with-continuous-swing-analysis-four-linux-cpus), then [how pairs are chosen](../src/training/README.md#adaptive-pairing) and [Fischer clocks](../FISCHER_TIME_CONTROL.md) |
+| Add an agent or a new engine to it | [Incremental completed-model admission](#incremental-completed-model-admission) and [rolling engines](ROLLING_ENGINES.md) |
+| Look after a running tournament | [Live tournament tasks](LIVE_TOURNAMENT_TASKS.md), [disk reserve and checkpoints](#disk-reserve-and-durable-tournament-checkpoints), [archive](#verified-archive-and-training-cache) |
+| Set up a server from nothing, or run Texel self-play workers | The next sections |
+| Run an earlier weight-grid knockout | [Weight-grid knockouts](#weight-grid-knockouts) |
+
+Self-play workers collect games under `data/raw/games`. Featurize and texel-fit them in a quiet window. The same binary and systemd unit work on a second host.
 
 Local worker / Texel / tournament CLI: [`src/training/README.md`](../src/training/README.md).
 
@@ -128,6 +136,12 @@ nohup ./deploy/run_overnight_tourney.sh --resume --run-id tourney-YYYYMMDDTHHMMS
   >data/run/tourney.log 2>&1 & disown
 ```
 
+For ordinary 1+1 coverage, first maximize the number of coverage shortfalls improved. Sample among tied opponents with weight `[p(1-p)]² / (max(1, |Elo gap|) × (previous games + 2))`. Here `p` is the color-neutral Elo expectation, and the game count includes reserved 1+1 games between the two agents in the coverage component.
+
+Adaptive pairs use the standard opening on first meeting. A matchup also gets a standard 15+5 pair if it has no completed or reserved standard 15+5 game, even if earlier 15+5 games used light starts. Both colors share the same start. This rule only affects newly scheduled pairs.
+
+Fischer starts shuffle each eligible rank independently with 20% probability. Light starts skip entire ranks with powerful pieces or royals. Left/right pieces stay in their original half of their rank, and White mirrors Black. A light start can still yield the standard board. When upgrading the generator, finish any partially played shuffled pairs first because the same seed can produce a different board across versions.
+
 Starts: `light` = shuffle-only ranks without powerful/royals (no ablations). Standings live under `data/raw/tourney/<run_id>/standings.md`.
 
 ```bash
@@ -142,43 +156,60 @@ Starts: `light` = shuffle-only ranks without powerful/royals (no ablations). Sta
 
 Incomplete exits (stop file / aborted slots) now fail the tournament binary with a non-zero status so notify says stopped/incomplete rather than “done”.
 
-### Loud-grid continuous Glicko Swiss (preferred)
+### Weight-grid knockouts
 
-3×3×3 material grid (Hook H ∈ {90,100,110}% × Capricorn C ∈ {80,100,120}% × other two-movers O ∈ {80,100,110}%; capturers stay at seed; center `H100C100O100` = seed). Continuous Swiss uses an elite pool (`r + RD + RD_leader >` current max `r`, always including the top 2 by `r`), prioritizes agents below 4 counted games before elite gating, inflates sit-out RD every 10 finished games, keeps at least 2 rating-window opponents (expand by alternating higher/lower from the closer side), and after 4 games prefers not to rematch someone who already has more than half of an agent's games. Once every agent has 4 games, 10% of pairings are the current leader vs a random opponent who fails the UCI elite bar. Prefer `--detach` (or the systemd unit) so SSH logout cannot kill the job.
+These sweeps came before the adaptive tournament. Each grid command writes a set of
+checkpoints and a manifest, and the launcher runs a continuous seeded knockout over
+them. Do not bake a grid's weights onto `models/ab-seed.json` from these runs alone.
 
-All Swiss wrappers complete grid/manifest/resume/lock checks before detaching.
-They publish a PID and print `Running` only after the engine acknowledges startup;
+| GRID | Agents | What varies |
+|---|---|---|
+| `loud` | 27 | Hook Mover, Capricorn and other two-mover values |
+| `pst` | 27 | Rank tables: promotion zone, enemy half, back ranks |
+| `file-pst` | 45 | File table, back ranks and endgame tropism |
+| `two-mob` | 19 and history | Two-mover mobility: curve, strength, raw or by rank |
+| `two-mob-q` | 9 and history | Finalists of `two-mob`, each with a quiescence twin |
+| `top4-mix` | 28 and history | Material, rank table and tropism of the best four |
+| `hang-q-ab` | 16 | Four weight sets with quiescence rules A and B on or off |
+| `q-rs` | 33 | Search twins R, S1 and S2 |
+| `top11-c2` | 32 | The best 11, their C2K50A1 mobility twins and history |
+| `royal-s2` | 22 | L, A and S2 twins of two weight sets, and history |
+| `royal-s2-champs` | 11 | Title winners of `royal-s2`, 3 s a move |
+| `royal-s2-twins` | 16 | `royal-s2` without history, 3 s a move |
+
+The launcher completes grid, manifest, resume and lock checks before detaching.
+It publishes a PID and prints `Running` only after the engine acknowledges startup;
 the acknowledgement has a 60-second deadline, configurable with
-`TOURNEY_START_TIMEOUT_SECONDS`. Use a freshly built engine with these wrappers:
-an older binary without startup acknowledgement fails rather than appearing to
-launch successfully. Failed prerequisites print their step on stderr and exit
-nonzero. No PID or success message is published for a failed start.
+`TOURNEY_START_TIMEOUT_SECONDS`. An older binary without startup acknowledgement
+fails rather than appearing to launch. Failed prerequisites print their step on
+stderr and exit nonzero, without a PID or success message.
 
-**One-shot as root** (pulls `main`, builds with the `taikyoku` user’s cargo PATH, regenerates grid, starts 1s/move Swiss):
+**One-shot as root.** Pulls `main`, builds with the `taikyoku` user's cargo PATH,
+freezes history if the grid needs it, generates the grid and starts detached:
 
 ```bash
 cd /opt/taikyoku_shogi
-./deploy/pull_build_loud_swiss.sh
-# defaults: --time-ms 1000 --depth 8 --detach --jobs $(nproc)
+./deploy/pull_build_grid_swiss.sh loud
+# defaults: --time-ms 1000 (3000 for the last two grids) --depth 8 --jobs $(nproc)
 tail -f data/run/loud-swiss.log
 ```
+
+It stops with exit code 3 if any tournament is running. `--kill-running` kills that
+tournament first, including a live adaptive one.
 
 Or after a local `cargo build --release`:
 
 ```bash
-# fresh (detach from terminal); soft 1s budget + depth ceiling 8
-./deploy/run_loud_swiss.sh --detach --jobs "$(nproc)" --time-ms 1000 --depth 8
+./deploy/run_grid_swiss.sh loud --detach --jobs "$(nproc)" --time-ms 1000 --depth 8
 
 # resume
-./deploy/run_loud_swiss.sh --detach --resume --run-id loud-swiss-YYYYMMDDTHHMMSSZ --skip-gen
-
-pgrep -af tournament
-tail -f data/run/loud-swiss.log
+./deploy/run_grid_swiss.sh loud --detach --resume --run-id loud-swiss-YYYYMMDDTHHMMSSZ --skip-gen
 ```
 
-Stop with `touch data/run/TOURNEY_STOP`. Cooperative stop exits 0 (continuous Swiss has no “done” round count). Overlapping tournament processes are refused (`exit 3`).
+Stop with `touch data/run/TOURNEY_STOP`; this exits 0. Two tournaments cannot run at
+once (exit code 3).
 
-Optional systemd (survives reboot if enabled):
+Optional systemd unit for the `loud` grid (survives reboot if enabled):
 
 ```bash
 sudo cp deploy/tourney.env.example /etc/taikyoku/tourney.env
@@ -187,43 +218,6 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now taikyoku-tourney
 # stop: sudo touch /opt/taikyoku_shogi/data/run/TOURNEY_STOP
 #   or: sudo systemctl stop taikyoku-tourney
-```
-
-### PST-grid continuous Glicko Swiss
-
-3×3×3 fast rank-PST grid (promo P ∈ {110,120,130}% × opp-half H ∈ {25,50,75}% of mid→promo gap × back B ∈ {25,50,75}%; slow PST / material unchanged):
-
-```bash
-cd /opt/taikyoku_shogi
-./deploy/pull_build_pst_swiss.sh
-# defaults: --time-ms 1000 --depth 8 --detach --jobs $(nproc)
-tail -f data/run/pst-swiss.log
-```
-
-Or after a local release build:
-
-```bash
-./deploy/run_pst_swiss.sh --detach --jobs "$(nproc)" --time-ms 1000 --depth 8
-```
-
-### File-PST continuous Glicko Swiss
-
-5×3×3 grid (45 agents): file F{edge}C{center} ∈ {100/100, 90/110, 80/120, 70/150, 50/200} × back B ∈ {50,60,75}% × tropism T ∈ {10,15,20} (`eg_tropism_scale` 1.0/1.5/2.0). Seed cell `F100C100B60T15` = seed copy. File PST applies to pieces with both wing dirs except royals and an enumerated asymmetric denylist.
-
-```bash
-cd /opt/taikyoku_shogi
-./deploy/pull_build_file_pst_swiss.sh
-tail -f data/run/file-pst-swiss.log
-```
-
-### Two-mover mobility Swiss
-
-18 C×K×A cells (curve Lin/Sqrt/Logi × k 40/100/200 × apply raw/rank; file apply omitted — seed `file_factor` is flat) plus `SEED` (mobility off, B65/T12) and history `BASE_*` / `LOGIC_*` from [`models/history/manifest.json`](../models/history/manifest.json). Freeze pinned binaries first (`./deploy/freeze_history.sh`).
-
-```bash
-cd /opt/taikyoku_shogi
-./deploy/pull_build_two_mob_swiss.sh
-tail -f data/run/two-mob-swiss.log
 ```
 
 ### Top-11 Texel inspection fits
@@ -239,67 +233,7 @@ cd /opt/taikyoku_shogi
 # re-print: ./deploy/run_top11_texel_fits.sh --compare-only
 ```
 
-Do **not** bake onto `models/ab-seed.json`. This is the look-at-deltas step before a large-piece transplant / 22-agent knockout (see [`FUTURE_NOTES.md`](../FUTURE_NOTES.md)).
-
-### Top-11 + C2 history knockout
-
-Mix-tournament top 11, leftover playable history (`BASE_PRELOUD`, `BASE_T150C50`, `BASE_T150C120`, `BASE_H105O105`, `BASE_P120H75B60`, `LOGIC_H105`, `LOGIC_HANGQ_ANY`), and C2K50A1 mobility twins of every weight chassis except `C2K50A1` and `SEED` (`C2K100A1D50` keeps D50 → `C2K50A1D50`). 32 agents. Same 1s / depth-8 PathAware setup as the mix tourney. Freeze pinned binaries first (`./deploy/freeze_history.sh`).
-
-```bash
-cd /opt/taikyoku_shogi
-./deploy/pull_build_top11_c2_swiss.sh --branch cursor/top11-c2-swiss
-tail -f data/run/top11-c2-swiss.log
-```
-
-### Hang-q A/B mini knockout
-
-Four mix-tournament weights (`T150_P120_T12`, `H120_P120_T15`, `AVG_T150_H120`, `C2K50A1`) × current / dest-MultiLeg A / dest-PathClear B / AB (16 agents). Same 1s / depth-8 PathAware setup as the mix tourney.
-
-```bash
-cd /opt/taikyoku_shogi
-./deploy/pull_build_hang_q_ab_swiss.sh --branch cursor/hang-q-ab-flags
-tail -f data/run/hang-q-ab-swiss.log
-```
-
-### R / S1 / S2 search-twin knockout
-
-Seven experimental chassis (`H120_P120_T15`, `AVG_P120_SEED_C2`, `SEED`, `BASE_P120H50B75_C2`, `T150_P120_T12_C2`, `C2K100A1D50`, `C2K50A1`) each with current / R / S1 / S2 search twins, plus five leftover-history baselines (`BASE_T150C120`, `BASE_P120H75B60`, `LOGIC_HANGQ_ANY`, `BASE_T150C50`, `BASE_H105O105`). 33 agents. Same 1s / depth-8 PathAware setup. Freeze pinned binaries first (`./deploy/freeze_history.sh`). Do not bake R/S onto `models/ab-seed.json`.
-
-```bash
-cd /opt/taikyoku_shogi
-./deploy/pull_build_q_rs_swiss.sh --branch cursor/q-rs-grid
-tail -f data/run/q-rs-swiss.log
-```
-
-### AVG_P120_SEED_C2 L / alignment / S2 knockout
-
-`AVG_P120_SEED_C2` and `BASE_P120H50B75_C2` × current/S2 × {none, L, A, LA} (16) plus leftover-history baselines from q-rs (`BASE_T150C120`, `BASE_P120H75B60`, `LOGIC_HANGQ_ANY`, `BASE_T150C50`, `BASE_H105O105`) and pinned `LOGIC_PRE_LRCHECK` (parent of last-royal-in-check, `ee580c4`). 22 agents. Last-royal-in-check is always on in the in-process binary. Same 1s / depth-8 PathAware setup. Freeze pinned binaries first (`./deploy/freeze_history.sh`). Do not bake onto `models/ab-seed.json`.
-
-```bash
-cd /opt/taikyoku_shogi
-./deploy/pull_build_royal_s2_swiss.sh --branch cursor/royal-l-align-s2
-tail -f data/run/royal-s2-swiss.log
-```
-
-### Royal-s2 title-winner rematch (3s)
-
-The 11 agents with at least one knockout title in `royal-s2-swiss-20260828T064125Z` (`BASE_P120H75B60`, `AVG_P120_SEED_C2S2`, `AVG_P120_SEED_C2A`, `AVG_P120_SEED_C2L`, `AVG_P120_SEED_C2S2L`, `AVG_P120_SEED_C2`, `AVG_P120_SEED_C2LA`, `BASE_P120H50B75_C2`, `AVG_P120_SEED_C2S2A`, `AVG_P120_SEED_C2S2LA`, `BASE_T150C120`). Same cells as the 22-agent grid, filtered; no logic-engine pins. Soft budget **3s**/move, depth 8. Do not bake onto `models/ab-seed.json`.
-
-```bash
-cd /opt/taikyoku_shogi
-./deploy/pull_build_royal_s2_champs_swiss.sh --branch cursor/royal-s2-champs-3s
-tail -f data/run/royal-s2-champs-swiss.log
-```
-
-### Royal-s2 AVG / H50 twins (3s)
-
-`AVG_P120_SEED_C2` and `BASE_P120H50B75_C2` × current/S2 × {none, L, A, LA} (16). No leftover-history baselines. Soft budget **3s**/move, depth 8. Do not bake onto `models/ab-seed.json`.
-
-```bash
-cd /opt/taikyoku_shogi
-./deploy/pull_build_royal_s2_twins_swiss.sh --branch cursor/royal-s2-twins-3s
-tail -f data/run/royal-s2-twins-swiss.log
-```
+Do **not** bake onto `models/ab-seed.json`. This is the look-at-deltas step before a large-piece transplant / 22-agent knockout (see [`FUTURE_NOTES.md`](../research/archive/FUTURE_NOTES.md#top-11-texel-twins-22-agent-knockout)).
 
 ### Scale-sample Swiss (legacy ±10% samples)
 
@@ -485,7 +419,7 @@ changed checkpoints, malformed records and failed searches are diagnosed rather
 than silently analyzed using a different agent.
 
 Rollback: stop the combined launcher, then resume with
-`./deploy/run_royal_s2_twins_swiss.sh --detach --resume --run-id RUN_ID --skip-gen --jobs 4 --depth 8 --time-ms 3000`.
+`./deploy/run_grid_swiss.sh royal-s2-twins --detach --resume --run-id RUN_ID --skip-gen --jobs 4 --depth 8 --time-ms 3000`.
 Use the backed-up original binary via `--bin` if rolling back executable changes.
 
 ### Switch the fourth CPU from analysis to NNUE training
@@ -889,6 +823,13 @@ missing dependency fails maintenance instead of silently skipping its backup.
 Pins override cache quotas. Historical games and retired models remain
 local until their consumers also have hydration gates.
 
+Set `maintenance.temporary_dataset_roots` to absolute scratch directories
+such as `["/tmp"]` on hosts that also run tests. Training still pins the
+inputs it uses. Datasets under these directories do not become permanent
+backup obligations, including registrations left by older clients. The
+default list is empty. Explicit `maintenance.datasets` entries and dependencies
+of permanent datasets remain required wherever they live.
+
 For a frozen older training program, hold the same input lease around its command:
 
 ```sh
@@ -947,3 +888,142 @@ rollback until an off-site verified backup and live read checks have passed.
 For rollback, stop collectors, preserve the current database and WAL, restore the
 rollback database and matching older reader scripts, then verify SQLite integrity.
 The live game engine and tournament state do not change during this migration.
+
+### v8_experiments
+
+`v8_experiments.batch(parents)` takes the six original checkpoint dictionaries keyed by entrant ID. Each parent gets the same 16 suffixes. Use the original v8 parent as the baseline. The IDs use `v8x_` and require the explicit generation `v8_experiments`. Check both binaries support the optional search gates before admission. Old binaries may silently ignore them.
+
+The dashboard shortens `v8x_wide_balanced_Q240_v6Cm_P01_ATKHI` to `v8x Bal240 6Cm P01 ATKHI`. The four material families are Bal (wide balanced), IDs, Sett (wide settled) and Late (IDs late). The number after the family is the capture floor. A missing number means the inherited default. P01 keeps 1% of the named network's positional correction. Mat uses material alone. The final tag names the search variant. Use the full ID for saved games and tournament operations.
+
+- HANG lowers the mover threshold for pruning hanging captures. CAT instead checks range two-movers and the range-capturer class (including unpromoted Free King). Royal movers keep the legacy rule. Both use the actual learned values for the exchange.
+- CF isolates retry-context restoration, which is also active in QH, RFQH and the attack trials. QH enables capture history in quiescence. RFQH combines it with refilling the search quota.
+- ATK protects quiet moves creating a new major threat from reductions. ATKHI adds a calibrated victim floor, ATKN raises it, and ATKHIPR combines the ATKHI floor with guarded use of partial root results.
+- NOHR removes history-based reductions. Compare S to NOHR because the sacrifice policy replaces those reductions.
+- QD1 and QD3 change quiescence depth from two to one or three. BROAD disables the large-destination-only option, which also removes its specific previous-landing entry condition. BROAD1 does that at depth one. RECAP narrows candidates to destination recaptures when a previous landing exists, with the engine's royal and promotion exceptions.
+
+### V10 and v8_experiments_5
+
+Run `python3 deploy/v10_agents.py "$RUN" "$OUT"` to generate the two rosters.
+Use the explicit generation keys in `roster.json` for separate live admissions.
+Both executables must support `tournament-v10-protocol`. Older builds can
+silently ignore the extra field. Existing agents have no new defaults.
+
+Each parent contributes 17 v10 and three v8x5 models. AoB1 and AoShiL share
+the S3Ao network, 6CmB uses v6Cm. P03 and P10 multiply the parent's already
+discounted P01 output by 3 or 10 before rounding. GG and FK suffixes replace
+the Great General or Free King price, including its tactical price.
+Prince values a spare Crown Prince at 900. PrincePhase interpolates 450 to
+900 from 350 to 620 pieces. HookOpen discounts Hook Movers by 25% at 700+
+pieces, fading linearly to zero discount at 500. Both phase terms use the
+current piece count and leave capture ordering prices alone.
+
+W20/40/80 credit the indicated percentage of promotion gain times progress
+from the home rank to rank 25. W40Q squares progress, W40M limits credit to
+the Serpent, Fire and Water Generals and Old Kite, and W40C adds the Chariot
+Soldier to the ordinary seven walkers. GG1700 also increases the walking
+gain for the Fire General. W40Order applies only the change in walking
+credit to quiet history ordering. See [promotion research](../research/promotion-walks.md).
+
+### v10_experiments
+
+Run `python3 deploy/v10_agents.py "$RUN" "$OUT" --experiments` to build
+only this generation. Use a fresh output directory. Validate the roster on
+both binaries with the new v10 trial variants before admission. The
+original v10 protocol alone does not guarantee support for these variants.
+
+The 24 `v10x` agents inherit the original conventional search and material
+settings from 6CmB (9), AoShiL (8) and AoB1 (7). Each starts from W40 with
+a 10% NNUE residual unless noted. Each family gets these seven variants.
+
+- C40 adds the Chariot Soldier at 40% credit. C20 gives only that piece 20%.
+- Q40 squares progress for the original walkers. CQ40 also includes the
+  Chariot Soldier and applies the same curve to it.
+- FG60 gives the Fire and Water Generals 60% credit. S20 gives the
+  Poisonous Serpent 20%. Other walkers retain 40% in both cases.
+- W40_P03 keeps standard walking credit with a 3% residual.
+
+BLOCK (6CmB and AoShiL) halves a walker's credit if every forward first
+step is off the board or occupied by a friendly piece. An enemy capture
+counts as a way forward. This geometric check ignores royal safety.
+It consults the current board at evaluation time because an unrelated
+move can open the path. DENSE (6CmB only) scales total walking credit
+linearly from half at 804 pieces to full at 402 or fewer.
+
+### policy_v1
+
+Run `python3 deploy/policy_v1_agents.py "$RUN" "$NETWORK_DIR" "$OUT"`.
+Use the resulting `roster.json` with generation `policy_v1`. The generator
+needs the live parent checkpoints and the matching trained exports
+`fast.json`, `full.json` and `tiny.json`. Each model embeds the policy
+weights it needs, independently of its parent NNUE file. Both executables
+must report `1` for `tournament-policy-v1-protocol` before admission.
+
+The three prefixes inherit evaluation, quiescence, search trial and clock
+settings from these parents.
+
+- `pol1_6CmW10` inherits `v10_6CmB_W40_P10`.
+- `pol1_AoW10` inherits `v10_AoShiL_W40_P10`.
+- `pol1_6CmP03` inherits `v8x5_6CmB_P03`.
+
+Each parent gets eight move-selection variants. The learned policies start
+at three plies remaining. At the root, score once upon reaching that depth
+and keep the incumbent through iterative deepening. Preserve royal captures,
+table moves, and last-royal evasions. Skip policy selection in null probes.
+The normal capture safety checks still apply.
+
+- `Order` screens all moves with Fast, reorders its best 30 with Full,
+  then appends the remaining moves in their original order.
+- `Top10H` takes ten from the same two-stage ranking plus up to ten
+  additional quiet moves ranked by killer and history information.
+- `Tiny10H` uses Tiny on the whole move list with the same history backup.
+- `Quiet30` retains captures, loud promotions and killers alongside up to
+  30 other quiet moves selected by Tiny.
+- `Top10X` takes the two-stage top ten, the ten best estimated net
+  exchanges and quiet killers, keeping a move only once.
+- `Top10R` uses Top10H with no late-move reduction on the first five
+  searched moves and at most one ply thereafter.
+- `Exchange` orders by immediate net gain less an approximate reply cost.
+- `ThreatLMR` removes one ply of reduction if a move lowers an estimated
+  threat worth at least 100 by at least 75.
+
+The last two variants start at two plies remaining and use no move network.
+The exchange estimate can miss lines and does not determine legality.
+
+The training data use the [policy lab](https://github.com/yetiowin805/taikyoku_shogi/pull/339)
+split and the BROAD1 teacher. Reconstruct the board before each target move.
+Score all legal moves at one reply ply, then rescore a selection at two
+reply plies. Include the first pass's top 40, the hand ranking's top 30,
+the played move and eight random draws. Cap unrefined scores at 150 below
+the best refined score when the deeper pass succeeds. Hold evaluation
+games out of training. Feature 36 uses the side-to-move evaluation directly.
+
+Fast and Tiny use hidden widths 32 and 32. Full uses 128 and 32.
+Fast zeros columns 42 and 48, so only the shortlisted moves need the
+extra threat calculation in a two-stage search. All three share training
+targets and use 20 epochs, seed 0, 24 positions per batch, the top 32 and
+up to 64 sampled alternatives per position, temperature 40, and AdamW
+with peak learning rate 0.0015. Preserve the three exports together.
+
+### policy_v2 (first wave)
+
+Run `python3 deploy/policy_v2_agents.py "$RUN" "$NETWORK_DIR" "$OUT"` with
+the original policy_v1 `full.json`. Admit the roster under `policy_v2`
+after validating it with both new executables. Old readers reject these
+recipes. The shared policy descriptor uses only its 128-wide second network.
+The same three parents supply the evaluator, search settings and clock.
+
+All variants score the eligible list directly at three or more plies left.
+The root ranks moves once. H and X use the existing history and exchange
+backups respectively. Narrowing retains protected moves and the incumbent.
+The following widths count neural picks only.
+
+- All three parents get Full10H (fixed ten) and Full60H (60 at root depth
+  three, 20 at depth four and ten thereafter). Interior width is ten.
+- 6CmW10 and AoW10 also get Full10X, Full60X and FullOrder, which ranks
+  the entire list without a policy cutoff.
+- 6CmW10 adds Full30H (30/15/10), Full100H (100/30/15), and four
+  variations of Full60H. Root60H leaves interior search conventional.
+  ReplyOrder60H keeps the full ranked list on the opponent's turns,
+  and Reply20H gives that side 20 neural picks. Phase60H raises the
+  minimum width from ten towards 100 as the board falls from 320 to
+  160 pieces, then switches to ordering only at 160 or fewer.

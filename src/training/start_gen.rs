@@ -1,6 +1,6 @@
 //! Fischer-style opening starts for Texel training pools.
 //!
-//! Mirrored rank shuffles (with Left/Right file anchors) plus independent
+//! Mirrored rank shuffles (with Left/Right pieces kept on their starting halves) plus independent
 //! powerful-piece and royal ablations. See AGENTS.md / training CLI help.
 
 use crate::board_position::BoardPosition;
@@ -13,7 +13,7 @@ use rand::{Rng, SeedableRng};
 use serde::{Deserialize, Serialize};
 
 /// Probability each Black home rank (0..=11) is shuffled.
-pub const RANK_SHUFFLE_P: f64 = 0.10;
+pub const RANK_SHUFFLE_P: f64 = 0.20;
 /// P(remove exactly 2 powerful) = 0.05; P(exactly 1) = 0.50; else 0.
 pub const POWERFUL_TWO_P: f64 = 0.05;
 pub const POWERFUL_ONE_P: f64 = 0.50;
@@ -69,8 +69,8 @@ pub fn is_powerful_opening_piece(pt: PieceType) -> bool {
     )
 }
 
-/// Left/Right wing pieces stay on their opening files during shuffles.
-pub fn is_file_tied(pt: PieceType) -> bool {
+/// Left/Right wing pieces stay on their original half of the rank during shuffles.
+fn is_wing_piece(pt: PieceType) -> bool {
     matches!(
         pt,
         PieceType::LeftGeneral
@@ -182,47 +182,33 @@ pub fn generate_light_fischer_start(seed: u64) -> (BoardPosition, StartRecipe) {
     (BoardPosition::from_state(&state), recipe)
 }
 
-/// Shuffle free files on `black_rank` and conjugate White rank `35 - black_rank`.
+/// Shuffle files on `black_rank` and conjugate White rank `35 - black_rank`.
 /// Returns false if there was nothing to shuffle.
 fn shuffle_one_mirrored_rank(state: &mut GameState, black_rank: u8, rng: &mut StdRng) -> bool {
     let white_rank = 35u8.saturating_sub(black_rank);
     let board = state.get_board();
 
-    let mut black_anchor = [false; 36];
-    for file in 0u8..36 {
-        let Some(pos) = Position::new(file, black_rank) else {
-            continue;
-        };
-        if let Some(p) = board.get_piece(pos) {
-            if p.color == Color::Black && is_file_tied(p.piece_type) {
-                black_anchor[file as usize] = true;
-            }
-        }
+    // Assign wing pieces uniform destinations on their own half, then shuffle
+    // the remaining destinations across the whole rank (including empty files).
+    let mut map: [u8; 36] = std::array::from_fn(|i| i as u8);
+    for half in map.chunks_exact_mut(18) {
+        half.shuffle(rng);
     }
-
-    let free: Vec<u8> = (0u8..36).filter(|&f| !black_anchor[f as usize]).collect();
-    if free.len() < 2 {
-        return false;
-    }
-
-    let mut dest = free.clone();
-    dest.shuffle(rng);
-    if dest == free {
-        // Extremely rare; force a non-identity swap when possible.
-        dest.swap(0, 1);
-    }
-
-    let mut map = [0u8; 36];
-    for f in 0u8..36 {
-        map[f as usize] = f;
-    }
-    for (i, &f_from) in free.iter().enumerate() {
-        map[f_from as usize] = dest[i];
+    let free: Vec<usize> = (0..36)
+        .filter(|&file| {
+            let pos = Position::new(file as u8, black_rank).unwrap();
+            !board
+                .get_piece(pos)
+                .is_some_and(|p| is_wing_piece(p.piece_type))
+        })
+        .collect();
+    for i in (1..free.len()).rev() {
+        map.swap(free[i], free[rng.gen_range(0..=i)]);
     }
 
     let mut reloc: Vec<(Position, Position, Piece)> = Vec::new();
 
-    for &file in &free {
+    for file in 0u8..36 {
         let Some(from) = Position::new(file, black_rank) else {
             continue;
         };
@@ -240,10 +226,6 @@ fn shuffle_one_mirrored_rank(state: &mut GameState, black_rank: u8, rng: &mut St
     }
 
     for file in 0u8..36 {
-        // White free iff conjugate Black file is free.
-        if black_anchor[(35 - file) as usize] {
-            continue;
-        }
         let Some(from) = Position::new(file, white_rank) else {
             continue;
         };
@@ -462,14 +444,14 @@ mod tests {
     }
 
     #[test]
-    fn forced_shuffle_preserves_mirror_and_file_tied() {
+    fn forced_shuffle_preserves_mirror_and_starting_wings() {
         let mut opening = GameState::new();
         opening.setup_initial_position();
-        let tied_before: Vec<_> = opening
+        let wings_before: Vec<_> = opening
             .get_board()
             .pieces_by_color(Color::Black)
             .iter()
-            .filter(|p| is_file_tied(p.piece_type))
+            .filter(|p| is_wing_piece(p.piece_type))
             .map(|p| (p.piece_type, p.position))
             .collect();
 
@@ -486,20 +468,19 @@ mod tests {
         let state = pos.to_state().unwrap();
         assert_color_mirror(&state);
 
-        for (pt, old_pos) in tied_before {
-            let still = state
+        let mut moved = false;
+        for (pt, old_pos) in wings_before {
+            let piece = state
                 .get_board()
                 .pieces_by_color(Color::Black)
                 .iter()
-                .find(|p| p.piece_type == pt && p.position.file() == old_pos.file());
-            assert!(
-                still.is_some(),
-                "file-tied {:?} should stay on file {}",
-                pt,
-                old_pos.file()
-            );
-            assert_eq!(still.unwrap().position.rank(), old_pos.rank());
+                .find(|p| p.piece_type == pt)
+                .unwrap();
+            assert_eq!(piece.position.rank(), old_pos.rank());
+            assert_eq!(piece.position.file() / 18, old_pos.file() / 18);
+            moved |= piece.position != old_pos;
         }
+        assert!(moved);
     }
 
     #[test]

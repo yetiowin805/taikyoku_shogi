@@ -1,0 +1,399 @@
+//! Opt-in policy_v1 and policy_v2 tournament cohorts. Move selection runs above the
+//! quiescence horizon, independently of the parent's evaluation and trial.
+mod features;
+mod net;
+use super::*;
+use serde::{Deserialize, Serialize};
+use std::sync::Arc;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+enum Recipe {
+    Order,
+    Top10H,
+    Tiny10H,
+    Quiet30,
+    Exchange,
+    ThreatLMR,
+    Top10X,
+    Top10R,
+    // policy_v2 wave 1. These score all eligible moves with the full network.
+    Full10H,
+    Full10X,
+    Full30H,
+    Full60H,
+    Full60X,
+    Full100H,
+    FullOrder,
+    Root60H,
+    ReplyOrder60H,
+    Reply20H,
+    Phase60H,
+}
+
+impl Recipe {
+    fn full_only(self) -> bool {
+        !matches!(
+            self,
+            Self::Order
+                | Self::Top10H
+                | Self::Tiny10H
+                | Self::Quiet30
+                | Self::Exchange
+                | Self::ThreatLMR
+                | Self::Top10X
+                | Self::Top10R
+        )
+    }
+
+    // Return the backup strategy and neural widths from depth 3 onwards.
+    fn plan(self, root: bool, reply: bool, st: &GameState) -> (Self, [usize; 3]) {
+        let mut style = match self {
+            Self::FullOrder => Self::Order,
+            Self::Full10X | Self::Full60X => Self::Top10X,
+            Self::ReplyOrder60H if reply => Self::Order,
+            _ if self.full_only() => Self::Top10H,
+            _ => self,
+        };
+        let mut widths = match self {
+            Self::Full30H if root => [30, 15, 10],
+            Self::Full100H if root => [100, 30, 15],
+            Self::Full60H
+            | Self::Full60X
+            | Self::Root60H
+            | Self::ReplyOrder60H
+            | Self::Reply20H
+            | Self::Phase60H
+                if root =>
+            {
+                [60, 20, 10]
+            }
+            Self::Reply20H if reply => [20; 3],
+            _ => [10; 3],
+        };
+        if self == Self::Phase60H {
+            let b = st.get_board();
+            let n = b.pieces_by_color(Color::Black).len() + b.pieces_by_color(Color::White).len();
+            if n <= 160 {
+                style = Self::Order;
+            } else if n < 320 {
+                for width in &mut widths {
+                    *width = (*width).max(10 + (320 - n) * 90 / 160);
+                }
+            }
+        }
+        (style, widths)
+    }
+}
+
+// Keep the original ranking across aspiration retries and deeper iterations.
+// Only unpinned neural picks can expire. Compare entire routes, never endpoints.
+#[derive(Default)]
+pub(super) struct RootCuts(Vec<(Move, u32)>);
+impl RootCuts {
+    pub(super) fn narrow(&self, d: u32, moves: &mut Vec<Move>, best: &Move) {
+        if !self.0.is_empty() && d >= 4 {
+            moves.retain(|m| m == best || !self.0.iter().any(|(mv, until)| d > *until && m == mv));
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Descriptor {
+    recipe: Recipe,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    first: Option<net::Weights>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    second: Option<net::Weights>,
+}
+
+struct Loaded {
+    data: Descriptor,
+    first: Option<net::Net>,
+    second: Option<net::Net>,
+}
+
+/// Cloneable handle. Neither the game record nor deployment needs a second
+/// mutable file path. Reject incomplete networks when the checkpoint loads.
+#[derive(Clone)]
+pub struct Policy(Arc<Loaded>);
+impl std::fmt::Debug for Policy {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.data.recipe.fmt(f)
+    }
+}
+impl Serialize for Policy {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        self.0.data.serialize(s)
+    }
+}
+impl<'de> Deserialize<'de> for Policy {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use serde::de::Error;
+        let data = Descriptor::deserialize(d)?;
+        let expected = match data.recipe {
+            Recipe::Exchange | Recipe::ThreatLMR => (false, false),
+            Recipe::Tiny10H | Recipe::Quiet30 => (true, false),
+            r if r.full_only() => (false, true),
+            _ => (true, true),
+        };
+        if expected != (data.first.is_some(), data.second.is_some()) {
+            return Err(D::Error::custom("policy_v1 recipe/network mismatch"));
+        }
+        let first = data
+            .first
+            .as_ref()
+            .map(|w| w.prepare(32))
+            .transpose()
+            .map_err(D::Error::custom)?;
+        let second = data
+            .second
+            .as_ref()
+            .map(|w| w.prepare(128))
+            .transpose()
+            .map_err(D::Error::custom)?;
+        Ok(Self(Arc::new(Loaded {
+            data,
+            first,
+            second,
+        })))
+    }
+}
+
+#[derive(Default)]
+pub(super) struct Path(Vec<features::Step>, Option<Color>);
+impl Path {
+    pub(super) fn start(&mut self, st: &GameState) {
+        self.0 = features::from_history(st);
+        self.1 = Some(st.get_current_turn());
+    }
+    pub(super) fn push(&mut self, mv: &Move, side: Color) {
+        self.0.push((mv.from, mv.to, side));
+    }
+    pub(super) fn pop(&mut self) {
+        self.0.pop();
+    }
+}
+
+fn rank(indices: &mut [usize], score: impl Fn(usize) -> f32) {
+    let mut pairs: Vec<_> = indices.iter().map(|&i| (i, score(i))).collect();
+    pairs.sort_by(|a, b| b.1.total_cmp(&a.1));
+    for (i, (index, _)) in indices.iter_mut().zip(pairs) {
+        *i = index;
+    }
+}
+
+impl Policy {
+    fn recipe(&self) -> Recipe {
+        self.0.data.recipe
+    }
+    pub(super) fn active(&self, d: u32, ctx: &SearchContext) -> bool {
+        ctx.allow_null && !ctx.experiments.verifying_null && d >= self.start_depth()
+    }
+    pub(super) fn start_depth(&self) -> u32 {
+        match self.recipe() {
+            Recipe::Exchange | Recipe::ThreatLMR => 2,
+            _ => 3,
+        }
+    }
+    pub(super) fn interior(&self) -> bool {
+        self.recipe() != Recipe::Root60H
+    }
+    pub(super) fn selects(&self) -> bool {
+        self.recipe() != Recipe::ThreatLMR
+    }
+    pub(super) fn defenses(&self, st: &GameState, w: &EvalWeights, moves: &[Move]) -> Vec<bool> {
+        if self.selects() {
+            Vec::new()
+        } else {
+            features::defenses(st, w, moves)
+        }
+    }
+    pub(super) fn reduce(&self, red: u32, index: usize, saved: bool) -> u32 {
+        match self.recipe() {
+            Recipe::Top10R => {
+                if index < 5 {
+                    0
+                } else {
+                    red.min(1)
+                }
+            }
+            Recipe::ThreatLMR if saved => red.saturating_sub(1),
+            _ => red,
+        }
+    }
+
+    /// Start with the parent's order. Keep exact move routes when taking
+    /// unions: two moves with identical endpoints can have different victims.
+    pub(super) fn select(
+        &self,
+        st: &GameState,
+        w: &EvalWeights,
+        ctx: &SearchContext,
+        moves: &mut Vec<Move>,
+        pins: Pins<'_>,
+    ) -> RootCuts {
+        let mut cuts = RootCuts::default();
+        if moves.is_empty() {
+            return cuts;
+        }
+        let root = matches!(pins, Pins::Root { .. });
+        let reply = !root && ctx.policy_path.1 != Some(st.get_current_turn());
+        let (recipe, widths) = self.recipe().plan(root, reply, st);
+        let mut seen = vec![false; moves.len()];
+        let mut chosen = Vec::with_capacity(moves.len());
+        let mut take = |i: usize| {
+            if !seen[i] {
+                seen[i] = true;
+                chosen.push(moves[i].clone());
+                true
+            } else {
+                false
+            }
+        };
+        match pins {
+            Pins::Root { best, proven } => {
+                for m in proven.into_iter().chain([best]) {
+                    if let Some(i) = moves.iter().position(|x| x == m) {
+                        take(i);
+                    }
+                }
+            }
+            Pins::Interior(Some(key)) => {
+                if let Some(i) = moves.iter().position(|x| same_tt_move(x, key)) {
+                    take(i);
+                }
+            }
+            Pins::Interior(None) => {}
+        }
+        let narrow = matches!(
+            recipe,
+            Recipe::Top10H | Recipe::Tiny10H | Recipe::Top10X | Recipe::Top10R
+        );
+        let mut eligible = Vec::with_capacity(moves.len());
+        let mut cache = LandingAttackCache::new();
+        let mut quiets = Vec::new();
+        for (i, m) in moves.iter().enumerate() {
+            let cap = move_captures_enemy(st, m);
+            if cap && capture_takes_enemy_royal(st, m) {
+                take(i);
+            }
+            if narrow && cap && capture_hangs_high_value_piece(st, w, m, root, &mut cache) {
+                continue;
+            }
+            if !cap && !loud_promo(st, m, ctx.experiments.trial.shi_lmr()) {
+                quiets.push(i);
+            }
+            eligible.push(i);
+        }
+        let mut ranked = eligible.clone();
+        if recipe == Recipe::Exchange {
+            let scores = features::exchanges(st, w, moves);
+            rank(&mut ranked, |i| scores[i]);
+            for i in ranked {
+                take(i);
+            }
+        } else {
+            let data = &self.0.data;
+            let mut f = features::features(st, w, moves, &ctx.policy_path.0);
+            if let (Some(first), Some(weights)) = (&self.0.first, &data.first) {
+                if self.0.second.is_some() {
+                    rank(&mut ranked, |i| first.score::<32>(weights, &f, i));
+                    ranked.truncate(30);
+                } else {
+                    f.enrich(st, w, moves, &ranked);
+                    rank(&mut ranked, |i| first.score::<32>(weights, &f, i));
+                }
+            }
+            if let (Some(second), Some(weights)) = (&self.0.second, &data.second) {
+                f.enrich(st, w, moves, &ranked);
+                rank(&mut ranked, |i| second.score::<128>(weights, &f, i));
+            }
+            match recipe {
+                Recipe::Order => {
+                    for i in ranked.into_iter().chain(eligible) {
+                        take(i);
+                    }
+                }
+                Recipe::Quiet30 => {
+                    let mut left = 30;
+                    for i in ranked {
+                        let m = &moves[i];
+                        if move_captures_enemy(st, m)
+                            || loud_promo(st, m, ctx.experiments.trial.shi_lmr())
+                            || killer_rank(ctx, ctx.ply, m) > 0
+                        {
+                            take(i);
+                        } else if left > 0 && take(i) {
+                            left -= 1;
+                        }
+                    }
+                }
+                Recipe::Top10H | Recipe::Tiny10H | Recipe::Top10X | Recipe::Top10R => {
+                    for (n, i) in ranked.into_iter().take(widths[0]).enumerate() {
+                        if take(i) && root && n >= widths[2] {
+                            cuts.0
+                                .push((moves[i].clone(), if n >= widths[1] { 3 } else { 4 }));
+                        }
+                    }
+                    if recipe == Recipe::Top10X {
+                        rank(&mut eligible, |i| f.exchange(i));
+                        for i in eligible.into_iter().take(10) {
+                            cuts.0.retain(|(m, _)| m != &moves[i]);
+                            take(i);
+                        }
+                        for i in quiets {
+                            if killer_rank(ctx, ctx.ply, &moves[i]) > 0 {
+                                cuts.0.retain(|(m, _)| m != &moves[i]);
+                                take(i);
+                            }
+                        }
+                    } else {
+                        quiets.sort_by_cached_key(|&i| {
+                            let m = &moves[i];
+                            std::cmp::Reverse((
+                                killer_rank(ctx, ctx.ply, m),
+                                history_score(ctx, m)
+                                    .saturating_add(experiments::continuation_score(ctx, st, m)),
+                            ))
+                        });
+                        let mut extra = 0;
+                        for i in quiets {
+                            if extra >= 10 {
+                                break;
+                            }
+                            if take(i) {
+                                extra += 1;
+                            }
+                        }
+                    }
+                }
+                _ => unreachable!(),
+            }
+        }
+        if !chosen.is_empty() {
+            *moves = chosen;
+        }
+        cuts
+    }
+}
+pub(super) enum Pins<'a> {
+    Root {
+        best: &'a Move,
+        proven: Option<&'a Move>,
+    },
+    Interior(Option<MoveKey>),
+}
+
+#[test]
+fn policy_descriptor_rejects_missing_or_incompatible_networks() {
+    let load = serde_json::from_str::<Policy>;
+    assert!(load(r#"{"recipe":"Top10H"}"#).is_err());
+    assert!(load(r#"{"recipe":"Tiny10H","first":{}}"#).is_err());
+    assert!(load(r#"{"recipe":"Exchange","second":{}}"#).is_err());
+    let control = r#"{"recipe":"ThreatLMR"}"#;
+    assert_eq!(
+        serde_json::to_string(&load(control).unwrap()).unwrap(),
+        control
+    );
+}

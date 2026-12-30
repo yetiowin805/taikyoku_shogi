@@ -1,6 +1,8 @@
 //! Static evaluation and versioned weight checkpoints for the alpha-beta agent.
 
 pub mod royal_probes;
+pub mod v10;
+pub mod v9;
 
 use crate::board::Board;
 use crate::game_state::GameState;
@@ -16,311 +18,7 @@ use std::path::Path;
 use std::sync::OnceLock;
 
 /// All piece types (for seed export / complete tables).
-pub const ALL_PIECE_TYPES: &[PieceType] = &[
-    PieceType::King,
-    PieceType::Pawn,
-    PieceType::GoldGeneral,
-    PieceType::Dog,
-    PieceType::MixedGeneral,
-    PieceType::GoBetween,
-    PieceType::DrunkenElephant,
-    PieceType::CrownPrince,
-    PieceType::NeighboringKing,
-    PieceType::FrontStandard,
-    PieceType::Rook,
-    PieceType::LeftGeneral,
-    PieceType::RightGeneral,
-    PieceType::LeftArmy,
-    PieceType::RightArmy,
-    PieceType::RearStandard,
-    PieceType::CenterStandard,
-    PieceType::FreeKing,
-    PieceType::GreatGeneral,
-    PieceType::FreeBaku,
-    PieceType::FreeDemon,
-    PieceType::RunningHorse,
-    PieceType::Tengu,
-    PieceType::WoodenDove,
-    PieceType::CeramicDove,
-    PieceType::EarthDragon,
-    PieceType::RainDragon,
-    PieceType::LeftMountainEagle,
-    PieceType::RightMountainEagle,
-    PieceType::FlyingEagle,
-    PieceType::FireDemon,
-    PieceType::FreeFire,
-    PieceType::Whale,
-    PieceType::GreatWhale,
-    PieceType::RunningRabbit,
-    PieceType::TreacherousFox,
-    PieceType::MountainCrane,
-    PieceType::TurtleSnake,
-    PieceType::DivineTurtle,
-    PieceType::WhiteTiger,
-    PieceType::DivineTiger,
-    PieceType::Lance,
-    PieceType::WhiteFoal,
-    PieceType::BeastCadet,
-    PieceType::BeastOfficer,
-    PieceType::BeastBird,
-    PieceType::FlyingSwallow,
-    PieceType::GreatDragon,
-    PieceType::PrimordialDragon,
-    PieceType::MountainStag,
-    PieceType::GreatStag,
-    PieceType::SilverGeneral,
-    PieceType::VerticalMover,
-    PieceType::Rikishi,
-    PieceType::Kongou,
-    PieceType::Rasetsu,
-    PieceType::Yasha,
-    PieceType::Shiten,
-    PieceType::RunningBear,
-    PieceType::FreeBear,
-    PieceType::RunningTiger,
-    PieceType::FreeTiger,
-    PieceType::GreatDove,
-    PieceType::SideSerpent,
-    PieceType::GreatShark,
-    PieceType::RunningSerpent,
-    PieceType::FreeSerpent,
-    PieceType::RunningPup,
-    PieceType::FreeLeopard,
-    PieceType::ForestDemon,
-    PieceType::ThunderRunner,
-    PieceType::FowlOfficer,
-    PieceType::Fowl,
-    PieceType::Turtledove,
-    PieceType::WhiteElephant,
-    PieceType::FragrantElephant,
-    PieceType::ElephantKing,
-    PieceType::ReverseChariot,
-    PieceType::LeftDragon,
-    PieceType::VermillionSparrow,
-    PieceType::DivineSparrow,
-    PieceType::RightDragon,
-    PieceType::BlueDragon,
-    PieceType::DivineDragon,
-    PieceType::LeftTiger,
-    PieceType::RightTiger,
-    PieceType::FlyingGeneral,
-    PieceType::FlyingCrocodile,
-    PieceType::BishopGeneral,
-    PieceType::RainDemon,
-    PieceType::KirinMaster,
-    PieceType::PhoenixMaster,
-    PieceType::CopperGeneral,
-    PieceType::HorizontalMover,
-    PieceType::FireDragon,
-    PieceType::WaterDragon,
-    PieceType::Peacock,
-    PieceType::OldKite,
-    PieceType::RushingBird,
-    PieceType::FreePup,
-    PieceType::FreeDog,
-    PieceType::WindDragon,
-    PieceType::FreeDragon,
-    PieceType::RunningWolf,
-    PieceType::FreeWolf,
-    PieceType::RunningStag,
-    PieceType::FreeStag,
-    PieceType::SideDragon,
-    PieceType::RunningDragon,
-    PieceType::GoldenChariot,
-    PieceType::PlayfulParrot,
-    PieceType::ViceGeneral,
-    PieceType::WoodlandDemon,
-    PieceType::OldPeng,
-    PieceType::FierceDragon,
-    PieceType::FowlCadet,
-    PieceType::Lion,
-    PieceType::FuriousFiend,
-    PieceType::GoldStag,
-    PieceType::SilverRabbit,
-    PieceType::SideBoar,
-    PieceType::FreeBoar,
-    PieceType::OxGeneral,
-    PieceType::FreeOx,
-    PieceType::HorseGeneral,
-    PieceType::FreeHorse,
-    PieceType::PupGeneral,
-    PieceType::ChickenGeneral,
-    PieceType::FreeChicken,
-    PieceType::PigGeneral,
-    PieceType::FreePig,
-    PieceType::Knight,
-    PieceType::SideSoldier,
-    PieceType::VerticalBear,
-    PieceType::SilverChariot,
-    PieceType::GooseWing,
-    PieceType::Daiba,
-    PieceType::KingOfTeachings,
-    PieceType::DarkSpirit,
-    PieceType::BuddhistSpirit,
-    PieceType::GoldBird,
-    PieceType::FreeBird,
-    PieceType::FierceOx,
-    PieceType::FlyingOx,
-    PieceType::FireOx,
-    PieceType::SheepSoldier,
-    PieceType::TigerSoldier,
-    PieceType::RunningChariot,
-    PieceType::CannonChariot,
-    PieceType::CopperChariot,
-    PieceType::CopperElephant,
-    PieceType::CloudDragon,
-    PieceType::LittleStandard,
-    PieceType::Soldier,
-    PieceType::Cavalier,
-    PieceType::VerticalTiger,
-    PieceType::MountainHawk,
-    PieceType::HornedHawk,
-    PieceType::FlyingCat,
-    PieceType::SideWolf,
-    PieceType::DragonKing,
-    PieceType::CloudEagle,
-    PieceType::StrongEagle,
-    PieceType::StoneChariot,
-    PieceType::WalkingHeron,
-    PieceType::Bishop,
-    PieceType::DragonHorse,
-    PieceType::VerticalHorse,
-    PieceType::VerticalPup,
-    PieceType::LeopardKing,
-    PieceType::LongbowSoldier,
-    PieceType::LongbowGeneral,
-    PieceType::SideMonkey,
-    PieceType::LeftChariot,
-    PieceType::LeftIronChariot,
-    PieceType::RightChariot,
-    PieceType::RightIronChariot,
-    PieceType::FreeEagle,
-    PieceType::CannonSoldier,
-    PieceType::CannonGeneral,
-    PieceType::GreatTurtle,
-    PieceType::SpiritTurtle,
-    PieceType::LittleTurtle,
-    PieceType::TreasureTurtle,
-    PieceType::Capricorn,
-    PieceType::HookMover,
-    PieceType::Kirin,
-    PieceType::Phoenix,
-    PieceType::FireGeneral,
-    PieceType::WaterGeneral,
-    PieceType::BlindDog,
-    PieceType::FierceStag,
-    PieceType::MovingBoar,
-    PieceType::CrowMover,
-    PieceType::FlyingHawk,
-    PieceType::FlyingGoose,
-    PieceType::SwallowsWings,
-    PieceType::PoisonousSerpent,
-    PieceType::FlyingDragon,
-    PieceType::FierceEagle,
-    PieceType::FierceLeopard,
-    PieceType::WaterOx,
-    PieceType::GreatBaku,
-    PieceType::DancingStag,
-    PieceType::SquareMover,
-    PieceType::SideMover,
-    PieceType::LeftHowlingDog,
-    PieceType::RightHowlingDog,
-    PieceType::LeftDog,
-    PieceType::RightDog,
-    PieceType::GreatFoal,
-    PieceType::WoodChariot,
-    PieceType::WindSnappingTurtle,
-    PieceType::PengMaster,
-    PieceType::CenterMaster,
-    PieceType::FierceWolf,
-    PieceType::BearsEyes,
-    PieceType::EasternBarbarian,
-    PieceType::WesternBarbarian,
-    PieceType::LionDog,
-    PieceType::SouthernBarbarian,
-    PieceType::NorthernBarbarian,
-    PieceType::LionHawk,
-    PieceType::RecliningDragon,
-    PieceType::CoiledSerpent,
-    PieceType::CoiledDragon,
-    PieceType::HuaiChicken,
-    PieceType::WizardStork,
-    PieceType::OldMonkey,
-    PieceType::MountainWitch,
-    PieceType::FlyingChicken,
-    PieceType::RaidingHawk,
-    PieceType::WindHorse,
-    PieceType::HeavenlyHorse,
-    PieceType::EvilWolf,
-    PieceType::PoisonousWolf,
-    PieceType::AngryBoar,
-    PieceType::FierceBear,
-    PieceType::GreatBear,
-    PieceType::FlyingHorse,
-    PieceType::Donkey,
-    PieceType::SideOx,
-    PieceType::VerticalWolf,
-    PieceType::TileChariot,
-    PieceType::RunningTile,
-    PieceType::StrongChariot,
-    PieceType::OldRat,
-    PieceType::JiBird,
-    PieceType::BlindBear,
-    PieceType::FlyingStag,
-    PieceType::SideFlyer,
-    PieceType::OxChariot,
-    PieceType::PloddingOx,
-    PieceType::BlindTiger,
-    PieceType::BlindMonkey,
-    PieceType::SwallowMover,
-    PieceType::CatSword,
-    PieceType::ClimbingMonkey,
-    PieceType::OwlMover,
-    PieceType::Horseman,
-    PieceType::Tanuki,
-    PieceType::EarthChariot,
-    PieceType::ReedBird,
-    PieceType::GreatMaster,
-    PieceType::GreatStandard,
-    PieceType::IronGeneral,
-    PieceType::RunningOx,
-    PieceType::BearSoldier,
-    PieceType::StrongBear,
-    PieceType::TileGeneral,
-    PieceType::LeopardSoldier,
-    PieceType::RunningLeopard,
-    PieceType::StoneGeneral,
-    PieceType::BoarSoldier,
-    PieceType::RunningBoar,
-    PieceType::EarthGeneral,
-    PieceType::OxSoldier,
-    PieceType::WoodGeneral,
-    PieceType::HorseSoldier,
-    PieceType::MountainGeneral,
-    PieceType::MountTai,
-    PieceType::RiverGeneral,
-    PieceType::HuaiRiver,
-    PieceType::WindGeneral,
-    PieceType::FierceWind,
-    PieceType::VerticalSoldier,
-    PieceType::ChariotSoldier,
-    PieceType::SideGeneral,
-    PieceType::Shitennou,
-    PieceType::GreatElephant,
-    PieceType::RoaringDog,
-    PieceType::CrossbowSoldier,
-    PieceType::CrossbowGeneral,
-    PieceType::FierceTiger,
-    PieceType::GreatTiger,
-    PieceType::VerticalLeopard,
-    PieceType::GreatLeopard,
-    PieceType::SpearSoldier,
-    PieceType::SpearGeneral,
-    PieceType::GreatEagle,
-    PieceType::GreatHawk,
-    PieceType::SwordSoldier,
-    PieceType::SwordGeneral,
-];
+pub const ALL_PIECE_TYPES: &[PieceType] = PieceType::ALL;
 
 /// Fallback for unknown / missing table entries.
 const DEFAULT_PIECE_VALUE: f32 = 1.0;
@@ -357,6 +55,9 @@ fn lerp(a: f32, b: f32, t: f32) -> f32 {
 pub const TARIFF_RANGE_NO_JUMP: f32 = 10.0;
 /// Per-direction value for jump-range sliding.
 pub const TARIFF_RANGE_JUMP: f32 = 50.0;
+/// Per-direction value for a slide that passes over at most three pieces. On game
+/// positions it reaches about 40% of the way from a blocked slide to a free jump.
+pub const TARIFF_RANGE_JUMP_UP_TO: f32 = 25.0;
 /// Per-direction value for capturing-range sliding (main strength dial for GG/VG/…).
 pub const TARIFF_RANGE_CAPTURING: f32 = 450.0;
 /// Seed buff for Tengu-style two-movers (both legs are range slides).
@@ -389,6 +90,7 @@ pub fn seed_loud_capture_floor() -> f32 {
 ///
 /// Used by scale-sample free params and by search for "loud" promotions into
 /// these types (e.g. FreeKing→GreatGeneral).
+#[inline]
 pub fn is_big_piece(pt: PieceType) -> bool {
     big_piece_table().get(pt as usize).copied().unwrap_or(false)
 }
@@ -459,6 +161,7 @@ fn capability_material_value(cap: &MovementCapability) -> f32 {
             let per = match *blocking {
                 BlockingMode::NoJump => TARIFF_RANGE_NO_JUMP,
                 BlockingMode::Jump => TARIFF_RANGE_JUMP,
+                BlockingMode::JumpUpTo(_) => TARIFF_RANGE_JUMP_UP_TO,
                 BlockingMode::Capturing => TARIFF_RANGE_CAPTURING,
             };
             directions.count_ones() as f32 * per
@@ -781,6 +484,7 @@ pub fn seed_piece_value(pt: PieceType) -> f32 {
 }
 
 /// Board material for one piece. Promoted FreeKings stay at queen-range 80.
+#[inline]
 pub fn material_piece_value(piece: &Piece, weights: &EvalWeights) -> f32 {
     if piece.piece_type == PieceType::FreeKing && piece.is_promoted {
         return PROMOTED_FREE_KING_VALUE;
@@ -1167,13 +871,38 @@ pub enum SearchTrial {
     MajorThreatLmr,
     QRefillHistory,
     PvsPromote,
+    /// v7 S2E transfer: compose the major-threat LMR and PVSPV trials.
+    MajorThreatPvsPromote,
+    /// v7 search wave 2: combine ATK with guarded partial-root selection.
+    MajorThreatPartialRoot,
+    /// v7 search wave 2: spend ATK verification only on higher-value victims.
+    MajorThreatHighValue,
+    // Wave-two combinations retain each component’s existing search behavior.
+    HighValuePartialRoot,
+    HighValueRefillHistory,
+    PromotePartialRoot,
     GrowthAware,
     PostCaptureSafety,
+    // v8_experiments_3: independent of the G3 context-retry policy.
+    ShiL,
+    ShiQ,
+    Shi,
+    RetD,
+    RetX,
+    Retry2,
+    Sweep,
+    ShiRetX,
+    // v8_experiments_4: cap quiet moves per list in the interior search.
+    QuietCap10,
+    QuietCap30,
+    QuietCap100,
+    QuietCapDepth,
+    QuietCapLeaf,
 }
 
 impl SearchTrial {
     /// Engine admission probes reject checkpoints requiring an unsupported trial.
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 33] = [
         Self::None,
         Self::ContextRetry,
         Self::QRefill,
@@ -1186,8 +915,27 @@ impl SearchTrial {
         Self::MajorThreatLmr,
         Self::QRefillHistory,
         Self::PvsPromote,
+        Self::MajorThreatPvsPromote,
+        Self::MajorThreatPartialRoot,
+        Self::MajorThreatHighValue,
+        Self::HighValuePartialRoot,
+        Self::HighValueRefillHistory,
+        Self::PromotePartialRoot,
         Self::GrowthAware,
         Self::PostCaptureSafety,
+        Self::ShiL,
+        Self::ShiQ,
+        Self::Shi,
+        Self::RetD,
+        Self::RetX,
+        Self::Retry2,
+        Self::Sweep,
+        Self::ShiRetX,
+        Self::QuietCap10,
+        Self::QuietCap30,
+        Self::QuietCap100,
+        Self::QuietCapDepth,
+        Self::QuietCapLeaf,
     ];
 }
 
@@ -1297,8 +1045,35 @@ fn default_eg_tropism_tail_scale() -> f32 {
     0.25
 }
 
+/// V8 experiments: which movers trigger the hanging-capture safety check.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum V8Hang {
+    Floor(std::num::NonZeroU16),
+    RangeMajors,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct EvalWeights {
+    /// policy_v1 experimental move selection. Absent for every older agent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub policy_v1: Option<crate::search::policy_v1::Policy>,
+    /// V10 and v8x5 trials on residual P01 checkpoints only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub v10: Option<v10::Trial>,
+    /// V9 experiments: optional strategic evaluator. The ordinary piece table stays tactical.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub v9: Option<Box<v9::Model>>,
+    /// V8 experiments: opt-in search gates only, independent of evaluation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub v8_hang: Option<V8Hang>,
+    /// V8 experiments: minimum target for MajorThreatLmr, or add that
+    /// protection to PartialRoot. No effect on other trials.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub v8_threat_floor: Option<std::num::NonZeroU16>,
+    /// V8 material experiment: override the quiescence capture floor only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub q_capture_floor: Option<std::num::NonZeroU16>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub nnue: Option<crate::nnue::Descriptor>,
     #[serde(skip)]
@@ -1545,7 +1320,15 @@ pub fn has_both_wing_dirs(pt: PieceType) -> bool {
 
 /// File-PST eligibility: not royal, not enumerated asymmetric, both wings present.
 pub fn uses_file_pst(pt: PieceType) -> bool {
-    !pt.is_royal() && !is_file_pst_asymmetric(pt) && has_both_wing_dirs(pt)
+    static TABLE: OnceLock<Vec<bool>> = OnceLock::new();
+    TABLE.get_or_init(|| {
+        let mut table = vec![false; ALL_PIECE_TYPES.len()];
+        for &pt in ALL_PIECE_TYPES {
+            table[pt as usize] =
+                !pt.is_royal() && !is_file_pst_asymmetric(pt) && has_both_wing_dirs(pt);
+        }
+        table
+    })[pt as usize]
 }
 
 /// Horizontally symmetric file table: `lerp(center, edge, |file-17.5|/17.5)`.
@@ -1600,6 +1383,12 @@ impl EvalWeights {
         let mut w = Self {
             nnue: None,
             nnue_runtime: None,
+            v9: None,
+            v10: None,
+            policy_v1: None,
+            v8_hang: None,
+            v8_threat_floor: None,
+            q_capture_floor: None,
             piece,
             royal_alive: 0,
             sole_royal_factor: 0,
@@ -1652,6 +1441,7 @@ impl EvalWeights {
         }
     }
 
+    #[inline]
     pub fn piece_value(&self, pt: PieceType) -> f32 {
         let i = pt as usize;
         if i < self.piece_value_table.len() {
@@ -1703,7 +1493,20 @@ impl EvalCheckpoint {
         let text = fs::read_to_string(path.as_ref()).map_err(|e| e.to_string())?;
         let mut cp: Self = serde_json::from_str(&text).map_err(|e| e.to_string())?;
         cp.weights.rebuild_piece_value_table();
+        if cp.weights.v10.is_some()
+            && (cp.weights.v9.is_some()
+                || !cp
+                    .weights
+                    .nnue
+                    .as_ref()
+                    .is_some_and(|d| d.output_mode == crate::nnue::OutputMode::Residual))
+        {
+            return Err("v10 requires a residual P01 parent without v9 terms".into());
+        }
         if let Some(d) = &cp.weights.nnue {
+            if cp.weights.v9.is_some() && d.output_mode != crate::nnue::OutputMode::Residual {
+                return Err("v9 requires a residual network or no network".into());
+            }
             cp.weights.nnue_runtime = Some(crate::nnue::Network::load(path.as_ref(), d)?);
         }
         Ok(cp)
@@ -1714,7 +1517,7 @@ impl EvalCheckpoint {
             fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
         let text = serde_json::to_string_pretty(self).map_err(|e| e.to_string())?;
-        fs::write(path.as_ref(), text).map_err(|e| e.to_string())
+        crate::training::durable::write(path.as_ref(), text.as_bytes(), false)
     }
 }
 
@@ -1738,7 +1541,11 @@ fn color_idx(color: Color) -> usize {
 /// Running material + rank-PST + undeveloped + royal counts for search eval.
 #[derive(Debug, Clone, PartialEq)]
 pub struct EvalInc {
+    v9: v9::Accumulator,
+    v10: [i32; 2],
     weight_seed: u64,
+    /// Whether `pst` and `undev` are kept. A bound network never reads them.
+    positional: bool,
     mat: [f32; 2],
     pst: [f32; 2],
     undev: [f32; 2],
@@ -1746,10 +1553,21 @@ pub struct EvalInc {
     non_royals: [u16; 2],
 }
 
+fn neural_baseline_fresh(board: &Board, weights: &EvalWeights) -> f32 {
+    if weights.v10.is_some() {
+        EvalInc::from_board(board, weights).neural_baseline(board, weights)
+    } else {
+        crate::nnue::material(board, weights)
+    }
+}
+
 impl EvalInc {
     pub fn from_board(board: &Board, weights: &EvalWeights) -> Self {
         let mut inc = Self {
             weight_seed: weights.weight_seed,
+            positional: weights.nnue_runtime.is_none(),
+            v9: v9::Accumulator::default(),
+            v10: [0; 2],
             mat: [0.0; 2],
             pst: [0.0; 2],
             undev: [0.0; 2],
@@ -1764,15 +1582,31 @@ impl EvalInc {
         inc
     }
 
+    fn neural_baseline(&self, board: &Board, weights: &EvalWeights) -> f32 {
+        self.mat[0] - self.mat[1]
+            + weights
+                .v10
+                .map_or(0., |t| t.score(board, weights, self.v10))
+    }
+
     pub fn matches(&self, weights: &EvalWeights) -> bool {
-        self.weight_seed == weights.weight_seed
+        self.weight_seed == weights.weight_seed && self.positional == weights.nnue_runtime.is_none()
     }
 
     fn add(&mut self, piece: &Piece, weights: &EvalWeights) {
+        if let Some(model) = &weights.v9 {
+            model.update(&mut self.v9, piece, true);
+            return;
+        }
         let i = color_idx(piece.color);
+        if let Some(trial) = weights.v10 {
+            self.v10[i] += trial.contribution(piece, weights);
+        }
         self.mat[i] += material_piece_value(piece, weights);
-        self.pst[i] += rank_pst_excess(piece, weights);
-        self.undev[i] += undeveloped_penalty_for_piece(piece, weights);
+        if self.positional {
+            self.pst[i] += rank_pst_excess(piece, weights);
+            self.undev[i] += undeveloped_penalty_for_piece(piece, weights);
+        }
         if piece.piece_type.is_royal() {
             self.royals[i] = self.royals[i].saturating_add(1);
         } else {
@@ -1781,10 +1615,19 @@ impl EvalInc {
     }
 
     fn sub(&mut self, piece: &Piece, weights: &EvalWeights) {
+        if let Some(model) = &weights.v9 {
+            model.update(&mut self.v9, piece, false);
+            return;
+        }
         let i = color_idx(piece.color);
+        if let Some(trial) = weights.v10 {
+            self.v10[i] -= trial.contribution(piece, weights);
+        }
         self.mat[i] -= material_piece_value(piece, weights);
-        self.pst[i] -= rank_pst_excess(piece, weights);
-        self.undev[i] -= undeveloped_penalty_for_piece(piece, weights);
+        if self.positional {
+            self.pst[i] -= rank_pst_excess(piece, weights);
+            self.undev[i] -= undeveloped_penalty_for_piece(piece, weights);
+        }
         if piece.piece_type.is_royal() {
             self.royals[i] = self.royals[i].saturating_sub(1);
         } else {
@@ -1831,6 +1674,25 @@ pub fn evaluate_with_ply(state: &GameState, weights: &EvalWeights, ply: usize) -
 
     #[cfg(feature = "search-profile")]
     let _prof = crate::profile_timers::eval_scope();
+    if let Some(model) = &weights.v9 {
+        let board = state.get_board();
+        let absolute = state
+            .eval_inc()
+            .filter(|a| a.matches(weights))
+            .map_or_else(|| model.fresh(board), |a| model.score(board, &a.v9));
+        let signed = if stm == Color::Black {
+            absolute
+        } else {
+            -absolute
+        };
+        let residual = weights.nnue_runtime.as_ref().map_or(0, |net| {
+            state.nnue.as_ref().filter(|a| a.matches(net)).map_or_else(
+                || crate::nnue::Accumulator::new(net.clone(), board).residual(stm),
+                |a| a.residual(stm),
+            )
+        });
+        return (signed + residual).clamp(-weights.mate_score / 2, weights.mate_score / 2);
+    }
     if let Some(net) = &weights.nnue_runtime {
         let fresh;
         let acc = if let Some(a) = state.nnue.as_ref().filter(|a| a.matches(net)) {
@@ -1842,8 +1704,8 @@ pub fn evaluate_with_ply(state: &GameState, weights: &EvalWeights, ply: usize) -
         let material = state
             .eval_inc()
             .filter(|i| i.matches(weights))
-            .map(|i| i.mat[0] - i.mat[1])
-            .unwrap_or_else(|| crate::nnue::material(state.get_board(), weights));
+            .map(|i| i.neural_baseline(state.get_board(), weights))
+            .unwrap_or_else(|| neural_baseline_fresh(state.get_board(), weights));
         let signed = if net.output_mode == crate::nnue::OutputMode::Total {
             0.0
         } else if stm == Color::Black {
@@ -1851,8 +1713,9 @@ pub fn evaluate_with_ply(state: &GameState, weights: &EvalWeights, ply: usize) -
         } else {
             -material
         };
-        return (signed.round() as i32 + acc.residual(stm))
-            .clamp(-weights.mate_score / 2, weights.mate_score / 2);
+        return (signed.round() as i32
+            + acc.scaled_residual(stm, weights.v10.map_or(1., v10::Trial::residual_multiplier)))
+        .clamp(-weights.mate_score / 2, weights.mate_score / 2);
     }
     assert!(
         weights.nnue.is_none(),
@@ -1890,15 +1753,26 @@ pub fn evaluate_absolute_black(board: &Board, weights: &EvalWeights, ply: usize)
         return weights.mate_score;
     }
 
+    if let Some(model) = &weights.v9 {
+        let residual = weights.nnue_runtime.as_ref().map_or(0, |net| {
+            crate::nnue::Accumulator::new(net.clone(), board).residual(Color::Black)
+        });
+        return (model.fresh(board) + residual)
+            .clamp(-weights.mate_score / 2, weights.mate_score / 2);
+    }
     if let Some(net) = &weights.nnue_runtime {
         let a = crate::nnue::Accumulator::new(net.clone(), board);
         let baseline = if net.output_mode == crate::nnue::OutputMode::Total {
             0
         } else {
-            crate::nnue::material(board, weights).round() as i32
+            neural_baseline_fresh(board, weights).round() as i32
         };
-        return (baseline + a.residual(Color::Black))
-            .clamp(-weights.mate_score / 2, weights.mate_score / 2);
+        return (baseline
+            + a.scaled_residual(
+                Color::Black,
+                weights.v10.map_or(1., v10::Trial::residual_multiplier),
+            ))
+        .clamp(-weights.mate_score / 2, weights.mate_score / 2);
     }
     assert!(
         weights.nnue.is_none(),
@@ -2176,25 +2050,15 @@ pub fn list_model_files(dir: impl AsRef<Path>) -> Result<Vec<String>, String> {
     Ok(names)
 }
 
-/// Load checkpoint from path, or built-in seed if missing.
-pub fn load_checkpoint_or_seed(path: impl AsRef<Path>) -> EvalCheckpoint {
-    match EvalCheckpoint::load_path(path.as_ref()) {
-        Ok(cp) => cp,
-        Err(error) => {
-            // An explicitly declared NNUE must never silently become the seed engine.
-            let declared = fs::read_to_string(path.as_ref())
-                .ok()
-                .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
-                .is_some_and(|v| !v["weights"]["nnue"].is_null());
-            if declared {
-                panic!(
-                    "NNUE checkpoint {} failed: {error}",
-                    path.as_ref().display()
-                );
-            }
-            EvalCheckpoint::seed("ab-seed")
-        }
+/// The shipped default checkpoint, or the built-in seed where that file does not
+/// exist. A model someone asked for by path goes through
+/// [`EvalCheckpoint::load_path`] instead, so it can never turn into the seed.
+pub fn load_default_checkpoint() -> Result<EvalCheckpoint, String> {
+    if !Path::new(DEFAULT_MODEL_PATH).exists() {
+        return Ok(EvalCheckpoint::seed("ab-seed"));
     }
+    EvalCheckpoint::load_path(DEFAULT_MODEL_PATH)
+        .map_err(|e| format!("cannot load {DEFAULT_MODEL_PATH}: {e}"))
 }
 
 #[cfg(test)]

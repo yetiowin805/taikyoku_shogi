@@ -172,11 +172,7 @@ pub fn generate_one_play_start(
 
     let mut move_number = 1usize;
     while move_number <= cfg.until_move {
-        if state.get_winner().is_some()
-            || state.is_draw_by_progress_rule()
-            || state.is_draw_by_fivefold_repetition()
-            || state.is_draw_by_insufficient_material()
-        {
+        if state.get_winner().is_some() || state.draw_reason().is_some() {
             break;
         }
         let legal = state.generate_legal_moves();

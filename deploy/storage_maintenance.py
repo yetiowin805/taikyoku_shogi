@@ -129,7 +129,9 @@ def maintain(archive):
     features = {}
     required = []
     with archive.locked() as db:
-        registered = [r[0] for r in db.execute("SELECT path FROM datasets")]
+        # Older clients and restored indexes can contain temporary registrations.
+        # Explicitly configured datasets below remain required even in scratch space.
+        registered = [r[0] for r in db.execute("SELECT path FROM datasets") if not archive.temporary_dataset(r[0])]
     for name in sorted(set(config.get("datasets", [])) | set(registered)):
         identity = json.loads((Path(name) / "dataset.json").read_text())
         entries = identity.get("feature_shards", [])

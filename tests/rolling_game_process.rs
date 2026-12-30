@@ -309,3 +309,42 @@ fn fischer_rejects_old_binary_and_preserves_real_worker_clocks() {
     assert_eq!(clock.moves.len(), record.moves.len());
     assert!(!record.moves.is_empty());
 }
+
+#[test]
+fn both_validators_read_the_whole_batch() {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+
+    let dir = Fixture::new();
+    let model = dir.0.join("first.json");
+    taikyoku_shogi::eval::EvalCheckpoint::seed("first")
+        .save_path(&model)
+        .unwrap();
+    for binary in [
+        env!("CARGO_BIN_EXE_taikyoku_shogi"),
+        env!("CARGO_BIN_EXE_analyze_position"),
+    ] {
+        let run = |paths: &[&Path]| {
+            let mut child = Command::new(binary)
+                .arg("--validate-models")
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .unwrap();
+            child
+                .stdin
+                .take()
+                .unwrap()
+                .write_all(&serde_json::to_vec(paths).unwrap())
+                .unwrap();
+            child.wait_with_output().unwrap()
+        };
+        let ok = run(&[&model, &model]);
+        assert!(ok.status.success());
+        assert_eq!(ok.stdout, b"validated-models-v1 2\n");
+        let bad = run(&[&model, &dir.0.join("missing.json")]);
+        assert!(!bad.status.success());
+        assert!(String::from_utf8_lossy(&bad.stderr).contains("missing.json"));
+    }
+}

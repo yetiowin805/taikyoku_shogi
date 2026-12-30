@@ -29,7 +29,7 @@ function app() {
   return { run, get, sent };
 }
 function cleared(a) {
-  assert.deepEqual(a.get('[selected, highlights, pendingMoves, leg, promoPrompt]'), [null, [], [], null, null]);
+  assert.deepEqual(a.get('[selected, highlights, pendingMoves, legs, promoPrompt]'), [null, [], [], [], null]);
 }
 
 test('deselecting and completing a move clear the whole gesture', async () => {
@@ -46,7 +46,7 @@ test('deselecting and completing a move clear the whole gesture', async () => {
 for (const action of ['onNew()', 'onLoad()', 'stepBack()', 'stepForward()', 'doGoto(1)', 'playOnce()', 'runAgentIfNeeded()']) {
   test(`${action} clears gestures and updates the snapshot`, async () => {
     const a = app();
-    a.run("selectedGame = 'test'; autoPlay = true; blackController = 'mi'; leg = {file: 10, rank: 11}; promoPrompt = {};");
+    a.run("selectedGame = 'test'; autoPlay = true; blackController = 'mi'; legs = [{file: 10, rank: 11}]; promoPrompt = {};");
     await a.run(action);
     cleared(a);
     assert.equal(a.get('snapshot.cursor'), 1);
@@ -56,9 +56,9 @@ for (const action of ['onNew()', 'onLoad()', 'stepBack()', 'stepForward()', 'doG
 test('dismissal consumes the click and restores direct or second-leg highlights', async () => {
   for (const twoStep of [false, true]) {
     const a = app();
-    if (twoStep) a.run(`leg = {file: 11, rank: 10}; pendingMoves = pendingMoves.map(m => ({...m, via_file: 11, via_rank: 10}));`);
+    if (twoStep) a.run(`legs = [{file: 11, rank: 10}]; pendingMoves = pendingMoves.map(m => ({...m, via_file: 11, via_rank: 10}));`);
     const expected = a.get('currentMarks()');
-    a.run('offerPromotion(pendingMoves, leg)');
+    a.run('offerPromotion(pendingMoves, legs[0] ?? null)');
     assert.equal(a.get('promoPrompt.pieceType'), 'Pawn');
     assert.equal(a.get('promoPrompt.promotionSymbol'), 'G');
     // The source square would otherwise deselect or back out of the first leg.
@@ -66,7 +66,7 @@ test('dismissal consumes the click and restores direct or second-leg highlights'
     assert.equal(a.get('promoPrompt'), null);
     assert.deepEqual(a.get('highlights'), expected);
     assert.deepEqual(a.get('selected'), {file: 10, rank: 10});
-    assert.equal(Boolean(a.get('leg')), twoStep);
+    assert.equal(a.get('legs.length'), twoStep ? 1 : 0);
     assert.equal(a.sent.length, 0);
   }
 });
@@ -106,13 +106,48 @@ test('move marks combine promotion variants and filter continuations by the chos
     { ...first, capture: true, stop: false },
     { file: 11, rank: 9, capture: false, stop: false },
   ]);
-  assert.deepEqual(gestures.moveMarks(moves, pieces, first), [
+  assert.deepEqual(gestures.moveMarks(moves, pieces, [first]), [
     { ...second, capture: true, stop: false },
     { ...first, capture: false, stop: true },
   ]);
-  assert.deepEqual(gestures.moveMarks(moves, pieces, { file: 11, rank: 9 }), [
+  assert.deepEqual(gestures.moveMarks(moves, pieces, [{ file: 11, rank: 9 }]), [
     { file: 12, rank: 8, capture: false, stop: false },
   ]);
+});
+
+test('clicking through a Free Eagle route chooses what it captures', async () => {
+  // Enemies on 10,11 and 10,12. Routes as the server lists them.
+  const moves = [
+    { to_file: 10, to_rank: 11 },
+    { to_file: 10, to_rank: 12, path: [[10, 12]] },
+    { to_file: 10, to_rank: 10, path: [[10, 11], [10, 10]] },
+    { to_file: 10, to_rank: 12, path: [[10, 11], [10, 12]] },
+    { to_file: 10, to_rank: 13, path: [[10, 11], [10, 13]] },
+    { to_file: 10, to_rank: 13, path: [[10, 12], [10, 13]] },
+    { to_file: 10, to_rank: 13, path: [[10, 11], [10, 12], [10, 13]] },
+  ].map(m => ({ ...m, promoted: false }));
+  for (const [clicks, to, index] of [
+    [[11, 11], 11, null],
+    [[12, 12], 12, 0],
+    [[11, 12, 12], 12, 1],
+    [[11, 10], 10, null],
+    [[11, 13], 13, 0],
+    [[12, 13], 13, 1],
+    [[11, 12, 13], 13, 2],
+  ]) {
+    const a = app();
+    a.run(`pendingMoves = ${JSON.stringify(moves)}`);
+    for (const rank of clicks) await a.run(`onCellClick({file: 10, rank: ${rank}})`);
+    assert.equal(a.sent.length, 1, `${clicks}`);
+    assert.deepEqual([a.sent[0].to_rank, a.sent[0].path_index, a.sent[0].direct], [to, index, true], `${clicks}`);
+    cleared(a);
+  }
+  const a = app();
+  a.run(`pendingMoves = ${JSON.stringify(moves)}`);
+  await a.run('onCellClick({file: 10, rank: 11})');
+  await a.run('onCellClick({file: 20, rank: 20})');
+  assert.deepEqual(a.get('[legs, selected]'), [[], { file: 10, rank: 10 }]);
+  assert.equal(a.sent.length, 0);
 });
 
 test('decline square avoids pieces and edges, including crowded positions', () => {
@@ -164,4 +199,20 @@ test('an agent failure pauses autoplay and releases the busy flag', async () => 
   await a.run('runAgentIfNeeded()');
   assert.deepEqual(a.get('[autoPlay, runActive, busy, snapshot.turn]'), [false, false, false, 'Black']);
   assert.match(a.get('logLines[0]'), /offline/);
+});
+
+test('the final poll can revise the selected line at the same completed depth', async () => {
+  const a = app();
+  await a.run(`
+    mode = 'analysis';
+    analysisActive = true;
+    analysisSearch = { depth: 2, nodes: 40, score: 15, static_eval: 0 };
+    api.startAnalysis = async () => ({ ok: true, job_id: 1 });
+    api.getAnalysis = async () => ({
+      ok: true, running: false, search: { ...analysisSearch, selected_depth: 3, static_eval: 77 },
+    });
+    runAnalysis(analysisEpoch);
+  `);
+  assert.deepEqual(a.get('[analysisSearch.selected_depth, analysisSearch.static_eval, analysisActive]'),
+    [3, 77, false]);
 });

@@ -1,0 +1,121 @@
+search,position,depth_completed,ms_used,ms_in_unfinished_iteration
+all moves,17294-33,3,826,0
+all moves,17240-33,4,650,0
+all moves,17212-39,3,830,0
+all moves,17209-48,2,1001,951
+all moves,17423-14,2,1001,917
+all moves,17265-47,2,1001,916
+all moves,17393-16,3,440,0
+all moves,17321-35,3,442,0
+all moves,17363-137,3,1001,722
+all moves,17381-80,3,753,0
+all moves,17389-109,3,647,0
+all moves,17297-107,4,890,0
+all moves,17314-101,3,585,0
+all moves,17370-140,3,410,0
+all moves,17243-122,3,491,0
+all moves,17403-161,2,1001,816
+all moves,17285-254,4,1001,794
+all moves,17352-162,3,491,0
+all moves,17239-221,3,1002,714
+all moves,17366-215,4,1001,778
+all moves,17244-209,4,909,0
+all moves,17328-265,2,1001,809
+all moves,17300-153,3,518,0
+all moves,17238-464,4,661,0
+all moves,17387-303,2,1001,925
+all moves,17402-326,3,1001,718
+all moves,17261-359,3,1001,953
+all moves,17219-315,3,1001,926
+all moves,17307-405,3,529,0
+all moves,17278-343,2,1001,944
+all moves,17337-16,3,461,0
+all moves,17222-17,4,914,0
+all moves,17413-13,2,1001,949
+all moves,17206-38,3,637,0
+all moves,17290-48,2,1001,946
+all moves,17287-39,3,925,0
+all moves,17374-48,3,378,0
+all moves,17213-75,3,1002,806
+all moves,17429-82,2,1001,959
+all moves,17223-110,3,862,0
+all moves,17362-88,3,358,0
+all moves,17371-77,3,1002,720
+all moves,17315-100,3,385,0
+all moves,17408-81,4,926,0
+all moves,17327-91,3,1001,873
+all moves,17299-269,3,721,0
+all moves,17225-270,3,590,0
+all moves,17262-237,3,1001,843
+all moves,17440-269,3,1002,837
+all moves,17358-149,3,951,0
+all moves,17275-284,3,379,0
+all moves,17430-290,3,1001,772
+all moves,17236-303,4,504,0
+all moves,17345-482,3,1001,874
+all moves,17340-507,4,445,0
+all moves,17323-332,3,425,0
+all moves,17394-436,3,756,0
+all moves,17298-370,3,1000,908
+all moves,17372-301,2,1001,750
+all moves,17369-466,3,1001,723
+30 quiet moves per list,17294-33,3,1001,737
+30 quiet moves per list,17240-33,5,663,0
+30 quiet moves per list,17212-39,4,602,0
+30 quiet moves per list,17209-48,3,500,0
+30 quiet moves per list,17423-14,3,668,0
+30 quiet moves per list,17265-47,2,1001,926
+30 quiet moves per list,17393-16,3,1001,913
+30 quiet moves per list,17321-35,3,1001,826
+30 quiet moves per list,17363-137,3,1001,912
+30 quiet moves per list,17381-80,4,764,0
+30 quiet moves per list,17389-109,3,1001,830
+30 quiet moves per list,17297-107,5,859,0
+30 quiet moves per list,17314-101,4,505,0
+30 quiet moves per list,17370-140,4,605,0
+30 quiet moves per list,17243-122,4,854,0
+30 quiet moves per list,17403-161,2,1001,921
+30 quiet moves per list,17285-254,5,1001,763
+30 quiet moves per list,17352-162,3,1001,859
+30 quiet moves per list,17239-221,4,375,0
+30 quiet moves per list,17366-215,5,662,0
+30 quiet moves per list,17244-209,5,724,0
+30 quiet moves per list,17328-265,3,1001,760
+30 quiet moves per list,17300-153,4,620,0
+30 quiet moves per list,17238-464,4,588,0
+30 quiet moves per list,17387-303,3,769,0
+30 quiet moves per list,17402-326,3,1001,936
+30 quiet moves per list,17261-359,4,1001,703
+30 quiet moves per list,17219-315,5,1001,721
+30 quiet moves per list,17307-405,3,1001,865
+30 quiet moves per list,17278-343,2,1001,951
+30 quiet moves per list,17337-16,4,680,0
+30 quiet moves per list,17222-17,4,540,0
+30 quiet moves per list,17413-13,3,455,0
+30 quiet moves per list,17206-38,3,1001,799
+30 quiet moves per list,17290-48,3,571,0
+30 quiet moves per list,17287-39,3,403,0
+30 quiet moves per list,17374-48,5,641,0
+30 quiet moves per list,17213-75,4,451,0
+30 quiet moves per list,17429-82,3,774,0
+30 quiet moves per list,17223-110,4,946,0
+30 quiet moves per list,17362-88,5,835,0
+30 quiet moves per list,17371-77,4,409,0
+30 quiet moves per list,17315-100,4,628,0
+30 quiet moves per list,17408-81,4,530,0
+30 quiet moves per list,17327-91,3,1001,914
+30 quiet moves per list,17299-269,4,652,0
+30 quiet moves per list,17225-270,4,431,0
+30 quiet moves per list,17262-237,4,801,0
+30 quiet moves per list,17440-269,3,1002,973
+30 quiet moves per list,17358-149,4,742,0
+30 quiet moves per list,17275-284,3,1001,937
+30 quiet moves per list,17430-290,4,504,0
+30 quiet moves per list,17236-303,5,1000,773
+30 quiet moves per list,17345-482,5,1001,953
+30 quiet moves per list,17340-507,4,1001,772
+30 quiet moves per list,17323-332,4,767,0
+30 quiet moves per list,17394-436,4,609,0
+30 quiet moves per list,17298-370,5,878,0
+30 quiet moves per list,17372-301,3,515,0
+30 quiet moves per list,17369-466,5,1001,751

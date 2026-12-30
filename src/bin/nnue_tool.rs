@@ -135,7 +135,7 @@ fn run() -> Result<(), String> {
             let mut value = json!({"score":static_score,"material":nnue::material(s.get_board(),&cp.weights),"turn":s.get_current_turn()});
             if let Some(ms) = a.get(5) {
                 let mut cfg =
-                    taikyoku_shogi::alphabeta_player::AlphaBetaPlayer::from_checkpoint(cp.clone())
+                    taikyoku_shogi::alphabeta_player::AlphaBetaPlayer::from_checkpoint(cp.clone())?
                         .config()
                         .clone();
                 cfg.depth = 8;

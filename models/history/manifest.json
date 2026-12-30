@@ -186,6 +186,54 @@
       "git": "cd848f3706594c5b1aa865367e2b11944e258d28",
       "kind": "logic",
       "summary": "Parent of PR212: residual-only NNUE evaluation before explicit residual/total output modes and the v6 training pipeline. Existing residual evaluation/search remains compatible."
+    },
+    {
+      "id": "LOGIC_PRE_V8_EXPERIMENTS",
+      "git": "a417252e78dcac24c2c76d6babc337b267b6e73f",
+      "kind": "logic",
+      "summary": "Before PR297 added opt-in v8 hanging-capture eligibility and major-threat cutoffs. The parent includes learned material tables and per-agent quiescence capture floors."
+    },
+    {
+      "id": "LOGIC_PRE_V9",
+      "git": "24460226b6b6e2df2e291dd8fc58af3a4e89f3a9",
+      "kind": "logic",
+      "summary": "Before the v9 opt-in outcome-trained strategic evaluator and distinct tactical prices. Includes v8 experimental search and generation coverage."
+    },
+    {
+      "id": "LOGIC_PRE_V8X3",
+      "git": "de2571b75dcd775b8d924e8a19086df56dbc7447",
+      "kind": "logic",
+      "summary": "Before opt-in v8_experiments_3 Shitennou promotion handling, terminal recaptures and limited root sacrifice retries."
+    },
+    {
+      "id": "LOGIC_PRE_V8X4",
+      "git": "7eb9b8bf725d44eb0dc4594b5f3ea158b6389c67",
+      "kind": "logic",
+      "summary": "Before v8_experiments_4 opt-in per-list quiet-move caps below the root on three BROAD1 parents."
+    },
+    {
+      "id": "LOGIC_PRE_V10",
+      "git": "8252dfe0e52bf1f7c7e4461f023f9bdc0c46b3ac",
+      "kind": "logic",
+      "summary": "Before opt-in v10 promotion progress, phase pricing and v8x5 ordering and neural residual trials."
+    },
+    {
+      "id": "LOGIC_PRE_POLICY_V1",
+      "git": "d31c9d742472ecefb88fea01f327cd0168e06691",
+      "kind": "logic",
+      "summary": "Before policy_v1 learned shortlists, exchange ordering and threat-aware reductions. Includes v10 and v8x5."
+    },
+    {
+      "id": "LOGIC_PRE_V10_EXPERIMENTS",
+      "git": "f38514c4e21f008fcb3e00630ce59ecdcb24b4cd",
+      "kind": "logic",
+      "summary": "Before the v10_experiments promotion curves, piece-specific incentives, obstruction and density adjustments."
+    },
+    {
+      "id": "LOGIC_PRE_POLICY_V2",
+      "git": "271d8d1a7bbe982f24c9cf281e82d9a0c8a24545",
+      "kind": "logic",
+      "summary": "Before policy_v2 full-network selection, progressive narrowing and reply experiments."
     }
   ]
 }

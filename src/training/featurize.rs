@@ -267,7 +267,7 @@ pub fn featurize_game(
 ) -> Result<Vec<LabeledPosition>, String> {
     let label = result_to_label(&record.result);
     let n = record.moves.len();
-    let mut state = record.start.to_state()?;
+    let mut state = record.replay_start()?;
     let mut was_capture_into = vec![false; n + 1];
     let mut counts = Vec::with_capacity(n + 1);
     let mut snapshots: Vec<(Color, Vec<f32>, f32)> = Vec::with_capacity(n + 1);
@@ -285,7 +285,7 @@ pub fn featurize_game(
         // `make_move` returns Option<intermediate> for two-step moves — None on
         // success for ordinary moves. Detect failure via turn not changing.
         let turn_before = state.get_current_turn();
-        let _ = state.make_move(mv);
+        let _ = state.apply_recorded_move(mv, record.rules_version);
         if state.get_current_turn() == turn_before {
             return Err(format!(
                 "featurize replay failed at move {} in {}",

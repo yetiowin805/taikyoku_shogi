@@ -39,7 +39,7 @@ cargo run -- play ab --depth 2 --model models/ab-seed.json
 cargo run -- export-seed   # write models/ab-seed.json
 ```
 
-`ab` loads `models/ab-seed.json` when present. Override with `--model`, `--depth`, or `TAIKYOKU_AB_MODEL` / `TAIKYOKU_AB_DEPTH` / `TAIKYOKU_AB_TIME_MS`. Games save under `games/`.
+`ab` loads `models/ab-seed.json` when present. Override with `--model`, `--depth`, or `TAIKYOKU_AB_MODEL` / `TAIKYOKU_AB_DEPTH` / `TAIKYOKU_AB_TIME_MS`. A model you name that cannot be loaded, or a setting that is not a number, stops the command. Games save under `games/`.
 
 ```bash
 cargo run -- list
@@ -49,16 +49,14 @@ cargo run --               # UCI stub (TSFEN1 / TM1)
 cargo test
 ```
 
-The default suite checks correctness without machine-speed thresholds. Run it in both
-profiles with `cargo test` and `cargo test --release`. Search performance experiments
-are opt-in: `cargo test --release --lib search::tests:: -- --ignored --nocapture --test-threads=1`.
-Run these on an otherwise idle machine; their wall-time and node-rate thresholds are
-hardware-dependent. The q0/q2/q4 ablation also covers the former q2/q4 smoke test.
+The suite checks correctness without machine-speed thresholds. Run it in both
+profiles with `cargo test` and `cargo test --release`. To time searches, use
+`cargo run --release --bin search_speed`.
 Grid and checkpoint file tests use disposable seed fixtures. History integration tests
 still need the repository's Git history and `models/history/manifest.json`; they check
 eligible baseline IDs rather than a frozen total that breaks when history grows.
 
-CLI usage: `cargo run --` with no args that match a subcommand, or any bad flag, prints the full command list (including training). Free Eagle sandbox: `cargo run --bin test_free_eagle`.
+CLI usage: `cargo run --` with no args that match a subcommand, or any bad flag, prints the full command list (including training).
 
 ## Docs
 
@@ -69,10 +67,11 @@ CLI usage: `cargo run --` with no args that match a subcommand, or any bad flag,
 | [`web/README.md`](web/README.md) | Local GUI |
 | [`deploy/README.md`](deploy/README.md) | Cloud workers, systemd, VPS |
 | [`AGENTS.md`](AGENTS.md) | Git branches, eval/search history freeze |
-| [`IDEAS_TO_TRY.md`](IDEAS_TO_TRY.md) | Search / eval experiments from knockout games (not implemented) |
+| [Search review](benchmarks/search_review_20261224/README.md) and [offline lab](benchmarks/search_review_20261224/lab/README.md) | Compare nine agents on 79 saved positions and explore shallow search in Ultimate Shogi |
+| [Search directions](benchmarks/search_directions_20261225/README.md) and [next step](research/selective-search.md) | Nine search directions ranked by potential, and a handoff note for the first |
+| [Open research questions](research/README.md) | [Material fitting before v10](research/material-outcomes.md), search ideas, tournament questions and the [archive](research/archive/README.md) |
 
-Recurring review questions on last-royal conversion, trapped pieces, and jumping-piece
-mating attacks are tracked in [Future notes](FUTURE_NOTES.md#recurring-game-review-conversion-and-tactical-awareness-2026-11-13).
+The [complete games, ratings and v7.5–v8 study](benchmarks/search_review_20261224/corpus/README.md) provide a starting dataset.
 
 ## Current scope
 

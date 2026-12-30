@@ -257,7 +257,7 @@ fn checkpoint_modes_drive_search_and_survive_model_switching() {
     let mut cp = EvalCheckpoint::seed("Lmate");
     cp.weights.noise_scale = 0.;
     cp.weights.last_royal_mode = LastRoyalMode::MateProbe;
-    let player = AlphaBetaPlayer::from_checkpoint(cp.clone());
+    let player = AlphaBetaPlayer::from_checkpoint(cp.clone()).unwrap();
     let mut cfg = player.config().clone();
     cfg.depth = 1;
     cfg.max_time_ms = Some(2000);

@@ -8,6 +8,7 @@
    */
   import { onMount, tick } from 'svelte';
   import { devicePixelRatio } from 'svelte/reactivity/window';
+  import { analysisPath } from './review.js';
   import { pieceFaces } from './pieceFaces.js';
   import {
     CELL, N, SIZE, drawGrid, drawLabel, drawPiece, englishName, latinLabel, squareAt, squareCenter,
@@ -130,36 +131,10 @@
   }
 
   function drawArrow(ctx, arrow, index) {
-    if (arrow.via_file != null && arrow.via_rank != null) {
-      drawSegment(
-        ctx,
-        arrow,
-        arrow.from_file,
-        arrow.from_rank,
-        arrow.via_file,
-        arrow.via_rank,
-        index,
-      );
-      drawSegment(
-        ctx,
-        arrow,
-        arrow.via_file,
-        arrow.via_rank,
-        arrow.to_file,
-        arrow.to_rank,
-        index,
-      );
-      return;
+    const path = analysisPath(arrow);
+    for (let i = 1; i < path.length; i++) {
+      drawSegment(ctx, arrow, ...path[i - 1], ...path[i], index);
     }
-    drawSegment(
-      ctx,
-      arrow,
-      arrow.from_file,
-      arrow.from_rank,
-      arrow.to_file,
-      arrow.to_rank,
-      index,
-    );
   }
 
   function drawChoice(ctx) {

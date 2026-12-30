@@ -1,10 +1,7 @@
 use crate::movement::direction::DirectionSet;
 use crate::piece::PieceType;
 
-/// Words needed to cover every current `PieceType` discriminant, including
-/// `SwordGeneral`. Spare bits in the last word absorb a few later variants;
-/// a discriminant past this array panics on insert.
-const PIECE_TYPE_SET_WORDS: usize = (PieceType::SwordGeneral as usize + 64) / 64;
+const PIECE_TYPE_SET_WORDS: usize = PieceType::COUNT.div_ceil(64);
 
 /// Capturing-ray blocker membership. Replaces `HashSet<PieceType>` on the
 /// per-square path check. `Debug` stays set-shaped so nested two-step NNUE
@@ -31,6 +28,17 @@ impl PieceTypeSet {
         Self {
             bits: [0; PIECE_TYPE_SET_WORDS],
         }
+    }
+
+    pub const fn of(pieces: &[PieceType]) -> Self {
+        let mut set = Self::new();
+        let mut n = 0;
+        while n < pieces.len() {
+            let i = pieces[n] as usize;
+            set.bits[i / 64] |= 1 << (i % 64);
+            n += 1;
+        }
+        set
     }
 
     pub fn insert(&mut self, piece: PieceType) -> bool {
@@ -61,6 +69,9 @@ pub enum BlockingMode {
     NoJump,
     /// Jump: Can jump over pieces without capturing them (pieces remain on board)
     Jump,
+    /// JumpUpTo(n): Like Jump, but passes over at most `n` pieces of either color.
+    /// The next piece can be captured if it is an enemy, and always ends the slide.
+    JumpUpTo(u8),
     /// Capturing: Jumps over and captures all pieces in path (both enemy and friendly),
     /// but cannot land on a friendly piece
     Capturing,
@@ -102,11 +113,11 @@ pub enum MovementCapability {
         base_jump: u8,              // Base jump distance (e.g., 3)
         conditional_jumps: Vec<u8>, // Conditional jump distances (e.g., [4, 5])
     },
-    /// Free Eagle multi-move: Can move up to max_distance_forward_diagonal in forward diagonals,
-    /// or up to max_distance_other in other directions, capturing all enemy pieces along the path
+    /// Free Eagle: several legs along one line, forward or back. The
+    /// `movement::free_eagle` module has the rule.
     FreeEagleMultiMove {
-        max_distance_forward_diagonal: u8, // 4 for forward diagonals
-        max_distance_other: u8,            // 3 for orthogonal and backward diagonals
+        max_distance_forward_diagonal: u8, // total length of the legs, 4
+        max_distance_other: u8,            // the same for the other directions, 3
     },
 }
 
@@ -138,10 +149,7 @@ mod piece_type_set_tests {
 
     #[test]
     fn discriminants_match_the_piece_list() {
-        assert_eq!(
-            crate::eval::ALL_PIECE_TYPES.len(),
-            PieceType::SwordGeneral as usize + 1
-        );
+        assert_eq!(crate::eval::ALL_PIECE_TYPES.len(), PieceType::COUNT);
         let mut seen = vec![false; PIECE_TYPE_SET_WORDS * 64];
         for (n, &piece) in crate::eval::ALL_PIECE_TYPES.iter().enumerate() {
             let i = piece as usize;

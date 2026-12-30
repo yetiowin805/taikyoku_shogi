@@ -293,19 +293,20 @@ impl MinimalIntelligencePlayer {
         let virtual_board = crate::move_simulation::simulate_move(board, mv, moving_piece);
         let opponent = moving_piece.color.opposite();
 
-        for royal in BoardLike::get_pieces_by_color(&virtual_board, moving_piece.color) {
-            if !royal.piece_type.is_royal() {
-                continue;
-            }
-            if BoardLike::is_position_attacked_by_color_for_check(
-                &virtual_board,
-                royal.position,
-                opponent,
-            ) {
-                return true;
-            }
-        }
-        false
+        // A path clear can remove friendly royals. The landing may be a
+        // moved royal or a new one created by promotion.
+        board
+            .royal_squares(moving_piece.color)
+            .iter()
+            .copied()
+            .filter(|&square| square != mv.from)
+            .chain(std::iter::once(mv.to))
+            .any(|square| {
+                virtual_board
+                    .get_piece(square)
+                    .is_some_and(|p| p.color == moving_piece.color && p.piece_type.is_royal())
+                    && virtual_board.is_position_attacked_by_color_for_check(square, opponent)
+            })
     }
 
     /// Check if a move is safe (does not leave any friendly royal in check).

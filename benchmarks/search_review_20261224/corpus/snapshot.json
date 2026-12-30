@@ -1,0 +1,28 @@
+{
+  "timestamp_utc": "2026-12-24T23:46:41+00:00",
+  "ratings_games": 17359,
+  "agents": 618,
+  "components": 1,
+  "black_advantage_elo": 34.6017033806262,
+  "games": 247,
+  "recent_range": [
+    17204,
+    17445
+  ],
+  "totals": {
+    "WhiteWins": 109,
+    "moves": 293986,
+    "eval": 293986,
+    "static_eval": 293986,
+    "completed_depth": 293986,
+    "iteration_timings": 293986,
+    "nodes": 293986,
+    "BlackWins": 114,
+    "Draw": 24
+  },
+  "sha256": "f5111fa2edd20f5fe9d8f99b748c616a00f36d4db47fb6c389f4970adedf8684",
+  "file": "games.columns.jsonl.xz",
+  "recent_games": 240,
+  "lab_games": 16,
+  "recent_lab_overlap": 9
+}

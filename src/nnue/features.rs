@@ -1,7 +1,9 @@
 //! Versioned movement-ability features shared by inference and data export.
 use crate::{
     board::Board,
-    movement::{BlockingMode, MovementCapability as Cap, MovementConfig},
+    movement::{
+        config::legacy::v1_capabilities, BlockingMode, MovementCapability as Cap, MovementConfig,
+    },
     piece::{Color, Piece, PieceType},
     position::Position,
 };
@@ -22,7 +24,11 @@ fn ordinary(out: &mut BTreeSet<String>, dirs: u8, distance: u8) {
 }
 fn abilities(piece: &Piece) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
-    for cap in &MovementConfig::for_piece(piece).capabilities {
+    let v1 = v1_capabilities(piece);
+    for cap in v1
+        .as_ref()
+        .unwrap_or(&MovementConfig::for_piece(piece).capabilities)
+    {
         match cap {
             Cap::Simple {
                 directions,
@@ -61,6 +67,10 @@ fn abilities(piece: &Piece) -> BTreeSet<String> {
                 ordinary(&mut out, *directions, 255);
                 out.insert(format!("jump-ray:{directions}"));
             }
+            Cap::Range {
+                blocking: BlockingMode::JumpUpTo(_),
+                ..
+            } => unreachable!("version 1 predates limited jumps: add {piece:?} to v1_capabilities"),
             Cap::Range {
                 directions,
                 cannot_jump_over,

@@ -60,20 +60,84 @@ impl SearchExperiment {
 }
 
 impl SearchTrial {
-    pub(super) fn active(self) -> bool {
-        self != Self::None
+    // v8_experiments_4 counts ordinary and two-step quiet lists separately.
+    pub(super) fn quiet_cap(self, depth: u32) -> Option<usize> {
+        match self {
+            Self::QuietCap10 => Some(10),
+            Self::QuietCap30 => Some(30),
+            Self::QuietCap100 => Some(100),
+            Self::QuietCapDepth | Self::QuietCapLeaf if depth == 1 => Some(30),
+            Self::QuietCapDepth if depth == 2 => Some(100),
+            _ => None,
+        }
+    }
+
+    pub(super) fn restores_incoming(self) -> bool {
+        // Only the original G3 family combined every trial with context retry.
+        !matches!(
+            self,
+            Self::None
+                | Self::ShiL
+                | Self::ShiQ
+                | Self::Shi
+                | Self::ShiRetX
+                | Self::RetD
+                | Self::RetX
+                | Self::Retry2
+                | Self::Sweep
+                | Self::QuietCap10
+                | Self::QuietCap30
+                | Self::QuietCap100
+                | Self::QuietCapDepth
+                | Self::QuietCapLeaf
+        )
     }
     pub(super) fn q_refill(self) -> bool {
-        matches!(self, Self::QRefill | Self::QRefillHistory)
+        matches!(
+            self,
+            Self::QRefill | Self::QRefillHistory | Self::HighValueRefillHistory
+        )
     }
     pub(super) fn q_history(self) -> bool {
-        matches!(self, Self::QHistory | Self::QRefillHistory)
+        matches!(
+            self,
+            Self::QHistory | Self::QRefillHistory | Self::HighValueRefillHistory
+        )
     }
     pub(super) fn internal_pvs(self) -> bool {
-        matches!(self, Self::InternalPvs | Self::PvsPromote)
+        matches!(
+            self,
+            Self::InternalPvs | Self::PvsPromote | Self::MajorThreatPvsPromote
+        )
     }
     pub(super) fn promote_pv(self) -> bool {
-        matches!(self, Self::PromotePv | Self::PvsPromote)
+        matches!(
+            self,
+            Self::PromotePv
+                | Self::PvsPromote
+                | Self::MajorThreatPvsPromote
+                | Self::PromotePartialRoot
+        )
+    }
+    pub(super) fn major_threat_lmr(self) -> bool {
+        matches!(
+            self,
+            Self::MajorThreatLmr
+                | Self::MajorThreatPvsPromote
+                | Self::MajorThreatPartialRoot
+                | Self::MajorThreatHighValue
+                | Self::HighValuePartialRoot
+                | Self::HighValueRefillHistory
+        )
+    }
+    pub(super) fn partial_root(self) -> bool {
+        matches!(
+            self,
+            Self::PartialRoot
+                | Self::MajorThreatPartialRoot
+                | Self::HighValuePartialRoot
+                | Self::PromotePartialRoot
+        )
     }
 }
 
@@ -388,6 +452,11 @@ pub(super) struct QuietThreats {
     major_targets: Vec<Position>,
 }
 
+fn protects_major_threats(trial: SearchTrial, weights: &EvalWeights) -> bool {
+    trial.major_threat_lmr()
+        || (trial == SearchTrial::PartialRoot && weights.v8_threat_floor.is_some())
+}
+
 pub(super) fn reduction_targets<'a>(
     cached: &'a std::cell::OnceCell<QuietThreats>,
     state: &GameState,
@@ -397,7 +466,7 @@ pub(super) fn reduction_targets<'a>(
 ) -> Option<&'a QuietThreats> {
     let policy = ctx.experiments.policy;
     let trial = ctx.experiments.trial;
-    if reduction == 0 || !(policy.tactical_lmr() || trial == SearchTrial::MajorThreatLmr) {
+    if reduction == 0 || !(policy.tactical_lmr() || protects_major_threats(trial, weights)) {
         return None;
     }
     Some(cached.get_or_init(|| QuietThreats::before_move(state, weights, policy, trial)))
@@ -429,12 +498,22 @@ impl QuietThreats {
                 .filter(|&sq| !attacked_memo(state, sq, us))
                 .collect();
         }
-        if trial == SearchTrial::MajorThreatLmr {
+        if protects_major_threats(trial, weights) {
             targets.major_targets = board
                 .iter_pieces_by_color(us.opposite())
                 .filter(|p| {
                     !p.piece_type.is_royal()
                         && is_large_hang_victim(p, weights)
+                        && weights.v8_threat_floor.is_none_or(|floor| {
+                            material_piece_value(p, weights) >= f32::from(floor.get())
+                        })
+                        && (!matches!(
+                            trial,
+                            SearchTrial::MajorThreatHighValue
+                                | SearchTrial::HighValuePartialRoot
+                                | SearchTrial::HighValueRefillHistory
+                        ) || material_piece_value(p, weights)
+                            >= 2.0 * min_quiescence_enemy_material())
                         && !attacked_memo(state, p.position, us)
                 })
                 .map(|p| p.position)
@@ -481,8 +560,7 @@ pub(super) fn quiet_leaf_has_major_capture(
         .any(|p| {
             entry.affects(p.position)
                 && (is_large_hang_victim(&p, weights) || p.piece_type.is_royal())
-                && (attacked_memo(state, p.position, us)
-                    || peacock_might_directly_capture(state.get_board(), us, p.position))
+                && attacked_memo(state, p.position, us)
                 && generate_captures_hitting_square(state, p.position)
                     .iter()
                     .any(|mv| mv.to == p.position)
@@ -531,13 +609,31 @@ mod tests {
             let mut cp = crate::eval::EvalCheckpoint::seed("search-test");
             cp.search_defaults.experiment = policy;
             let cp = serde_json::from_str(&serde_json::to_string(&cp).unwrap()).unwrap();
-            let player = crate::alphabeta_player::AlphaBetaPlayer::from_checkpoint(cp);
+            let player = crate::alphabeta_player::AlphaBetaPlayer::from_checkpoint(cp).unwrap();
             assert_eq!(player.config().experiment, policy);
         }
         assert!(serde_json::from_str::<crate::eval::SearchDefaults>(
             r#"{"depth":2,"max_time_ms":null,"experiment":"typo"}"#
         )
         .is_err());
+    }
+
+    #[test]
+    fn quiet_caps_are_opt_in_and_depth_limited() {
+        for trial in SearchTrial::ALL {
+            if trial.quiet_cap(1).is_some() {
+                assert!(!trial.restores_incoming());
+            }
+        }
+        assert_eq!(SearchTrial::QuietCapDepth.quiet_cap(1), Some(30));
+        assert_eq!(SearchTrial::QuietCapDepth.quiet_cap(2), Some(100));
+        assert_eq!(SearchTrial::QuietCapDepth.quiet_cap(3), None);
+        assert_eq!(SearchTrial::QuietCapLeaf.quiet_cap(2), None);
+        assert_eq!(SearchTrial::HighValueRefillHistory.quiet_cap(1), None);
+        assert!(SearchTrial::HighValueRefillHistory.q_refill());
+        assert!(SearchTrial::HighValueRefillHistory.q_history());
+        assert!(SearchTrial::MajorThreatPartialRoot.major_threat_lmr());
+        assert!(SearchTrial::MajorThreatPartialRoot.partial_root());
     }
 
     #[test]
@@ -555,7 +651,8 @@ mod tests {
                 checkpoint.search_defaults.trial = trial;
                 let checkpoint =
                     serde_json::from_str(&serde_json::to_string(&checkpoint).unwrap()).unwrap();
-                let player = crate::alphabeta_player::AlphaBetaPlayer::from_checkpoint(checkpoint);
+                let player =
+                    crate::alphabeta_player::AlphaBetaPlayer::from_checkpoint(checkpoint).unwrap();
                 assert_eq!(player.config().experiment, foundation);
                 assert_eq!(player.config().trial, trial);
             }
@@ -664,7 +761,7 @@ mod tests {
             with_quiesce_test_context(&state, &weights, 1, None, |pos, ctx| {
                 ctx.experiments.policy = SearchExperiment::HistoryTacticalLmrQFix;
                 ctx.experiments.trial = trial;
-                let score = quiesce(pos, &weights, 1, -900_000, 900_000, None, true, true, ctx);
+                let score = quiesce(pos, &weights, 1, -900_000, 900_000, None, true, ctx);
                 assert_eq!(pos.hash(), state.hash());
                 (score, ctx.q_caps_searched)
             })
@@ -688,9 +785,9 @@ mod tests {
             ctx.experiments
                 .capture_history
                 .insert(capture_key(pos, &wanted).unwrap(), HISTORY_LIMIT);
-            let key = q_tt_key(pos, None, 1, true, true, ctx);
+            let key = q_tt_key(pos, None, 1, true, ctx);
             let stand = evaluate_with_ply(pos, &weights, ctx.ply);
-            let score = quiesce(pos, &weights, 1, -900_000, 900_000, None, true, true, ctx);
+            let score = quiesce(pos, &weights, 1, -900_000, 900_000, None, true, ctx);
             assert!(score > stand);
             assert_eq!(
                 ctx.q_tt.probe(key).unwrap().best,
@@ -725,9 +822,7 @@ mod tests {
                 ctx.experiments.policy = SearchExperiment::HistoryTacticalLmrQFix;
                 ctx.experiments.trial = trial;
                 let stand = evaluate_with_ply(pos, &weights, 0);
-                let score = quiesce(
-                    pos, &weights, 1, -900_000, 900_000, prev_to, true, true, ctx,
-                );
+                let score = quiesce(pos, &weights, 1, -900_000, 900_000, prev_to, true, ctx);
                 assert_eq!(pos.hash(), state.hash());
                 assert_eq!(
                     pos.get_board()
@@ -769,7 +864,7 @@ mod tests {
         with_quiesce_test_context(&state, &weights, 1, None, |pos, ctx| {
             ctx.experiments.policy = SearchExperiment::HistoryTacticalLmrQFix;
             ctx.experiments.trial = SearchTrial::PostCaptureSafety;
-            let score = quiesce(pos, &weights, 1, -900_000, 900_000, None, true, true, ctx);
+            let score = quiesce(pos, &weights, 1, -900_000, 900_000, None, true, ctx);
             assert!(score >= MATE_SCORE_BAND);
             assert_eq!(ctx.q_caps_searched, 1);
             assert_eq!(pos.hash(), state.hash());
@@ -817,7 +912,7 @@ mod tests {
                 ctx.experiments.trial = trial;
                 ctx.allow_null = false;
                 ctx.tt.store(TtEntry {
-                    key: position_hash(pos),
+                    key: pos.hash(),
                     depth: 1,
                     score: 123_456,
                     bound: TtBound::Exact,
@@ -856,6 +951,45 @@ mod tests {
     }
 
     #[test]
+    fn v8_hang_filters_are_opt_in_and_do_not_reprice_captures() {
+        let mut w = EvalWeights::seed();
+        let pos = position(5, 5);
+        let mover = Piece::new(PieceType::Capricorn, Color::Black, pos);
+        let minor = Piece::new(PieceType::Pawn, Color::Black, pos);
+        let king = Piece::new(PieceType::King, Color::Black, pos);
+        let price = material_piece_value(&mover, &w);
+        assert!(!check_hanging_mover(&mover, 240., &w));
+        w.v8_hang = Some(serde_json::from_str(r#"{"floor":240}"#).unwrap());
+        assert!(check_hanging_mover(&mover, 240., &w));
+        assert!(!check_hanging_mover(&mover, 239., &w));
+        assert!(!check_hanging_mover(&king, 240., &w));
+        w.v8_hang = Some(serde_json::from_str(r#""range_majors""#).unwrap());
+        assert!(check_hanging_mover(&mover, 239., &w));
+        assert!(!check_hanging_mover(&minor, 500., &w));
+        assert_eq!(material_piece_value(&mover, &w), price);
+    }
+
+    #[test]
+    fn v8_threat_cutoff_composes_with_partial_root() {
+        let mut state = kings();
+        let mut w = EvalWeights::seed();
+        w.piece.insert(PieceType::Rook, 1000.);
+        w.rebuild_piece_value_table();
+        put(&mut state, PieceType::Rook, Color::White, 20, 15);
+        let targets = |weights: &EvalWeights, trial| {
+            QuietThreats::before_move(&state, weights, SearchExperiment::Baseline, trial)
+                .major_targets
+        };
+        assert!(targets(&w, SearchTrial::PartialRoot).is_empty());
+        w.v8_threat_floor = std::num::NonZeroU16::new(1000);
+        for trial in [SearchTrial::MajorThreatLmr, SearchTrial::PartialRoot] {
+            assert_eq!(targets(&w, trial), vec![position(20, 15)]);
+        }
+        w.v8_threat_floor = std::num::NonZeroU16::new(1001);
+        assert!(targets(&w, SearchTrial::MajorThreatLmr).is_empty());
+    }
+
+    #[test]
     fn major_threat_protection_requires_new_actual_attack() {
         let mut state = kings();
         let mut weights = EvalWeights::seed();
@@ -886,7 +1020,7 @@ mod tests {
 
     #[test]
     fn bounded_history_learns_successes_and_failures_without_unbounded_storage() {
-        let mut table = HashMap::new();
+        let mut table = HashMap::default();
         for _ in 0..1000 {
             update_bounded(&mut table, 1, 2048);
         }
@@ -955,7 +1089,7 @@ mod tests {
             ctx.experiments.policy = SearchExperiment::ScoutQ;
             assert_eq!(leaf_quiescence_depth(ctx, false), 2);
             assert_eq!(leaf_quiescence_depth(ctx, true), 2);
-            ctx.quiescence_depth = 0;
+            ctx.config.quiescence_depth = 0;
             assert_eq!(leaf_quiescence_depth(ctx, false), 0);
         });
     }
@@ -975,7 +1109,7 @@ mod tests {
         assert!(last_royal_evasions(&mut state).unwrap().is_empty());
         with_quiesce_test_context(&state, &weights, 0, None, |pos, ctx| {
             ctx.experiments.policy = SearchExperiment::QFix;
-            let score = quiesce(pos, &weights, 0, -900_000, 900_000, None, true, true, ctx);
+            let score = quiesce(pos, &weights, 0, -900_000, 900_000, None, true, ctx);
             assert_eq!(score, -weights.mate_score);
             assert_eq!(pos.hash(), state.hash());
         });
@@ -1053,6 +1187,8 @@ mod tests {
                     0,
                     std::slice::from_ref(&mv),
                     0,
+                    None,
+                    false,
                 );
                 assert_eq!(score != i32::MIN + 1, searched);
                 assert_eq!(pos.hash(), state.hash());
@@ -1140,6 +1276,35 @@ mod tests {
     }
 
     #[test]
+    fn v8x3_terminal_recapture_preserves_board_and_parent_search() {
+        let mut state = kings();
+        let weights = EvalWeights::seed();
+        put(&mut state, PieceType::GoldGeneral, Color::Black, 10, 10);
+        put(&mut state, PieceType::GreatGeneral, Color::White, 10, 11);
+        let target = Some(position(10, 11));
+        with_quiesce_test_context(&state, &weights, 0, None, |pos, ctx| {
+            let stand = quiesce(pos, &weights, 0, -900_000, 900_000, target, true, ctx);
+            ctx.experiments.trial = SearchTrial::RetD;
+            let score = quiesce(pos, &weights, 0, -900_000, 900_000, target, true, ctx);
+            assert!(score > stand);
+            assert_eq!(ctx.experiments.recapture_extensions, 1);
+            assert!(!ctx.experiments.recapture_spent);
+            assert_eq!(pos.hash(), state.hash());
+        });
+    }
+
+    #[test]
+    fn v8x3_shi_quiescence_adds_quiet_chariot_soldier_promotions() {
+        let mut state = kings();
+        put(&mut state, PieceType::ChariotSoldier, Color::Black, 18, 25);
+        assert!(generate_loud_promotions(&state).is_empty());
+        let moves = loud_promotions(&state, true);
+        assert!(moves
+            .iter()
+            .any(|m| m.promoted && m.from == position(18, 25)));
+    }
+
+    #[test]
     fn recapture_extra_ply_is_selective_bounded_and_context_keyed() {
         let mut state = kings();
         let weights = EvalWeights::seed();
@@ -1151,22 +1316,22 @@ mod tests {
             ctx.experiments.policy = SearchExperiment::HistoryTacticalLmrQFixRecapture;
             ctx.quiesce_entry_depth = 1;
             let stand = evaluate_with_ply(pos, &weights, ctx.ply);
-            let ordinary = q_tt_key(pos, target, 1, true, true, ctx);
+            let ordinary = q_tt_key(pos, target, 1, true, ctx);
             ctx.experiments.recapture_spent = true;
-            assert_ne!(ordinary, q_tt_key(pos, target, 1, true, true, ctx));
+            assert_ne!(ordinary, q_tt_key(pos, target, 1, true, ctx));
             assert_eq!(
-                quiesce(pos, &weights, 0, -900_000, 900_000, target, true, true, ctx),
+                quiesce(pos, &weights, 0, -900_000, 900_000, target, true, ctx),
                 stand
             );
             assert_eq!(ctx.experiments.recapture_extensions, 0);
             ctx.experiments.recapture_spent = false;
-            let resolved = quiesce(pos, &weights, 0, -900_000, 900_000, target, true, true, ctx);
+            let resolved = quiesce(pos, &weights, 0, -900_000, 900_000, target, true, ctx);
             assert!(resolved > stand);
             assert_eq!(ctx.experiments.recapture_extensions, 1);
             assert!(!ctx.experiments.recapture_spent);
             assert_eq!(ctx.quiesce_entry_depth, 1);
             ctx.quiesce_entry_depth = 2;
-            quiesce(pos, &weights, 0, -900_000, 900_000, target, true, true, ctx);
+            quiesce(pos, &weights, 0, -900_000, 900_000, target, true, ctx);
             assert_eq!(ctx.experiments.recapture_extensions, 1);
             assert_eq!(pos.hash(), state.hash());
         });
@@ -1189,7 +1354,7 @@ mod tests {
             // Too shallow for the depth-two parent, but an unisolated depth-one
             // verification would incorrectly accept this planted optimistic bound.
             ctx.tt.store(TtEntry {
-                key: position_hash(pos),
+                key: pos.hash(),
                 depth: 1,
                 score: 900_000,
                 bound: TtBound::Lower,

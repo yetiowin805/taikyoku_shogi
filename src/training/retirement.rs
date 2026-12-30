@@ -223,9 +223,25 @@ pub(super) fn evaluate(state: &TourneyState, fit: &Fit) -> Result<Report, String
                 "adaptive-top5-shared-p5overactive-clamped-g40-o6-v3"
             }
             Some(_) => "adaptive-top5-p5overactive-clamped-p05-g40-o6-v2",
+            None if state
+                .adaptive
+                .as_ref()
+                .is_some_and(|a| a.exposure.values().any(|e| e.comparisons.is_some())) =>
+            {
+                "adaptive-comparisons-v12"
+            }
             None => "adaptive-top5-p01-p05-g40-o6-v1",
         };
-        report.minimum_games = 40;
+        let (games, outside) = if report.policy == "adaptive-comparisons-v12" {
+            (
+                super::adaptive::MIN_FAST_GAMES,
+                super::adaptive::MIN_OUTSIDE,
+            )
+        } else {
+            // Retired scheduler versions retain their original thresholds.
+            (40, 20)
+        };
+        report.minimum_games = games;
         report.minimum_covered_opponents = 6;
         report.minimum_scc_agents = if state
             .adaptive
@@ -248,12 +264,12 @@ pub(super) fn evaluate(state: &TourneyState, fit: &Fit) -> Result<Report, String
                         covered_opponents: e.opponents,
                         stronger_rivals: 0,
                         rivals_ahead_by_50: 0,
-                        coverage_met: e.games >= 40
+                        coverage_met: e.games >= games
                             && e.outside_largest.map_or_else(
                                 || e.covered_generations.is_none_or(|n| n >= 2),
-                                |n| n >= super::adaptive::MIN_OUTSIDE,
+                                |n| n >= outside,
                             )
-                            && e.opponents >= 6,
+                            && e.opponents >= e.fast_opponent_target.unwrap_or(6),
                     },
                 );
             }
