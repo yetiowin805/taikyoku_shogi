@@ -5,6 +5,10 @@ earlier proposals, including experiments that have since run.
 
 ## Current policy investigations
 
+[Royal escape routes and Shitennou attacks](../benchmarks/royal_escape_20261230/README.md)
+asks whether maintaining perpendicular exits is worth more than simply keeping
+safe squares available. Includes 410 endings and a reproducible measurement.
+
 The [30 December offline kit](../benchmarks/policy_next_20261230/README.md) includes
 corrected-rules replays, ratings and all sixteen policy v3 controls. Use it to
 [compare tree search with alpha–beta](../benchmarks/policy_next_20261230/search.md)
