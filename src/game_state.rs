@@ -4,6 +4,7 @@ use crate::movement::MovementConfig;
 use crate::path_utils;
 use crate::piece::{Color, Piece, PieceType};
 use crate::position::Position;
+use crate::training::record::RulesVersion;
 use std::sync::{Arc, OnceLock};
 
 /// Stage B only needs Free Eagles and pieces with a TwoStep capability.
@@ -1828,11 +1829,15 @@ impl GameState {
     /// Apply a checked move, including route and promotion validation.
     /// Executes a move and returns the intermediate position if this was a two-step move, None otherwise
     pub fn make_move(&mut self, mv: Move) -> Option<Position> {
-        self.apply_recorded_move(mv, false)
+        self.apply_recorded_move(mv, RulesVersion::CURRENT)
     }
 
-    pub(crate) fn apply_recorded_move(&mut self, mv: Move, legacy: bool) -> Option<Position> {
-        let result = self.apply_move(mv, MoveMode::Play, legacy)?;
+    pub(crate) fn apply_recorded_move(
+        &mut self,
+        mv: Move,
+        rules: RulesVersion,
+    ) -> Option<Position> {
+        let result = self.apply_move(mv, MoveMode::Play, rules)?;
         self.eval_inc = None;
         self.nnue = None;
         self.recompute_hash();
@@ -1878,7 +1883,7 @@ impl GameState {
         let original_mover = self.board.get_piece(mv.from)?;
         let mut removed = Vec::new();
         let final_to = self
-            .apply_move(mv, MoveMode::Search(&mut removed), false)?
+            .apply_move(mv, MoveMode::Search(&mut removed), RulesVersion::CURRENT)?
             .final_to;
 
         // Incremental Zobrist: XOR out prior side/draw/mover/captures; XOR in
@@ -1963,7 +1968,7 @@ impl GameState {
         &mut self,
         mut mv: Move,
         mut mode: MoveMode<'_>,
-        legacy: bool,
+        rules: RulesVersion,
     ) -> Option<AppliedMove> {
         let piece = self.board.get_piece(mv.from)?;
         let validate = matches!(mode, MoveMode::Play);
@@ -1996,7 +2001,7 @@ impl GameState {
             // Multi-leg moves are validated per leg below; direct from→to is often unreachable.
             && !mv.is_two_step()
             && !mv.is_free_eagle()
-            && !self.is_legal_move(mv.from, mv.to, legacy)
+            && !self.is_legal_move(mv.from, mv.to, rules == RulesVersion::Legacy)
         {
             return None;
         }
@@ -2010,7 +2015,7 @@ impl GameState {
                 // Archived games may leave a piece where it can never move again.
                 || (!mv.promoted
                     && can_promote
-                    && !legacy
+                    && rules == RulesVersion::PieceRules351
                     && piece.piece_type.must_promote_at(mv.to, piece.color))
             {
                 return None;
