@@ -1,6 +1,10 @@
 # Give slow pieces credit for walking to promotion
 
-Ready to build · 26 December 2026 · Scratch matches only, no tournament games yet
+Scratch study · 26 December 2026
+
+Update, 27 December — [v10 and v8x5](../deploy/v10_agents.py) now include
+variants of this idea. See [early tournament observations](strategic-discovery.md#what-the-fire-generals-showed).
+The results and proposed tests below describe the original scratch study.
 
 Some of the cheapest pieces promote into the most valuable ones. They move one to
 three squares at a time and need 7 to 24 moves to reach the promotion zone. A

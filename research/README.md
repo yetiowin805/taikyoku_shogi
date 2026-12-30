@@ -13,7 +13,7 @@ earlier proposals, including experiments that have since run.
   **Ready to build.** Pricing it at 1,710 instead of 855 scored 57.9% ± 4.6 over 240
   scratch games at 100 and 200 ms a move. It changes one number, `weights.piece.GreatGeneral`.
 - [Should slow pieces get credit for walking to promotion?](promotion-walks.md)
-  **Ready to build.** Agents leave pieces priced at 4 to 6 at home that could
+  **In the v10 tournament.** Earlier agents left pieces priced at 4 to 6 at home that could
   become Hook Movers and Great Generals. Crediting the walk scored 59%
   over 144 scratch games at 200 and 400 ms a move, and 70% at 50 ms. The note
   has the term, the tests and the risks.
@@ -91,6 +91,13 @@ earlier proposals, including experiments that have since run.
   and [engine updates](../deploy/ROLLING_ENGINES.md) already have separate
   mechanisms. Independent [worker supervision](archive/FUTURE_NOTES.md#let-tournament-games-survive-coordinator-restarts)
   matters when the coordinator itself must change.
+
+## Revisit if progress stalls
+
+- [How can agents discover plans we haven't thought of?](strategic-discovery.md)
+  Try to rediscover promotion walks without supplying a walking bonus. Defer
+  this while targeted changes and further material or NNUE training still
+  offer promising gains.
 
 ## Maintaining this list
 
