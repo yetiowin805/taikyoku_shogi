@@ -71,6 +71,15 @@ def replays():
             )
 
 
+def replay(slot):
+    with lzma.open(HERE / "corrected.jsonl.xz", "rt") as stream:
+        for line in stream:
+            record = json.loads(line)
+            if record["game_id"] == f"slot{slot}":
+                return record
+    return next((r for g, r in replays() if g["slot"] == slot), None)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     actions = parser.add_subparsers(dest="action", required=True)
@@ -82,7 +91,7 @@ if __name__ == "__main__":
     if args.action == "model":
         print(json.dumps(checkpoint(args.name, args.network)))
     else:
-        record = next((r for g, r in replays() if g["slot"] == args.slot), None)
+        record = replay(args.slot)
         if record is None:
             parser.error("Slot absent from this sample")
         print(json.dumps(record))
