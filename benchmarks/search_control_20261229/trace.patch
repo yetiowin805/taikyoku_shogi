@@ -1,0 +1,134 @@
+diff --git a/src/search.rs b/src/search.rs
+index 5d2b9a7..248c352 100644
+--- a/src/search.rs
++++ b/src/search.rs
+@@ -15,6 +15,17 @@ use crate::path_utils;
+ use crate::piece::{Color, Piece};
+ use crate::position::Position;
+ mod experiments;
++// Offline only. One analyze_position process per search.
++static LAB_ROOT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(usize::MAX);
++fn lab_reply(ply: usize) -> bool {
++    ply == LAB_ROOT
++        .load(std::sync::atomic::Ordering::Relaxed)
++        .saturating_add(1)
++}
++fn lab_write(row: serde_json::Value) {
++    eprintln!("SC {}", row);
++}
++
+ pub mod policy_v1;
+ mod v8x3;
+ use crate::eval::{SearchDefaults, SearchExperiment, SearchTrial};
+@@ -2057,6 +2068,7 @@ pub fn search_with_progress(
+         pos
+     });
+     let static_eval = evaluate_with_ply(nnue_root.as_ref().unwrap_or(state), weights, root_ply);
++    LAB_ROOT.store(root_ply, std::sync::atomic::Ordering::Relaxed);
+     let mut ctx = SearchContext::root(config, root_ply, deadline);
+     let max_depth = ctx.search_depth;
+
+@@ -2313,6 +2325,11 @@ pub fn search_with_progress(
+                 let previous_move = ctx.experiments.previous_move;
+                 let incoming_move = experiments::incoming_move(state, mv, &ctx);
+                 let quiet_entry = (!is_capture).then(|| QuietEntry::new(mv));
++                let lab_nodes = ctx.nodes;
++                lab_write(
++                    serde_json::json!({"event":"root","depth":d,"move":crate::notation::move_encode(mv),
++                    "index":i,"size":moves.len(),"alpha":alpha,"beta":beta,"capture":is_capture}),
++                );
+                 let Some(undo) = pos.make_move_for_search_with_weights(mv.clone(), weights) else {
+                     continue;
+                 };
+@@ -2453,6 +2470,11 @@ pub fn search_with_progress(
+                 }
+                 ctx.experiments.previous_move = previous_move;
+                 ctx.ply = root_ply;
++                lab_write(
++                    serde_json::json!({"event":"end","score":score,"aborted":ctx.abort,
++                    "nodes":ctx.nodes-lab_nodes,"qnodes":ctx.q_nodes.saturating_sub(ctx.q_nodes_at_root_start),
++                    "reduction":reduction,"verified":root_verified,"static":static_score.is_some()}),
++                );
+                 ctx.q_nodes_last_root = ctx.q_nodes.saturating_sub(ctx.q_nodes_at_root_start);
+
+                 if ctx.abort {
+@@ -3260,6 +3282,13 @@ fn search_move_list(
+     let mut sib_reps: HashMap<u64, (i32, i32)> = HashMap::default();
+     let mut searched = Vec::new();
+     let mut actually_searched = 0usize;
++    let trace = lab_reply(parent_ply);
++    if trace {
++        lab_write(
++            serde_json::json!({"event":"list","depth":depth,"alpha":alpha,"beta":beta,
++            "size":moves.len(),"offset":move_index_base,"pv":is_pv,"check":in_check}),
++        );
++    }
+     let mut quiets_left = ctx.experiments.trial.quiet_cap(depth);
+     let policy = weights
+         .policy_v1
+@@ -3275,6 +3304,7 @@ fn search_move_list(
+         let mv_key = move_tt_key(mv);
+         let is_capture = move_captures_enemy(state, mv);
+         let is_loud_promo = loud_promo(state, mv, ctx.experiments.trial.shi_lmr());
++        let lab_nodes = ctx.nodes;
+         // Root search has its own loop. Keep every last-royal evasion here.
+         if let Some(left) = &mut quiets_left {
+             if !in_check && !is_capture && !is_loud_promo {
+@@ -3441,6 +3471,7 @@ fn search_move_list(
+             -alphabeta(state, weights, depth - 1, -beta, -alpha, child_pv, ctx)
+         };
+
++        let mut lab_researched = false;
+         // Re-search at full depth if reduced search looks interesting.
+         // Fail-high research restores PV (full q) when the parent was PV.
+         if static_score.is_none()
+@@ -3454,6 +3485,7 @@ fn search_move_list(
+             if sib_r > 0 {
+                 ctx.sib_researched += 1;
+             }
++            lab_researched = true;
+             score = -alphabeta(
+                 state,
+                 weights,
+@@ -3477,6 +3509,14 @@ fn search_move_list(
+             }
+         }
+
++        if trace {
++            lab_write(
++                serde_json::json!({"event":"reply","move":crate::notation::move_encode(mv),
++                "index":i,"alpha":alpha,"beta":beta,"score":score,"cut":!ctx.abort && score>=beta,
++                "nodes":ctx.nodes-lab_nodes,"aborted":ctx.abort,"capture":is_capture,
++                "reduction":reduction,"research":lab_researched,"static":static_score.is_some()}),
++            );
++        }
+         if score > best {
+             best = score;
+             best_move_key = Some(mv_key);
+diff --git a/src/search/policy_v1.rs b/src/search/policy_v1.rs
+index 94ae731..080a42b 100644
+--- a/src/search/policy_v1.rs
++++ b/src/search/policy_v1.rs
+@@ -308,6 +308,22 @@ impl Policy {
+             if let (Some(second), Some(weights)) = (&self.0.second, &data.second) {
+                 f.enrich(st, w, moves, &ranked);
+                 rank(&mut ranked, |i| second.score::<128>(weights, &f, i));
++                if root || super::lab_reply(ctx.ply) {
++                    let top: Vec<_> = ranked
++                        .iter()
++                        .take(if root { ranked.len() } else { 20 })
++                        .map(|&i| {
++                            (
++                                crate::notation::move_encode(&moves[i]),
++                                second.score::<128>(weights, &f, i),
++                            )
++                        })
++                        .collect();
++                    super::lab_write(
++                        serde_json::json!({"event":"ranking","root":root,"input":moves.len(),
++                        "ranked":ranked.len(),"top":top}),
++                    );
++                }
+             }
+             match recipe {
+                 Recipe::Order => {
