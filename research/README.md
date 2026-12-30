@@ -57,6 +57,9 @@ earlier proposals, including experiments that have since run.
   average 1,866 against 2,013 for their parents. See the
   [policy v2 study](../benchmarks/policy_v2_study_20261229/README.md#more-depth-did-not-mean-better-moves)
   before trying another cap.
+- [Can the search stop giving pieces away to postpone a threat?](../benchmarks/eval_next_steps_20261230/README.md)
+  **Ready to build.** Agents lose about 1,070 points per side per game this way, mostly at depths 2 and 3.
+  Two small rules remove most of it and save nodes. The report also says which v10 refinements to keep, drop or test.
 - [What is left to gain in engine speed?](engine-speed.md)
   What is in the engine, what was tried and dropped, and what is worth trying.
 - **Which direction comes after that?** The
