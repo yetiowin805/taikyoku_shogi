@@ -196,7 +196,10 @@ impl GameHistory {
             }
         };
 
-        let json = serde_json::to_vec_pretty(game)
+        let mut versioned = crate::training::record::legacy_to_v2(game.clone());
+        versioned.game_id = crate::training::record::GameRecordV2::new_id(game.timestamp);
+        versioned.rules_version = crate::training::record::RulesVersion::PieceRules349;
+        let json = serde_json::to_vec_pretty(&versioned)
             .map_err(|e| format!("Failed to serialize game: {}", e))?;
 
         crate::training::durable::write(Path::new(&path), &json, false)?;

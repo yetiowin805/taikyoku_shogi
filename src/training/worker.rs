@@ -93,6 +93,7 @@ fn build_record(
     let move_count = moves.len();
     GameRecordV2 {
         format_version: FORMAT_VERSION,
+        rules_version: crate::training::record::RulesVersion::PieceRules349,
         game_id,
         seed: config.seed,
         black: config.black.clone(),

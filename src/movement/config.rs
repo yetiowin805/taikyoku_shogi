@@ -1,3 +1,4 @@
+pub(crate) mod legacy;
 use crate::movement::pieces;
 use crate::movement::types::MovementCapability;
 use crate::piece::{Piece, PieceType};
