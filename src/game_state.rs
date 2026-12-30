@@ -2007,8 +2007,10 @@ impl GameState {
                     .intermediate()
                     .is_some_and(|via| self.can_promote(&piece, mv.from, via));
             if (mv.promoted && !can_promote)
+                // Archived games may leave a piece where it can never move again.
                 || (!mv.promoted
                     && can_promote
+                    && !legacy
                     && piece.piece_type.must_promote_at(mv.to, piece.color))
             {
                 return None;

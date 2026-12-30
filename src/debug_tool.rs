@@ -1112,6 +1112,33 @@ mod tests {
     }
 
     #[test]
+    fn archived_game_may_leave_a_piece_stuck_without_promoting() {
+        let mut state = GameState::new();
+        state.clear_board();
+        let from = Position::new(12, 34).unwrap();
+        let to = Position::new(12, 35).unwrap();
+        state.place_piece(Piece::new(PieceType::OxChariot, Color::Black, from));
+        let mut game = DebugTool::new().build_save_record(0).unwrap();
+        game.start = GameStart::Position {
+            position: BoardPosition::from_state(&state),
+        };
+        game.moves = vec![GameHistory::move_to_record(
+            &Move::new(from, to),
+            Color::Black,
+            1,
+        )];
+        for (rules, replays) in [
+            (RulesVersion::Legacy, true),
+            (RulesVersion::PieceRules349, false),
+        ] {
+            game.rules_version = rules;
+            let mut tool = DebugTool::new();
+            tool.load_game_record_v2(game.clone()).unwrap();
+            assert_eq!(tool.forward(1).is_ok(), replays, "{rules:?}");
+        }
+    }
+
+    #[test]
     fn borrowed_timeline_lookup_matches_owned_trunk_branch_and_setup() {
         let mut tool = DebugTool::new();
         let moves: Vec<_> = (0..6)
