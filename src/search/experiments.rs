@@ -1189,6 +1189,7 @@ mod tests {
                     0,
                     None,
                     false,
+                    None,
                 );
                 assert_eq!(score != i32::MIN + 1, searched);
                 assert_eq!(pos.hash(), state.hash());

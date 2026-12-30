@@ -14,8 +14,11 @@ use crate::movement::{BlockingMode, MovementCapability, MovementConfig, Movement
 use crate::path_utils;
 use crate::piece::{Color, Piece};
 use crate::position::Position;
+mod evasion;
 mod experiments;
 pub mod policy_v1;
+mod policy_v3;
+use policy_v3::Control;
 mod v8x3;
 use crate::eval::{SearchDefaults, SearchExperiment, SearchTrial};
 use experiments::{ExperimentState, QuietEntry};
@@ -391,6 +394,9 @@ struct SearchContext {
     q_tt: TranspositionTable,
     /// Two killer quiets per ply (cutoff memory for capture-setups).
     killers: Vec<[Option<MoveKey>; 2]>,
+    // Policy v3 only. The last sibling cutoff can be a capture or a quiet.
+    control: Option<Control>,
+    refute: Vec<Option<MoveKey>>,
     policy_path: policy_v1::Path,
     /// Quiet history: (from_index << 16) | to_index → score.
     history: HashMap<u32, i32>,
@@ -507,6 +513,8 @@ impl SearchContext {
             tt,
             q_tt,
             killers: Vec::new(),
+            control: None,
+            refute: Vec::new(),
             policy_path: policy_v1::Path::default(),
             history: HashMap::default(),
             experiments: ExperimentState::new(config.experiment).with_trial(config.trial),
@@ -759,9 +767,16 @@ fn color_last_royal_resolved(state: &GameState, color: Color) -> bool {
         .is_some_and(|sq| !board.is_position_attacked_by_color_for_check(sq, color.opposite()))
 }
 
-fn move_resolves_last_royal_check(state: &mut GameState, mv: &Move) -> bool {
+fn move_resolves_last_royal_check(
+    state: &mut GameState,
+    mv: &Move,
+    check: Option<&evasion::Check>,
+) -> bool {
     if capture_takes_last_enemy_royal(state, mv) {
         return true;
+    }
+    if check.is_some_and(|c| !c.may_resolve(state, mv)) {
+        return false;
     }
     let us = state.get_current_turn();
     state.with_rule_only_probe(|state| {
@@ -782,7 +797,8 @@ fn last_royal_evasions(state: &mut GameState) -> Option<Vec<Move>> {
 
 fn moves_resolving_last_royal_check(state: &mut GameState) -> Vec<Move> {
     let mut moves = state.generate_legal_moves();
-    moves.retain(|mv| move_resolves_last_royal_check(state, mv));
+    let check = evasion::Check::find(state);
+    moves.retain(|mv| move_resolves_last_royal_check(state, mv, check.as_ref()));
     moves
 }
 
@@ -2058,23 +2074,30 @@ pub fn search_with_progress(
     });
     let static_eval = evaluate_with_ply(nnue_root.as_ref().unwrap_or(state), weights, root_ply);
     let mut ctx = SearchContext::root(config, root_ply, deadline);
+    ctx.control = weights
+        .policy_v1
+        .as_ref()
+        .and_then(policy_v1::Policy::control);
     let max_depth = ctx.search_depth;
 
     let mut pos = nnue_root.take().unwrap_or_else(|| state.clone());
     pos.ensure_eval_inc(weights);
     pos.prepare_search(large_victim_kinds(weights));
     let mut in_lr_check = stm_last_royal_in_check(&pos);
-    let mut moves = pos.generate_legal_moves();
-    if in_lr_check {
-        moves.retain(|mv| move_resolves_last_royal_check(&mut pos, mv));
+    let mut moves = if in_lr_check {
+        let moves = moves_resolving_last_royal_check(&mut pos);
         // Empty evasions is mate for interior nodes, but the game is not over
         // until the royal is actually taken. Returning `best_move: None` here
         // makes the worker abort (`Player ab returned no move with N legal`).
         if moves.is_empty() {
             in_lr_check = false;
-            moves = pos.generate_legal_moves();
+            pos.generate_legal_moves()
+        } else {
+            moves
         }
-    }
+    } else {
+        pos.generate_legal_moves()
+    };
     if moves.is_empty() {
         let score = if in_lr_check {
             -weights.mate_score
@@ -3031,13 +3054,14 @@ fn alphabeta_impl(
     // Ultimate Shogi almost always has near-null quiets, so zugzwang is rare.
     // Note: root calls alphabeta with depth = ID_depth - 1, so thresholds must
     // fire at depth >= 2 to help opening d3 searches.
-    // Null leaf (depth 0 after R) uses stand-pat eval — not quiescence.
+    // Default null leaves use stand-pat. NQ verifies a would-be cutoff.
     const NULL_R: u32 = 2;
     if ctx.allow_null
         && !ctx.experiments.verifying_null
         && (!ctx.experiments.policy.guarded_null()
             || (!is_pv && evaluate_with_ply(state, weights, ctx.ply) >= beta))
         && depth >= 2
+        && !(ctx.control == Some(Control::Nn) && depth - 1 == NULL_R.min(depth - 1))
         && beta < MATE_SCORE_BAND
         && beta > -MATE_SCORE_BAND
         && !in_check
@@ -3061,7 +3085,15 @@ fn alphabeta_impl(
         ctx.ply = parent_ply + 1;
         let null_depth = depth - 1 - r;
         let score = if null_depth == 0 {
-            -evaluate_with_ply(state, weights, ctx.ply)
+            let stand = -evaluate_with_ply(state, weights, ctx.ply);
+            if stand >= beta && matches!(ctx.control, Some(Control::Nq | Control::Nqf)) {
+                let saved = ctx.quiesce_entry_depth;
+                let verified = -leaf_or_quiesce(state, weights, -beta, -beta + 1, false, ctx);
+                ctx.quiesce_entry_depth = saved;
+                verified
+            } else {
+                stand
+            }
         } else {
             -alphabeta(state, weights, null_depth, -beta, -beta + 1, false, ctx)
         };
@@ -3121,9 +3153,23 @@ fn alphabeta_impl(
         let parent_ply = ctx.ply;
         let (best, best_move_key, _, _, _) = search_move_list(
             state, weights, depth, alpha, beta, is_pv, ctx, parent_ply, &evasions, 0, None, true,
+            None,
         );
         if best == i32::MIN + 1 {
             return -weights.mate_score;
+        }
+        if !ctx.abort {
+            ctx.tt
+                .store_result(key, depth, best, best_move_key, alpha_orig, beta);
+        }
+        return best;
+    }
+
+    if ctx.control == Some(Control::Nqf) && (1..=2).contains(&depth) {
+        let (best, best_move_key) =
+            policy_v3::frontier_node(state, weights, depth, (alpha, beta), is_pv, ctx, tt_move);
+        if best == i32::MIN + 1 {
+            return evaluate_with_ply(state, weights, ctx.ply);
         }
         if !ctx.abort {
             ctx.tt
@@ -3169,6 +3215,9 @@ fn alphabeta_impl(
         );
     }
     prefer_tt_move(&mut moves, tt_move);
+    if selector.is_none() {
+        policy_v3::prefer_refutation(&mut moves, tt_move, ctx, ctx.ply);
+    }
 
     let parent_ply = ctx.ply;
     let stage_a_len = moves.len();
@@ -3185,6 +3234,7 @@ fn alphabeta_impl(
         0,
         selector.and(tt_move),
         false,
+        None,
     );
 
     if !did_cutoff && !ctx.abort && !used_only_stage_b && selector.is_none() {
@@ -3210,6 +3260,7 @@ fn alphabeta_impl(
                 stage_b_index,
                 None,
                 false,
+                None,
             );
             if b2 > best {
                 best = b2;
@@ -3252,6 +3303,7 @@ fn search_move_list(
     move_index_base: usize,
     pinned: Option<MoveKey>,
     in_check: bool,
+    front: Option<&policy_v3::Frontier>,
 ) -> (i32, Option<MoveKey>, i32, bool, usize) {
     let mut best = i32::MIN + 1;
     let mut best_move_key = None;
@@ -3275,6 +3327,19 @@ fn search_move_list(
         let mv_key = move_tt_key(mv);
         let is_capture = move_captures_enemy(state, mv);
         let is_loud_promo = loud_promo(state, mv, ctx.experiments.trial.shi_lmr());
+        if let Some(f) = front {
+            if !is_capture
+                && !is_loud_promo
+                && f.pass + f.margin <= alpha
+                && !f.threatened.contains(&mv.from)
+                && killer_rank(ctx, parent_ply, mv) == 0
+                && history_score(ctx, mv) <= 0
+                && Some(mv_key) != pinned
+            {
+                best = best.max(f.pass);
+                continue;
+            }
+        }
         // Root search has its own loop. Keep every last-royal evasion here.
         if let Some(left) = &mut quiets_left {
             if !in_check && !is_capture && !is_loud_promo {
@@ -3490,6 +3555,12 @@ fn search_move_list(
         if alpha >= beta {
             did_cutoff = true;
             if !ctx.abort {
+                if ctx.control.is_some_and(Control::uses_refutation) {
+                    if ctx.refute.len() <= parent_ply {
+                        ctx.refute.resize(parent_ply + 1, None);
+                    }
+                    ctx.refute[parent_ply] = Some(mv_key);
+                }
                 if !is_capture {
                     store_killer(ctx, parent_ply, mv_key);
                     if !ctx.experiments.policy.history() {
@@ -3566,6 +3637,7 @@ fn search_leaf_evasions(
         0,
         None,
         true,
+        None,
     );
     ctx.royal_extension_spent = saved;
     (
