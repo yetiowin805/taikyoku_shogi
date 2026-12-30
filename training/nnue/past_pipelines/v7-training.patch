@@ -1,0 +1,4027 @@
+diff --git a/deploy/test_v5_training.py b/deploy/test_v5_training.py
+index d9d74911210a2253b9aa343c0ec5a3d413419532..afd81885f8f8b5942a86d9d1946f59e91a55f1b9 100644
+--- a/deploy/test_v5_training.py
++++ b/deploy/test_v5_training.py
+@@ -41,7 +41,7 @@ class RecoveryTest(unittest.TestCase):
+                 patch.object(v5_training.subprocess, "run") as service,
+             ):
+                 with self.assertRaisesRegex(RuntimeError, "snapshot failed: 7"):
+-                    v5_training.main()
++                    v5_training.run_training(v5_training.argparse.Namespace(config=path), config)
+             pool.close.assert_called_once()
+             self.assertEqual(
+                 [c.args[0] for c in service.call_args_list],
+@@ -101,7 +101,7 @@ class RecoveryTest(unittest.TestCase):
+                     v5_training, "admit", side_effect=lambda config, model: events.append("admit:" + model.name)
+                 ),
+             ):
+-                v5_training.main()
++                v5_training.run_training(v5_training.argparse.Namespace(config=path), config)
+             self.assertEqual(
+                 events, [f"{action}:NNUE_W512_v5{suffix}" for suffix in "abc" for action in ["train", "admit"]]
+             )
+diff --git a/src/bin/nnue_tool.rs b/src/bin/nnue_tool.rs
+index a27c866e10bbad9b8a56b535e5907c41b8a68cab..8864e4aedd570677c5c13c2f904871f2057153ca 100644
+--- a/src/bin/nnue_tool.rs
++++ b/src/bin/nnue_tool.rs
+@@ -23,14 +23,27 @@ struct Job {
+     #[serde(default)]
+     scores: std::collections::BTreeMap<usize, f32>,
+ }
+-fn schema() -> serde_json::Value {
+-    json!({"version":1,"channels":features::CHANNELS,"features":features::FEATURES,"hash":format!("{:x}",sha2::digest::Output::<Sha256>::from(features::schema().hash)),"names_hash":format!("{:x}",Sha256::digest(serde_json::to_vec(&features::schema().names).unwrap())),"names":features::schema().names})
++fn schema(s: &features::Schema) -> serde_json::Value {
++    json!({"version":s.version,"channels":s.channels,"features":s.features(),"hash":format!("{:x}",sha2::digest::Output::<Sha256>::from(s.hash)),"names_hash":s.names_hash(),"names":s.names})
+ }
+ fn run() -> Result<(), String> {
+     let a: Vec<_> = std::env::args().collect();
+     match a.get(1).map(String::as_str) {
+-        Some("schema") => println!("{}", schema()),
+-        Some("export") if a.len() == 5 => {
++        Some("schema") if a.len() <= 3 => {
++            let version = a
++                .get(2)
++                .map(|s| s.parse::<u32>().map_err(|e| e.to_string()))
++                .transpose()?
++                .unwrap_or(1);
++            println!("{}", schema(features::by_version(version)?));
++        }
++        Some("export") if a.len() == 5 || a.len() == 6 => {
++            let version = a
++                .get(5)
++                .map(|s| s.parse::<u32>().map_err(|e| e.to_string()))
++                .transpose()?
++                .unwrap_or(1);
++            let feature_schema = features::by_version(version)?;
+             let cp = EvalCheckpoint::load_path(&a[2])?;
+             if cp.weights.nnue.is_some() {
+                 return Err("export baseline must be handcrafted".into());
+@@ -80,8 +93,8 @@ fn run() -> Result<(), String> {
+                             .or_else(|| m.eval.filter(|s| s.abs() < 900_000).map(|s| s as f32))
+                         {
+                             let stm = state.get_current_turn();
+-                            let us = features::active(state.get_board(), stm);
+-                            let them = features::active(state.get_board(), stm.opposite());
++                            let us = feature_schema.active(state.get_board(), stm);
++                            let them = feature_schema.active(state.get_board(), stm.opposite());
+                             let mut encoded = Vec::with_capacity((us.len() + them.len()) * 4);
+                             for &i in us.iter().chain(&them) {
+                                 encoded.extend_from_slice(&(i as u32).to_le_bytes());
+@@ -111,7 +124,7 @@ fn run() -> Result<(), String> {
+             index.flush().map_err(|e| e.to_string())?;
+             fs::write(
+                 dir.join("schema.json"),
+-                serde_json::to_vec_pretty(&schema()).unwrap(),
++                serde_json::to_vec_pretty(&schema(feature_schema)).unwrap(),
+             )
+             .map_err(|e| e.to_string())?;
+             let identity = json!({"version":1,"samples":count,"baseline_sha256":nnue::hash_file(Path::new(&a[2]))?,"features_sha256":nnue::hash_file(&dir.join("features.bin"))?,"samples_sha256":nnue::hash_file(&dir.join("samples.jsonl"))?,"schema_sha256":nnue::hash_file(&dir.join("schema.json"))?});
+diff --git a/src/bin/tactical_tree_worker.rs b/src/bin/tactical_tree_worker.rs
+index 2062d889a79ecb0a9780a222ed9aa2867e633a8b..3c3506d689f19f83b7207628033e6cb2a957c1a6 100644
+--- a/src/bin/tactical_tree_worker.rs
++++ b/src/bin/tactical_tree_worker.rs
+@@ -1,5 +1,6 @@
+ //! Isolated JSONL oracle for the tactical-tree pilot. Production search is unchanged.
+ //! Usage: tactical_tree_worker GAME START_PLY MODEL; stdin requests have version/id/op/path.
++use rand::{rngs::StdRng, Rng, SeedableRng};
+ use serde::Deserialize;
+ use serde_json::{json, Value};
+ use sha2::{Digest, Sha256};
+@@ -15,13 +16,17 @@ use taikyoku_shogi::{
+     movement::{BlockingMode, MovementCapability, MovementConfig},
+     notation::move_encode,
+     piece::{Color, Piece},
+-    search::{move_captures_enemy, probe_quiescence, search_with_progress, SearchConfig},
++    search::{
++        move_captures_enemy, probe_quiescence, probe_quiescence_with_line, search_with_progress,
++        SearchConfig,
++    },
+     training::record::{GameRecordV2, GameStart},
+ };
+ 
+ #[derive(Deserialize)]
+ struct Request {
+     version: u32,
++    feature_version: Option<u32>,
+     id: String,
+     op: String,
+     #[serde(default)]
+@@ -30,6 +35,8 @@ struct Request {
+     depth: u32,
+     #[serde(default)]
+     time_ms: u64,
++    #[serde(default)]
++    sampling_seed: u64,
+     /// Parity survey: finish a finite requested depth without a time cutoff.
+     #[serde(default)]
+     fixed_depth: bool,
+@@ -118,8 +125,27 @@ fn position(base: &GameState, path: &[Move]) -> Result<GameState, String> {
+     Ok(state)
+ }
+ 
++#[cfg(test)]
+ fn collection_metadata(state: &GameState) -> Value {
+-    use taikyoku_shogi::nnue::features;
++    collection_metadata_for(state, taikyoku_shogi::nnue::features::schema())
++}
++fn collection_metadata_for(
++    state: &GameState,
++    schema: &taikyoku_shogi::nnue::features::Schema,
++) -> Value {
++    let mut info = collection_metadata_inner(state, schema);
++    if schema.version == 2 {
++        info["legacy_position_hash"] = json!(feature_fingerprint(
++            state,
++            taikyoku_shogi::nnue::features::schema()
++        ));
++    }
++    info
++}
++fn feature_fingerprint(
++    state: &GameState,
++    schema: &taikyoku_shogi::nnue::features::Schema,
++) -> String {
+     let mut encoded = Vec::new();
+     for (i, color) in [
+         state.get_current_turn(),
+@@ -131,19 +157,25 @@ fn collection_metadata(state: &GameState) -> Value {
+         if i == 1 {
+             encoded.push(b'|');
+         }
+-        let mut active = features::active(state.get_board(), color);
++        let mut active = schema.active(state.get_board(), color);
+         active.sort_unstable();
+         for feature in active {
+             encoded.extend_from_slice(&(feature as u32).to_le_bytes());
+         }
+     }
++    format!("{:x}", Sha256::digest(encoded))
++}
++fn collection_metadata_inner(
++    state: &GameState,
++    schema: &taikyoku_shogi::nnue::features::Schema,
++) -> Value {
+     let mut board = BoardPosition::from_state(state);
+     board.pieces.sort_by_key(|p| p.position.to_index());
+     let full = serde_json::to_vec(&json!({"position":board,"history":state.get_move_history()}))
+         .expect("position serialization");
+-    json!({"canonical_position_hash":format!("{:x}",Sha256::digest(encoded)),
++    json!({"canonical_position_hash":feature_fingerprint(state, schema),
+         "state_history_hash":format!("{:x}",Sha256::digest(full)),
+-        "feature_schema_hash":format!("{:x}",sha2::digest::Output::<Sha256>::from(features::schema().hash)),
++        "feature_schema_hash":format!("{:x}",sha2::digest::Output::<Sha256>::from(schema.hash)),
+         "turn":sign(state),"draw_counter":state.get_turns_without_capture_or_promotion(),
+         "repetitions":state.repetition_count(),"history_len":state.get_move_history().len(),
+         "piece_count":board.pieces.len(),
+@@ -405,12 +437,14 @@ fn handle(
+         return scan(base, start_ply, game, player, req, started);
+     }
+     let state = position(base, &req.path)?;
++    let feature_schema =
++        taikyoku_shogi::nnue::features::by_version(req.feature_version.unwrap_or(1))?;
+     let pov = sign(&state);
+     if req.op == "training_features" {
+-        use taikyoku_shogi::nnue::features;
+-        let mut info = collection_metadata(&state);
+-        let mut us = features::active(state.get_board(), state.get_current_turn());
+-        let mut them = features::active(state.get_board(), state.get_current_turn().opposite());
++        let mut info = collection_metadata_for(&state, feature_schema);
++        let mut us = feature_schema.active(state.get_board(), state.get_current_turn());
++        let mut them =
++            feature_schema.active(state.get_board(), state.get_current_turn().opposite());
+         us.sort_unstable();
+         them.sort_unstable();
+         info["event"] = json!("complete");
+@@ -422,31 +456,83 @@ fn handle(
+             player.weights()
+         ));
+         emit(info);
+-    } else if req.op == "collection_probe" {
++    } else if req.op == "collection_moves" {
++        let moves = legal(&state);
++        let mut categories = [Vec::new(), Vec::new(), Vec::new()];
++        for mv in moves {
++            if req.candidates.contains(&mv) {
++                continue;
++            }
++            let index = if move_captures_enemy(&state, &mv) {
++                0
++            } else if mv.promoted {
++                1
++            } else {
++                2
++            };
++            categories[index].push(mv);
++        }
++        let available: Vec<_> = categories.iter().filter(|x| !x.is_empty()).collect();
++        let mut rng = StdRng::seed_from_u64(req.sampling_seed);
++        let chosen = if available.is_empty() {
++            None
++        } else {
++            let group = available[rng.gen_range(0..available.len())];
++            Some(group[rng.gen_range(0..group.len())].clone())
++        };
++        emit(
++            json!({"version":1,"id":req.id,"event":"complete","move":chosen,
++            "category_counts":categories.iter().map(Vec::len).collect::<Vec<_>>()}),
++        );
++    } else if req.op == "collection_probe" || req.op == "collection_settle" {
+         if req.time_ms == 0 || req.depth > 8 {
+             return Err("collection probe needs a positive budget and q depth <= 8".into());
+         }
+         let moves = legal(&state);
+         let outcome = terminal(&state, moves.is_empty());
+-        let mut info = collection_metadata(&state);
++        let mut info = collection_metadata_for(&state, feature_schema);
+         info["version"] = json!(1);
+         info["id"] = json!(req.id);
+         info["event"] = json!("complete");
+         info["op"] = json!(req.op);
+         info["terminal"] = json!(outcome);
++        info["legal_promotion"] = json!(moves.iter().any(|mv| mv.promoted));
++        info["material_total"] = json!(pieces(&state)
++            .iter()
++            .map(|piece| material_piece_value(piece, player.weights()).abs())
++            .sum::<f32>());
+         info["static_black"] = json!(evaluate(&state, player.weights()) * pov);
+         info["material_black"] = json!(taikyoku_shogi::nnue::material(
+             state.get_board(),
+             player.weights()
+         ));
+         if outcome.is_none() {
+-            let q = probe_quiescence(
+-                &state,
+-                player.weights(),
+-                req.depth,
+-                SearchConfig::default().q_prune_mode,
+-                Some(req.time_ms),
+-            );
++            let (q, line) = if req.op == "collection_settle" {
++                probe_quiescence_with_line(
++                    &state,
++                    player.weights(),
++                    req.depth,
++                    SearchConfig::default().q_prune_mode,
++                    Some(req.time_ms),
++                )
++            } else {
++                (
++                    probe_quiescence(
++                        &state,
++                        player.weights(),
++                        req.depth,
++                        SearchConfig::default().q_prune_mode,
++                        Some(req.time_ms),
++                    ),
++                    None,
++                )
++            };
++            if let Some(path) = &line {
++                // Validate the exact sequence, including intermediate captures and promotions.
++                let leaf = position(&state, path)?;
++                info["settled_position"] = collection_metadata_for(&leaf, feature_schema);
++            }
++            info["settled_line"] = json!(line);
+             info["quiescence"] = json!({"score_black":q.score*pov,"aborted":q.aborted,
+                 "nodes":q.nodes,"depth":req.depth,"budget_ms":req.time_ms,
+                 "policy":"standalone-open-window-no-previous-landing-v1"});
+diff --git a/src/nnue/features.rs b/src/nnue/features.rs
+index 13ad1a7c4587de1b8c1e72bfa0624cdfed7918ff..4197ee48bfb8c50a9b65485d593554e75daba67a 100644
+--- a/src/nnue/features.rs
++++ b/src/nnue/features.rs
+@@ -20,7 +20,7 @@ fn ordinary(out: &mut BTreeSet<String>, dirs: u8, distance: u8) {
+         }
+     }
+ }
+-fn abilities(piece: &Piece) -> BTreeSet<String> {
++fn abilities(piece: &Piece, version: u32) -> BTreeSet<String> {
+     let mut out = BTreeSet::new();
+     for cap in &MovementConfig::for_piece(piece).capabilities {
+         match cap {
+@@ -33,8 +33,8 @@ fn abilities(piece: &Piece) -> BTreeSet<String> {
+                 // diagonals; retain the trained inputs byte-for-byte until a
+                 // separately versioned feature schema replaces this encoding.
+                 let directions = match (piece.piece_type, *max_distance) {
+-                    (PieceType::FlyingCrocodile, 2) => 0xA0,
+-                    (PieceType::FlyingCrocodile, 3) => 0x0A,
++                    (PieceType::FlyingCrocodile, 2) if version == 1 => 0xA0,
++                    (PieceType::FlyingCrocodile, 3) if version == 1 => 0x0A,
+                     _ => *directions,
+                 };
+                 ordinary(&mut out, directions, *max_distance);
+@@ -76,7 +76,11 @@ fn abilities(piece: &Piece) -> BTreeSet<String> {
+                     // Version 1 reflected only rank for White jumps. Legal
+                     // jumps now rotate both axes, but the trained encoding
+                     // retains that historical quirk for checkpoint compatibility.
+-                    let x = if piece.color == Color::White { -x } else { x };
++                    let x = if version == 1 && piece.color == Color::White {
++                        -x
++                    } else {
++                        x
++                    };
+                     let (ax, ay) = (x.abs(), y.abs());
+                     if ax.max(ay) == 1 {
+                         let d = [
+@@ -125,6 +129,19 @@ fn abilities(piece: &Piece) -> BTreeSet<String> {
+     if piece.piece_type.is_royal() {
+         out.insert("royal".into());
+     }
++    if version == 2 {
++        let variant = match piece.piece_type {
++            PieceType::Whale if piece.base_piece_type == Some(PieceType::ReverseChariot) => {
++                ":reverse-chariot"
++            }
++            PieceType::RainDragon if piece.is_promoted => ":promoted-movement",
++            _ => "",
++        };
++        out.insert(format!("identity:{:?}{variant}", piece.piece_type));
++        if !piece.is_promoted && piece.piece_type.promotes_to().is_some() {
++            out.insert("promotion-available".into());
++        }
++    }
+     out
+ }
+ pub(super) fn key(p: &Piece) -> usize {
+@@ -137,6 +154,8 @@ pub(super) fn key(p: &Piece) -> usize {
+ 
+ #[derive(Debug)]
+ pub struct Schema {
++    pub version: u32,
++    pub channels: usize,
+     pub names: Vec<String>,
+     pub hash: [u8; 32],
+     pub(crate) pieces: Vec<Vec<usize>>,
+@@ -144,75 +163,203 @@ pub struct Schema {
+ }
+ pub fn schema() -> &'static Schema {
+     static SCHEMA: OnceLock<Schema> = OnceLock::new();
+-    SCHEMA.get_or_init(|| {
+-        let mut pieces = Vec::new();
+-        for &pt in crate::eval::ALL_PIECE_TYPES {
+-            for promoted in [false, true] {
+-                for reverse in [false, true] {
+-                    let mut p = Piece::new(pt, Color::Black, Position::from_index(0).unwrap());
+-                    p.is_promoted = promoted;
+-                    if reverse {
+-                        p.base_piece_type = Some(PieceType::ReverseChariot);
+-                    }
+-                    pieces.push(p);
+-                    p.color = Color::White;
+-                    pieces.push(p);
++    SCHEMA.get_or_init(|| build(1))
++}
++pub fn schema_v2() -> &'static Schema {
++    static SCHEMA: OnceLock<Schema> = OnceLock::new();
++    SCHEMA.get_or_init(|| build(2))
++}
++pub fn by_version(version: u32) -> Result<&'static Schema, String> {
++    match version {
++        1 => Ok(schema()),
++        2 => Ok(schema_v2()),
++        _ => Err(format!("unsupported NNUE feature version: {version}")),
++    }
++}
++fn build(version: u32) -> Schema {
++    let mut pieces = Vec::new();
++    for &pt in crate::eval::ALL_PIECE_TYPES {
++        for promoted in [false, true] {
++            for reverse in [false, true] {
++                let mut p = Piece::new(pt, Color::Black, Position::from_index(0).unwrap());
++                p.is_promoted = promoted;
++                if reverse {
++                    p.base_piece_type = Some(PieceType::ReverseChariot);
+                 }
++                pieces.push(p);
++                p.color = Color::White;
++                pieces.push(p);
+             }
+         }
+-        let mut vocab = BTreeSet::new();
+-        for p in &pieces {
+-            vocab.extend(abilities(p));
+-        }
+-        assert!(vocab.len() <= CHANNELS);
+-        let names: Vec<_> = vocab.into_iter().collect();
+-        let ids: BTreeMap<_, _> = names
+-            .iter()
+-            .enumerate()
+-            .map(|(i, s)| (s.clone(), i))
+-            .collect();
+-        let mut mappings = vec![vec![]; pieces.iter().map(key).max().unwrap() + 1];
+-        for p in pieces {
+-            mappings[key(&p)] = abilities(&p).iter().map(|s| ids[s]).collect();
++    }
++    let mut vocab = BTreeSet::new();
++    for p in &pieces {
++        vocab.extend(abilities(p, version));
++    }
++    let channels = if version == 1 { CHANNELS } else { vocab.len() };
++    assert!(vocab.len() <= channels);
++    let names: Vec<_> = vocab.into_iter().collect();
++    let ids: BTreeMap<_, _> = names
++        .iter()
++        .enumerate()
++        .map(|(i, s)| (s.clone(), i))
++        .collect();
++    let mut mappings = vec![vec![]; pieces.iter().map(key).max().unwrap() + 1];
++    for p in pieces {
++        mappings[key(&p)] = abilities(&p, version).iter().map(|s| ids[s]).collect();
++    }
++    // Includes mappings, not just channel names: movement changes invalidate old nets.
++    let data = serde_json::to_vec(&(version, channels, &names, &mappings)).unwrap();
++    let hash = Sha256::digest(data).into();
++    // Identical ability lists select identical weight rows regardless of
++    // piece identity. Preserve the original schema hash and model format.
++    let mut representatives = BTreeMap::new();
++    let row_classes = mappings
++        .iter()
++        .enumerate()
++        .map(|(i, abilities)| *representatives.entry(abilities.clone()).or_insert(i))
++        .collect();
++    Schema {
++        version,
++        channels,
++        row_classes,
++        names,
++        hash,
++        pieces: mappings,
++    }
++}
++impl Schema {
++    pub fn names_hash(&self) -> String {
++        format!(
++            "{:x}",
++            Sha256::digest(serde_json::to_vec(&self.names).unwrap())
++        )
++    }
++    pub fn features(&self) -> usize {
++        1296 * 2 * self.channels
++    }
++    pub fn visit(&self, piece: &Piece, perspective: Color, mut f: impl FnMut(usize)) {
++        let flipped = perspective == Color::White;
++        let square = if flipped {
++            1295 - piece.position.to_index()
++        } else {
++            piece.position.to_index()
++        };
++        let color = usize::from(piece.color != perspective);
++        for &a in &self.pieces[key(piece)] {
++            f((color * 1296 + square) * self.channels + a);
+         }
+-        // Includes mappings, not just channel names: movement changes invalidate old nets.
+-        let data = serde_json::to_vec(&(1, CHANNELS, &names, &mappings)).unwrap();
+-        let hash = Sha256::digest(data).into();
+-        // Identical ability lists select identical weight rows regardless of
+-        // piece identity. Preserve the original schema hash and model format.
+-        let mut representatives = BTreeMap::new();
+-        let row_classes = mappings
+-            .iter()
+-            .enumerate()
+-            .map(|(i, abilities)| *representatives.entry(abilities.clone()).or_insert(i))
+-            .collect();
+-        Schema {
+-            row_classes,
+-            names,
+-            hash,
+-            pieces: mappings,
++    }
++    pub fn active(&self, board: &Board, perspective: Color) -> Vec<usize> {
++        let mut out = Vec::new();
++        for c in [Color::Black, Color::White] {
++            for p in board.pieces_by_color(c) {
++                self.visit(p, perspective, |i| out.push(i));
++            }
+         }
+-    })
+-}
+-pub fn visit(piece: &Piece, perspective: Color, mut f: impl FnMut(usize)) {
+-    let flipped = perspective == Color::White;
+-    let square = if flipped {
+-        1295 - piece.position.to_index()
+-    } else {
+-        piece.position.to_index()
+-    };
+-    let color = usize::from(piece.color != perspective);
+-    for &a in &schema().pieces[key(piece)] {
+-        f((color * 1296 + square) * CHANNELS + a);
++        out.sort_unstable();
++        out
+     }
+ }
++pub fn visit(piece: &Piece, perspective: Color, f: impl FnMut(usize)) {
++    schema().visit(piece, perspective, f);
++}
+ pub fn active(board: &Board, perspective: Color) -> Vec<usize> {
+-    let mut out = Vec::new();
+-    for c in [Color::Black, Color::White] {
+-        for p in board.pieces_by_color(c) {
+-            visit(p, perspective, |i| out.push(i));
++    schema().active(board, perspective)
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn rows(p: &Piece) -> Vec<usize> {
++        let mut result = Vec::new();
++        schema_v2().visit(p, Color::Black, |i| result.push(i));
++        result
++    }
++
++    #[test]
++    fn identity_is_bound_to_square_and_remaining_promotion_right() {
++        let gold = Piece::new(
++            PieceType::GoldGeneral,
++            Color::Black,
++            Position::new(10, 10).unwrap(),
++        );
++        let mut wolf = gold;
++        wolf.piece_type = PieceType::FierceWolf;
++        assert_eq!(schema().pieces[key(&gold)], schema().pieces[key(&wolf)]);
++        assert_ne!(rows(&gold), rows(&wolf));
++        let mut a = Board::new();
++        let mut b = Board::new();
++        wolf.position = Position::new(11, 10).unwrap();
++        a.place_piece(gold);
++        a.place_piece(wolf);
++        // Swapping equal movement types must change the position encoding.
++        let mut moved_gold = gold;
++        moved_gold.position = Position::new(11, 10).unwrap();
++        wolf.position = gold.position;
++        b.place_piece(moved_gold);
++        b.place_piece(wolf);
++        assert_eq!(
++            schema().active(&a, Color::Black),
++            schema().active(&b, Color::Black)
++        );
++        assert_ne!(
++            schema_v2().active(&a, Color::Black),
++            schema_v2().active(&b, Color::Black)
++        );
++        let rook = Piece::new(PieceType::Rook, Color::Black, gold.position);
++        let mut promoted = rook;
++        promoted.is_promoted = true;
++        promoted.base_piece_type = Some(PieceType::FlyingSwallow);
++        let expected = schema_v2()
++            .names
++            .iter()
++            .position(|n| n == "promotion-available")
++            .unwrap();
++        let native = rows(&rook);
++        let used = rows(&promoted);
++        let difference: Vec<_> = native
++            .iter()
++            .filter(|i| !used.contains(i))
++            .map(|i| i % schema_v2().channels)
++            .collect();
++        assert_eq!(difference, vec![expected]);
++    }
++
++    #[test]
++    fn movement_variants_and_color_rotation_are_explicit() {
++        for pt in [PieceType::Whale, PieceType::RainDragon] {
++            let native = Piece::new(pt, Color::Black, Position::from_index(40).unwrap());
++            let mut promoted = native;
++            promoted.is_promoted = true;
++            promoted.base_piece_type = Some(if pt == PieceType::Whale {
++                PieceType::ReverseChariot
++            } else {
++                PieceType::EarthDragon
++            });
++            let identity = |p: &Piece| {
++                schema_v2().pieces[key(p)]
++                    .iter()
++                    .filter_map(|i| {
++                        let name = &schema_v2().names[*i];
++                        name.starts_with("identity:").then_some(name)
++                    })
++                    .collect::<Vec<_>>()
++            };
++            assert_ne!(identity(&native), identity(&promoted));
++        }
++        for &pt in crate::eval::ALL_PIECE_TYPES {
++            for promoted in [false, true] {
++                let mut black = Piece::new(pt, Color::Black, Position::from_index(40).unwrap());
++                black.is_promoted = promoted;
++                let mut white = black;
++                white.color = Color::White;
++                white.position = Position::from_index(1295 - 40).unwrap();
++                let mut mirrored = Vec::new();
++                schema_v2().visit(&white, Color::White, |i| mirrored.push(i));
++                assert_eq!(rows(&black), mirrored, "{pt:?}, promoted={promoted}");
++            }
+         }
+     }
+-    out.sort_unstable();
+-    out
+ }
+diff --git a/src/nnue/mod.rs b/src/nnue/mod.rs
+index d9ac6b8903e61eb58fe71620aa0b34a13e7b707a..cd5b247bf786f19ff2349415b2416bbfdeb7cedd 100644
+--- a/src/nnue/mod.rs
++++ b/src/nnue/mod.rs
+@@ -36,6 +36,7 @@ pub struct Descriptor {
+     pub feature_hash: String,
+ }
+ pub struct Network {
++    pub schema: &'static features::Schema,
+     pub output_mode: OutputMode,
+     pub width: usize,
+     pub sha256: String,
+@@ -102,12 +103,12 @@ impl Network {
+         if d.width < 32 || d.width > 4096 || !d.width.is_multiple_of(32) {
+             return Err("invalid NNUE width".into());
+         }
+-        if d.feature_hash
+-            != format!(
+-                "{:x}",
+-                Sha256::digest(serde_json::to_vec(&features::schema().names).unwrap())
+-            )
+-        {
++        let schema = if d.feature_hash == features::schema().names_hash() {
++            features::schema()
++        } else {
++            features::schema_v2()
++        };
++        if d.feature_hash != schema.names_hash() {
+             return Err("NNUE descriptor feature names differ".into());
+         }
+         let path = checkpoint
+@@ -152,13 +153,13 @@ impl Network {
+         if &bytes::<8>(&mut r)? != b"TKNNUE01" {
+             return Err("invalid NNUE magic".into());
+         }
+-        if u32le(&mut r)? != 1
++        if u32le(&mut r)? != schema.version
+             || u32le(&mut r)? as usize != d.width
+-            || u32le(&mut r)? as usize != features::CHANNELS
++            || u32le(&mut r)? as usize != schema.channels
+         {
+             return Err("unsupported NNUE header".into());
+         }
+-        if bytes::<32>(&mut r)? != features::schema().hash {
++        if bytes::<32>(&mut r)? != schema.hash {
+             return Err("NNUE feature schema mismatch".into());
+         }
+         if u32le(&mut r)? != 4096
+@@ -169,7 +170,7 @@ impl Network {
+         }
+         let w = d.width;
+         let expected = 64
+-            + features::FEATURES * w * 2
++            + schema.features() * w * 2
+             + w * 4
+             + 2 * w * 32
+             + 32 * 4
+@@ -179,7 +180,7 @@ impl Network {
+         if r.get_ref().metadata().map_err(|e| e.to_string())?.len() != expected as u64 {
+             return Err("NNUE byte length mismatch".into());
+         }
+-        let mut weights = vec![0i16; features::FEATURES * w];
++        let mut weights = vec![0i16; schema.features() * w];
+         let mut buf = [0u8; 8192];
+         for chunk in weights.chunks_mut(4096) {
+             let n = chunk.len() * 2;
+@@ -189,6 +190,7 @@ impl Network {
+             }
+         }
+         let net = Arc::new(Self {
++            schema,
+             output_mode: d.output_mode,
+             width: w,
+             sha256: d.sha256.clone(),
+@@ -308,6 +310,7 @@ pub(crate) mod tests {
+     impl Network {
+         pub(crate) fn clone_for_test(&self) -> Network {
+             Network {
++                schema: self.schema,
+                 output_mode: self.output_mode,
+                 width: self.width,
+                 sha256: self.sha256.clone(),
+@@ -324,6 +327,7 @@ pub(crate) mod tests {
+     }
+     pub(crate) fn net(width: usize, tag: &str) -> Arc<Network> {
+         Arc::new(Network {
++            schema: features::schema(),
+             output_mode: OutputMode::Residual,
+             width,
+             sha256: tag.into(),
+@@ -539,6 +543,49 @@ pub(crate) mod tests {
+             "e1aaa350f52836d488f7383a6859cc3f901dfce2df0098681e90b6fdf1034556"
+         );
+     }
++
++    #[test]
++    fn v2_accumulator_tracks_identity_and_promotion_changes() {
++        let mut candidate = net(32, "v2").clone_for_test();
++        candidate.schema = features::schema_v2();
++        candidate.weights = (0..candidate.schema.features() * 32)
++            .map(|i| (i % 13) as i16 - 6)
++            .collect();
++        let candidate = Arc::new(candidate);
++        let p = Position::new(10, 10).unwrap();
++        let mut piece = Piece::new(PieceType::GoldGeneral, Color::Black, p);
++        let mut board = Board::new();
++        board.place_piece(piece);
++        let mut accumulator = Accumulator::new(Arc::clone(&candidate), &board);
++        for (kind, promoted, origin) in [
++            (PieceType::FierceWolf, false, None),
++            (PieceType::Rook, false, None),
++            (PieceType::Rook, true, Some(PieceType::FlyingSwallow)),
++            (PieceType::Whale, true, Some(PieceType::ReverseChariot)),
++            (PieceType::RainDragon, true, Some(PieceType::EarthDragon)),
++        ] {
++            accumulator.change(&piece, -1);
++            piece.piece_type = kind;
++            piece.is_promoted = promoted;
++            piece.base_piece_type = origin;
++            accumulator.change(&piece, 1);
++            let mut current = Board::new();
++            current.place_piece(piece);
++            assert!(accumulator.matches_rebuild(&current));
++            let mut direct = [candidate.bias.clone(), candidate.bias.clone()].concat();
++            for (side, color) in [Color::Black, Color::White].into_iter().enumerate() {
++                for feature in candidate.schema.active(&current, color) {
++                    for (value, weight) in direct[side * 32..(side + 1) * 32]
++                        .iter_mut()
++                        .zip(&candidate.weights[feature * 32..(feature + 1) * 32])
++                    {
++                        *value += i32::from(*weight);
++                    }
++                }
++            }
++            assert_eq!(accumulator.sums, direct);
++        }
++    }
+     #[test]
+     fn checkpoint_hash_length_and_schema_validation() {
+         use std::io::{BufWriter, Write};
+diff --git a/src/nnue/storage.rs b/src/nnue/storage.rs
+index 49fd5d2c334c73d20162164ea1fdda1f5bf72b66..af484a785dfdd328bb0891c82352e4edfb6b6779 100644
+--- a/src/nnue/storage.rs
++++ b/src/nnue/storage.rs
+@@ -78,7 +78,7 @@ impl Accumulator {
+         self.ensure_storage();
+         // The cache identity is the exact selected feature set, including the
+         // original ability list (White jumping pieces may differ from Black).
+-        let ability = features::schema().row_classes[features::key(piece)];
++        let ability = self.net.schema.row_classes[features::key(piece)];
+         let relative_color = usize::from(piece.color == Color::White) ^ side;
+         let square = if side == 1 {
+             1295 - piece.position.to_index()
+@@ -130,11 +130,13 @@ impl Accumulator {
+     }
+     fn add_direct(&self, dst: &mut [i32], piece: &Piece, side: usize, sign: i32) {
+         let w = self.net.width;
+-        features::visit(piece, [Color::Black, Color::White][side], |i| {
+-            for (a, &b) in dst.iter_mut().zip(&self.net.weights[i * w..(i + 1) * w]) {
+-                *a += sign * i32::from(b);
+-            }
+-        });
++        self.net
++            .schema
++            .visit(piece, [Color::Black, Color::White][side], |i| {
++                for (a, &b) in dst.iter_mut().zip(&self.net.weights[i * w..(i + 1) * w]) {
++                    *a += sign * i32::from(b);
++                }
++            });
+     }
+     pub(super) fn change_cached(&mut self, piece: &Piece, sign: i32) {
+         let w = self.net.width;
+diff --git a/src/search.rs b/src/search.rs
+index b443acca757c5f3dd9c6792f69ee1ed68e651fe3..9e96836ed2d8776c7d4a2bdaf15654a593359c80 100644
+--- a/src/search.rs
++++ b/src/search.rs
+@@ -482,6 +482,8 @@ struct SearchContext {
+     q_cap_index: usize,
+     q_label: Option<LazyMoveLabel>,
+     q_stand_pat: i32,
++    // V7 sensitivity pilot: collect a completed qsearch line only on explicit probes.
++    q_trace: Option<HashMap<usize, Vec<Move>>>,
+     q_prune_mode: QPruneMode,
+     q_caps_generated: u64,
+     q_caps_searched: u64,
+@@ -2343,6 +2345,7 @@ pub fn search_with_progress(
+         q_cap_index: 0,
+         q_label: None,
+         q_stand_pat: 0,
++        q_trace: None,
+         q_prune_mode: config.q_prune_mode,
+         q_caps_generated: 0,
+         q_caps_searched: 0,
+@@ -2950,6 +2953,29 @@ pub fn probe_quiescence(
+     mode: QPruneMode,
+     max_time_ms: Option<u64>,
+ ) -> SearchResult {
++    probe_quiescence_inner(state, weights, qdepth, mode, max_time_ms, false).0
++}
++
++/// Collection-only probe. Missing line means an aborted, terminal, cached, or
++/// depth-limited continuation; callers must not call that a settled leaf.
++pub fn probe_quiescence_with_line(
++    state: &GameState,
++    weights: &EvalWeights,
++    qdepth: u32,
++    mode: QPruneMode,
++    max_time_ms: Option<u64>,
++) -> (SearchResult, Option<Vec<Move>>) {
++    probe_quiescence_inner(state, weights, qdepth, mode, max_time_ms, true)
++}
++
++fn probe_quiescence_inner(
++    state: &GameState,
++    weights: &EvalWeights,
++    qdepth: u32,
++    mode: QPruneMode,
++    max_time_ms: Option<u64>,
++    trace: bool,
++) -> (SearchResult, Option<Vec<Move>>) {
+     let root_ply = state.get_move_history().len();
+     // Bind one root accumulator and reuse it for both the reported static
+     // score and the search. Evaluating the immutable input first would build
+@@ -2999,6 +3025,7 @@ pub fn probe_quiescence(
+         q_cap_index: 0,
+         q_label: None,
+         q_stand_pat: 0,
++        q_trace: None,
+         q_prune_mode: mode,
+         q_caps_generated: 0,
+         q_caps_searched: 0,
+@@ -3031,6 +3058,7 @@ pub fn probe_quiescence(
+         royal_extension_spent: false,
+         royal_extensions: 0,
+     };
++    ctx.q_trace = trace.then(HashMap::new);
+     let mut pos = nnue_root.take().unwrap_or_else(|| state.clone());
+     pos.ensure_eval_inc(weights);
+     let score = if qdepth == 0 {
+@@ -3050,7 +3078,14 @@ pub fn probe_quiescence(
+             &mut ctx,
+         )
+     };
+-    SearchResult {
++    let line = if ctx.abort {
++        None
++    } else {
++        ctx.q_trace
++            .as_mut()
++            .and_then(|lines| lines.remove(&root_ply))
++    };
++    let result = SearchResult {
+         royal_extensions: ctx.royal_extensions,
+         royal_probe: None,
+         iteration_timings: Vec::new(),
+@@ -3081,7 +3116,8 @@ pub fn probe_quiescence(
+         q_unique_saturated: ctx.q_unique_saturated,
+         root_moves_scored: 0,
+         aborted: ctx.abort,
+-    }
++    };
++    (result, line)
+ }
+ 
+ /// Test harness: PathAware q with an explicit window and contested square.
+@@ -3147,6 +3183,7 @@ fn with_quiesce_test_context<R>(
+         q_cap_index: 0,
+         q_label: None,
+         q_stand_pat: 0,
++        q_trace: None,
+         q_prune_mode: QPruneMode::PathAware,
+         q_caps_generated: 0,
+         q_caps_searched: 0,
+@@ -3251,6 +3288,7 @@ fn probe_quiet_parent_leaf_stats(
+         q_cap_index: 0,
+         q_label: None,
+         q_stand_pat: 0,
++        q_trace: None,
+         q_prune_mode: QPruneMode::PathAware,
+         q_caps_generated: 0,
+         q_caps_searched: 0,
+@@ -3354,6 +3392,7 @@ fn probe_capture_parent_leaf_or_quiesce_rs(
+         q_cap_index: 0,
+         q_label: None,
+         q_stand_pat: 0,
++        q_trace: None,
+         q_prune_mode: QPruneMode::PathAware,
+         q_caps_generated: 0,
+         q_caps_searched: 0,
+@@ -3558,6 +3597,7 @@ fn alphabeta_impl(
+     is_pv: bool,
+     ctx: &mut SearchContext,
+ ) -> i32 {
++    ctx.reset_q_line();
+     ctx.nodes += 1;
+ 
+     if cfg!(debug_assertions) && ctx.nodes.is_multiple_of(256) {
+@@ -3852,6 +3892,9 @@ fn search_move_list(
+     let mut actually_searched = 0usize;
+ 
+     for (i, mv) in moves.iter().enumerate() {
++        if let Some(lines) = &mut ctx.q_trace {
++            lines.remove(&(parent_ply + 1));
++        }
+         if ctx.timed_out() {
+             break;
+         }
+@@ -4050,6 +4093,7 @@ fn search_move_list(
+         }
+ 
+         if score > best {
++            ctx.trace_q_best(mv, parent_ply);
+             best = score;
+             best_move_key = Some(mv_key);
+         }
+@@ -4281,6 +4325,7 @@ fn quiesce_impl(
+     known_not_in_check: bool,
+     ctx: &mut SearchContext,
+ ) -> i32 {
++    ctx.reset_q_line();
+     ctx.nodes += 1;
+     ctx.q_nodes += 1;
+     ctx.q_depth_left = qdepth;
+@@ -4343,7 +4388,7 @@ fn quiesce_impl(
+     ctx.q_tt_probes += 1;
+     let mut tt_move: Option<MoveKey> = None;
+     if let Some(e) = ctx.q_tt.probe(key) {
+-        if e.depth >= qdepth {
++        if e.depth >= qdepth && ctx.q_trace.is_none() {
+             ctx.q_tt_hits += 1;
+             match e.bound {
+                 TtBound::Exact => return e.score,
+@@ -4364,6 +4409,9 @@ fn quiesce_impl(
+     }
+     let alpha_orig = alpha;
+ 
++    if let Some(lines) = &mut ctx.q_trace {
++        lines.insert(ctx.ply, Vec::new());
++    }
+     let stand_pat = evaluate_with_ply(state, weights, ctx.ply);
+     ctx.q_stand_pat = stand_pat;
+     let resolve_major = prev_to_is_major_enemy(state, weights, prev_to);
+@@ -4751,6 +4799,7 @@ fn quiesce_impl(
+ 
+         let previous_move = ctx.experiments.previous_move;
+         let incoming_move = experiments::incoming_move(state, &mv, ctx);
++        let trace_move = ctx.q_trace.as_ref().map(|_| mv.clone());
+         let Some(undo) = state.make_move_for_search_with_weights(mv, weights) else {
+             continue;
+         };
+@@ -4824,6 +4873,9 @@ fn quiesce_impl(
+         ctx.q_caps_at_node = n_caps;
+ 
+         if score > best {
++            if let Some(mv) = &trace_move {
++                ctx.trace_q_best(mv, parent_ply);
++            }
+             best = score;
+             best_move_key = Some(mv_key);
+         }
+@@ -5013,6 +5065,23 @@ fn alphabeta_record(
+ }
+ 
+ impl SearchContext {
++    fn reset_q_line(&mut self) {
++        if let Some(lines) = &mut self.q_trace {
++            lines.remove(&self.ply);
++        }
++    }
++
++    fn trace_q_best(&mut self, mv: &Move, ply: usize) {
++        if let Some(lines) = &mut self.q_trace {
++            let child = lines.get(&(ply + 1)).cloned();
++            lines.remove(&ply);
++            if let Some(mut line) = child {
++                line.insert(0, mv.clone());
++                lines.insert(ply, line);
++            }
++        }
++    }
++
+     /// Log progress about every 3s while a search is still running.
+     fn maybe_log_progress(&mut self) {
+         let now = Instant::now();
+@@ -7734,6 +7803,22 @@ mod tests {
+         // White to move: hung gold is a loud capture (≥ floor).
+         let stand = evaluate_with_ply(&state, &weights, 0);
+         let with_q = probe_quiescence(&state, &weights, 4, QPruneMode::PathAware, None);
++        let (traced, line) =
++            probe_quiescence_with_line(&state, &weights, 4, QPruneMode::PathAware, None);
++        assert_eq!(traced.score, with_q.score);
++        let line = line.expect("completed recapture has a settled endpoint");
++        assert!(!line.is_empty());
++        let mut endpoint = state.clone();
++        for mv in line {
++            assert!(endpoint.generate_legal_moves().contains(&mv));
++            endpoint.make_move_for_search(mv).expect("legal trace move");
++        }
++        let (_, truncated) =
++            probe_quiescence_with_line(&state, &weights, 0, QPruneMode::PathAware, None);
++        assert!(
++            truncated.is_none(),
++            "a depth-zero static value is not a settled endpoint"
++        );
+         assert!(
+             with_q.score > stand + 500,
+             "q should take the hung gold: stand={stand} with_q={} q_caps={}",
+diff --git a/training/nnue/V7_FULL.md b/training/nnue/V7_FULL.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..2707fc372b0b70920978e8ac7aac249363754058
+--- /dev/null
++++ b/training/nnue/V7_FULL.md
+@@ -0,0 +1,103 @@
++# Full v7 campaign
++
++`v7_full.py` prepares a frozen campaign and supervises migration, collection and
++training in order. It does not admit models to the tournament. Playing evaluation
++and a review of the untouched test set follow training.
++
++## Inputs and migration
++
++Schema 2 retains shared movement channels and adds a square-bound current-piece
++identity and remaining promotion availability. Behavior variants of Whale and
++RainDragon have distinct identities. It also corrects Flying Crocodile's encoded
++directions and White jump reflection. Schema 1 remains loadable and unchanged.
++Container magic remains `TKNNUE01`; the header's feature version distinguishes
++the schemas. Tools default to schema 1 unless schema 2 is explicitly requested.
++
++Parents are the current active residual leaders at widths 256 and 384, selected
++using the existing order-neutral standards. Migration copies compatible movement
++rows, feature biases, dense weights and fixed-material settings. New identity and
++promotion rows begin at zero. Ambiguous legacy jump/knight rows are reset rather
++than copied. Overall evaluations need not match the old parent after correcting
++its input semantics. A common four-window A prelude at each width learns the new
++inputs before the treatments fork. This prelude does not remove material.
++
++Schema-2 collection records the legacy position fingerprint as well as its new
++fingerprint, so schema changes cannot bypass inherited exposure checks.
++
++## Shared collection
++
++- Freeze the current completed-game pool; reject aborted or invalid games.
++- Preserve inherited train/validation/test membership and related-game groups.
++  Include the earlier pilot's exposure manifest; its validation is development
++  data, not a new independent test.
++- Among wholly fresh eligible groups, reserve the newest 10% by recorded game
++  timestamp for test and a deterministic random 10% for validation. Require at
++  least 100 fresh groups. Never use test targets for checkpoint selection.
++- Allocate eight representative and two challenge roots per selected game,
++  capped at 40 roots per related group. Select up to four games in larger groups
++  deterministically, rather than allowing long or repeated families to dominate.
++- Share teacher work across S1/S2/S3. Audit 10% of roots and deepen 20% of those
++  audits. Training audits mix random and targeted selection; holdout audits are
++  random. Existing teacher selection, disagreement checks and quality gates apply.
++- S2 settles roots. S3 explores four deterministically selected roots per related
++  group, with three-ply continuations and settling before labeling endpoints.
++
++Training masses are inherited from the pilot:
++
++- S1: 75% representative, 20% challenge, 5% alternative.
++- S2: 25% raw anchors, 50% settled representative, 20% settled challenge,
++  5% settled alternative.
++- S3: 50% representative, 10% challenge, 40% alternative.
++
++Missing categories redistribute their mass. Dataset views share immutable feature
++storage; they do not repeat the expensive teacher searches.
++
++## Training
++
++The matrix is 256/384 × S1/S2/S3 × A/Ao/C/Cu/E: 30 exported networks, plus the two
++common preludes. All models retain fixed material. A keeps its 15% outcome blend;
++Ao keeps the deliberately larger 30% outcome contrast. C, Cu and E retain their
++pilot objectives and uncertainty/adaptive weighting behavior.
++
++Each window has 65,536 weighted draws and effective batches of eight. Main runs
++have at least eight windows, validation-based checkpoint selection, plateau
++stopping and two learning-rate reductions. There is no fixed window or elapsed
++time ceiling. E begins its training-only adaptive updates after four windows.
++Common validation predictions are recorded at windows 4, 8 and every eight
++windows thereafter. The pilot's matched-budget stopping rule does not carry over.
++
++## Operations and storage
++
++Run compilation, corpus processing, training and parity checks on the VPS. Keep
++the laptop to bounded text edits and status reads. The collection requests up to
++six flexible scheduler slots; protected game workers 0 and 2 remain available.
++Training concurrency defaults to one and can be two only after measured memory
++headroom supports it. Do not launch training before migration/export/Rust
++inference checks pass at both widths.
++
++Use the configured training virtualenv without resolving its Python symlink.
++Preparation pins binary/model identities; finish source changes and freeze the
++revision before preparing the production campaign. Preparation itself must run
++under a scheduler lease. `run` acquires its own leases and holds a campaign lock.
++Failures record a durable error and stop subsequent stages.
++
++Schema 2 has 391 channels and 1,013,472 feature rows. The 30 final dense int16
++embedding tables occupy approximately 18.1 GiB before small headers/heads. Float
++training checkpoints, shared preludes, datasets, and atomic temporary generations
++require additional space. Do not size storage from exported files alone.
++The current Rust loader keeps dense weights in process memory: approximately
++0.48/0.72 GiB per distinct 256/384 model, before search state and caches. Measure
++tournament-worker memory and set safe concurrency before admitting these models.
++
++Full training integrates the existing archive-storage policy: pin inputs and
++reserve peak workspace before fitting, check filesystem headroom at window
++boundaries, and archive completed optimizer checkpoints when the host policy
++enables it. The archive system verifies remote readback before evicting local
++copies. Exported networks and common prelude starts remain available. Interrupted
++training checkpoints stay local for resumption. Archive failures are visible;
++do not bypass disk admission or remove old game/model data to force a launch.
++
++Unit tests must not inherit the production archive configuration. Point
++`TAIKYOKU_ARCHIVE_CONFIG` to a nonexistent test path for hermetic regressions;
++archive-specific tests construct their own policies. Production runs use the
++actual host policy.
+diff --git a/training/nnue/V7_PILOT.md b/training/nnue/V7_PILOT.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..8c466d9ef3a669b35ee741009e4ccaeb9ce90379
+--- /dev/null
++++ b/training/nnue/V7_PILOT.md
+@@ -0,0 +1,151 @@
++# V7 sensitivity pilot
++
++This is a development experiment to check whether S2, S3, Ao, Cu and E produce
++material effects before funding the full v7 matrix. It keeps fixed material and
++the existing 256-wide input schema. Current-piece identity and promotion inputs
++remain part of full v7; they are deliberately held constant in this pilot.
++
++## Comparisons
++
++One shared four-window A prelude starts from the current active 256-wide residual
++leader, selected by the tournament's order-neutral ranking. Collection uses the
++existing current-teacher policy, with each root family bound to one teacher epoch.
++Each of these seven configurations then runs with seeds 20261112 and 20261113:
++
++- A/S1: the shared control, 85% searched probability and 15% verified game result.
++- A/S2: the same objective, with quiescence-settled positions.
++- A/S3: the same objective, with additional legal alternatives and continuations.
++- Ao/S1: 70% searched probability and 30% verified game result.
++- C/S1: the existing confidence-weighted robust logit/Brier objective.
++- Cu/S1: C with confidence set to one, retaining the same sampling hierarchy.
++- E/S1: A with bounded, training-only situation reweighting after four ordinary windows.
++
++Missing outcomes fall back to the searched probability. Counterfactual children
++never inherit the played game's outcome. All models retain the same fixed material
++baseline. Each window contains 65,536 weighted draws with effective batches of eight.
++
++The shared prelude measures throughput. Before any treatment starts, the coordinator
++freezes one common budget of 12, 10 or 8 windows, using four concurrent trainers and
++a 25% allowance for validation, exports and adaptive audits. Learning rates halve
++four and two windows before the selected endpoint. Models export at the matched
++endpoint, not at individually selected validation peaks. Predictions at windows 4,
++8 and the endpoint permit matched comparisons if a later stage is incomplete.
++
++## Collection
++
++Select at most 384 training and 96 fresh validation related-game groups, one game
++per group, with four spaced representative and two challenge roots per game. Training uses
++one random and one targeted challenge; validation challenges are random.
++Inherited exposure from both old lineage manifests and the v6 corpus is checked.
++Quarantined groups and the final test split are excluded. This validation subset
++becomes development data and must not be reused as a final test for full v7.
++
++The common frozen evidence supports three overlapping views:
++
++- S1: 75% representative, 20% challenge, 5% teacher alternatives.
++- S2: 25% raw representative anchors, 50% settled representative, 20% settled
++  challenge, 5% settled teacher alternatives.
++- S3: 50% representative, 10% challenge, 40% legal alternatives/continuations.
++
++Weights are equalized by related group, game and phase within each category.
++Unavailable categories redistribute their mass; actual masses are reported.
++Identical feature rows retain all view memberships. Feature bytes are shared by
++hard links rather than copied for each view.
++
++Every root receives a fresh 10-second primary search. Up to 192 roots receive
++30-second searches from primary and challenger; up to 32 receive 120-second
++verification. All labels require completed root iterations, with mate handling
++and confidence inherited from the v6 evidence preparation.
++
++S2 uses an explicitly requested qsearch trace with a one-second budget and depth
++six. The worker replays its moves legally. Aborted or horizon-truncated paths are
++not settled leaves. Normal engine search does not enable tracing. Changed leaves
++receive independent labels; an unchanged leaf retains its root identity.
++
++S3 chooses one root per group, one unplayed teacher candidate and one unplayed
++random legal candidate. Random choice first samples uniformly among the nonempty
++capture, noncapture-promotion and remaining-move categories, then within that
++category. Each arm can extend by three primary moves and a completed qsearch line.
++Immediate children and settled endpoints receive independent labels.
++
++Collection stops after eight elapsed hours, including lease waits and preparation.
++Any family with unfinished mandatory creation, settlement or broad-label jobs is
++excluded in full. Budget cancellations are explicitly recorded; actual failed
++jobs still block preparation. Optional unfinished audits are not fabricated.
++
++## Adaptive sampler E
++
++Cells use phase, side-to-move material balance (within or outside ±5% of total
++absolute material) and legal promotion availability. Unsupported promotion cells
++merge first, then material cells, within phase. Each eligible cell needs at least
++20 independent groups with raw confidence at least 0.5, including in its capped
++training audit. Unsupported mass keeps its original weight.
++
++A fixed, group-balanced training audit contains at most 2,048 positions. Error
++starts at the shared prelude; after window four, teacher Brier error updates an
++EMA with factor 0.2 once per window. Ratios to initial error use a 0.002 floor.
++Multipliers stay between 0.5 and 2 and preserve total supported mass. Audit IDs,
++EMA, initial error and multipliers survive checkpoint/resume. No validation or
++test error drives the sampler.
++
++## Diagnostics and interpretation
++
++Training stops dispatching at hour 14. The remaining budget, up to hour 16, is
++available for diagnostics on one leased CPU. All variants use the same held-out
++position panel. Report teacher/outcome Brier deltas, paired group bootstrap
++intervals, prediction changes, both seeds, and baseline seed variation. Additional
++panels cover promotion, range-two movers, settled positions and alternatives.
++
++Screen for mean absolute probability changes of 0.005, row p90 changes of 0.02,
++or a predeclared slice with at least 20 groups and mean change of 0.005. These are
++practical screening thresholds, not significance tests or Elo claims. First check
++the actual data overlap, confidence dispersion, outcome target shift, adaptive
++support and sampling total variation. Too few groups, missing matched windows or
++an inactive sampler make the corresponding conclusion inconclusive.
++
++Up to 16 common validation roots also receive two-second searches by each completed
++first-seed model. Distinct choices receive ten-second child searches by a common
++current teacher. This shallow panel is diagnostic, not playing-strength evidence.
++Pilot models are never automatically admitted to the main tournament.
++
++## Operation
++
++`v7_pilot.py prepare` accepts the tournament run, source repository, release worker
++and NNUE tool, Python environment, parent sample manifests, output path and code
++revision. `v7_pilot.py run OUTPUT` performs collection, preparation, training and
++diagnostics sequentially. Preparation must finish successfully before launching.
++The Python executable must retain its virtual-environment path; resolving its
++symlink selects the system interpreter and loses the environment's packages.
++Preparation and startup check that NumPy and Torch are discoverable before
++starting expensive stages. Actual imports and fitting run under CPU leases.
++Use an immutable isolated deployment, six flexible game-boundary leases for
++collection, four concurrent training jobs, and one leased CPU for diagnostics.
++Preserve tournament workers 0 and 2. The pilot publishes bounded, expiring demand
++through the tournament's existing reservation protocol and takes only assigned
++CPU leases. It refuses to overwrite another live analyzer's reservation. Build
++and validate remotely before launch.
++
++Recommended service bounds are six CPU equivalents and 8 GiB memory, with BLAS and
++Torch threads fixed to one per worker. A service failure must remain visible;
++inspect `pilot-status.json`, stage logs and `training/blocked.json` before retrying.
++The original deadlines survive restart. No stage is marked complete merely because
++it was interrupted. `report.json` and `report.md` distinguish incomplete runs from
++matched-budget results. These controls do not cap the Codex desktop application's
++memory; local work must remain limited to bounded text operations.
++
++### Two-hour recovery trial
++
++The November 13 collection completed, but the first training attempt failed
++before any optimizer step because preparation resolved the venv Python symlink.
++The authorized recovery reuses that collection and its prepared views, preserves
++the failed attempt's state, and starts a fresh two-hour budget: 100 minutes for
++training and 20 minutes for diagnostics, with a two-hour service runtime cap.
++
++With `pilot_short=true`, the shared four-window prelude uses 1,024 draws per
++window. Its measured throughput determines one frozen draw count for all 14
++treatment runs, in multiples of 512 up to 8,192. Every treatment retains eight
++windows, allowing E four ordinary windows followed by adaptive sampling. The
++calibration allows twice the prelude cost plus five minutes for overhead. If
++even the minimum draw budget does not fit, the budget records that risk; missing
++comparisons remain inconclusive. These shorter runs are sensitivity evidence,
++not equivalent to the original 65,536-draw training schedule or strength tests.
+diff --git a/training/nnue/quantized.py b/training/nnue/quantized.py
+index a89f73fe33ecb7221277dd32ab64ce573d3f5d48..bf6997ff3a1acebc7a6a680ac947d0f436e135d0 100644
+--- a/training/nnue/quantized.py
++++ b/training/nnue/quantized.py
+@@ -1,4 +1,4 @@
+-"""Independent NumPy reference for the version-1 Rust inference format."""
++"""Independent NumPy reference for the versioned Rust inference format."""
+ 
+ import struct
+ 
+@@ -10,8 +10,10 @@ class Quantized:
+         self.data = np.memmap(path, mode="r", dtype="u1")
+         b = self.data
+         assert bytes(b[:8]) == b"TKNNUE01"
+-        version, self.width, channels = struct.unpack("<III", b[8:20])
+-        assert version == 1 and channels == 92
++        self.version, self.width, self.channels = struct.unpack("<III", b[8:20])
++        assert self.version in (1, 2) and self.channels > 0
++        assert self.version != 2 or features == 2592 * self.channels
++        assert self.version != 1 or self.channels == 92
+         first, second, baseline = struct.unpack("<III", b[52:64])
+         assert (first, second) == (4096, 64) and baseline in (0, 1)
+         self.output_mode = "residual" if baseline else "total"
+diff --git a/training/nnue/test_v7_full.py b/training/nnue/test_v7_full.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..5239af68244cc672740592702df0f4f32ed5e920
+--- /dev/null
++++ b/training/nnue/test_v7_full.py
+@@ -0,0 +1,151 @@
++"""Full-v7 migration, split preservation and experiment-isolation regressions."""
++
++import hashlib
++import json
++import struct
++import tempfile
++import unittest
++from pathlib import Path
++
++import v6_pipeline
++import v7_full
++import v7_full_data
++import v7_migrate
++
++
++class FullV7Tests(unittest.TestCase):
++    def test_restart_retries_archival_before_releasing_dependents(self):
++        job = dict(name="prelude", fit=dict(full_v7=True, prelude=True))
++        with tempfile.TemporaryDirectory() as temp:
++            root = Path(temp)
++            out = root / "prelude"
++            out.mkdir()
++            (out / "start.pt").write_bytes(b"saved prelude")
++            complete = out / "complete.json"
++            complete.write_text("{}")
++            self.assertFalse(v6_pipeline.finished(root, job))
++            (out / "storage-complete.json").write_text(json.dumps(dict(complete_sha256=v7_migrate.digest(complete))))
++            self.assertTrue(v6_pipeline.finished(root, job))
++            complete.write_text('{"changed":true}')
++            with self.assertRaisesRegex(ValueError, "storage completion identity"):
++                v6_pipeline.finished(root, job)
++
++    def test_streaming_migration_preserves_shared_rows_dense_head_and_material(self):
++        def schema(version, names):
++            return dict(
++                version=version,
++                names=names,
++                channels=len(names),
++                features=2592 * len(names),
++                hash=("01" if version == 1 else "02") * 32,
++                names_hash=hashlib.sha256(json.dumps(names, separators=(",", ":")).encode()).hexdigest(),
++            )
++
++        old = schema(1, ["knight:sideways", "occupancy"])
++        new = schema(2, ["identity:GoldGeneral", "occupancy", "promotion-available"])
++        width = 32
++        dense = bytes(width * 4 + 2 * width * 32 + 32 * 4 + 32 * 32 + 32 * 4 + 33 * 4)
++        with tempfile.TemporaryDirectory() as temp:
++            root = Path(temp)
++            source = root / "parent.bin"
++            with source.open("wb") as stream:
++                stream.write(
++                    b"TKNNUE01"
++                    + struct.pack("<III", 1, width, old["channels"])
++                    + bytes.fromhex(old["hash"])
++                    + struct.pack("<III", 4096, 64, 1)
++                )
++                for square in range(2592):
++                    stream.write(struct.pack("<" + "h" * 64, *([7] * 32 + [square % 100] * 32)))
++                stream.write(dense)
++            material = dict(piece=[1, 2, 3])
++            parent = dict(
++                name="parent",
++                weights=dict(
++                    material,
++                    nnue=dict(
++                        file=source.name,
++                        sha256=v7_migrate.digest(source),
++                        width=width,
++                        feature_hash=old["names_hash"],
++                        output_mode="residual",
++                    ),
++                ),
++            )
++            (root / "parent.json").write_text(json.dumps(parent))
++            target = root / "migrated"
++            result = v7_migrate.migrate(root / "parent.json", old, new, target)
++            with (target / result["network"]).open("rb") as stream:
++                self.assertEqual(struct.unpack("<III", stream.read(64)[8:20]), (2, width, 3))
++                for square in range(2592):
++                    rows = struct.unpack("<" + "h" * 96, stream.read(192))
++                    self.assertEqual(rows[:32], (0,) * 32)
++                    self.assertEqual(rows[32:64], (square % 100,) * 32)
++                    self.assertEqual(rows[64:], (0,) * 32)
++                self.assertEqual(stream.read(), dense)
++            migrated = json.loads((target / "model.json").read_text())
++            self.assertEqual(migrated["weights"]["piece"], material["piece"])
++            self.assertEqual(v7_migrate.migrate(root / "parent.json", old, new, target), result)
++            (target / "model.json").write_text("{}")
++            with self.assertRaisesRegex(ValueError, "metadata changed"):
++                v7_migrate.migrate(root / "parent.json", old, new, target)
++
++    def test_full_matrix_has_thirty_residual_arms_without_pilot_deadlines(self):
++        jobs = v7_full.tasks(dict(out="/training", parents={"256": "/a", "384": "/b"}))
++        arms = [j for j in jobs if not j["fit"].get("prelude")]
++        self.assertEqual(len(arms), 30)
++        self.assertEqual(len({j["name"] for j in jobs}), 32)
++        self.assertEqual({j["fit"]["regime"] for j in arms}, {"A", "Ao", "C", "Cu", "E"})
++        for job in arms:
++            self.assertTrue(job["fit"]["retain_material"])
++            self.assertTrue(job["fit"]["full_v7"])
++            self.assertNotIn("pilot_windows", job["fit"])
++            self.assertNotIn("deadline", job["fit"])
++
++    def test_group_cap_and_recent_fresh_test_preserve_inherited_splits(self):
++        rows = {}
++        for group in range(20):
++            for game in range(6):
++                identity = f"{group:02}-{game}"
++                rows[identity] = dict(
++                    id=identity,
++                    group=f"{group:02}",
++                    split="train",
++                    inherited=False,
++                    timestamp=1000 + group,
++                    quarantine=False,
++                )
++        rows["old-test"] = dict(id="old-test", group="old-test", split="test", inherited=True, quarantine=False)
++        rows["pilot-validation"] = dict(
++            id="pilot-validation", group="pilot-validation", split="validation", inherited=True, quarantine=False
++        )
++        config = dict(seed=10, representative=8, challenge=2, roots_per_group=40, minimum_fresh_groups=10)
++        selected = v7_full_data.select_games(rows, config)
++        self.assertEqual(len(selected), 20 * 4 + 2)
++        self.assertEqual(selected["old-test"]["split"], "test")
++        self.assertEqual(selected["pilot-validation"]["split"], "validation")
++        self.assertEqual(
++            {r["group"] for r in selected.values() if r["split"] == "test" and not r["inherited"]}, {"18", "19"}
++        )
++        for group in range(20):
++            self.assertEqual(len({r["split"] for r in selected.values() if r["group"] == f"{group:02}"}), 1)
++
++    def test_holdout_audit_never_uses_error_ranking(self):
++        rows = [
++            dict(id=f"{split}-{i}", game_id=f"game-{i}", split=split)
++            for split in ("train", "validation", "test")
++            for i in range(20)
++        ]
++
++        def priority(row):
++            self.assertEqual(row["split"], "train")
++            return 0
++
++        picked = v7_full_data.audit_selection(rows, 0.10, 11, priority)
++        self.assertEqual(len(picked), 6)
++        for split in ("train", "validation", "test"):
++            self.assertEqual(sum(r["split"] == split for r in picked), 2)
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/training/nnue/test_v7_pilot.py b/training/nnue/test_v7_pilot.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..a16488482281dd1a5ac25fab580a3c54ce3d468f
+--- /dev/null
++++ b/training/nnue/test_v7_pilot.py
+@@ -0,0 +1,266 @@
++"""Pilot treatment, exposure, sampling and cutoff regression tests (run remotely)."""
++
++import json
++import os
++import subprocess
++import sys
++import tempfile
++import time
++import unittest
++import venv
++from pathlib import Path
++from unittest.mock import patch
++
++import torch
++
++import v6_data as data
++import v6_dataset as dataset
++import v6_fit as fit
++import v6_pipeline as pipeline
++import v7_pilot
++import v7_pilot_data as pilot_data
++import v7_pilot_sampling as sampling
++from v6_runtime import LeasePool
++from v7_pilot_reservation import Reservation
++
++
++class PilotTests(unittest.TestCase):
++    def test_short_budget_freezes_equal_draws_and_keeps_adaptive_windows(self):
++        with tempfile.TemporaryDirectory() as temp:
++            out = Path(temp)
++            prelude = out / "prelude-256-A"
++            prelude.mkdir()
++            (prelude / "complete.json").write_text("{}")
++            (prelude / "metrics.json").write_text(json.dumps([dict(seconds=60)] * 4))
++            config = dict(
++                out=temp,
++                parents={"256": "/parent"},
++                training_deadline=7000,
++                pilot_short=True,
++                window_draws=8192,
++                prelude_draws=1024,
++            )
++            with patch("v7_pilot.time.time", return_value=1000):
++                v7_pilot.calibrate_training(config)
++            budget = json.loads((out / "pilot-budget.json").read_text())
++            self.assertEqual(budget["windows"], 8)
++            self.assertEqual(budget["window_draws"], 1024)
++            self.assertFalse(budget["minimum_budget_at_risk"])
++            jobs = v7_pilot.tasks(config)
++            self.assertEqual(jobs[0]["fit"]["window_draws"], 1024)
++            self.assertEqual({j["fit"]["window_draws"] for j in jobs[1:]}, {1024})
++            self.assertEqual({j["fit"]["pilot_windows"] for j in jobs[1:]}, {8})
++            with patch("v7_pilot.time.time", return_value=6999):
++                v7_pilot.calibrate_training(config)
++            self.assertEqual(json.loads((out / "pilot-budget.json").read_text()), budget)
++
++    def test_training_python_preserves_venv_and_checks_dependencies(self):
++        with tempfile.TemporaryDirectory() as temp:
++            root = Path(temp) / "venv"
++            venv.EnvBuilder(with_pip=False, symlinks=True).create(root)
++            python = root / "bin/python"
++            self.assertTrue(python.is_symlink())
++            selected = v7_pilot.training_python(python)
++            self.assertEqual(selected, str(python))
++            prefix = subprocess.check_output([selected, "-c", "import sys; print(sys.prefix)"], text=True).strip()
++            self.assertEqual(prefix, str(root))
++            with self.assertRaisesRegex(RuntimeError, "missing training packages: numpy, torch"):
++                v7_pilot.check_training_python(python)
++        v7_pilot.check_training_python(sys.executable)
++
++    def test_reservation_uses_scheduler_assignments_and_releases_demand(self):
++        with tempfile.TemporaryDirectory() as temp:
++            root = Path(temp)
++            reservation = Reservation(root, 4)
++            self.assertEqual(reservation.refresh(), [])
++            value = reservation.read()
++            self.assertEqual(value["pending"], 4)
++            self.assertEqual(value["pid"], os.getpid())
++            value["assigned"] = [3, 5]
++            reservation.write(value)
++            self.assertEqual(reservation.refresh(), [3, 5])
++            reservation.close()
++            self.assertEqual(reservation.read()["pending"], 0)
++            self.assertEqual(reservation.read()["assigned"], [])
++            with self.assertRaises(ValueError):
++                Reservation(root, 7)
++
++    def test_reservation_never_overwrites_another_live_analyzer(self):
++        with tempfile.TemporaryDirectory() as temp:
++            reservation = Reservation(temp, 1)
++            other = dict(pid=os.getppid(), assigned=[1], pending=1, updated=time.time())
++            reservation.write(other)
++            with self.assertRaisesRegex(RuntimeError, "another live analyzer"):
++                reservation.refresh()
++            reservation.close()
++            self.assertEqual(reservation.read(), other)
++
++    def test_reserved_pool_only_claims_assigned_slots(self):
++        created = []
++
++        class Waiter:
++            threads = []
++
++            def __init__(self, control, indices, maximum):
++                created.extend(indices)
++                self.index = indices[0]
++
++            def take(self):
++                return self.index, "lease"
++
++            def close(self):
++                pass
++
++        with tempfile.TemporaryDirectory() as temp:
++            pool = LeasePool(Path(temp), Waiter, reserve=2)
++            self.assertIsNone(pool.update([1, 3, 4, 5, 6, 7], False))
++            value = pool.reservation.read()
++            value["assigned"] = [5]
++            pool.reservation.write(value)
++            self.assertEqual(pool.update([1, 3, 4, 5, 6, 7], False), (5, "lease"))
++            self.assertEqual(created, [5])
++            pool.update([], True)
++            self.assertEqual(pool.reservation.read()["pending"], 0)
++            pool.close()
++
++    def test_clean_child_exit_is_not_enough_to_complete_a_stage(self):
++        with tempfile.TemporaryDirectory() as temp:
++            root = Path(temp)
++            (root / "training").mkdir()
++            status = root / "training/status.json"
++            status.write_text(json.dumps(dict(state="stopped")))
++            with self.assertRaisesRegex(ValueError, "without completing"):
++                v7_pilot.stage_state(root, "training")
++            status.write_text(json.dumps(dict(state="pilot_budget")))
++            self.assertEqual(v7_pilot.stage_state(root, "training"), "pilot_budget")
++            with self.assertRaises(FileNotFoundError):
++                v7_pilot.stage_state(root, "diagnostics")
++            (root / "report.json").write_text(json.dumps(dict(incomplete_runs=["E"])))
++            self.assertEqual(v7_pilot.stage_state(root, "diagnostics"), "incomplete")
++            (root / "report.json").write_text(json.dumps(dict(incomplete_runs=[], incomplete_diagnostics=True)))
++            self.assertEqual(v7_pilot.stage_state(root, "diagnostics"), "incomplete")
++
++    def test_small_training_challenge_quota_retains_a_targeted_example(self):
++        game = dict(
++            result="BlackWins", moves=[dict(color="Black" if i % 2 == 0 else "White", eval=i * 10) for i in range(100)]
++        )
++        rows = data.select_roots(game, "game", "train", 1, representative=4, challenge=2, random_challenge_min=1)
++        challenges = [r for r in rows if r["stratum"] == "challenge"]
++        self.assertEqual(len(challenges), 2)
++        self.assertEqual(sum(r["selection"] == "random_challenge" for r in challenges), 1)
++        validation = data.select_roots(
++            game, "game", "validation", 1, representative=4, challenge=2, random_challenge_min=1
++        )
++        self.assertTrue(all(r["selection"] == "random_challenge" for r in validation if r["stratum"] == "challenge"))
++
++    def test_targets_and_fixed_material_task_matrix(self):
++        logits = torch.tensor([0.3, -0.2])
++        q = torch.tensor([0.6, 0.4])
++        y = torch.tensor([1.0, float("nan")])
++        c = torch.tensor([0.3, 2.0])
++        expected = torch.nn.functional.binary_cross_entropy_with_logits(
++            logits, torch.tensor([0.72, 0.4]), reduction="none"
++        )
++        torch.testing.assert_close(fit.objective(logits, q, y, c, "Ao"), expected)
++        torch.testing.assert_close(
++            fit.objective(logits, q, y, c, "Cu"), fit.objective(logits, q, y, torch.ones(2), "C")
++        )
++        torch.testing.assert_close(fit.objective(logits, q, y, c, "E"), fit.objective(logits, q, y, c, "A"))
++        jobs = pipeline.tasks(dict(sensitivity=True, out="/pilot", parents={"256": "/parent"}, training_deadline=1000))
++        self.assertEqual(len(jobs), 15)
++        self.assertEqual(len({j["name"] for j in jobs}), 15)
++        for job in jobs[1:]:
++            self.assertEqual(job["dependencies"], ["prelude-256-A"])
++            self.assertEqual(job["fit"]["pilot_windows"], 12)
++            self.assertEqual(job["fit"]["pilot_probe_dataset"], "/pilot/dataset")
++            self.assertTrue(job["fit"]["regime"] in ("A", "Ao", "E") or job["fit"]["retain_material"])
++
++    def test_saved_multileg_move(self):
++        move = pilot_data.saved_move(
++            dict(
++                from_file=1,
++                from_rank=2,
++                to_file=3,
++                to_rank=4,
++                promoted=True,
++                data=dict(TwoStep=dict(intermediate_file=2, intermediate_rank=3)),
++            )
++        )
++        self.assertEqual(move["data"], {"TwoStep": {"intermediate": {"file": 2, "rank": 3}}})
++        self.assertTrue(move["promoted"])
++
++    def test_group_selection_never_uses_test_or_quarantine(self):
++        rows = {
++            str(i): dict(id=str(i), group=str(i // 2), split="train" if i < 12 else "validation", quarantine=i == 12)
++            for i in range(18)
++        }
++        rows["test"] = dict(id="test", group="test", split="test", quarantine=False)
++        selected = pilot_data.select_games(rows, dict(seed=1, sensitivity=dict(train_groups=3, validation_groups=2)))
++        self.assertEqual(len(selected), 5)
++        self.assertEqual(len({r["group"] for r in selected.values()}), 5)
++        self.assertNotIn("test", selected)
++        self.assertNotIn("12", selected)
++
++    def test_v6_parent_game_field_preserves_inherited_exposure(self):
++        with tempfile.TemporaryDirectory() as temp:
++            path = Path(temp) / "samples.jsonl"
++            path.write_text(
++                json.dumps(dict(game="sha", group="old", split="train", canonical_position_hash="feature")) + "\n"
++            )
++            db = data.connect(temp)
++            self.addCleanup(db.close)
++            prior = data.parent_index(db, [path])
++            self.assertEqual(prior["sha"], {("old", "train")})
++            self.assertEqual(db.execute("SELECT hash FROM parent_features").fetchone()[0], "feature")
++
++    def test_cutoff_excludes_partial_families_and_does_not_hide_failure(self):
++        with tempfile.TemporaryDirectory() as temp:
++            db = data.connect(temp)
++            self.addCleanup(db.close)
++            root = dict(game_id="game", ply=1, path=[], group="group", split="train")
++            key = data.add_position(db, root)
++            data.add_job(db, key, "primary", "broad", 10, 1)
++            data.set_meta(db, "initialized", True)
++            pilot_data.cutoff(db, {})
++            self.assertIn(key, data.get_meta(db, "pilot_cutoff")["excluded_roots"])
++            self.assertEqual(db.execute("SELECT status FROM jobs").fetchone()[0], "cancelled")
++            db.execute("UPDATE jobs SET status='failed'")
++            self.assertFalse(dataset.completed(db))
++
++    def test_adaptive_mass_bounds_and_resume(self):
++        rows = [
++            dict(
++                group=str(i % 24),
++                phase=i // 48,
++                material=0,
++                material_total=1000,
++                legal_promotion=False,
++                raw_confidence=1,
++                sampling_weight=1 / 96,
++            )
++            for i in range(96)
++        ]
++        ids = list(range(len(rows)))
++        initial = sampling.initialize(rows, ids, lambda _: 0.1)
++        self.assertEqual(initial["updates"], 0)
++        changed = sampling.update(initial, rows, ids, lambda indices: 0.5 if indices[0] < 48 else 0.001)
++        self.assertGreater(changed["total_variation"], 0)
++        weights = sampling.sampling_weights(initial, rows, ids)
++        self.assertAlmostEqual(sum(weights), 1)
++        self.assertTrue(all(0.5 / 96 <= w <= 2 / 96 for w in weights))
++        resumed = json.loads(json.dumps(initial))
++        self.assertEqual(sampling.sampling_weights(resumed, rows, ids), weights)
++        sampling.update(initial, rows, ids, lambda _: 0.2)
++        sampling.update(resumed, rows, ids, lambda _: 0.2)
++        self.assertEqual(initial, resumed)
++
++    def test_unsupported_cells_keep_base_mass(self):
++        rows = [dict(group="one", phase=0, material=0, raw_confidence=1, sampling_weight=0.5) for _ in range(2)]
++        state = sampling.initialize(rows, [0, 1], lambda _: 0.1)
++        report = sampling.update(state, rows, [0, 1], lambda _: 0.9)
++        self.assertEqual(report["supported_mass"], 0)
++        self.assertEqual(sampling.sampling_weights(state, rows, [0, 1]), [0.5, 0.5])
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/training/nnue/train.py b/training/nnue/train.py
+index bc1bd67b26fc7b505b6afc8988e9e0409527742c..103186f20b2a4c5f4a1f91b4108a9fda48ba2113 100644
+--- a/training/nnue/train.py
++++ b/training/nnue/train.py
+@@ -146,7 +146,7 @@ def export(net, path, schema, output_mode="residual"):
+     tmp = path.with_suffix(".tmp")
+     with tmp.open("wb") as f:
+         f.write(b"TKNNUE01")
+-        f.write(struct.pack("<III", 1, net.width, schema["channels"]))
++        f.write(struct.pack("<III", schema.get("version", 1), net.width, schema["channels"]))
+         f.write(bytes.fromhex(schema["hash"]))
+         f.write(struct.pack("<III", 4096, 64, int(output_mode == "residual")))
+         w = net.embedding.weight.detach().numpy()
+diff --git a/training/nnue/v6_collect.py b/training/nnue/v6_collect.py
+index d9a352c7756f843a3e64ed0618e42fdafa8a1ada..b7287a99d6a4f85745c75df29a886bd62d5e760e 100644
+--- a/training/nnue/v6_collect.py
++++ b/training/nnue/v6_collect.py
+@@ -189,6 +189,8 @@ def probe_steps(db, config, job, position):
+     )
+     # Holdout exposure is checked against both parent lineages. No relabeling makes it fresh.
+     exposed = db.execute("SELECT 1 FROM parent_features WHERE hash=?", (probe["canonical_position_hash"],)).fetchone()
++    if not exposed and probe.get("legacy_position_hash"):
++        exposed = db.execute("SELECT 1 FROM parent_features WHERE hash=?", (probe["legacy_position_hash"],)).fetchone()
+     eligible = position["split"] != "train" and not position["inherited"] and not exposed
+     if job["teacher"] == config["primary"]:
+         db.execute(
+@@ -216,6 +218,10 @@ def probe_steps(db, config, job, position):
+ 
+ 
+ def execute_steps(db, config, job, position, oracle):
++    if config.get("sensitivity") and job["tier"] in ("settle", "explore"):
++        import v7_pilot_data
++
++        return (yield from v7_pilot_data.execute_steps(db, config, job, position))
+     if job["tier"] == "alternatives":
+         source = db.execute(
+             "SELECT result FROM jobs WHERE position_id=? AND teacher=? AND tier='broad' AND status='completed'",
+@@ -370,7 +376,9 @@ def run(config_path):
+         fcntl.flock(own, fcntl.LOCK_EX | fcntl.LOCK_NB)
+         db = data.connect(out)
+         workers = {}
+-        waiters = runtime.LeasePool(Path(config["control"]), BoundaryLeases)
++        waiters = runtime.LeasePool(
++            Path(config["control"]), BoundaryLeases, reserve=config["workers"] if config.get("sensitivity") else None
++        )
+         end_state = "stopped"
+         last_status = 0
+         try:
+@@ -382,6 +390,12 @@ def run(config_path):
+             db.commit()
+             status(db, config, "waiting_for_cpu", workers)
+             while not STOP.is_set():
++                if (
++                    config.get("sensitivity", {}).get("collection_deadline") is not None
++                    and time.time() >= config["sensitivity"]["collection_deadline"]
++                ):
++                    end_state = "pilot_budget"
++                    break
+                 maintenance = allocation_busy(Path(config["control"]))
+                 candidates = [i for i in indices if i not in workers]
+                 acquired = waiters.update(candidates, maintenance)
+@@ -464,6 +478,10 @@ def run(config_path):
+             for worker in workers.values():
+                 worker.close()
+             db.execute("UPDATE jobs SET status='pending',attempts=max(0,attempts-1) WHERE status='running'")
++            if end_state == "pilot_budget":
++                import v7_pilot_data
++
++                v7_pilot_data.cutoff(db, config)
+             db.commit()
+             if end_state != "failed":
+                 status(db, config, end_state)
+diff --git a/training/nnue/v6_data.py b/training/nnue/v6_data.py
+index b2159f8b427fe0a1951913d4236e1f1dcdd73a45..cd5da4dac50fe23c298203408a0d04a7664c9651 100644
+--- a/training/nnue/v6_data.py
++++ b/training/nnue/v6_data.py
+@@ -73,8 +73,9 @@ def parent_index(db, paths):
+     for path in paths:
+         identities[str(path)] = dataset_storage.sample_digest(path)
+         for row in dataset_storage.rows(path):
+-            if row.get("game_sha256") and row.get("group"):
+-                games[row["game_sha256"]].add((row["group"], row["split"]))
++            game_hash = row.get("game_sha256", row.get("game"))
++            if game_hash and row.get("group"):
++                games[game_hash].add((row["group"], row["split"]))
+             if row["split"] == "train":
+                 if not row.get("canonical_position_hash"):
+                     raise ValueError(f"parent sample lacks canonical feature identity: {path}")
+@@ -143,7 +144,7 @@ def challenge_score(moves, index, result):
+     return max(signals)
+ 
+ 
+-def select_roots(game, game_hash, split, seed, representative=32, challenge=8):
++def select_roots(game, game_hash, split, seed, representative=32, challenge=8, random_challenge_min=2):
+     moves = game["moves"]
+     valid = [i for i, move in enumerate(moves) if move.get("color") in ("Black", "White")]
+     selected = {}
+@@ -159,7 +160,7 @@ def select_roots(game, game_hash, split, seed, representative=32, challenge=8):
+     # No outcome/error mining in holdouts. Random challenges still cover all phases.
+     pool = [i for i in valid if i not in selected]
+     random_order = sorted(pool, key=lambda i: hashed([seed, game_hash, "challenge", i]))
+-    random_quota = max(2, math.ceil(challenge / 4)) if split == "train" else challenge
++    random_quota = max(random_challenge_min, math.ceil(challenge / 4)) if split == "train" else challenge
+     targeted = sorted(pool, key=lambda i: (-challenge_score(moves, i, game["result"])[0], i))
+     challenge_picks = []
+     mate_claims = 0
+@@ -231,11 +232,11 @@ def initialize(db, config):
+             continue
+         digest = hashlib.sha256(raw).hexdigest()
+         target = out / "games" / (digest + ".json")
+-        if not target.exists():
++        if not target.exists() and not config.get("sensitivity"):
+             temp = target.with_suffix(".tmp")
+             temp.write_bytes(raw)
+             temp.replace(target)
+-        elif file_hash(target) != digest:
++        elif target.exists() and file_hash(target) != digest:
+             raise ValueError("frozen game changed")
+         prefix = [{key: move[key] for key in MOVE_KEYS if key in move} for move in game["moves"][:64]]
+         records[digest] = dict(
+@@ -256,6 +257,16 @@ def initialize(db, config):
+     if not records:
+         raise ValueError("no completed games in frozen source")
+     assign_groups(records, prior, config["seed"])
++    if config.get("sensitivity"):
++        import v7_pilot_data
++
++        records = v7_pilot_data.select_games(records, config)
++        for row in records.values():
++            target = Path(row["path"])
++            if not target.exists():
++                shutil.copyfile(row["original"], target)
++            if file_hash(target) != row["id"]:
++                raise ValueError("pilot source game changed during freezing")
+     roots = []
+     for digest, row in sorted(records.items()):
+         db.execute("INSERT OR REPLACE INTO games VALUES(?,?)", (digest, encoded(row)))
+@@ -263,7 +274,13 @@ def initialize(db, config):
+             continue
+         game = json.loads(Path(row["path"]).read_text())
+         for selected in select_roots(
+-            game, digest, row["split"], config["seed"], config["representative"], config["challenge"]
++            game,
++            digest,
++            row["split"],
++            config["seed"],
++            config["representative"],
++            config["challenge"],
++            random_challenge_min=1 if config.get("sensitivity") else 2,
+         ):
+             payload = dict(
+                 selected,
+@@ -376,10 +393,22 @@ def plan_audits(db, config):
+     if get_meta(db, "audit_planned"):
+         return
+     rows = [row for row in root_rows(db, config) if row["result"].get("label")]
+-    audit = mixed_selection(rows, config["audit_roots"], [config["seed"], "audit"], evidence_priority)
++    if config.get("full_v7"):
++        from v7_full_data import audit_selection
++
++        audit = audit_selection(rows, 0.10, [config["seed"], "audit"], evidence_priority)
++    else:
++        audit = mixed_selection(rows, config["audit_roots"], [config["seed"], "audit"], evidence_priority)
+     for row in audit:
+         for teacher in (config["primary"], config["challenger"]):
+             add_job(db, row["id"], teacher, "audit", config["budgets"]["audit"], 20)
++    if config.get("sensitivity"):
++        import v7_pilot_data
++
++        v7_pilot_data.plan(db, config, rows)
++        set_meta(db, "audit_planned", dict(roots=len(audit), sensitivity=True))
++        db.commit()
++        return
+     training = [row for row in rows if row["split"] == "train"]
+     branches = mixed_selection(training, config["branch_roots"], [config["seed"], "branches"], evidence_priority)
+     for row in branches:
+@@ -400,9 +429,16 @@ def plan_deep(db, config):
+         row["gap"] = 0
+         if other and (label := json.loads(other[0]).get("label")):
+             row["gap"] = abs(probability(row["result"]["label"]["score_black"]) - probability(label["score_black"]))
+-    deep = mixed_selection(
+-        rows, config["deep_roots"], [config["seed"], "deep"], lambda row: max(row["gap"], evidence_priority(row))
+-    )
++    if config.get("full_v7"):
++        from v7_full_data import audit_selection
++
++        deep = audit_selection(
++            rows, 0.20, [config["seed"], "deep"], lambda row: max(row["gap"], evidence_priority(row))
++        )
++    else:
++        deep = mixed_selection(
++            rows, config["deep_roots"], [config["seed"], "deep"], lambda row: max(row["gap"], evidence_priority(row))
++        )
+     for row in deep:
+         for teacher in (config["primary"], config["challenger"]):
+             add_job(db, row["id"], teacher, "deep", config["budgets"]["deep"], 40)
+diff --git a/training/nnue/v6_dataset.py b/training/nnue/v6_dataset.py
+index 15c76b000a08ae219fa93890cc9e856f9c3e3d15..be2f30dd41e5fd91cfc2a391b11013f6cf89478c 100644
+--- a/training/nnue/v6_dataset.py
++++ b/training/nnue/v6_dataset.py
+@@ -18,7 +18,8 @@ SCALE = 2822.9057434005167
+ def completed(db):
+     stages = [data.get_meta(db, key) for key in ("initialized", "audit_planned", "deep_planned")]
+     count = db.execute("SELECT count(*) FROM jobs").fetchone()[0]
+-    unfinished = db.execute("SELECT count(*) FROM jobs WHERE status!='completed'").fetchone()[0]
++    allowed = ("completed", "cancelled") if data.get_meta(db, "pilot_cutoff") else ("completed",)
++    unfinished = sum(row["status"] not in allowed for row in db.execute("SELECT status FROM jobs"))
+     return bool(count and all(x is not None for x in stages) and not unfinished)
+ 
+ 
+@@ -57,9 +58,10 @@ def temperature(rows):
+     )
+ 
+ 
+-def sampling_weights(rows):
++def sampling_weights(rows, proportions=None):
+     """One hierarchy: stratum -> group -> game -> phase -> distinct feature row."""
+-    proportions = dict(representative=0.75, challenge=0.20, alternative=0.05)
++    if proportions is None:
++        proportions = dict(representative=0.75, challenge=0.20, alternative=0.05)
+     for split in ("train", "validation", "test"):
+         pool = [r for r in rows if r["split"] == split]
+         tree = defaultdict(lambda: defaultdict(lambda: defaultdict(lambda: defaultdict(list))))
+@@ -86,6 +88,7 @@ def sampling_weights(rows):
+ 
+ def select_rows(db):
+     games = {r["id"]: json.loads(r["payload"]) for r in db.execute("SELECT * FROM games")}
++    omitted = set((data.get_meta(db, "pilot_cutoff") or {}).get("excluded_roots", []))
+     labels = defaultdict(list)
+     for job in db.execute(
+         "SELECT position_id,teacher,tier,result FROM jobs WHERE status='completed' AND tier NOT IN ('outcome','alternatives')"
+@@ -107,6 +110,9 @@ def select_rows(db):
+     excluded = Counter()
+     for raw in db.execute("SELECT * FROM positions ORDER BY game_id,ply,id"):
+         p = json.loads(raw["payload"])
++        if (p.get("parent") or p["id"]) in omitted:
++            excluded["pilot_incomplete_family"] += 1
++            continue
+         probe = json.loads(raw["probe"]) if raw["probe"] else None
+         observations = labels.get(raw["id"], [])
+         if not probe or probe.get("terminal") is not None or not observations:
+@@ -148,6 +154,9 @@ def select_rows(db):
+                 outcome=outcome,
+                 game_path=game["path"],
+                 feature_schema_hash=probe["feature_schema_hash"],
++                pilot_views=p.get("pilot_views", []),
++                legal_promotion=probe.get("legal_promotion", False),
++                material_total=probe.get("material_total", 0),
+             )
+         )
+     scale, calibration = temperature(rows)
+@@ -161,6 +170,7 @@ def select_rows(db):
+         drift = max(max(x) - min(x) for x in by_family.values())
+         gap = max(probs) - min(probs)
+         r["confidence"] = max(0.25, 1 / (1 + (gap / 0.15) ** 2 + (drift / 0.15) ** 2)) if len(probs) > 1 else 0.75
++        r["raw_confidence"] = r["confidence"]
+     # Global feature equivalence: no feature identity can cross a split. Conflicting
+     # histories are withheld; repeated compatible rows get one deterministic vote.
+     buckets = defaultdict(list)
+@@ -172,6 +182,7 @@ def select_rows(db):
+             excluded["feature_split_or_history_conflict"] += len(group)
+             continue
+         chosen = min(group, key=lambda r: r["id"])
++        chosen["pilot_views"] = sorted({view for r in group for view in r.get("pilot_views", [])})
+         # Average duplicate evidence, but do not propagate outcomes between histories.
+         chosen["q"] = sum(r["q"] for r in group) / len(group)
+         chosen["score"] = SCALE * math.log(max(1e-6, chosen["q"]) / max(1e-6, 1 - chosen["q"]))
+@@ -247,14 +258,18 @@ def prepare(config):
+         db.close()
+     counts = Counter(r["split"] for r in rows)
+     groups = {s: {r["group"] for r in rows if r["split"] == s} for s in ("train", "validation", "test")}
+-    if any(counts[s] < 8 for s in groups) or any(
++    required = ("train", "validation") if config.get("sensitivity") else tuple(groups)
++    if any(counts[s] < 8 for s in required) or any(
+         groups[a] & groups[b] for a, b in [("train", "validation"), ("train", "test"), ("validation", "test")]
+     ):
+         raise ValueError("insufficient clean disjoint train/validation/test groups")
+     pairs = ranking_pairs(rows, report["teacher_scale"])
+-    if not pairs:
++    if not pairs and not config.get("sensitivity"):
+         raise ValueError("no independently verified stable sibling pairs for regime D")
+-    schema = json.loads(subprocess.check_output([config["nnue_tool"], "schema"], text=True))
++    schema_args = [config["nnue_tool"], "schema"]
++    if config.get("feature_version"):
++        schema_args.append(str(config["feature_version"]))
++    schema = json.loads(subprocess.check_output(schema_args, text=True))
+     baseline_width = min(config["parents"], key=int)
+     baseline = json.loads(Path(config["parents"][baseline_width]).read_text())
+     baseline["weights"].pop("nnue", None)
+@@ -278,7 +293,10 @@ def prepare(config):
+                         str(out / "baseline.json"),
+                     )
+                     game = r["game"]
+-                result = oracle.call(dict(op="training_features", root_ply=r["ply"], path=r["path"]), lambda _: None)
++                request = dict(op="training_features", root_ply=r["ply"], path=r["path"])
++                if config.get("feature_version"):
++                    request["feature_version"] = config["feature_version"]
++                result = oracle.call(request, lambda _: None)
+                 for key in ("canonical_position_hash", "state_history_hash", "turn", "feature_schema_hash"):
+                     if result[key] != r[key]:
+                         raise ValueError("feature replay mismatch: " + key)
+@@ -343,4 +361,9 @@ if __name__ == "__main__":
+     parser = argparse.ArgumentParser(description=__doc__)
+     parser.add_argument("config", type=Path)
+     args = parser.parse_args()
+-    prepare(json.loads(args.config.read_text()))
++    config = json.loads(args.config.read_text())
++    result = prepare(config)
++    if config.get("sensitivity"):
++        from v7_pilot_data import build_views
++
++        build_views(result, Path(config["out"]) / "views")
+diff --git a/training/nnue/v6_fit.py b/training/nnue/v6_fit.py
+index 6b566386b867bf5551d5e35be413146ae92be7d4..15fa96bbe0f2edc49f7a1dc628f515e9d443253d 100644
+--- a/training/nnue/v6_fit.py
++++ b/training/nnue/v6_fit.py
+@@ -29,13 +29,16 @@ def stop(*_):
+ 
+ 
+ def objective(logits, q, outcome, confidence, regime):
+-    if regime == "C":
++    if regime in ("C", "Cu"):
++        if regime == "Cu":
++            confidence = torch.ones_like(confidence)
+         target = torch.logit(q.clamp(0.01, 0.99))
+         return confidence * (
+             0.8 * 0.25 * F.huber_loss(logits, target, reduction="none", delta=1)
+             + 0.2 * 2 * (torch.sigmoid(logits) - q).square()
+         )
+-    target = torch.where(torch.isfinite(outcome), 0.85 * q + 0.15 * torch.nan_to_num(outcome), q)
++    fraction = 0.30 if regime == "Ao" else 0.15
++    target = torch.where(torch.isfinite(outcome), (1 - fraction) * q + fraction * torch.nan_to_num(outcome), q)
+     return F.binary_cross_entropy_with_logits(logits, target, reduction="none")
+ 
+ 
+@@ -132,7 +135,7 @@ def publish(net, out, parent, schema, samples, features, ids, mode, scale):
+     return dict(max_score_error=max(errors), positions=len(errors), output_mode=mode)
+ 
+ 
+-def fit(config):
++def fit(config, storage_lease=None):
+     global STOP
+     STOP = False
+     signal.signal(signal.SIGTERM, stop)
+@@ -156,10 +159,13 @@ def fit(config):
+     conversion = config.get("prelude", False)
+     regime = config["regime"]
+     retain_material = config.get("retain_material", False)
+-    if not isinstance(retain_material, bool) or (retain_material and (regime not in "CD" or conversion)):
+-        raise ValueError("retain_material is only supported for main C/D runs")
++    residual_regimes = ("A", "Ao", "C", "Cu", "E") if config.get("full_v7") else ("C", "D", "Cu")
++    if not isinstance(retain_material, bool) or (retain_material and (regime not in residual_regimes or conversion)):
++        raise ValueError("retain_material is only supported for main residual training runs")
+     width = config["width"]
+-    if regime not in "ABCD" or len(regime) != 1:
++    if regime not in (
++        ("A", "C", "Ao", "Cu", "E") if config.get("pilot_windows") or config.get("full_v7") else tuple("ABCD")
++    ):
+         raise ValueError("unknown regime")
+     if regime == "D" and not pairs:
+         raise ValueError("ranking regime requires verified pairs")
+@@ -186,7 +192,8 @@ def fit(config):
+     state = None
+     resume_offset, resume_loss, sampler_state = 0, 0.0, None
+     saved_conversion_baseline = None
+-    policy = Policy(min_epochs=4, max_epochs=None, patience=3, lr_reductions=2)
++    adaptive = None
++    policy = Policy(min_epochs=8 if config.get("full_v7") else 4, max_epochs=None, patience=3, lr_reductions=2)
+     tracker = Plateau(math.inf)
+     if checkpoint.exists():
+         state = torch.load(checkpoint, weights_only=True, mmap=True, map_location="cpu")
+@@ -203,6 +210,7 @@ def fit(config):
+         resume_loss = state.get("running_loss", 0.0)
+         sampler_state = state.get("sampler")
+         saved_conversion_baseline = state.get("conversion_baseline")
++        adaptive = state.get("adaptive")
+     elif config.get("start"):
+         net = load_net(Path(config["start"]), schema["features"], width)
+     else:
+@@ -215,6 +223,18 @@ def fit(config):
+         del state
+         gc.collect()
+     weights = [samples[i]["sampling_weight"] for i in train_ids]
++    if regime == "E":
++        import v7_pilot_sampling as adaptive_sampling
++
++        def measure(ids):
++            return evaluate(net, samples, features, ids, 1, scale)["teacher"]
++
++        if adaptive is None:
++            adaptive = adaptive_sampling.initialize(samples, train_ids, measure)
++        weights = adaptive_sampling.sampling_weights(adaptive, samples, train_ids)
++    pilot_windows = config.get("pilot_windows")
++    if pilot_windows is not None and (pilot_windows < 8 or pilot_windows > 12):
++        raise ValueError("pilot requires 8 to 12 matched windows")
+     pair_weights = [p["weight"] for p in pairs]
+     window_draws = config.get("window_draws", 65536)
+     if window_draws < 8 or window_draws % 8:
+@@ -248,16 +268,21 @@ def fit(config):
+                 tracker=vars(tracker),
+                 recipe=data.hashed(recipe),
+                 conversion_baseline=conversion_baseline,
++                adaptive=adaptive,
+             ),
+             temp,
+         )
+         temp.replace(checkpoint)
+ 
+     window = start
+-    while not tracker.stopped and (not conversion or window < 4):
+-        if STOP:
++    while not tracker.stopped and (window < 4 if conversion else window < pilot_windows if pilot_windows else True):
++        if storage_lease is not None:
++            storage_lease.check_headroom()
++        if STOP or time.time() >= config.get("deadline", math.inf):
+             raise InterruptedError("training paused at a resumable window boundary")
+-        alpha = 1 if regime == "A" or retain_material else max(0, 1 - (window + 1) / 4) if conversion else 0
++        alpha = (
++            1 if regime in ("A", "Ao", "E") or retain_material else max(0, 1 - (window + 1) / 4) if conversion else 0
++        )
+         rng = random.Random(config["seed"] + window)
+         draws = rng.choices(train_ids, weights=weights, k=window_draws)
+         running = resume_loss
+@@ -265,13 +290,18 @@ def fit(config):
+             rng.setstate(sampler_state)
+         started = time.time()
+         for first in range(resume_offset, window_draws, 8):
+-            if STOP:
++            if STOP or time.time() >= config.get("deadline", math.inf):
+                 persist(window, first, running, rng.getstate())
+                 raise InterruptedError("training paused at an effective-batch boundary")
+             warmup = min(1.0, 0.1 + 0.9 * (window * window_draws + first + 8) / 32768)
+             for optimizer, peak in ((emb, 1e-4), (dense, 1.5e-4)):
+                 for group in optimizer.param_groups:
+-                    group["lr"] = peak * warmup * (0.5**tracker.reductions)
++                    reductions = (
++                        sum(window >= at for at in (pilot_windows - 4, pilot_windows - 2))
++                        if pilot_windows and not conversion
++                        else tracker.reductions
++                    )
++                    group["lr"] = peak * warmup * (0.5**reductions)
+             emb.zero_grad(set_to_none=True)
+             dense.zero_grad(set_to_none=True)
+             for i in draws[first : first + 8]:
+@@ -329,7 +359,9 @@ def fit(config):
+             conversion_baseline=conversion_baseline,
+             conversion_guard=guard,
+         )
+-        if not conversion and validation["selection"] < best:
++        if not conversion and (
++            (pilot_windows and window + 1 == pilot_windows) or (not pilot_windows and validation["selection"] < best)
++        ):
+             best = validation["selection"]
+             record["export"] = publish(
+                 net,
+@@ -339,10 +371,22 @@ def fit(config):
+                 samples,
+                 features,
+                 val,
+-                "residual" if regime == "A" or retain_material else "total",
++                "residual" if regime in ("A", "Ao", "E") or retain_material else "total",
+                 scale,
+             )
+-        decision = tracker.observe(window + 1, validation["selection"], policy) if not conversion else "continue"
++        decision = (
++            tracker.observe(window + 1, validation["selection"], policy)
++            if not conversion and not pilot_windows
++            else "continue"
++        )
++        if (pilot_windows or config.get("full_v7")) and not conversion:
++            if regime == "E" and window + 1 >= 4:
++                record["adaptive"] = adaptive_sampling.update(adaptive, samples, train_ids, measure)
++                weights = adaptive_sampling.sampling_weights(adaptive, samples, train_ids)
++            if window + 1 in (4, 8, pilot_windows) or (config.get("full_v7") and (window + 1) % 8 == 0):
++                from v7_pilot_report import predictions
++
++                predictions(net, config, window + 1, scale)
+         if decision == "reduce_lr":
+             for opt in (emb, dense):
+                 for group in opt.param_groups:
+@@ -360,7 +404,7 @@ def fit(config):
+             recipe=data.hashed(recipe),
+             windows=window,
+             draws=window * window_draws,
+-            reason="matched_prelude" if conversion else tracker.stopped,
++            reason="matched_prelude" if conversion else "matched_pilot_budget" if pilot_windows else tracker.stopped,
+             best=best if math.isfinite(best) else None,
+         ),
+     )
+@@ -372,7 +416,30 @@ def main():
+     p.add_argument("config", type=Path)
+     a = p.parse_args()
+     try:
+-        fit(json.loads(a.config.read_text()))
++        config = json.loads(a.config.read_text())
++        if config.get("full_v7"):
++            import dataset_storage
++
++            parent = Path(config["parent"])
++            descriptor = json.loads(parent.read_text())["weights"]["nnue"]
++            inputs = [parent, parent.parent / descriptor["file"]]
++            if config.get("start"):
++                inputs.append(Path(config["start"]))
++            checkpoint = Path(config["out"]) / "training.pt"
++            if checkpoint.exists():
++                inputs.append(checkpoint)
++            with dataset_storage.prepare(
++                config["dataset"], config["out"], config["width"], extra_inputs=inputs
++            ) as storage_lease:
++                fit(config, storage_lease)
++            if not config.get("pilot_windows"):
++                dataset_storage.archive_checkpoint(checkpoint)
++            atomic_json(
++                Path(config["out"]) / "storage-complete.json",
++                dict(complete_sha256=data.file_hash(Path(config["out"]) / "complete.json")),
++            )
++        else:
++            fit(config)
+     except InterruptedError:
+         raise SystemExit(75) from None
+ 
+diff --git a/training/nnue/v6_pipeline.py b/training/nnue/v6_pipeline.py
+index 5cff2f5344ab062c5b85d303a90d54fb3e28655d..18389eecc3fdef0dec92a56e581311c0332840f2 100644
+--- a/training/nnue/v6_pipeline.py
++++ b/training/nnue/v6_pipeline.py
+@@ -30,6 +30,14 @@ def configured_widths(config):
+ 
+ 
+ def tasks(config):
++    if config.get("full_v7"):
++        from v7_full import tasks as full_tasks
++
++        return full_tasks(config)
++    if config.get("sensitivity"):
++        from v7_pilot import tasks as pilot_tasks
++
++        return pilot_tasks(config)
+     out = Path(config["out"])
+     result = []
+     widths = configured_widths(config)
+@@ -97,6 +105,12 @@ def finished(out, job):
+     marker = out / job["name"] / "complete.json"
+     if not marker.exists():
+         return False
++    if job["fit"].get("full_v7"):
++        storage = marker.with_name("storage-complete.json")
++        if not storage.exists():
++            return False  # Resume the archival step after an interrupted upload.
++        if json.loads(storage.read_text())["complete_sha256"] != data.file_hash(marker):
++            raise ValueError("storage completion identity mismatch: " + job["name"])
+     cp = out / job["name"] / ("start.pt" if job["fit"].get("prelude") else "model.json")
+     if not cp.exists():
+         raise ValueError("completion marker without artifact: " + job["name"])
+@@ -104,7 +118,9 @@ def finished(out, job):
+         d = json.loads(cp.read_text())["weights"]["nnue"]
+         if data.file_hash(cp.parent / d["file"]) != d["sha256"]:
+             raise ValueError("completed model changed")
+-        expected = "residual" if job["fit"]["regime"] == "A" or job["fit"].get("retain_material") else "total"
++        expected = (
++            "residual" if job["fit"]["regime"] in ("A", "Ao", "E") or job["fit"].get("retain_material") else "total"
++        )
+         if d.get("output_mode") != expected:
+             raise ValueError("completed model output mode differs")
+     return True
+@@ -144,7 +160,11 @@ def run(config):
+     atomic(pinned, config)
+     with (out / "pipeline.lock").open("a+") as own:
+         fcntl.flock(own, fcntl.LOCK_EX | fcntl.LOCK_NB)
+-        pool = LeasePool(Path(config["control"]), BoundaryLeases)
++        pool = LeasePool(
++            Path(config["control"]),
++            BoundaryLeases,
++            reserve=config.get("max_parallel", 4) if config.get("sensitivity") else None,
++        )
+         held = {}
+         running = {}
+         pausing = set()
+@@ -152,6 +172,13 @@ def run(config):
+         jobs = tasks(config)
+         try:
+             while not STOP:
++                if (
++                    config.get("sensitivity")
++                    and not config.get("full_v7")
++                    and time.time() >= config["training_deadline"]
++                ):
++                    atomic(out / "status.json", dict(state="pilot_budget", updated=time.time()))
++                    return
+                 report = dict(
+                     updated=time.time(),
+                     pid=os.getpid(),
+@@ -168,7 +195,9 @@ def run(config):
+                 # to commit its final status and release its process lock.
+                 collection = Path(config["catalogue"]).parent
+                 status = json.loads((collection / "status.json").read_text())
+-                ready = ready and status.get("state") == "completed"
++                ready = ready and status.get("state") in (
++                    ("completed", "pilot_budget") if config.get("sensitivity") else ("completed",)
++                )
+                 if not ready:
+                     atomic(
+                         out / "status.json",
+@@ -183,7 +212,12 @@ def run(config):
+                         time.sleep(1)
+                         continue
+                 maintenance = allocation_busy(Path(config["control"]))
+-                acquired = pool.update([i for i in config["lease_indices"] if i not in held], maintenance)
++                acquired = pool.update(
++                    [i for i in config["lease_indices"] if i not in held]
++                    if len(held) < config.get("max_parallel", 6)
++                    else [],
++                    maintenance,
++                )
+                 if acquired:
+                     held[acquired[0]] = acquired[1]
+                 for name, (proc, _cpu, log) in list(running.items()):
+@@ -206,9 +240,10 @@ def run(config):
+                         job = next(j for j in jobs if j["name"] == name)
+                         if not finished(out, job):
+                             raise ValueError("trainer exited without completion: " + name)
+-                        # Finished optimizer state is no longer needed; preserve inference
+-                        # models and shared prelude starts to bound disk usage.
+-                        (out / name / "training.pt").unlink(missing_ok=True)
++                        # Full v7 verifies archival before eviction. Legacy campaigns
++                        # retain their existing disposable-checkpoint behavior.
++                        if not job["fit"].get("full_v7"):
++                            (out / name / "training.pt").unlink(missing_ok=True)
+                 used = {cpu for _, cpu, _ in running.values()}
+                 if maintenance:
+                     for name, (proc, _cpu, _log) in running.items():
+@@ -218,9 +253,19 @@ def run(config):
+                     for cpu in list(held):
+                         if cpu not in used:
+                             held.pop(cpu).close()
+-                if not prepared and not running and (out / "dataset/dataset.json").exists():
++                if (
++                    not prepared
++                    and not running
++                    and (out / "dataset/dataset.json").exists()
++                    and (not config.get("sensitivity") or (out / "views/views.json").exists())
++                ):
+                     dataset.verify(out / "dataset")
+                     prepared = True
++                if config.get("sensitivity") and not config.get("full_v7"):
++                    from v7_pilot import calibrate_training
++
++                    calibrate_training(config)
++                    jobs = tasks(config)
+                 done = {j["name"] for j in jobs if finished(out, j)}
+                 if prepared and len(done) == len(jobs):
+                     atomic(
+@@ -264,6 +309,8 @@ def run(config):
+                                 threads=1,
+                                 window_draws=config.get("window_draws", 65536),
+                             )
++                            if config.get("sensitivity"):
++                                fit.update(job["fit"])
+                             path = out / (name + ".json")
+                             atomic(path, fit)
+                             args = [config["python"], str(Path(__file__).with_name("v6_fit.py")), str(path)]
+diff --git a/training/nnue/v6_runtime.py b/training/nnue/v6_runtime.py
+index 83357ed7e5813df9270ed58c5d35eb1a146feee4..7f99777943b455beee7041619a93f6d70f2438d8 100644
+--- a/training/nnue/v6_runtime.py
++++ b/training/nnue/v6_runtime.py
+@@ -13,13 +13,24 @@ import v6_teachers as teachers
+ class LeasePool:
+     """Never replace a cancelled blocking waiter until its thread has exited."""
+ 
+-    def __init__(self, control, factory):
++    def __init__(self, control, factory, reserve=None):
+         self.control = control
+         self.factory = factory
+         self.waiting = {}
+         self.retired = {}
++        self.reservation = None
++        if reserve is not None:
++            from v7_pilot_reservation import Reservation
++
++            self.reservation = Reservation(control, reserve)
+ 
+     def update(self, candidates, maintenance):
++        if self.reservation:
++            if maintenance:
++                self.reservation.close()
++            else:
++                assigned = self.reservation.refresh()
++                candidates = [i for i in candidates if i in assigned]
+         self.retired = {
+             index: waiter
+             for index, waiter in self.retired.items()
+@@ -45,6 +56,8 @@ class LeasePool:
+         return None
+ 
+     def close(self):
++        if self.reservation:
++            self.reservation.close()
+         for waiter in (*self.waiting.values(), *self.retired.values()):
+             waiter.close()
+ 
+@@ -113,6 +126,8 @@ class Worker:
+             if self.oracle.ready.get("collection_protocol") != 1:
+                 raise ValueError("worker lacks v6 collection protocol")
+             self.binding = key
++        if config.get("feature_version"):
++            request = dict(request, feature_version=config["feature_version"])
+         return self.oracle.call(request, self.events.put)
+ 
+     def assign(self, job, position, game, config):
+diff --git a/training/nnue/v7_full.py b/training/nnue/v7_full.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..12b4403ee797297c6c96b235fdf46a73c9438cac
+--- /dev/null
++++ b/training/nnue/v7_full.py
+@@ -0,0 +1,277 @@
++"""Full v7 campaign: versioned inputs, three views, five residual recipes, two widths."""
++
++import argparse
++import fcntl
++import json
++import os
++import signal
++import subprocess
++import time
++from pathlib import Path
++
++import v6_collect as collect
++import v6_data as data
++import v6_teachers as teachers
++from v6_runtime import LeasePool
++from v7_pilot import check_training_python, training_python
++
++WIDTHS = (256, 384)
++REGIMES = ("A", "Ao", "C", "Cu", "E")
++VIEWS = ("S1", "S2", "S3")
++
++
++def tasks(config):
++    out = Path(config["out"])
++    jobs = []
++    for width in WIDTHS:
++        jobs.append(
++            dict(
++                name=f"prelude-{width}-A",
++                dependencies=[],
++                fit=dict(
++                    width=width,
++                    regime="A",
++                    prelude=True,
++                    full_v7=True,
++                    parent=config["parents"][str(width)],
++                    dataset=str(out / "views/S1"),
++                    seed=20261113,
++                ),
++            )
++        )
++    for view in VIEWS:
++        for regime in REGIMES:
++            for width in WIDTHS:
++                jobs.append(
++                    dict(
++                        name=f"NNUE_W{width}_v7_{view}_{regime}",
++                        dependencies=[f"prelude-{width}-A"],
++                        fit=dict(
++                            width=width,
++                            regime=regime,
++                            full_v7=True,
++                            retain_material=True,
++                            parent=config["parents"][str(width)],
++                            start=str(out / f"prelude-{width}-A/start.pt"),
++                            dataset=str(out / "views" / view),
++                            pilot_probe_dataset=str(out / "dataset"),
++                            seed=20261113,
++                        ),
++                    )
++                )
++    return jobs
++
++
++def prepare(args):
++    check_training_python(args.python)
++    collect.prepare(args)
++    out = args.out.resolve()
++    config = json.loads((out / "config.json").read_text())
++    config.update(
++        full_v7=True,
++        feature_version=2,
++        workers=6,
++        lease_indices=[7, 1, 3, 4, 5, 6],
++        representative=8,
++        challenge=2,
++        roots_per_group=40,
++        explore_roots_per_group=4,
++        sensitivity=dict(continuation_plies=3),
++        pilot_roots=256,
++        pilot_challenger=32,
++        audit_roots=0,
++        deep_roots=0,
++        branch_roots=0,
++        branch_audit_roots=0,
++        branch_deep_roots=0,
++    )
++    state = json.loads((out / "source-state.json").read_text())
++    ratings = json.loads((args.run / "order-neutral-ratings.json").read_text())
++    parents = {}
++    selected = {}
++    identities = dict(config["identities"])
++    for width in WIDTHS:
++        eligible = []
++        for entrant in state["entrants"]:
++            if entrant["id"] in state.get("retired", []) or entrant.get("engine"):
++                continue
++            model = json.loads(Path(entrant["model"]).read_text())
++            net = model.get("weights", {}).get("nnue", {})
++            if net.get("width") == width and net.get("output_mode", "residual") == "residual":
++                eligible.append(entrant)
++        leader, rating = teachers.select_leader(dict(state, entrants=eligible), ratings)
++        frozen = teachers.freeze_model(Path(leader["model"]), out / "original-parents")
++        identities.update(frozen["identities"])
++        parents[str(width)] = frozen["path"]
++        selected[str(width)] = dict(id=leader["id"], rating=rating, model=frozen)
++    nnue_tool = str(args.nnue_tool.resolve())
++    identities[nnue_tool] = data.file_hash(nnue_tool)
++    data.validate_config(config)
++    collect.atomic(out / "config.json", config)
++    collect.atomic(out / "parent-selection.json", selected)
++    pipeline = dict(
++        out=str(out / "training"),
++        catalogue=str(out / "catalogue.sqlite"),
++        collection_config=str(out / "config.json"),
++        control=config["control"],
++        parents={str(w): str(out / f"parent-v2-{w}/model.json") for w in WIDTHS},
++        original_parents=parents,
++        identities=identities,
++        lease_indices=config["lease_indices"],
++        binary=config["binary"],
++        nnue_tool=nnue_tool,
++        python=training_python(args.python),
++        full_v7=True,
++        feature_version=2,
++        sensitivity=True,
++        max_parallel=args.trainers,
++        window_draws=65536,
++    )
++    collect.atomic(out / "pipeline.json", pipeline)
++    collect.atomic(
++        out / "prepared.json",
++        dict(
++            revision=args.revision,
++            candidate_games=sum(s["status"] == "done" for s in state["slots"]),
++            parents=selected,
++            input_schema=2,
++            recipes=list(REGIMES),
++            widths=list(WIDTHS),
++            views=list(VIEWS),
++            fixed_material=True,
++            admission=False,
++        ),
++    )
++
++
++def migrate_parents(out, config, stopped):
++    pool = LeasePool(Path(config["control"]), collect.BoundaryLeases, reserve=1)
++    lease = None
++    previous_affinity = os.sched_getaffinity(0)
++    try:
++        while lease is None:
++            if stopped():
++                raise InterruptedError("migration paused while waiting for a CPU lease")
++            acquired = pool.update(config["lease_indices"], collect.allocation_busy(Path(config["control"])))
++            if acquired:
++                cpu, lease = acquired
++                os.sched_setaffinity(0, {cpu})
++                pool.close()
++            else:
++                time.sleep(1)
++        from v7_migrate import migrate
++
++        schemas = [
++            json.loads(subprocess.check_output([config["nnue_tool"], "schema", str(v)], text=True)) for v in (1, 2)
++        ]
++        for version, schema in enumerate(schemas, 1):
++            collect.atomic(out / f"schema-v{version}.json", schema)
++        for width in WIDTHS:
++            result = migrate(config["original_parents"][str(width)], *schemas, out / f"parent-v2-{width}")
++            model = Path(config["parents"][str(width)])
++            config["identities"][str(model)] = result["model_sha256"]
++            config["identities"][str(model.parent / result["network"])] = result["network_sha256"]
++    finally:
++        pool.close()
++        if lease:
++            lease.close()
++        os.sched_setaffinity(0, previous_affinity)
++
++
++def run(path):
++    out = path.resolve()
++    if not (out / "prepared.json").exists():
++        raise ValueError("full v7 preparation did not complete; campaign did not start")
++    with (out / "campaign.lock").open("a+") as lock:
++        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
++        config = json.loads((out / "pipeline.json").read_text())
++        child = None
++        stopping = False
++
++        def stop(*_):
++            nonlocal stopping
++            stopping = True
++            if child and child.poll() is None:
++                child.terminate()
++
++        signal.signal(signal.SIGTERM, stop)
++        signal.signal(signal.SIGINT, stop)
++        try:
++            check_training_python(config["python"])
++            if not (out / "migration-done.json").exists():
++                collect.atomic(out / "campaign-status.json", dict(state="migration", updated=time.time()))
++                migrate_parents(out, config, lambda: stopping)
++                collect.atomic(out / "pipeline.json", config)
++                collect.atomic(out / "migration-done.json", dict(completed=time.time()))
++            for stage, module, arguments in (
++                ("collection", "v6_collect.py", ["run", str(out / "config.json")]),
++                ("training", "v6_pipeline.py", [str(out / "pipeline.json")]),
++            ):
++                if stopping:
++                    raise InterruptedError("full v7 campaign paused")
++                marker = out / (stage + "-done.json")
++                if marker.exists():
++                    continue
++                collect.atomic(out / "campaign-status.json", dict(state=stage, updated=time.time()))
++                with (out / (stage + ".log")).open("ab") as log:
++                    child = subprocess.Popen(
++                        [config["python"], str(Path(__file__).with_name(module)), *arguments],
++                        stdout=log,
++                        stderr=subprocess.STDOUT,
++                        env=dict(os.environ, OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1"),
++                    )
++                    code = child.wait()
++                if stopping:
++                    raise InterruptedError("full v7 campaign paused")
++                if code:
++                    raise RuntimeError(f"{stage} failed ({code}); inspect {stage}.log; subsequent stages did not start")
++                status_path = out / ("status.json" if stage == "collection" else "training/status.json")
++                status = json.loads(status_path.read_text())
++                if status["state"] != "completed":
++                    raise RuntimeError(f"{stage} exited without completing: {status['state']}")
++                collect.atomic(marker, dict(completed=time.time()))
++            ready = json.loads((out / "training/ready.json").read_text())
++            if len(ready["models"]) != 30:
++                raise ValueError("full matrix is incomplete")
++            collect.atomic(
++                out / "campaign-status.json",
++                dict(
++                    state="trained_awaiting_playing_evaluation",
++                    models=ready["models"],
++                    updated=time.time(),
++                    admission=False,
++                    fresh_test_used=False,
++                ),
++            )
++        except Exception as error:
++            collect.atomic(
++                out / "campaign-status.json",
++                dict(
++                    state="paused" if isinstance(error, InterruptedError) else "failed",
++                    error=str(error),
++                    updated=time.time(),
++                ),
++            )
++            raise
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    commands = parser.add_subparsers(dest="command", required=True)
++    prep = commands.add_parser("prepare")
++    for name in ("out", "run", "source-repo", "binary", "nnue-tool", "python"):
++        prep.add_argument("--" + name, type=Path, required=True)
++    prep.add_argument("--parent-samples", type=Path, action="append", required=True)
++    prep.add_argument("--revision", required=True)
++    prep.add_argument("--lease-index", type=int, default=7)
++    prep.add_argument("--trainers", type=int, choices=(1, 2), default=1)
++    commands.add_parser("run").add_argument("out", type=Path)
++    args = parser.parse_args()
++    if args.command == "prepare":
++        prepare(args)
++    else:
++        run(args.out)
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/training/nnue/v7_full_data.py b/training/nnue/v7_full_data.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..36637b45643f0a2a92a0c72f334d5602044a4f1f
+--- /dev/null
++++ b/training/nnue/v7_full_data.py
+@@ -0,0 +1,63 @@
++"""Full v7 sampling: all eligible families, capped games, untouched inherited splits."""
++
++import datetime
++import math
++from collections import defaultdict
++
++import v6_data as data
++
++
++def completion_time(row):
++    value = row.get("timestamp")
++    if isinstance(value, (int, float)):
++        return float(value)
++    if isinstance(value, str):
++        parsed = datetime.datetime.fromisoformat(value.replace("Z", "+00:00"))
++        if parsed.tzinfo is None:
++            parsed = parsed.replace(tzinfo=datetime.timezone.utc)
++        return parsed.timestamp()
++    raise ValueError("fresh v7 groups need recorded completion timestamps for the recent test split")
++
++
++def select_games(records, config):
++    groups = defaultdict(list)
++    for row in records.values():
++        if not row["quarantine"]:
++            groups[row["group"]].append(row)
++    fresh = [key for key, rows in groups.items() if not any(r["inherited"] for r in rows)]
++    if len(fresh) < config.get("minimum_fresh_groups", 100):
++        raise ValueError("insufficient fresh related groups for independent v7 validation/test")
++    count = max(1, math.ceil(len(fresh) * 0.10))
++    recent = sorted(fresh, key=lambda key: (max(completion_time(r) for r in groups[key]), key))[-count:]
++    test = set(recent)
++    validation = set(
++        sorted(
++            (key for key in fresh if key not in test), key=lambda key: data.hashed([config["seed"], "validation", key])
++        )[:count]
++    )
++    for key in fresh:
++        split = "test" if key in test else "validation" if key in validation else "train"
++        for row in groups[key]:
++            row["split"] = split
++    roots_per_game = config["representative"] + config["challenge"]
++    limit = config.get("roots_per_group", 40) // roots_per_game
++    if limit < 1:
++        raise ValueError("group cap cannot accommodate one game's root allocation")
++    selected = {}
++    for _key, rows in sorted(groups.items()):
++        candidates = sorted(rows, key=lambda row: data.hashed([config["seed"], "game-coverage", row["id"]]))[:limit]
++        for row in candidates:
++            selected[row["id"]] = row
++    return selected
++
++
++def audit_selection(rows, fraction, seed, priority):
++    selected = []
++    for split in ("train", "validation", "test"):
++        subset = [row for row in rows if row["split"] == split]
++        count = math.ceil(len(subset) * fraction)
++        if split == "train":
++            selected.extend(data.mixed_selection(subset, count, [seed, split], priority))
++        else:
++            selected.extend(sorted(subset, key=lambda row: data.hashed([seed, split, row["id"]]))[:count])
++    return selected
+diff --git a/training/nnue/v7_migrate.py b/training/nnue/v7_migrate.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..53526d4b6ddc1d6164e25b93fd17a947e3a11a10
+--- /dev/null
++++ b/training/nnue/v7_migrate.py
+@@ -0,0 +1,126 @@
++"""Stream v1 residual checkpoints into v2; preserve dense layers and fixed material."""
++
++import argparse
++import hashlib
++import json
++import os
++import struct
++from pathlib import Path
++
++
++def digest(path):
++    value = hashlib.sha256()
++    with Path(path).open("rb") as stream:
++        for chunk in iter(lambda: stream.read(65536), b""):
++            value.update(chunk)
++    return value.hexdigest()
++
++
++def atomic(path, value):
++    temporary = path.with_suffix(path.suffix + ".tmp")
++    temporary.write_text(json.dumps(value, indent=2) + "\n")
++    temporary.replace(path)
++
++
++def migrate(parent_path, old, new, output):
++    parent_path, output = Path(parent_path), Path(output)
++    parent = json.loads(parent_path.read_text())
++    descriptor = parent["weights"]["nnue"]
++    source = parent_path.parent / descriptor["file"]
++    if old["version"] != 1 or new["version"] != 2:
++        raise ValueError("migration requires feature versions 1 -> 2")
++    for schema in (old, new):
++        if schema["features"] != 2592 * schema["channels"] or len(schema["names"]) > schema["channels"]:
++            raise ValueError("invalid feature dimensions")
++        if len(set(schema["names"])) != len(schema["names"]):
++            raise ValueError("duplicate canonical feature names")
++        names_hash = hashlib.sha256(json.dumps(schema["names"], separators=(",", ":")).encode()).hexdigest()
++        if names_hash != schema["names_hash"]:
++            raise ValueError("feature names hash mismatch")
++    if descriptor.get("output_mode", "residual") != "residual":
++        raise ValueError("v7 retains fixed material; parent must be residual")
++    if descriptor["feature_hash"] != old["names_hash"] or digest(source) != descriptor["sha256"]:
++        raise ValueError("parent content or feature identity mismatch")
++    identity = dict(parent_sha256=digest(parent_path), old_schema=old["hash"], new_schema=new["hash"])
++    marker = output / "migration.json"
++    if marker.exists():
++        saved = json.loads(marker.read_text())
++        if saved["identity"] != identity or digest(output / saved["network"]) != saved["network_sha256"]:
++            raise ValueError("migration output changed or belongs to another parent")
++        if digest(output / "model.json") != saved["model_sha256"]:
++            raise ValueError("migrated model metadata changed")
++        return saved
++    output.mkdir(parents=True, exist_ok=True)
++    width = descriptor["width"]
++    # Old jump channels mixed reflection conventions. Do not transplant those
++    # ambiguous learned rows; shared ordinary movement rows retain their meanings.
++    shared = {name: i for i, name in enumerate(old["names"]) if not name.startswith(("jump:", "knight:"))}
++    copied = [(shared[name], i) for i, name in enumerate(new["names"]) if name in shared]
++    temporary = output / "network.tmp"
++    row_bytes = 2 * width
++    dense_bytes = width * 4 + 2 * width * 32 + 32 * 4 + 32 * 32 + 32 * 4 + 33 * 4
++    with source.open("rb") as src, temporary.open("wb") as dst:
++        header = src.read(64)
++        if len(header) != 64 or header[:8] != b"TKNNUE01":
++            raise ValueError("invalid checkpoint header")
++        if struct.unpack("<III", header[8:20]) != (1, width, old["channels"]):
++            raise ValueError("parent header dimensions mismatch")
++        if header[20:52].hex() != old["hash"] or struct.unpack("<III", header[52:64]) != (4096, 64, 1):
++            raise ValueError("parent feature schema, quantization or material mode mismatch")
++        dst.write(
++            header[:8] + struct.pack("<III", 2, width, new["channels"]) + bytes.fromhex(new["hash"]) + header[52:]
++        )
++        for _ in range(2592):
++            previous = src.read(old["channels"] * row_bytes)
++            if len(previous) != old["channels"] * row_bytes:
++                raise ValueError("truncated parent embedding")
++            current = bytearray(new["channels"] * row_bytes)
++            for before, after in copied:
++                current[after * row_bytes : (after + 1) * row_bytes] = previous[
++                    before * row_bytes : (before + 1) * row_bytes
++                ]
++            dst.write(current)
++        dense = src.read(dense_bytes)
++        if len(dense) != dense_bytes or src.read(1):
++            raise ValueError("invalid parent checkpoint length")
++        dst.write(dense)
++        dst.flush()
++        os.fsync(dst.fileno())
++    network_hash = digest(temporary)
++    target = output / ("nnue-" + network_hash + ".bin")
++    temporary.replace(target)
++    parent["name"] = output.name
++    parent["weights"]["nnue"] = dict(
++        descriptor, file=target.name, sha256=network_hash, feature_hash=new["names_hash"], output_mode="residual"
++    )
++    atomic(output / "model.json", parent)
++    result = dict(
++        identity=identity,
++        network=target.name,
++        network_sha256=network_hash,
++        model_sha256=digest(output / "model.json"),
++        width=width,
++        copied_channels=[new["names"][i] for _, i in copied],
++        zero_channels=[name for name in new["names"] if name not in shared],
++        dense_layers="byte-identical",
++        fixed_material="unchanged",
++    )
++    atomic(marker, result)
++    return result
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("parent", type=Path)
++    parser.add_argument("old_schema", type=Path)
++    parser.add_argument("new_schema", type=Path)
++    parser.add_argument("output", type=Path)
++    args = parser.parse_args()
++    result = migrate(
++        args.parent, json.loads(args.old_schema.read_text()), json.loads(args.new_schema.read_text()), args.output
++    )
++    print(json.dumps({k: result[k] for k in ("width", "network_sha256", "dense_layers", "fixed_material")}))
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/training/nnue/v7_pilot.py b/training/nnue/v7_pilot.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..8a539793a45361a63818bf163d5de87467c97313
+--- /dev/null
++++ b/training/nnue/v7_pilot.py
+@@ -0,0 +1,316 @@
++"""Deployable, resumable sixteen-hour v7 sensitivity pilot; never admits models."""
++
++import argparse
++import fcntl
++import json
++import os
++import signal
++import subprocess
++import time
++from pathlib import Path
++
++import v6_collect as collect
++import v6_data as data
++import v6_teachers as teachers
++
++VARIANTS = (("A", "S1"), ("A", "S2"), ("A", "S3"), ("Ao", "S1"), ("C", "S1"), ("Cu", "S1"), ("E", "S1"))
++
++
++def training_python(path):
++    # Resolving a venv's Python symlink loses its pyvenv.cfg and installed packages.
++    return str(Path(path).expanduser().absolute())
++
++
++def check_training_python(path):
++    """Check package discovery cheaply; real imports/training run under CPU leases."""
++    probe = (
++        "import importlib.util, sys; "
++        "missing = [name for name in ('numpy', 'torch') if importlib.util.find_spec(name) is None]; "
++        "sys.exit('missing training packages: ' + ', '.join(missing) if missing else 0)"
++    )
++    try:
++        subprocess.run([training_python(path), "-c", probe], check=True, capture_output=True, text=True, timeout=30)
++    except (OSError, subprocess.SubprocessError) as error:
++        detail = getattr(error, "stderr", "") or str(error)
++        raise RuntimeError(f"training Python preflight failed for {path}: {detail[:1000]}") from error
++
++
++def tasks(config):
++    out = Path(config["out"])
++    budget = out / "pilot-budget.json"
++    frozen = json.loads(budget.read_text()) if budget.exists() else {}
++    windows = frozen.get("windows", 8 if config.get("pilot_short") else 12)
++    draws = frozen.get("window_draws", config.get("window_draws", 65536))
++    common = dict(
++        width=256,
++        parent=config["parents"]["256"],
++        pilot_windows=windows,
++        window_draws=draws,
++        deadline=config["training_deadline"],
++    )
++    jobs = [
++        dict(
++            name="prelude-256-A",
++            dependencies=[],
++            fit=dict(
++                common,
++                regime="A",
++                prelude=True,
++                dataset=str(out / "views/S1"),
++                seed=20261112,
++                window_draws=config.get("prelude_draws", config.get("window_draws", 65536)),
++            ),
++        )
++    ]
++    for regime, view in VARIANTS:
++        for seed in (20261112, 20261113):
++            jobs.append(
++                dict(
++                    name=f"pilot-256-{regime}-{view}-{seed}",
++                    dependencies=["prelude-256-A"],
++                    fit=dict(
++                        common,
++                        regime=regime,
++                        retain_material=regime in ("C", "Cu"),
++                        dataset=str(out / "views" / view),
++                        pilot_probe_dataset=str(out / "dataset"),
++                        seed=seed,
++                        start=str(out / "prelude-256-A/start.pt"),
++                    ),
++                )
++            )
++    # Paired seeds and controls first; an interrupted run exposes missing comparisons.
++    return jobs
++
++
++def calibrate_training(config):
++    """Freeze one common budget after the shared prelude, before any treatment starts."""
++    out = Path(config["out"])
++    path = out / "pilot-budget.json"
++    if path.exists() or not (out / "prelude-256-A/complete.json").exists():
++        return
++    metrics = json.loads((out / "prelude-256-A/metrics.json").read_text())
++    seconds = sorted(r["seconds"] for r in metrics)[len(metrics) // 2]
++    available = max(0, config["training_deadline"] - time.time())
++    # Four waves at four workers. Reserve 25% for exports, probes and adaptive audits.
++    windows = next((n for n in (12, 10, 8) if 4 * n * seconds * 1.25 <= available), 8)
++    draws = config.get("window_draws", 65536)
++    predicted = 4 * windows * seconds * 1.25
++    at_risk = 4 * 8 * seconds * 1.25 > available
++    if config.get("pilot_short"):
++        # Keep four ordinary + four adaptive windows, reducing all arms equally.
++        # Leave five minutes for exports plus a 2x allowance for treatment overhead.
++        windows = 8
++        prelude_draws = config.get("prelude_draws", draws)
++        affordable = int(max(0, available - 300) * prelude_draws / (4 * windows * max(seconds, 0.001) * 2))
++        draws = max(512, min(draws, affordable) // 512 * 512)
++        predicted = 4 * windows * seconds * draws / prelude_draws * 2 + 300
++        at_risk = predicted > available
++    collect.atomic(
++        path,
++        dict(
++            windows=windows,
++            window_draws=draws,
++            prelude_window_seconds=seconds,
++            available_seconds=available,
++            predicted_seconds=predicted,
++            minimum_budget_at_risk=at_risk,
++        ),
++    )
++
++
++def prepare(args):
++    check_training_python(args.python)
++    collect.prepare(args)
++    out = args.out.resolve()
++    config = json.loads((out / "config.json").read_text())
++    config.update(
++        workers=6,
++        lease_indices=[7, 1, 3, 4, 5, 6],
++        representative=4,
++        challenge=2,
++        pilot_roots=32,
++        pilot_challenger=16,
++        audit_roots=192,
++        deep_roots=32,
++        branch_roots=0,
++        branch_audit_roots=0,
++        branch_deep_roots=0,
++        sensitivity=dict(train_groups=384, validation_groups=96, collection_deadline=0),
++    )
++    state = json.loads((out / "source-state.json").read_text())
++    fit = json.loads((args.run / "order-neutral-ratings.json").read_text())
++    eligible = []
++    for entrant in state["entrants"]:
++        if entrant["id"] in state.get("retired", []) or entrant.get("engine"):
++            continue
++        descriptor = json.loads(Path(entrant["model"]).read_text())
++        net = descriptor.get("weights", {}).get("nnue", {})
++        if net.get("width") == 256 and net.get("output_mode", "residual") == "residual":
++            eligible.append(entrant)
++    parent, rating = teachers.select_leader(dict(state, entrants=eligible), fit)
++    frozen = teachers.freeze_model(Path(parent["model"]), out / "parent")
++    collect.atomic(
++        out / "parent-selection.json",
++        dict(
++            id=parent["id"],
++            rating=rating,
++            model=frozen,
++            policy="current order-neutral leader among active residual 256-wide models",
++        ),
++    )
++    data.validate_config(config)
++    collect.atomic(out / "config.json", config)
++    pipeline = dict(
++        out=str(out / "training"),
++        catalogue=str(out / "catalogue.sqlite"),
++        collection_config=str(out / "config.json"),
++        control=config["control"],
++        parents={"256": frozen["path"]},
++        identities=dict(
++            frozen["identities"],
++            **{
++                config["binary"]: data.file_hash(config["binary"]),
++                str(args.nnue_tool.resolve()): data.file_hash(args.nnue_tool),
++            },
++        ),
++        lease_indices=config["lease_indices"],
++        binary=config["binary"],
++        nnue_tool=str(args.nnue_tool.resolve()),
++        python=training_python(args.python),
++        sensitivity=True,
++        training_deadline=0,
++        max_parallel=4,
++    )
++    collect.atomic(out / "pipeline.json", pipeline)
++    collect.atomic(
++        out / "prepared.json",
++        dict(
++            revision=args.revision,
++            parent=parent["id"],
++            teachers=config["initial_teachers"]["models"],
++            planned_hours=16,
++            input_schema="legacy v1; full v7 identity inputs deferred",
++            admission=False,
++        ),
++    )
++
++
++def stage_state(out, stage):
++    if stage == "diagnostics":
++        report = json.loads((out / "report.json").read_text())
++        return "incomplete" if report["incomplete_runs"] or report.get("incomplete_diagnostics") else "completed"
++    status = out / ("status.json" if stage == "collection" else "training/status.json")
++    state = json.loads(status.read_text())["state"]
++    if state not in ("completed", "pilot_budget"):
++        raise ValueError(f"{stage} exited without completing or reaching its recorded pilot budget: {state}")
++    if stage == "collection":
++        import v6_dataset
++
++        db = v6_dataset.connect(out / "catalogue.sqlite")
++        try:
++            if not v6_dataset.completed(db):
++                raise ValueError("collection has no complete usable catalogue; training did not start")
++        finally:
++            db.close()
++    return state
++
++
++def run(path):
++    out = path.resolve()
++    if not (out / "prepared.json").exists():
++        raise ValueError("pilot preparation did not complete; pilot did not start")
++    with (out / "pilot.lock").open("a+") as lock:
++        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
++        timing = out / "timing.json"
++        if not timing.exists():
++            start = time.time()
++            collect.atomic(
++                timing,
++                dict(
++                    start=start,
++                    collection_deadline=start + 8 * 3600,
++                    training_deadline=start + 14 * 3600,
++                    deadline=start + 16 * 3600,
++                ),
++            )
++        times = json.loads(timing.read_text())
++        config = json.loads((out / "config.json").read_text())
++        config["sensitivity"]["collection_deadline"] = times["collection_deadline"]
++        collect.atomic(out / "config.json", config)
++        pipeline = json.loads((out / "pipeline.json").read_text())
++        pipeline["training_deadline"] = times["training_deadline"]
++        collect.atomic(out / "pipeline.json", pipeline)
++        child = None
++
++        def stop(*_):
++            if child and child.poll() is None:
++                child.terminate()
++            raise InterruptedError("pilot paused; durable stages can resume")
++
++        signal.signal(signal.SIGTERM, stop)
++        signal.signal(signal.SIGINT, stop)
++        try:
++            check_training_python(pipeline["python"])
++            for stage, module, argument in (
++                ("collection", "v6_collect.py", ["run", str(out / "config.json")]),
++                ("training", "v6_pipeline.py", [str(out / "pipeline.json")]),
++                ("diagnostics", "v7_pilot_report.py", [str(out)]),
++            ):
++                marker = out / (stage + "-done.json")
++                if marker.exists():
++                    continue
++                collect.atomic(out / "pilot-status.json", dict(state=stage, updated=time.time(), **times))
++                with (out / (stage + ".log")).open("ab") as log:
++                    child = subprocess.Popen(
++                        [pipeline["python"], str(Path(__file__).with_name(module)), *argument],
++                        stdout=log,
++                        stderr=subprocess.STDOUT,
++                        env=dict(os.environ, OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1"),
++                    )
++                    code = child.wait()
++                if code:
++                    raise RuntimeError(f"{stage} failed ({code}); see {stage}.log; subsequent stages did not start")
++                collect.atomic(marker, dict(completed=time.time(), state=stage_state(out, stage)))
++            collect.atomic(
++                out / "pilot-status.json",
++                dict(
++                    state="completed_with_incomplete_runs"
++                    if stage_state(out, "diagnostics") == "incomplete"
++                    else "completed",
++                    updated=time.time(),
++                    **times,
++                ),
++            )
++        except Exception as error:
++            collect.atomic(
++                out / "pilot-status.json",
++                dict(
++                    state="paused" if isinstance(error, InterruptedError) else "failed",
++                    error=str(error),
++                    updated=time.time(),
++                    **times,
++                ),
++            )
++            raise
++        finally:
++            if child and child.poll() is None:
++                child.terminate()
++                child.wait()
++
++
++if __name__ == "__main__":
++    parser = argparse.ArgumentParser(description=__doc__)
++    commands = parser.add_subparsers(dest="command", required=True)
++    prep = commands.add_parser("prepare")
++    for name in ("out", "run", "source-repo", "binary", "nnue-tool", "python"):
++        prep.add_argument("--" + name, type=Path, required=True)
++    prep.add_argument("--parent-samples", type=Path, action="append", required=True)
++    prep.add_argument("--revision", required=True)
++    prep.add_argument("--lease-index", type=int, default=7)
++    commands.add_parser("run").add_argument("out", type=Path)
++    args = parser.parse_args()
++    if args.command == "prepare":
++        prepare(args)
++    else:
++        run(args.out)
+diff --git a/training/nnue/v7_pilot_data.py b/training/nnue/v7_pilot_data.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..12a9bdd87f2dc9920a3f8f4531eaac5137db4458
+--- /dev/null
++++ b/training/nnue/v7_pilot_data.py
+@@ -0,0 +1,253 @@
++"""V7 sensitivity pilot: bounded views composed from the shared v6 collector."""
++
++import json
++import os
++from collections import defaultdict
++from pathlib import Path
++
++import v6_data as data
++
++
++def select_games(records, config):
++    """Keep complete split identities; sample one game per related group."""
++    if config.get("full_v7"):
++        from v7_full_data import select_games as full_select_games
++
++        return full_select_games(records, config)
++    groups = defaultdict(list)
++    for row in records.values():
++        if (
++            not row["quarantine"]
++            and row["split"] != "test"
++            and not (row["split"] == "validation" and row.get("inherited"))
++        ):
++            groups[(row["split"], row["group"])].append(row)
++    selected = {}
++    for split, limit in (
++        ("train", config["sensitivity"]["train_groups"]),
++        ("validation", config["sensitivity"]["validation_groups"]),
++    ):
++        keys = sorted((key for key in groups if key[0] == split), key=lambda key: data.hashed([config["seed"], key]))[
++            :limit
++        ]
++        for key in keys:
++            row = min(groups[key], key=lambda item: data.hashed([config["seed"], item["id"]]))
++            selected[row["id"]] = row
++    return selected
++
++
++def membership(db, key, *members):
++    row = json.loads(db.execute("SELECT payload FROM positions WHERE id=?", (key,)).fetchone()[0])
++    row["pilot_views"] = sorted(set(row.get("pilot_views", [])) | set(members))
++    db.execute("UPDATE positions SET payload=? WHERE id=?", (data.encoded(row), key))
++
++
++def saved_move(row):
++    if row is None:
++        return None
++    extra = row["data"]
++    if isinstance(extra, dict) and "TwoStep" in extra:
++        step = extra["TwoStep"]
++        extra = dict(TwoStep=dict(intermediate=dict(file=step["intermediate_file"], rank=step["intermediate_rank"])))
++    return {
++        "from": dict(file=row["from_file"], rank=row["from_rank"]),
++        "to": dict(file=row["to_file"], rank=row["to_rank"]),
++        "promoted": row["promoted"],
++        "data": extra,
++    }
++
++
++def add_child(db, config, root, path, members):
++    payload = dict(
++        root,
++        path=path,
++        parent=root.get("parent") or root["id"],
++        stratum="alternative",
++        selection="pilot_legal_path",
++        saved=None,
++        outcome=None,
++        outcome_eligible=False,
++    )
++    payload.pop("id", None)
++    payload.pop("pilot_views", None)
++    key = data.add_position(db, payload)
++    membership(db, key, *members)
++    data.add_job(db, key, config["primary"], "child", config["budgets"]["broad"], 26)
++    return key
++
++
++def plan(db, config, rows):
++    """S2 operates on all sampled roots; S3 takes one root per source group."""
++    by_group = defaultdict(list)
++    for row in rows:
++        membership(db, row["id"], "S1:" + row["stratum"], "S3:" + row["stratum"])
++        if row["stratum"] == "representative":
++            membership(db, row["id"], "S2:anchor")
++        data.add_job(db, row["id"], config["primary"], "settle", config["q_budget_ms"], 25)
++        by_group[row["group"]].append(row)
++    for group in sorted(by_group):
++        count = config.get("explore_roots_per_group", 1)
++        roots = sorted(by_group[group], key=lambda r: data.hashed([config["seed"], "explore", r["id"]]))[:count]
++        for root in roots:
++            data.add_job(db, root["id"], config["primary"], "explore", 0, 30)
++
++
++def settle_steps(db, config, position, members):
++    result = yield (
++        dict(
++            op="collection_settle",
++            root_ply=position["ply"],
++            path=position["path"],
++            depth=6,
++            time_ms=config["q_budget_ms"],
++        ),
++        lambda _: None,
++    )
++    line = result.get("settled_line")
++    if line is not None and not result.get("quiescence", {}).get("aborted", False):
++        if not line:
++            membership(db, position["id"], *members)
++        else:
++            add_child(db, config, position, position["path"] + line, members)
++    return dict(settled=line is not None, changed=bool(line), probe=result, label=None)
++
++
++def execute_steps(db, config, job, position):
++    if job["tier"] == "settle":
++        return (yield from settle_steps(db, config, position, ["S2:settled_" + position["stratum"]]))
++    source = db.execute(
++        "SELECT result FROM jobs WHERE position_id=? AND teacher=? AND tier='broad' AND status='completed'",
++        (position["id"], config["primary"]),
++    ).fetchone()
++    label = json.loads(source[0])["label"]
++    game = json.loads(db.execute("SELECT payload FROM games WHERE id=?", (position["game_id"],)).fetchone()[0])
++    # The saved move at this root is the move at ply, while saved evaluations refer to ply-1.
++    record = json.loads(Path(game["path"]).read_text())
++    played = record["moves"][position["ply"] - 1] if position["ply"] <= len(record["moves"]) else None
++    played = saved_move(played)
++    candidates = [label["best"], *[x["move"] for x in label["candidates"]]]
++    teacher_move = next((mv for mv in candidates if mv is not None and mv != played), None)
++    seed = int(data.hashed([config["seed"], position["id"], "random"])[0:16], 16)
++    random_result = yield (
++        dict(
++            op="collection_moves",
++            root_ply=position["ply"],
++            path=[],
++            sampling_seed=seed,
++            candidates=[played] if played else [],
++        ),
++        lambda _: None,
++    )
++    moves = [("teacher", teacher_move), ("random", random_result.get("move"))]
++    reports = []
++    for arm, move in moves:
++        if move is None or move == played or any(move == x["initial"] for x in reports):
++            continue
++        path = [move]
++        members = ["S3:alternative"]
++        if arm == "teacher":
++            members.append("S1:alternative")
++        key = add_child(db, config, position, path, members)
++        child = json.loads(db.execute("SELECT payload FROM positions WHERE id=?", (key,)).fetchone()[0])
++        if arm == "teacher":
++            yield from settle_steps(db, config, child, ["S2:settled_alternative"])
++        for _ in range(config["sensitivity"].get("continuation_plies", 3)):
++            events = []
++            final = yield (
++                dict(op="search", root_ply=position["ply"], path=path, depth=64, time_ms=config["budgets"]["broad"]),
++                events.append,
++            )
++            finished = [event for event in events if event.get("event") == "iteration"]
++            if not finished or final.get("terminal") is not None:
++                break
++            best = max(finished, key=lambda event: event["depth"]).get("best")
++            if best is None:
++                break
++            path = [*path, best]
++        endpoint = dict(child, path=path)
++        report = yield from settle_steps(db, config, endpoint, ["S3:alternative"])
++        if report["settled"] and not report["changed"]:
++            add_child(db, config, position, path, ["S3:alternative"])
++        reports.append(dict(arm=arm, initial=move, path=path, settled=report["settled"]))
++    return dict(arms=reports, random_categories=random_result.get("category_counts"), label=None)
++
++
++def cutoff(db, config):
++    """Retain only families with all mandatory position-creation/label jobs complete."""
++    excluded = set()
++    for row in db.execute(
++        "SELECT p.payload,j.tier FROM jobs j JOIN positions p ON p.id=j.position_id "
++        "WHERE j.status IN ('pending','running')"
++    ):
++        if row["tier"] in ("broad", "child", "settle", "explore"):
++            p = json.loads(row["payload"])
++            excluded.add(p.get("parent") or p["id"])
++    db.execute(
++        "UPDATE jobs SET status='cancelled',error='pilot collection budget' WHERE status IN ('pending','running')"
++    )
++    data.set_meta(db, "pilot_cutoff", dict(excluded_roots=sorted(excluded), reason="elapsed_budget"))
++    for key in ("audit_planned", "deep_planned"):
++        if data.get_meta(db, key) is None:
++            data.set_meta(db, key, dict(reason="pilot_budget_before_stage"))
++    db.commit()
++
++
++def build_views(source, out):
++    """Shared immutable feature bytes, with explicit per-view sampling masses."""
++    import v6_dataset as dataset
++    from v6_collect import atomic as atomic_json
++
++    source = Path(source)
++    identity = dataset.verify(source)
++    rows = [json.loads(line) for line in (source / "samples.jsonl").read_text().splitlines()]
++    policies = {
++        "S1": dict(representative=0.75, challenge=0.20, alternative=0.05),
++        "S2": dict(representative=0.25, settled_representative=0.50, settled_challenge=0.20, settled_alternative=0.05),
++        "S3": dict(representative=0.50, challenge=0.10, alternative=0.40),
++    }
++    manifests = {}
++    for name, masses in policies.items():
++        target = Path(out) / name
++        target.mkdir(parents=True, exist_ok=True)
++        selected = []
++        for original in rows:
++            roles = {view.split(":", 1)[1] for view in original["pilot_views"] if view.startswith(name + ":")}
++            if original["split"] != "train" and "S1:representative" in original["pilot_views"]:
++                roles.add("representative")
++            for role in sorted(roles):
++                if role == "anchor":
++                    role = "representative"
++                if role not in masses:
++                    continue
++                row = dict(original, stratum=role, confidence=original["raw_confidence"])
++                selected.append(row)
++        training = [r for r in selected if r["split"] == "train"]
++        if not training or not any(r["split"] == "validation" and r["stratum"] == "representative" for r in selected):
++            raise ValueError(f"{name} lacks training or common representative validation")
++        required = "settled_" if name == "S2" else "alternative" if name == "S3" else "representative"
++        if not any(r["stratum"].startswith(required) for r in training):
++            raise ValueError(f"{name} has no evidence for its intervention")
++        dataset.sampling_weights(selected, masses)
++        for file in identity["files"]:
++            if file in ("samples.jsonl", "audit.json"):
++                continue
++            if not (target / file).exists():
++                os.link(source / file, target / file)
++        with (target / "samples.jsonl").open("w") as f:
++            for row in selected:
++                f.write(data.encoded(row) + "\n")
++        report = dict(
++            view=name,
++            counts={s: sum(r["split"] == s for r in selected) for s in ("train", "validation", "test")},
++            unique_training=len({r["id"] for r in training}),
++            groups=len({r["group"] for r in training}),
++            requested_masses=masses,
++            actual_masses={s: sum(r["sampling_weight"] for r in training if r["stratum"] == s) for s in masses},
++            outcome_mass=sum(r["sampling_weight"] for r in training if r["outcome"] is not None),
++        )
++        atomic_json(target / "audit.json", report)
++        hashes = {file: data.file_hash(target / file) for file in identity["files"]}
++        atomic_json(target / "dataset.json", dict(identity, files=hashes, pilot_view=name))
++        manifests[name] = dict(path=str(target), **report)
++    atomic_json(Path(out) / "views.json", manifests)
++    return manifests
+diff --git a/training/nnue/v7_pilot_report.py b/training/nnue/v7_pilot_report.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..1e1d5dd8a713a09e147523bc9cb6b8da9f21d0e3
+--- /dev/null
++++ b/training/nnue/v7_pilot_report.py
+@@ -0,0 +1,329 @@
++"""Matched-window predictions, group uncertainty and isolated move-choice screening."""
++
++import json
++import os
++import random
++import statistics
++import sys
++import time
++from collections import defaultdict
++from pathlib import Path
++
++import v6_data as data
++from v6_collect import BoundaryLeases, Oracle, accepted_label, allocation_busy, atomic
++from v6_runtime import LeasePool
++from v7_pilot import VARIANTS, tasks
++
++
++def predictions(net, config, window, scale):
++    import numpy as np
++    import torch
++
++    from v6_fit import prediction
++
++    source = Path(config["pilot_probe_dataset"])
++    features = np.memmap(source / "features.bin", dtype="<u4", mode="r")
++    rows = [json.loads(line) for line in (source / "samples.jsonl").read_text().splitlines()]
++    result = []
++    with torch.no_grad():
++        for i, row in enumerate(rows):
++            if row["split"] != "validation":
++                continue
++            p = torch.sigmoid(prediction(net, rows, features, [i], 1, scale)).item()
++            result.append(
++                dict(
++                    id=row["id"],
++                    group=row["group"],
++                    q=row["q"],
++                    outcome=row["outcome"],
++                    p=p,
++                    views=row["pilot_views"],
++                    phase=row["phase"],
++                    promotion=row["legal_promotion"],
++                    range_two_movers=row["range_two_movers"],
++                )
++            )
++    atomic(Path(config["out"]) / f"predictions-{window}.json", result)
++
++
++def interval(values):
++    if len(values) < 2:
++        return None
++    rng = random.Random(20261112)
++    means = sorted(statistics.mean(rng.choices(values, k=len(values))) for _ in range(500))
++    return [means[12], means[487]]
++
++
++def contrast(base, candidate):
++    if {r["id"] for r in base} != {r["id"] for r in candidate}:
++        raise ValueError("comparison probe positions differ")
++    other = {r["id"]: r for r in candidate}
++    groups = defaultdict(list)
++    for row in base:
++        if "S1:representative" in row["views"]:
++            groups[row["group"]].append((row, other[row["id"]]))
++    shifts, teacher, outcome = [], [], []
++    for pairs in groups.values():
++        shifts.append(statistics.mean(abs(a["p"] - b["p"]) for a, b in pairs))
++        teacher.append(statistics.mean((b["p"] - a["q"]) ** 2 - (a["p"] - a["q"]) ** 2 for a, b in pairs))
++        eligible = [(a, b) for a, b in pairs if a["outcome"] is not None]
++        if eligible:
++            outcome.append(
++                statistics.mean((b["p"] - a["outcome"]) ** 2 - (a["p"] - a["outcome"]) ** 2 for a, b in eligible)
++            )
++    changes = sorted(abs(a["p"] - other[a["id"]]["p"]) for a in base)
++    if not shifts or not changes:
++        return dict(classification="inconclusive: no common representative groups")
++    mean = statistics.mean(shifts)
++    p90 = changes[int(0.9 * (len(changes) - 1))]
++    slices = {}
++    for key, condition in (
++        ("promotion", lambda r: r["promotion"]),
++        ("range_two_movers", lambda r: bool(r["range_two_movers"])),
++        ("S3 alternatives", lambda r: "S3:alternative" in r["views"]),
++        ("S2 settled", lambda r: any(v.startswith("S2:settled") for v in r["views"])),
++    ):
++        selected = [r for r in base if condition(r)]
++        grouped = defaultdict(list)
++        for r in selected:
++            grouped[r["group"]].append(abs(r["p"] - other[r["id"]]["p"]))
++        if grouped:
++            slices[key] = dict(
++                groups=len(grouped), mean_abs_probability=statistics.mean(statistics.mean(v) for v in grouped.values())
++            )
++    active = (
++        mean >= 0.005
++        or p90 >= 0.02
++        or any(v["groups"] >= 20 and v["mean_abs_probability"] >= 0.005 for v in slices.values())
++    )
++    return dict(
++        groups=len(groups),
++        mean_abs_probability=mean,
++        row_p90_abs_probability=p90,
++        teacher_brier_delta=statistics.mean(teacher),
++        teacher_group_bootstrap_95=interval(teacher),
++        outcome_brier_delta=statistics.mean(outcome) if outcome else None,
++        outcome_group_bootstrap_95=interval(outcome),
++        outcome_groups=len(outcome),
++        slices=slices,
++        classification="inconclusive: fewer than 20 independent validation groups"
++        if len(groups) < 20
++        else "material prediction effect; direction requires review"
++        if active
++        else "small effect at tested scale",
++    )
++
++
++def move_panel(root, config, deadline):
++    """One leased CPU; fixed common roots, candidate moves, then a common teacher."""
++    training = root / "training"
++    rows = [json.loads(line) for line in (training / "dataset/samples.jsonl").read_text().splitlines()]
++    by_group = {}
++    for row in sorted(rows, key=lambda r: data.hashed(r["id"])):
++        if row["split"] == "validation" and "S1:representative" in row["pilot_views"]:
++            by_group.setdefault(row["group"], row)
++    selected = list(by_group.values())[:16]
++    models = {
++        job["name"]: str(training / job["name"] / "model.json")
++        for job in tasks(config)
++        if not job["fit"].get("prelude")
++        and job["fit"]["seed"] == 20261112
++        and (training / job["name"] / "complete.json").exists()
++    }
++    result = []
++    teacher = teachers_snapshot(root)
++    output = root / "move-panel"
++    output.mkdir(exist_ok=True)
++
++    def search(row, model, path, milliseconds):
++        oracle = Oracle(
++            dict(binary=config["binary"], request_timeout_seconds=90),
++            dict(game=row["game_path"], start_ply=1),
++            output,
++            model,
++        )
++        events = []
++        try:
++            final = oracle.call(
++                dict(op="search", root_ply=row["ply"], path=path, depth=64, time_ms=milliseconds),
++                lambda e: events.append(e) if e["event"] == "iteration" else None,
++            )
++            return accepted_label(events, final)
++        finally:
++            oracle.close()
++
++    for row in selected:
++        if time.time() >= deadline - 120 or allocation_busy(Path(config["control"])):
++            break
++        choices = {name: search(row, path, row["path"], 2000) for name, path in models.items()}
++        distinct = {
++            data.encoded(label["best"]): label["best"] for label in choices.values() if label and label.get("best")
++        }
++        adjudication = {}
++        if len(distinct) > 1:
++            for key, move in distinct.items():
++                if time.time() >= deadline - 60:
++                    break
++                adjudication[key] = search(row, teacher, row["path"] + [move], 10000)
++        scored = {key: label["score_black"] * row["turn"] for key, label in adjudication.items() if label}
++        regrets = {
++            name: max(scored.values()) - scored[data.encoded(label["best"])]
++            for name, label in choices.items()
++            if label and data.encoded(label["best"]) in scored
++        }
++        result.append(
++            dict(
++                id=row["id"],
++                group=row["group"],
++                choices=choices,
++                teacher_children=adjudication,
++                regret_in_teacher_score_units=regrets,
++            )
++        )
++        atomic(
++            root / "move-panel.json",
++            dict(
++                teacher=teacher,
++                completed_roots=len(result),
++                rows=result,
++                interpretation="2-second candidate choices; 10-second teacher child scores in Black orientation; screening only",
++            ),
++        )
++    return dict(
++        roots=len(result),
++        models=len(models),
++        changed_choice_roots=sum(
++            len({data.encoded(v["best"]) for v in r["choices"].values() if v}) > 1 for r in result
++        ),
++    )
++
++
++def teachers_snapshot(root):
++    import v6_teachers
++
++    config = json.loads((root / "config.json").read_text())
++    snapshot = v6_teachers.snapshot(config)
++    atomic(root / "diagnostic-teacher.json", snapshot)
++    return snapshot["models"]["primary"]["path"]
++
++
++def report(root):
++    config = json.loads((root / "pipeline.json").read_text())
++    times = json.loads((root / "timing.json").read_text())
++    out = root / "training"
++    pool = LeasePool(Path(config["control"]), BoundaryLeases, reserve=1)
++    lease = None
++    try:
++        while time.time() < times["deadline"]:
++            acquired = pool.update(config["lease_indices"], allocation_busy(Path(config["control"])))
++            if acquired:
++                index, lease = acquired
++                os.sched_setaffinity(0, {json.loads((root / "config.json").read_text())["cpus"][index]})
++                os.environ["TACTICAL_LEASE_FD"] = str(lease.fileno())
++                break
++            time.sleep(1)
++        if lease is None:
++            missing = [j["name"] for j in tasks(config)[1:] if not (out / j["name"] / "complete.json").exists()]
++            atomic(
++                root / "report.json",
++                dict(
++                    incomplete_runs=missing,
++                    incomplete_diagnostics=True,
++                    reason="no diagnostic CPU lease before deadline",
++                    comparisons={},
++                    **times,
++                ),
++            )
++            (root / "report.md").write_text(
++                "# V7 sensitivity pilot\n\nDiagnostics are inconclusive: no CPU lease was available before the deadline. No unleased analysis was started.\n"
++            )
++            return
++        comparisons = {}
++        for regime, view in VARIANTS:
++            for seed in (20261112, 20261113):
++                name = f"pilot-256-{regime}-{view}-{seed}"
++                control = f"pilot-256-{'C' if regime == 'Cu' else 'A'}-S1-{seed}"
++                for window in (4, 8, 10, 12):
++                    paths = [out / n / f"predictions-{window}.json" for n in (control, name)]
++                    if all(p.exists() for p in paths):
++                        comparisons[f"{name}/window-{window}"] = contrast(*(json.loads(p.read_text()) for p in paths))
++        noise = {}
++        for regime in ("A", "C"):
++            for window in (4, 8, 10, 12):
++                paths = [
++                    out / f"pilot-256-{regime}-S1-{seed}/predictions-{window}.json" for seed in (20261112, 20261113)
++                ]
++                if all(p.exists() for p in paths):
++                    noise[f"{regime}/window-{window}"] = contrast(*(json.loads(p.read_text()) for p in paths))
++        actuation = {}
++        reference_ids = set()
++        for view in ("S1", "S2", "S3"):
++            path = out / "views" / view / "samples.jsonl"
++            if not path.exists():
++                continue
++            rows = [json.loads(line) for line in path.read_text().splitlines()]
++            rows = [r for r in rows if r["split"] == "train"]
++            if view == "S1":
++                reference_ids = {r["id"] for r in rows}
++            confidence = [r["confidence"] for r in rows]
++            actuation[view] = dict(
++                rows=len(rows),
++                groups=len({r["group"] for r in rows}),
++                unique_positions=len({r["id"] for r in rows}),
++                mass_outside_S1=sum(r["sampling_weight"] for r in rows if r["id"] not in reference_ids),
++                confidence_cv=statistics.pstdev(confidence) / statistics.mean(confidence),
++                Ao_target_shift=sum(
++                    r["sampling_weight"] * 0.15 * abs(r["outcome"] - r["q"]) for r in rows if r["outcome"] is not None
++                ),
++            )
++        adaptive = {}
++        for path in out.glob("pilot-256-E-*/metrics.json"):
++            adaptive[path.parent.name] = [r["adaptive"] for r in json.loads(path.read_text()) if "adaptive" in r]
++        panel = (
++            move_panel(root, config, times["deadline"])
++            if lease and (out / "dataset/dataset.json").exists()
++            else dict(skipped="no leased capacity before deadline")
++        )
++        jobs = tasks(config)[1:]
++        missing = [j["name"] for j in jobs if not (out / j["name"] / "complete.json").exists()]
++        result = dict(
++            comparisons=comparisons,
++            seed_noise=noise,
++            actuation=actuation,
++            adaptive=adaptive,
++            move_panel=panel,
++            incomplete_runs=missing,
++            interpretation="development sensitivity only; no Elo claim or final-test use",
++            **times,
++        )
++        atomic(root / "report.json", result)
++        lines = [
++            "# V7 sensitivity pilot",
++            "",
++            f"Completed runs: {len(jobs) - len(missing)}/{len(jobs)}. Fixed material; legacy input schema.",
++            "",
++            "Matched-window changes use the same validation roots. Negative Brier deltas favor the variant. Bootstrap intervals resample related-game groups; compare both seeds with seed_noise in report.json.",
++            "",
++        ]
++        for name, value in comparisons.items():
++            if name.endswith("window-" + str(tasks(config)[-1]["fit"]["pilot_windows"])):
++                lines.append(
++                    f"- {name}: {value['classification']}; mean probability shift {value.get('mean_abs_probability', 0):.5f}, teacher Brier delta {value.get('teacher_brier_delta', 0):+.6f}."
++                )
++        lines.extend(
++            [
++                "",
++                f"Incomplete runs: {', '.join(missing) or 'none'}.",
++                "",
++                "Inspect actuation and adaptive sections before interpreting a small effect. Missing windows, too few supported groups, or no adaptive updates make the relevant hypothesis inconclusive. The move panel is a shallow diagnostic, not a tournament result. Pilot validation is now development data.",
++            ]
++        )
++        (root / "report.md").write_text("\n".join(lines) + "\n")
++    finally:
++        pool.close()
++        if lease:
++            lease.close()
++
++
++if __name__ == "__main__":
++    report(Path(sys.argv[1]))
+diff --git a/training/nnue/v7_pilot_reservation.py b/training/nnue/v7_pilot_reservation.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..cf2f6656a58778bd141e10d099d0c3dd0d86d51c
+--- /dev/null
++++ b/training/nnue/v7_pilot_reservation.py
+@@ -0,0 +1,71 @@
++"""Use the tournament's existing game-boundary demand protocol for pilot CPUs."""
++
++import fcntl
++import json
++import os
++import time
++from pathlib import Path
++
++
++def alive(pid):
++    if not isinstance(pid, int) or pid <= 0:
++        return False
++    try:
++        os.kill(pid, 0)
++    except ProcessLookupError:
++        return False
++    return True
++
++
++class Reservation:
++    def __init__(self, control, maximum, pid=None):
++        if not 1 <= maximum <= 6:
++            raise ValueError("pilot reservations must preserve the two game workers")
++        self.control = Path(control)
++        self.path = self.control / "analysis-demand.json"
++        self.maximum = maximum
++        self.pid = os.getpid() if pid is None else pid
++        self.updated = 0
++
++    def read(self):
++        return json.loads(self.path.read_text()) if self.path.exists() else {}
++
++    def write(self, value):
++        temporary = self.path.with_name(f".pilot-demand-{self.pid}.tmp")
++        temporary.write_text(json.dumps(value) + "\n")
++        temporary.replace(self.path)
++
++    def refresh(self):
++        now = time.time()
++        if now - self.updated >= 5:
++            with (self.control / "allocation.lock").open("a+") as lock:
++                try:
++                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
++                except BlockingIOError:
++                    return []
++                current = self.read()
++                if (
++                    current.get("pid") != self.pid
++                    and alive(current.get("pid"))
++                    and now - current.get("updated", 0) < 30
++                ):
++                    raise RuntimeError(
++                        "another live analyzer owns the tournament reservations; pilot did not take them"
++                    )
++                assigned = current.get("assigned", []) if current.get("pid") == self.pid else []
++                if len(assigned) > self.maximum or any(i not in (1, 3, 4, 5, 6, 7) for i in assigned):
++                    raise ValueError("invalid pilot CPU reservation")
++                self.write(dict(pid=self.pid, pending=self.maximum, assigned=assigned, updated=now, owner="v7-pilot"))
++                self.updated = now
++        current = self.read()
++        return current.get("assigned", []) if current.get("pid") == self.pid else []
++
++    def close(self):
++        self.updated = 0
++        with (self.control / "allocation.lock").open("a+") as lock:
++            try:
++                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
++            except BlockingIOError:
++                return  # The owner's exit/30-second expiry also releases demand.
++            if self.read().get("pid") == self.pid:
++                self.write(dict(pid=0, pending=0, assigned=[], updated=time.time(), owner="v7-pilot"))
+diff --git a/training/nnue/v7_pilot_sampling.py b/training/nnue/v7_pilot_sampling.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..dd7b95a31b59d45a68b54ec3beb6e015a6a4ae98
+--- /dev/null
++++ b/training/nnue/v7_pilot_sampling.py
+@@ -0,0 +1,93 @@
++"""Bounded, training-only hard-situation sampling for the v7 sensitivity pilot."""
++
++import math
++
++
++def cell(row):
++    ratio = row["material"] / max(1, row.get("material_total", 0))
++    balance = -1 if ratio < -0.05 else 1 if ratio > 0.05 else 0
++    return f"{row['phase']}/{balance}/{int(row.get('legal_promotion', False))}"
++
++
++def partition(rows, ids, minimum=20):
++    """Merge unsupported promotion cells, then material cells, within each phase."""
++    keys = {i: cell(rows[i]) for i in ids}
++    for level in (2, 1):
++        families = {}
++        for i, key in keys.items():
++            prefix = "/".join(key.split("/")[:level])
++            support = families.setdefault(prefix, {}).setdefault(key, set())
++            if rows[i].get("raw_confidence", 0) >= 0.5:
++                support.add(rows[i]["group"])
++        for prefix, children in families.items():
++            if any(len(groups) < minimum for groups in children.values()):
++                keys = {i: prefix if k in children else k for i, k in keys.items()}
++    support = {}
++    for i, key in keys.items():
++        if rows[i].get("raw_confidence", 0) >= 0.5:
++            support.setdefault(key, set()).add(rows[i]["group"])
++    return {i: key if len(support.get(key, ())) >= minimum else "unsupported" for i, key in keys.items()}
++
++
++def initialize(rows, ids, measure, limit=2048):
++    keys = partition(rows, ids)
++    groups = {}
++    for i in ids:
++        if keys[i] != "unsupported" and rows[i].get("raw_confidence", 0) >= 0.5:
++            groups.setdefault(rows[i]["group"], []).append(i)
++    # Round-robin selection keeps large games from occupying the fixed audit.
++    audit = []
++    for offset in range(max((len(v) for v in groups.values()), default=0)):
++        audit.extend(v[offset] for _, v in sorted(groups.items()) if offset < len(v))
++        if len(audit) >= limit:
++            audit = audit[:limit]
++            break
++    cells = {}
++    for i in audit:
++        cells.setdefault(keys[i], []).append(i)
++    # The capped audit itself must retain the independent-group support.
++    cells = {k: v for k, v in cells.items() if len({rows[i]["group"] for i in v}) >= 20}
++    keys = {str(i): k if k in cells else "unsupported" for i, k in keys.items()}
++    initial = {k: measure(v) for k, v in cells.items()}
++    return dict(
++        keys=keys, audit=cells, initial=initial, ema=dict(initial), multipliers=dict.fromkeys(cells, 1.0), updates=0
++    )
++
++
++def update(state, rows, ids, measure):
++    for key, audit in state["audit"].items():
++        state["ema"][key] = 0.8 * state["ema"][key] + 0.2 * measure(audit)
++    ratios = {k: v / max(state["initial"][k], 0.002) for k, v in state["ema"].items()}
++    mass = dict.fromkeys(ratios, 0.0)
++    for i in ids:
++        key = state["keys"][str(i)]
++        if key in mass:
++            mass[key] += rows[i]["sampling_weight"]
++    if ratios and max(ratios.values()) > 0:
++        # Positive floor makes the mass-preserving root attainable even at zero error.
++        ratios = {k: max(v, 1e-8) for k, v in ratios.items()}
++        lower, upper = 0.0, 2 / min(ratios.values())
++        for _ in range(80):
++            middle = (lower + upper) / 2
++            value = sum(mass[k] * min(2, max(0.5, middle * ratios[k])) for k in mass)
++            if value < sum(mass.values()):
++                lower = middle
++            else:
++                upper = middle
++        state["multipliers"] = {k: min(2, max(0.5, (lower + upper) / 2 * v)) for k, v in ratios.items()}
++    else:
++        state["multipliers"] = dict.fromkeys(ratios, 1.0)
++    state["updates"] += 1
++    weights = sampling_weights(state, rows, ids)
++    if not math.isclose(sum(weights), sum(rows[i]["sampling_weight"] for i in ids), abs_tol=1e-8):
++        raise ValueError("adaptive sampler changed total mass")
++    return dict(
++        multipliers=dict(state["multipliers"]),
++        supported_mass=sum(mass.values()),
++        total_variation=sum(abs(w - rows[i]["sampling_weight"]) for i, w in zip(ids, weights, strict=True)) / 2,
++        updates=state["updates"],
++    )
++
++
++def sampling_weights(state, rows, ids):
++    return [rows[i]["sampling_weight"] * state["multipliers"].get(state["keys"][str(i)], 1.0) for i in ids]
