@@ -93,7 +93,7 @@ fn build_record(
     let move_count = moves.len();
     GameRecordV2 {
         format_version: FORMAT_VERSION,
-        rules_version: crate::training::record::RulesVersion::PieceRules349,
+        rules_version: crate::training::record::RulesVersion::CURRENT,
         game_id,
         seed: config.seed,
         black: config.black.clone(),
@@ -350,26 +350,26 @@ pub fn replay_to_end(record: &GameRecordV2) -> Result<GameState, String> {
 
 /// Snapshot after applying the first `ply` recorded moves (0 = start).
 pub fn replay_to_ply(record: &GameRecordV2, ply: usize) -> Result<GameState, String> {
-    let mut state = record.start.to_state()?;
+    let mut state = record.replay_start()?;
     let end = ply.min(record.moves.len());
-    replay_moves(&mut state, &record.game_id, &record.moves[..end])?;
+    replay_moves(&mut state, record, &record.moves[..end])?;
     Ok(state)
 }
 
 /// Advance a replay through the next contiguous block of recorded moves.
 pub(super) fn replay_moves(
     state: &mut GameState,
-    game_id: &str,
+    record: &GameRecordV2,
     moves: &[crate::game_history::MoveRecord],
 ) -> Result<(), String> {
     for mr in moves {
         let mv = crate::game_history::GameHistory::record_to_move(mr)?;
         let turn_before = state.get_current_turn();
-        let _ = state.make_move(mv);
+        let _ = state.apply_recorded_move(mv, record.rules_version);
         if state.get_current_turn() == turn_before {
             return Err(format!(
                 "Replay failed at move {} in game {}",
-                mr.move_number, game_id
+                mr.move_number, record.game_id
             ));
         }
     }
@@ -579,10 +579,10 @@ mod tests {
             "../../tests/fixtures/progress_draw_free_tiger.json"
         ))
         .unwrap();
-        let mut state = game.start.to_state().unwrap();
+        let mut state = game.replay_start().unwrap();
         let mut previous = 0;
         for ply in [0, 5, 17, game.moves.len()] {
-            replay_moves(&mut state, &game.game_id, &game.moves[previous..ply]).unwrap();
+            replay_moves(&mut state, &game, &game.moves[previous..ply]).unwrap();
             let fresh = replay_to_ply(&game, ply).unwrap();
             assert_eq!(
                 BoardPosition::from_state(&state),

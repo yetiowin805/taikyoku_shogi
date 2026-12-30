@@ -42,7 +42,7 @@ struct Trunk {
 /// Navigation rebuilds from the initial position or a setup snapshot by replaying
 /// MoveRecords — no MoveDelta undo (keeps Free Eagle / two-step trustworthy).
 pub struct DebugTool {
-    pub(crate) legacy_replay: bool,
+    pub(crate) rules: RulesVersion,
     trunk: Option<Trunk>,
     /// Index into trunk where divergence starts (trunk prefix length when no setup).
     branch_index: usize,
@@ -69,7 +69,7 @@ impl DebugTool {
             branch: Vec::new(),
             cursor: 0,
             game_state,
-            legacy_replay: false,
+            rules: RulesVersion::CURRENT,
             game_history: GameHistory::new("games"),
             eval_series: None,
         }
@@ -130,15 +130,7 @@ impl DebugTool {
             state.restore_position(start.board.clone(), start.turn, start.draw_counter);
         } else {
             state.setup_initial_position();
-            if self.legacy_replay {
-                // Explicit shuffled starts already contain their original pieces.
-                for (file, rank) in [(24, 8), (11, 27)] {
-                    let pos = Position::new(file, rank).unwrap();
-                    let mut piece = state.remove_piece(pos).unwrap();
-                    piece.piece_type = PieceType::SideGeneral;
-                    state.place_piece(piece);
-                }
-            }
+            self.rules.restore_opening(&mut state);
         }
         state
     }
@@ -150,7 +142,7 @@ impl DebugTool {
             let mv = GameHistory::record_to_move(record)
                 .map_err(|error| format!("Invalid move at ply {}: {error}", i + 1))?;
             state.set_current_turn(record.color);
-            state.apply_recorded_move(mv, self.legacy_replay);
+            state.apply_recorded_move(mv, self.rules);
             if state.get_current_turn() == record.color {
                 return Err(format!("Failed to replay move at ply {}", i + 1));
             }
@@ -225,7 +217,7 @@ impl DebugTool {
             GameStart::Opening => None,
             GameStart::Position { position } => Some(SetupSnapshot::of(&position.to_state()?)),
         };
-        self.legacy_replay = v2.rules_version == RulesVersion::Legacy;
+        self.rules = v2.rules_version;
         let series = EvalSeriesDto::resolve_for_game(&v2.moves, &v2.game_id);
         self.branch_index = v2.moves.len();
         self.trunk = Some(Trunk { game: v2, start });
@@ -402,7 +394,7 @@ impl DebugTool {
     }
 
     pub(crate) fn require_current_rules(&self) -> Result<(), String> {
-        if self.legacy_replay {
+        if self.rules != RulesVersion::CURRENT {
             return Err(
                 "Legacy rules — replay only. Start a new game to play under current rules.".into(),
             );
@@ -485,7 +477,7 @@ impl DebugTool {
 
         Ok(GameRecordV2 {
             format_version: FORMAT_VERSION,
-            rules_version: RulesVersion::PieceRules349,
+            rules_version: RulesVersion::CURRENT,
             game_id: GameRecordV2::new_id(timestamp),
             seed: 0,
             black: AgentSpec::new("unknown"),
@@ -1129,7 +1121,8 @@ mod tests {
         )];
         for (rules, replays) in [
             (RulesVersion::Legacy, true),
-            (RulesVersion::PieceRules349, false),
+            (RulesVersion::PieceRules349, true),
+            (RulesVersion::PieceRules351, false),
         ] {
             game.rules_version = rules;
             let mut tool = DebugTool::new();

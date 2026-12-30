@@ -97,6 +97,22 @@ pub enum RulesVersion {
     #[default]
     Legacy,
     PieceRules349,
+    PieceRules351,
+}
+
+impl RulesVersion {
+    pub const CURRENT: Self = Self::PieceRules351;
+
+    pub(crate) fn restore_opening(self, state: &mut GameState) {
+        if self == Self::Legacy {
+            for (file, rank) in [(24, 8), (11, 27)] {
+                let pos = crate::position::Position::new(file, rank).unwrap();
+                let mut piece = state.remove_piece(pos).unwrap();
+                piece.piece_type = crate::piece::PieceType::SideGeneral;
+                state.place_piece(piece);
+            }
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -123,6 +139,14 @@ pub struct GameRecordV2 {
 }
 
 impl GameRecordV2 {
+    pub fn replay_start(&self) -> Result<GameState, String> {
+        let mut state = self.start.to_state()?;
+        if matches!(self.start, GameStart::Opening) {
+            self.rules_version.restore_opening(&mut state);
+        }
+        Ok(state)
+    }
+
     pub fn new_id(seed: u64) -> String {
         let nanos = SystemTime::now()
             .duration_since(UNIX_EPOCH)

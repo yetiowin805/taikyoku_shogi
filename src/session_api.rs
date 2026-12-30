@@ -215,7 +215,7 @@ impl DebugTool {
 
         let black_in_check = self.check_color(Color::Black);
         let white_in_check = self.check_color(Color::White);
-        let legal_move_count = if self.legacy_replay {
+        let legal_move_count = if self.rules != crate::training::record::RulesVersion::CURRENT {
             0
         } else {
             self.game_state_ref().generate_legal_moves().len()
@@ -224,7 +224,7 @@ impl DebugTool {
         let draw = self.game_state_ref().draw_reason().map(str::to_string);
 
         SessionSnapshot {
-            legacy_replay: self.legacy_replay,
+            legacy_replay: self.rules != crate::training::record::RulesVersion::CURRENT,
             cursor: self.cursor_ply(),
             timeline_len: self.timeline_length(),
             turn: color_name(self.game_state_ref().get_current_turn()),
@@ -234,7 +234,7 @@ impl DebugTool {
             winner,
             draw,
             legal_move_count,
-            status_text: if self.legacy_replay {
+            status_text: if self.rules != crate::training::record::RulesVersion::CURRENT {
                 "Legacy rules — replay only".into()
             } else {
                 self.status_summary_with(black_in_check, white_in_check, legal_move_count)
@@ -300,7 +300,7 @@ impl DebugTool {
                     .get_piece(mv.from)
                     .map(|piece| format!("{:?}", piece.piece_type));
                 state.set_current_turn(record.color);
-                state.apply_recorded_move(mv, self.legacy_replay);
+                state.apply_recorded_move(mv, self.rules);
                 if state.get_current_turn() == record.color {
                     replay = None;
                 }
@@ -326,7 +326,7 @@ impl DebugTool {
     }
 
     pub fn legal_moves_dto(&self, from: Option<(u8, u8)>) -> Result<Vec<MoveDto>, String> {
-        if self.legacy_replay {
+        if self.rules != crate::training::record::RulesVersion::CURRENT {
             return Ok(Vec::new());
         }
         let moves = if let Some((sf, sr)) = from {
@@ -587,7 +587,7 @@ mod tests {
         );
         let v2 = GameRecordV2 {
             format_version: FORMAT_VERSION,
-            rules_version: crate::training::record::RulesVersion::PieceRules349,
+            rules_version: crate::training::record::RulesVersion::CURRENT,
             game_id: "t".into(),
             seed: 0,
             black: AgentSpec::new("ab"),
@@ -622,7 +622,7 @@ mod tests {
         ))
         .unwrap();
         // This test exercises a live branch from a rules-independent fixture.
-        game.rules_version = crate::training::record::RulesVersion::PieceRules349;
+        game.rules_version = crate::training::record::RulesVersion::CURRENT;
         for (n, record) in game.moves.iter_mut().enumerate() {
             record.eval = Some(n as i32);
         }

@@ -577,7 +577,7 @@ pub fn trace_game(
         return Ok(None);
     }
 
-    let mut state = record.start.to_state()?;
+    let mut state = record.replay_start()?;
     let mut sampler = QuietSampler::new(n_plies, cfg.quiet_stride, cfg.exclude_tail_plies);
     let mut capture_into = vec![false; n_plies];
     let mut loud_promotion = vec![false; n_plies];
@@ -602,7 +602,7 @@ pub fn trace_game(
                 tags.loud_promotion_to = Some(format!("{kind:?}"));
             }
             let turn = state.get_current_turn();
-            state.make_move(mv);
+            state.apply_recorded_move(mv, record.rules_version);
             if state.get_current_turn() == turn {
                 return Err(format!(
                     "eval-trace replay failed at move {} in {}",
@@ -721,10 +721,10 @@ fn enrich_with_search(
     let plies = search_probe_plies(n_plies, cfg.search_stride, cfg.exclude_tail_plies);
     let mut probes = Vec::with_capacity(plies.len());
     // Probe plies are strictly increasing. Keep one replay and its history.
-    let mut state = record.start.to_state()?;
+    let mut state = record.replay_start()?;
     let mut previous = 0;
     for &ply in &plies {
-        replay_moves(&mut state, &record.game_id, &record.moves[previous..ply])?;
+        replay_moves(&mut state, record, &record.moves[previous..ply])?;
         previous = ply;
         if state.get_winner().is_some() {
             continue;
