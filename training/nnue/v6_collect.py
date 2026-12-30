@@ -543,6 +543,8 @@ def read_status(config):
         alive = True
     except ProcessLookupError:
         alive = False
+    except PermissionError:
+        alive = True  # Running, but owned by another user.
     if report["state"] not in ("completed", "failed", "stopped") and (not alive or age > 60):
         report["last_reported_state"] = report["state"]
         report["state"] = "stale"

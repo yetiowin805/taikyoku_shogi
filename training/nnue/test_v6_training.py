@@ -69,6 +69,25 @@ class TrainingTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "material baselines"):
                 pipeline.preflight(dict(config, parents=parents))
 
+    def test_completed_model_is_hashed_once_and_again_after_it_changes(self):
+        with tempfile.TemporaryDirectory() as temp:
+            out = Path(temp)
+            job = dict(name="model", fit=dict(regime="A"))
+            directory = out / "model"
+            directory.mkdir()
+            blob = directory / "weights.bin"
+            blob.write_bytes(b"trained")
+            nnue = dict(file=blob.name, sha256=data.file_hash(blob), output_mode="residual")
+            (directory / "model.json").write_text(json.dumps(dict(weights=dict(nnue=nnue))))
+            (directory / "complete.json").write_text("{}")
+            with patch.object(data, "file_hash", wraps=data.file_hash) as hashed:
+                for _ in range(3):
+                    self.assertTrue(pipeline.finished(out, job))
+                self.assertEqual(hashed.call_count, 1)
+                blob.write_bytes(b"damaged weights")
+                with self.assertRaisesRegex(ValueError, "completed model changed"):
+                    pipeline.finished(out, job)
+
     def test_selected_campaign_uses_original_a_and_distinct_material_runs(self):
         config = dict(out="/training", parents={"384": "/p384", "512": "/p512"})
         self.assertEqual(len(pipeline.tasks(config)), 12)

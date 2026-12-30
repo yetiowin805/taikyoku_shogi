@@ -560,7 +560,7 @@ mod tests {
 
     #[test]
     fn promotion_is_forced_exactly_where_a_piece_could_never_move_again() {
-        for &kind in crate::eval::ALL_PIECE_TYPES {
+        for &kind in PieceType::ALL {
             for color in [Color::Black, Color::White] {
                 for rank in 0..36 {
                     for file in [0, 17, 35] {
