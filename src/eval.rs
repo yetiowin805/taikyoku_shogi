@@ -1,5 +1,6 @@
 //! Static evaluation and versioned weight checkpoints for the alpha-beta agent.
 
+pub mod phase_table;
 pub mod royal_probes;
 pub mod v10;
 pub mod v9;
@@ -1061,6 +1062,9 @@ pub struct EvalWeights {
     /// V10 and v8x5 trials on residual P01 checkpoints only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub v10: Option<v10::Trial>,
+    /// Policy v5.1: network scale and piece-square tables.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub phase_table: Option<phase_table::PhaseTable>,
     /// V9 experiments: optional strategic evaluator. The ordinary piece table stays tactical.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub v9: Option<Box<v9::Model>>,
@@ -1385,6 +1389,7 @@ impl EvalWeights {
             nnue_runtime: None,
             v9: None,
             v10: None,
+            phase_table: None,
             policy_v1: None,
             v8_hang: None,
             v8_threat_floor: None,
@@ -1503,7 +1508,14 @@ impl EvalCheckpoint {
         {
             return Err("v10 requires a residual P01 parent without v9 terms".into());
         }
-        if let Some(d) = &cp.weights.nnue {
+        if let Some(l) = cp.weights.phase_table.as_mut() {
+            if cp.weights.v10.is_none() || cp.weights.policy_v1.is_none() {
+                return Err("phase tables require a v10 policy parent".into());
+            }
+            l.load(path.as_ref())?;
+        }
+        let off = cp.weights.phase_table.as_ref().is_some_and(|l| l.net == 0.);
+        if let Some(d) = cp.weights.nnue.as_ref().filter(|_| !off) {
             if cp.weights.v9.is_some() && d.output_mode != crate::nnue::OutputMode::Residual {
                 return Err("v9 requires a residual network or no network".into());
             }
@@ -1543,6 +1555,7 @@ fn color_idx(color: Color) -> usize {
 pub struct EvalInc {
     v9: v9::Accumulator,
     v10: [i32; 2],
+    phase_table: [i32; 4],
     weight_seed: u64,
     /// Whether `pst` and `undev` are kept. A bound network never reads them.
     positional: bool,
@@ -1565,9 +1578,10 @@ impl EvalInc {
     pub fn from_board(board: &Board, weights: &EvalWeights) -> Self {
         let mut inc = Self {
             weight_seed: weights.weight_seed,
-            positional: weights.nnue_runtime.is_none(),
+            positional: weights.nnue_runtime.is_none() && weights.phase_table.is_none(),
             v9: v9::Accumulator::default(),
             v10: [0; 2],
+            phase_table: [0; 4],
             mat: [0.0; 2],
             pst: [0.0; 2],
             undev: [0.0; 2],
@@ -1587,10 +1601,15 @@ impl EvalInc {
             + weights
                 .v10
                 .map_or(0., |t| t.score(board, weights, self.v10))
+            + weights
+                .phase_table
+                .as_ref()
+                .map_or(0., |l| l.score(board, self.phase_table))
     }
 
     pub fn matches(&self, weights: &EvalWeights) -> bool {
-        self.weight_seed == weights.weight_seed && self.positional == weights.nnue_runtime.is_none()
+        self.weight_seed == weights.weight_seed
+            && self.positional == (weights.nnue_runtime.is_none() && weights.phase_table.is_none())
     }
 
     fn add(&mut self, piece: &Piece, weights: &EvalWeights) {
@@ -1601,6 +1620,11 @@ impl EvalInc {
         let i = color_idx(piece.color);
         if let Some(trial) = weights.v10 {
             self.v10[i] += trial.contribution(piece, weights);
+        }
+        if let Some(l) = &weights.phase_table {
+            let [early, late] = l.contribution(piece);
+            self.phase_table[i] += early;
+            self.phase_table[i + 2] += late;
         }
         self.mat[i] += material_piece_value(piece, weights);
         if self.positional {
@@ -1622,6 +1646,11 @@ impl EvalInc {
         let i = color_idx(piece.color);
         if let Some(trial) = weights.v10 {
             self.v10[i] -= trial.contribution(piece, weights);
+        }
+        if let Some(l) = &weights.phase_table {
+            let [early, late] = l.contribution(piece);
+            self.phase_table[i] -= early;
+            self.phase_table[i + 2] -= late;
         }
         self.mat[i] -= material_piece_value(piece, weights);
         if self.positional {
@@ -1693,6 +1722,17 @@ pub fn evaluate_with_ply(state: &GameState, weights: &EvalWeights, ply: usize) -
         });
         return (signed + residual).clamp(-weights.mate_score / 2, weights.mate_score / 2);
     }
+    if let (Some(phase_table), None) = (&weights.phase_table, &weights.nnue_runtime) {
+        let v = state
+            .eval_inc()
+            .filter(|i| i.matches(weights))
+            .map(|i| i.neural_baseline(state.get_board(), weights))
+            .unwrap_or_else(|| neural_baseline_fresh(state.get_board(), weights))
+            .round() as i32;
+        return ((if stm == Color::Black { v } else { -v })
+            + phase_table.to_move(state.get_board()))
+        .clamp(-weights.mate_score / 2, weights.mate_score / 2);
+    }
     if let Some(net) = &weights.nnue_runtime {
         let fresh;
         let acc = if let Some(a) = state.nnue.as_ref().filter(|a| a.matches(net)) {
@@ -1714,7 +1754,17 @@ pub fn evaluate_with_ply(state: &GameState, weights: &EvalWeights, ply: usize) -
             -material
         };
         return (signed.round() as i32
-            + acc.scaled_residual(stm, weights.v10.map_or(1., v10::Trial::residual_multiplier)))
+            + acc.scaled_residual(
+                stm,
+                weights.phase_table.as_ref().map_or_else(
+                    || weights.v10.map_or(1., v10::Trial::residual_multiplier),
+                    |l| l.net,
+                ),
+            )
+            + weights
+                .phase_table
+                .as_ref()
+                .map_or(0, |l| l.to_move(state.get_board())))
         .clamp(-weights.mate_score / 2, weights.mate_score / 2);
     }
     assert!(

@@ -258,6 +258,12 @@
       "git": "b6a32a3b7c9c55708edbe93cd5b83d9959642238",
       "kind": "logic",
       "summary": "Before the opt-in search for a Shitennou's quiet mates of the last royal."
+    },
+    {
+      "id": "LOGIC_PRE_POLICY_V51",
+      "git": "cfa65c7b0532bd0acaa77b7709f4ac9b0f5d7088",
+      "kind": "logic",
+      "summary": "Before policy_v5.1 phase tables and residual blends."
     }
   ]
 }
