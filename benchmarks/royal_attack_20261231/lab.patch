@@ -14,10 +14,10 @@ index 880b24d..48dfbe7 100644
 +incremental = true
 diff --git a/src/bin/royal_lab.rs b/src/bin/royal_lab.rs
 new file mode 100644
-index 0000000..63dd2c9
+index 0000000..e7ce417
 --- /dev/null
 +++ b/src/bin/royal_lab.rs
-@@ -0,0 +1,25 @@
+@@ -0,0 +1,26 @@
 +use taikyoku_shogi::royal_lab::{mates, run};
 +fn main() {
 +    let args: Vec<String> = std::env::args().skip(1).collect();
@@ -28,6 +28,7 @@ index 0000000..63dd2c9
 +        }
 +        ["mates", games, plies, limit, first] => mates::scan(games, plies.parse().unwrap(), limit.parse().unwrap(), first.parse().unwrap()),
 +        ["value", games, model, stride] => mates::value(games, model, stride.parse().unwrap()),
++        ["perp", games, wide, limit] => mates::perpetuals(games, wide == "1", limit.parse().unwrap()),
 +        ["finishes", games] => run::finishes(games),
 +        ["choose", models, games, wanted, depth, ms] => run::choose(
 +            models,
@@ -155,10 +156,10 @@ index f18a985..43b4559 100644
  pub mod session_api;
 diff --git a/src/royal_lab.rs b/src/royal_lab.rs
 new file mode 100644
-index 0000000..7f14f55
+index 0000000..ecc0ffc
 --- /dev/null
 +++ b/src/royal_lab.rs
-@@ -0,0 +1,513 @@
+@@ -0,0 +1,531 @@
 +//! Offline probes for the royal safety study. Never part of a tournament build.
 +use crate::board::Board;
 +use crate::game_state::GameState;
@@ -397,6 +398,24 @@ index 0000000..7f14f55
 +    pub flags: u32,
 +    /// Checking-line solver at the root. 1: look for our own mate. 2: verify each new best move.
 +    pub tsume: u32,
++    /// 1: a node whose side can check for ever is worth at least a draw.
++    pub perp: u32,
++    pub perp_depth: u32,
++    pub perp_nodes: u32,
++    /// 1: shortlists keep a Shitennou's safe checks. 2: no shortlist where passing allows its mate.
++    /// 4: a root shortlist that loses by force is replaced by every other move.
++    pub pins: u32,
++    /// Extra plies per line when passing at a leaf would allow a Shitennou to mate.
++    pub threat_ext: u32,
++    /// Try every quiet move at a frontier node where passing loses the last royal.
++    pub frontier_open: bool,
++    /// Never promote a Chariot Soldier where it can be taken at once, against a last royal.
++    pub keep_ready: bool,
++    /// Also look for perpetuals this near the root at any depth.
++    pub perp_ply: usize,
++    /// Only when the static score is at least this far behind (100 when lower).
++    pub perp_behind: i32,
++    pub frontier_full: bool,
 +    pub tsume_plies: u32,
 +    pub tsume_nodes: u64,
 +    /// Percent of the move's time that verification may use, and as much again for a reopened list.
@@ -674,10 +693,10 @@ index 0000000..7f14f55
 +pub mod mates;
 diff --git a/src/royal_lab/mates.rs b/src/royal_lab/mates.rs
 new file mode 100644
-index 0000000..e63ce68
+index 0000000..e94dd6e
 --- /dev/null
 +++ b/src/royal_lab/mates.rs
-@@ -0,0 +1,86 @@
+@@ -0,0 +1,118 @@
 +use super::run::records;
 +use super::*;
 +use crate::game_history::GameHistory;
@@ -762,6 +781,38 @@ index 0000000..e63ce68
 +            }
 +            st.apply_recorded_move(GameHistory::record_to_move(m).unwrap(), rec.rules_version);
 +        }
++    }
++}
++
++/// Positions of recorded games where the side to move can check for ever.
++pub fn perpetuals(path: &str, wide: bool, limit: u32) {
++    let mut p = crate::search::tsume::Perpetual::default();
++    for (slot, rec) in records(path) {
++        let mut st = replay_to_ply(&rec, 0).unwrap();
++        let (mut asked, mut us_spent, mut nodes, mut open) = (0u32, 0u64, 0u64, 0u32);
++        for (i, m) in rec.moves.iter().enumerate() {
++            let us = st.get_current_turn();
++            let b = st.get_board();
++            let ask = b.single_royal(us.opposite()).is_some_and(|k| !b.is_position_attacked_by_color_for_check(k, us))
++                && b.pieces_by_color(us).iter().any(|q| crate::search::tsume::is_checker(q.piece_type, wide));
++            if ask {
++                asked += 1;
++                let mut work = st.clone();
++                let t = std::time::Instant::now();
++                let r = p.holds(&mut work, wide, limit);
++                us_spent += t.elapsed().as_micros() as u64;
++                nodes += u64::from(p.nodes);
++                open += u32::from(r.is_none());
++                if r == Some(true) {
++                    let sign = if us == Color::Black { 1 } else { -1 };
++                    println!("{}", serde_json::json!({"slot": slot, "turn": i, "turns": rec.moves.len(), "black": us == Color::Black,
++                        "first": p.first.as_ref().map(move_encode), "nodes": p.nodes, "static": m.static_eval.map(|e| e * sign), "eval": m.eval.map(|e| e * sign),
++                        "played": move_encode(&GameHistory::record_to_move(m).unwrap()), "result": rec.result}));
++                }
++            }
++            st.apply_recorded_move(GameHistory::record_to_move(m).unwrap(), rec.rules_version);
++        }
++        println!("{}", serde_json::json!({"slot": slot, "asked": asked, "us": us_spent, "nodes": nodes, "open": open}));
 +    }
 +}
 diff --git a/src/royal_lab/run.rs b/src/royal_lab/run.rs
@@ -1250,7 +1301,7 @@ index 0000000..312b33d
 +    }
 +}
 diff --git a/src/search.rs b/src/search.rs
-index 2b0d298..ce46543 100644
+index 2b0d298..c31cf5d 100644
 --- a/src/search.rs
 +++ b/src/search.rs
 @@ -17,6 +17,7 @@ use crate::position::Position;
@@ -1261,7 +1312,33 @@ index 2b0d298..ce46543 100644
  pub mod policy_v1;
  mod policy_v3;
  use policy_v3::Control;
-@@ -2244,6 +2245,22 @@ pub fn search_with_progress(
+@@ -400,6 +401,7 @@ struct SearchContext {
+     control: Option<Control>,
+     giveaway: Option<Giveaway>,
+     shitennou_mates: bool,
++    threat_ext: u32,
+     refute: Vec<Option<MoveKey>>,
+     policy_path: policy_v1::Path,
+     /// Quiet history: (from_index << 16) | to_index → score.
+@@ -520,6 +522,7 @@ impl SearchContext {
+             control: None,
+             giveaway: None,
+             shitennou_mates: false,
++            threat_ext: 0,
+             refute: Vec::new(),
+             policy_path: policy_v1::Path::default(),
+             history: HashMap::default(),
+@@ -2228,6 +2231,9 @@ pub fn search_with_progress(
+     let mut previous_iteration_duration: Option<Duration> = None;
+     let mut iteration_budget = crate::training::clock::IterationBudget::default();
+ 
++    if weights.lab.keep_ready && !in_lr_check && tsume::drop_wasted(&mut pos, &mut moves) {
++        eprintln!("WASTED dropped");
++    }
+     let retries = if !in_lr_check && ctx.experiments.trial.root_retry() {
+         v8x3::root_retries(state, weights, &moves, proven_check, &mut ctx)
+     } else {
+@@ -2244,6 +2250,25 @@ pub fn search_with_progress(
      // Previous completed score of the same parity. Depth two compares
      // against stand pat, depth one has no room for a recapture.
      let mut horizons = [static_eval, MATE_SCORE_BAND - 1];
@@ -1280,11 +1357,14 @@ index 2b0d298..ce46543 100644
 +            };
 +        }
 +    }
-+    let all_moves = if guard.defends { moves.clone() } else { Vec::new() };
++    let mut rescue = false;
++    let mut dead: Vec<Move> = Vec::new();
++    let mut reopened = weights.lab.pins & 4 == 0;
++    let all_moves = if guard.defends || !reopened { moves.clone() } else { Vec::new() };
      'depths: for d in 1..=max_depth {
          if ctx.timed_out() {
              break;
-@@ -2541,6 +2558,12 @@ pub fn search_with_progress(
+@@ -2541,6 +2566,12 @@ pub fn search_with_progress(
                      );
                  }
  
@@ -1297,7 +1377,24 @@ index 2b0d298..ce46543 100644
                  pos.unmake_move_for_search(undo);
                  if weights.policy_v1.is_some() {
                      ctx.policy_path.pop();
-@@ -2624,6 +2647,20 @@ pub fn search_with_progress(
+@@ -2596,6 +2627,16 @@ pub fn search_with_progress(
+                 }
+             }
+ 
++            if !finished_iteration && rescue && iter_score > -MATE_SCORE_BAND {
++                completed_best = iter_best.clone();
++                completed_score = iter_score;
++            }
++            // Out of time with nothing found: any move not yet refuted beats one that is.
++            if !finished_iteration && rescue && iter_score <= -MATE_SCORE_BAND {
++                if let Some(m) = moves.iter().find(|m| !iter_lines.iter().any(|l| l.0 == **m)) {
++                    completed_best = m.clone();
++                }
++            }
+             if !finished_iteration {
+                 iteration_timings.push(IterationTiming {
+                     depth: d,
+@@ -2624,6 +2665,45 @@ pub fn search_with_progress(
                  }
                  break 'depths;
              }
@@ -1315,21 +1412,126 @@ index 2b0d298..ce46543 100644
 +                    continue;
 +                }
 +            }
++            if !reopened && iter_score <= -MATE_SCORE_BAND && !in_lr_check && moves.len() < all_moves.len() {
++                dead.append(&mut moves);
++                moves = all_moves.iter().filter(|m| !dead.contains(m)).cloned().collect();
++                if !moves.is_empty() {
++                    // A royal that steps aside is the most common answer.
++                    let royal = state.get_board().single_royal(state.get_current_turn());
++                    moves.sort_by_key(|m| Some(m.from) != royal);
++                    policy_cuts = policy_v1::RootCuts::default();
++                    rescue = true;
++                    width = i32::MAX;
++                    continue;
++                }
++                moves = std::mem::take(&mut dead);
++                reopened = true;
++                rescue = false;
++            }
++            if rescue {
++                rescue = false;
++                // Go on with the moves that held, best first.
++                iter_lines.sort_by_key(|l| std::cmp::Reverse(l.1));
++                let kept: Vec<Move> = iter_lines.iter().filter(|l| l.1 > -MATE_SCORE_BAND).take(15).map(|l| l.0.clone()).collect();
++                if !kept.is_empty() {
++                    moves = kept;
++                }
++            }
              // If only rejected lines might avoid mate, try this depth again
              // without the filter. Never record an artificial loss or sentinel.
              if rejected && iter_score <= -MATE_SCORE_BAND {
+@@ -3056,7 +3136,27 @@ fn alphabeta(
+         .trial
+         .restores_incoming()
+         .then(|| experiments::IncomingLeaf::read(ctx));
+-    let score = alphabeta_impl(state, weights, depth, alpha, beta, is_pv, ctx);
++    let lab = weights.lab;
++    // A side that can check for ever has at least a draw.
++    let floor = lab.perp & 1 != 0 && alpha < 0 && (depth >= lab.perp_depth || ctx.ply <= lab.perp_ply) && !ctx.abort
++        && tsume::perpetual(state, weights, ctx.ply, lab.perp_nodes);
++    let mut depth = depth;
++    // Passing would allow a Shitennou to mate, so the static score means nothing here.
++    let extend = depth == 0 && ctx.threat_ext < lab.threat_ext && tsume::threatmate(state);
++    if extend {
++        depth = 1;
++        ctx.threat_ext += 1;
++    }
++    let score = if floor && beta <= 0 {
++        0
++    } else if floor {
++        alphabeta_impl(state, weights, depth, alpha.max(0), beta, is_pv, ctx).max(0)
++    } else {
++        alphabeta_impl(state, weights, depth, alpha, beta, is_pv, ctx)
++    };
++    if extend {
++        ctx.threat_ext -= 1;
++    }
+     if let Some(incoming) = incoming {
+         incoming.restore(ctx);
+     }
+@@ -3288,7 +3388,8 @@ fn alphabeta_impl(
+     let selector = weights
+         .policy_v1
+         .as_ref()
+-        .filter(|p| p.interior() && p.active(depth, ctx) && p.selects());
++        .filter(|p| p.interior() && p.active(depth, ctx) && p.selects())
++        .filter(|_| weights.lab.pins & 2 == 0 || !tsume::threatmate(state));
+     if let Some(policy) = selector {
+         // Joint ranking must include quiet multi-leg routes even if a
+         // conventional first stage would have cut off.
+diff --git a/src/search/policy_v1.rs b/src/search/policy_v1.rs
+index 5b2ef12..3f74471 100644
+--- a/src/search/policy_v1.rs
++++ b/src/search/policy_v1.rs
+@@ -451,6 +451,18 @@ impl Policy {
+                 _ => unreachable!(),
+             }
+         }
++        // LAB: whatever the networks think, keep a Shitennou's safe checks on a lone royal.
++        let us = st.get_current_turn();
++        if let Some(royal) = st.get_board().single_royal(us.opposite()).filter(|_| w.lab.pins & 1 != 0) {
++            let hunters: Vec<Position> = jump_mate::shitennou(st, us).collect();
++            for m in moves.iter() {
++                if hunters.contains(&m.from) && jump_mate::aligned(m.to, royal) && !chosen.contains(m)
++                    && !st.get_board().is_position_attacked_by_color(m.to, us.opposite())
++                {
++                    chosen.push(m.clone());
++                }
++            }
++        }
+         if !chosen.is_empty() {
+             *moves = chosen;
+         }
+diff --git a/src/search/policy_v3.rs b/src/search/policy_v3.rs
+index a82f2e4..411d6ae 100644
+--- a/src/search/policy_v3.rs
++++ b/src/search/policy_v3.rs
+@@ -98,7 +98,11 @@ pub(super) fn frontier_node(
+         if ctx.abort {
+             return (best, key);
+         }
+-        front.hopeless = front.pass + margin <= a;
++        if weights.lab.frontier_open && front.pass <= -MATE_SCORE_BAND {
++            front.pass = i32::MAX - 100_000;
++        }
++        front.hopeless = front.pass + margin <= a
++            && !(weights.lab.frontier_full && front.pass <= -MATE_SCORE_BAND);
+     } else if a < MATE_SCORE_BAND && a > -MATE_SCORE_BAND {
+         // Two passes in a row: the static score stands.
+         front.pass = evaluate_with_ply(state, weights, ctx.ply);
 diff --git a/src/search/tsume.rs b/src/search/tsume.rs
 new file mode 100644
-index 0000000..a78e521
+index 0000000..7bdc3ab
 --- /dev/null
 +++ b/src/search/tsume.rs
-@@ -0,0 +1,342 @@
+@@ -0,0 +1,544 @@
 +//! LAB. Proof-number search for a mate of the last royal by consecutive checks.
 +//! Attacker nodes try every checking move, defender nodes every legal answer.
 +//! A positive answer is a proof under the engine's own rules (repetition along the line
 +//! counts as an escape). A negative answer only says that no such line of checks was found.
 +use super::*;
 +use crate::board::is_position_attacked_by_piece_iter;
++use crate::piece::PieceType;
 +
 +const INF: u32 = 1 << 28;
 +
@@ -1489,6 +1691,131 @@ index 0000000..a78e521
 +            mv: Some(m), parent: at as u32, first: 0, count: 0, pn: 1, dn: 1,
 +        }));
 +    }
++}
++
++/// Can the side to move check the lone enemy royal for ever, or mate it, with a few chosen pieces?
++/// The success set is closed: from each position in it one check leads, whatever the answer, to
++/// another position in it. So a positive answer is at least a draw. Positions are assumed good
++/// while they are being tried, and a failed one withdraws everything assumed since.
++#[derive(Default)]
++pub struct Perpetual {
++    good: std::collections::HashSet<u64>,
++    bad: std::collections::HashSet<u64>,
++    trail: Vec<u64>,
++    pub nodes: u32,
++    limit: u32,
++    pub first: Option<Move>,
++}
++
++pub fn is_checker(kind: PieceType, wide: bool) -> bool {
++    use PieceType::*;
++    kind == Shitennou || (wide && matches!(kind, GreatHawk | PrimordialDragon | GreatEagle))
++}
++
++impl Perpetual {
++    /// `Some(true)`: proved. `Some(false)`: refuted for these pieces. `None`: out of nodes.
++    pub fn holds(&mut self, state: &mut GameState, wide: bool, limit: u32) -> Option<bool> {
++        self.good.clear();
++        self.bad.clear();
++        self.trail.clear();
++        self.nodes = 0;
++        self.limit = limit;
++        self.first = None;
++        let ok = state.with_rule_only_probe(|state| self.prove(state, wide, 0));
++        if self.nodes > self.limit {
++            None
++        } else {
++            Some(ok)
++        }
++    }
++
++    fn prove(&mut self, state: &mut GameState, wide: bool, ply: u32) -> bool {
++        let key = state.repetition_key();
++        if self.good.contains(&key) {
++            return true;
++        }
++        if self.bad.contains(&key) || ply > 60 {
++            return false;
++        }
++        self.nodes += 1;
++        if self.nodes > self.limit {
++            return false;
++        }
++        let us = state.get_current_turn();
++        let Some(royal) = state.get_board().single_royal(us.opposite()) else {
++            return false;
++        };
++        let army: Vec<Piece> = state.get_board().pieces_by_color(us).iter()
++            .filter(|p| is_checker(p.piece_type, wide)).copied().collect();
++        if army.is_empty() {
++            return false;
++        }
++        let mark = self.trail.len();
++        self.good.insert(key);
++        self.trail.push(key);
++        let mut moves = state.generate_legal_moves_for_pieces(&army);
++        moves.retain(|m| jump_mate::aligned(m.to, royal) || !is_checker_line(state, m));
++        // Far squares are the least likely to be taken.
++        moves.sort_by_key(|m| std::cmp::Reverse(
++            m.to.file().abs_diff(royal.file()).max(m.to.rank().abs_diff(royal.rank()))));
++        for m in moves {
++            let Some(undo) = state.make_move_for_search(m.clone()) else { continue };
++            let board = state.get_board();
++            let good = board.is_position_attacked_by_color_for_check(royal, us)
++                && !board.is_position_attacked_by_color(m.to, us.opposite())
++                && (board.royal_count(us) > 1 || color_last_royal_resolved(state, us))
++                && {
++                    // The royal's own steps refute most checks, and cost little to generate.
++                    let king = state.get_board().get_piece(royal).unwrap();
++                    let mut steps = state.generate_legal_moves_for_pieces(&[king]);
++                    steps.retain(|a| move_resolves_last_royal_check(state, a, None));
++                    steps.into_iter().all(|a| self.answered(state, a, wide, ply)) && {
++                        let mut rest = moves_resolving_last_royal_check(state);
++                        rest.retain(|a| a.from != royal);
++                        rest.into_iter().all(|a| self.answered(state, a, wide, ply))
++                    }
++                };
++            state.unmake_move_for_search(undo);
++            if good {
++                if ply == 0 {
++                    self.first = Some(m);
++                }
++                return true;
++            }
++            if self.nodes > self.limit {
++                break;
++            }
++            // Successes found under this check may lean on it.
++            while self.trail.len() > mark + 1 {
++                let k = self.trail.pop().unwrap();
++                self.good.remove(&k);
++            }
++        }
++        while self.trail.len() > mark {
++            let k = self.trail.pop().unwrap();
++            self.good.remove(&k);
++        }
++        if self.nodes <= self.limit {
++            self.bad.insert(key);
++        }
++        false
++    }
++}
++
++impl Perpetual {
++    fn answered(&mut self, state: &mut GameState, a: Move, wide: bool, ply: u32) -> bool {
++        if capture_takes_last_enemy_royal(state, &a) {
++            return false;
++        }
++        let undo = state.make_move_for_search(a).unwrap();
++        let ok = self.prove(state, wide, ply + 1);
++        state.unmake_move_for_search(undo);
++        ok
++    }
++}
++
++fn is_checker_line(state: &GameState, m: &Move) -> bool {
++    state.get_board().get_piece(m.from).is_some_and(|p| p.piece_type == PieceType::Shitennou)
 +}
 +
 +/// Every legal move that leaves the lone enemy royal in check and our own royals safe.
@@ -1665,4 +1992,80 @@ index 0000000..a78e521
 +        }
 +        good
 +    }
++}
++
++thread_local! {
++    static PERP: std::cell::RefCell<(Perpetual, HashMap<u64, bool>)> = Default::default();
++}
++
++/// The side to move is behind and can check the last royal for ever. Remembered by position,
++/// without the draw counter, across searches: the answer depends on nothing else.
++pub(super) fn perpetual(state: &mut GameState, weights: &EvalWeights, ply: usize, limit: u32) -> bool {
++    let us = state.get_current_turn();
++    let board = state.get_board();
++    let Some(royal) = board.single_royal(us.opposite()) else { return false };
++    if !board.pieces_by_color(us).iter().any(|p| is_checker(p.piece_type, true))
++        || evaluate_with_ply(state, weights, ply) > -weights.lab.perp_behind.max(100)
++        || state.get_board().is_position_attacked_by_color_for_check(royal, us)
++        || stm_last_royal_in_check(state)
++    {
++        return false;
++    }
++    let key = state.repetition_key();
++    PERP.with(|p| {
++        let (solver, seen) = &mut *p.borrow_mut();
++        if let Some(&known) = seen.get(&key) {
++            return known;
++        }
++        if seen.len() > 200_000 {
++            seen.clear();
++        }
++        let found = solver.holds(state, true, limit) == Some(true);
++        seen.insert(key, found);
++        found
++    })
++}
++
++/// The side to move is not in check, and passing would let a Shitennou mate its last royal.
++pub(super) fn threatmate(state: &mut GameState) -> bool {
++    let us = state.get_current_turn();
++    if state.get_board().single_royal(us).is_none()
++        || jump_mate::shitennou(state, us.opposite()).next().is_none()
++        || stm_last_royal_in_check(state)
++    {
++        return false;
++    }
++    state.set_current_turn(us.opposite());
++    let threat = jump_mate::jump_mate(state);
++    state.set_current_turn(us);
++    threat
++}
++
++/// Drop promotions that hand the new Shitennou over for less than 300 points. False if none.
++pub(super) fn drop_wasted(state: &mut GameState, moves: &mut Vec<Move>) -> bool {
++    let us = state.get_current_turn();
++    if state.get_board().single_royal(us.opposite()).is_none() {
++        return false;
++    }
++    let weights = EvalWeights::seed();
++    let keep: Vec<bool> = moves.iter().map(|m| {
++        let soldier = m.promoted && state.get_board().get_piece(m.from).is_some_and(|p| p.piece_type == PieceType::ChariotSoldier);
++        if !soldier {
++            return true;
++        }
++        let gain = state.get_board().get_piece(m.to).filter(|p| p.color != us).map_or(0., |p| material_piece_value(&p, &weights));
++        if gain >= 300. {
++            return true;
++        }
++        let Some(undo) = state.make_move_for_search(m.clone()) else { return true };
++        let taken = state.get_board().is_position_attacked_by_color(m.to, us.opposite());
++        state.unmake_move_for_search(undo);
++        !taken
++    }).collect();
++    if keep.iter().all(|k| *k) || !keep.iter().any(|k| *k) {
++        return false;
++    }
++    let mut it = keep.iter();
++    moves.retain(|_| *it.next().unwrap());
++    true
 +}

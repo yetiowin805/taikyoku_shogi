@@ -15,12 +15,24 @@ AGENTS = {
     "price": {"hunter": 600, "sh_spare": -300},
     "flat": {"hunter": 700, "chariot_last": 250},
     "solver": {"tsume": 3, "tsume_plies": 7, "tsume_nodes": 1500, "tsume_share": 10},
+    "second": {"pins": 4, "frontier_full": True},
+    "both": {"pins": 4, "frontier_full": True, "perp": 1, "perp_nodes": 20},
+    "chase": {"perp": 1, "perp_nodes": 20, "perp_depth": 1},
+    "chase_all": {"perp": 1, "perp_nodes": 20},
+    "chase_near": {"perp": 1, "perp_nodes": 20, "perp_depth": 1, "perp_ply": 3, "perp_behind": 800},
+    "keep": {"keep_ready": True},
 }
 MATCHES = {
     "price": "+600 / -300",
     "repeat": "+600 / -300, fresh starts",
     "flat": "flat 700 + 250",
     "solver": "mate solver",
+    "second": "second look",
+    "both": "second look and perpetuals, stopped early",
+    "chase": "perpetuals",
+    "chase_all": "perpetuals everywhere, from perpetuals",
+    "chase_near": "perpetuals near the root, from perpetuals",
+    "keep": "keep the Chariot Soldier",
 }
 
 

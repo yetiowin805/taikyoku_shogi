@@ -17,9 +17,10 @@ nothing once safe squares are counted. The new search rules target quiet Shitenn
 They scored 53.6% ± 0.9 at 800 ms a move from positions where a last royal first meets one, worth about 8 Elo over
 whole games. The live cohort is `policy_v5.1`. The earlier report uses the provisional v6 name.
 
-[What is a Shitennou worth?](../benchmarks/royal_attack_20261231/README.md) **Ready to build.** About 1,200 points
+[What is a Shitennou worth?](../benchmarks/royal_attack_20261231/README.md) **Ready to test.** About 1,200 points
 once the enemy is on its last royal and 300 before that, against a flat price of 600. Agents with the conditional price
-scored 57.1% ± 1.9 at 100 ms a move from 100 fresh starts. A solver for lines of checks gained nothing.
+scored 57.1% ± 1.9 at 100 ms a move from 100 fresh starts. The price is an opt-in setting and costs no time. Rules for the
+finish itself gained nothing: a mate solver, a second look at forced losses, a perpetual detector, and keeping doomed promotions back.
 
 The [30 December offline kit](../benchmarks/policy_next_20261230/README.md) includes
 corrected-rules replays, ratings and all sixteen policy v3 controls. Use it to

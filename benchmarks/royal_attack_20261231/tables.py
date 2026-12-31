@@ -175,7 +175,7 @@ def matches():
         royal = Counter(r["score"] for r in games if r["reason"] == "royal")
         capped = [r["lead"] for r in games if r["reason"] == "cap"]
         print(
-            f"  {name:28s}{mean([np.mean(v) for v in starts.values() if len(v) == 2])} over "
+            f"  {name:42s}{mean([np.mean(v) for v in starts.values() if len(v) == 2])} over "
             f"{sum(len(v) == 2 for v in starts.values())} starts, last royals taken/lost {royal[1]}/{royal[0]}, "
             f"capped {len(capped)} of {len(games)}, median lead there {np.median(capped):.0f}"
         )
@@ -240,6 +240,62 @@ def mates():
     print("   ", sorted(Counter(first).items()))
 
 
+def after_the_promotion():
+    chosen = [r for r in rows("promotions.jsonl.xz") if r["surv"]]
+    print("\nHow long a new Shitennou lives, and the owner's score with the static lead within 3,000")
+    for royals in (1, 2):
+        some = [r for r in chosen if r["royals"] == royals]
+        for r in some:
+            r["life"] = r["gone"] - r["ply"] if r["gone"] else np.inf
+        at_once = sum(r["life"] == 1 for r in some)
+        print(f"  enemy royals {royals}: {at_once} of {len(some)} taken by the next move")
+        for label, low, high in (("next move", 1, 1), ("2 to 20 plies", 2, 20), ("later or never", 21, np.inf)):
+            part = [r for r in some if low <= r["life"] <= high and abs(r["static"]) < 3000]
+            print(
+                f"    taken {label:15s}{len(part):4d}  owner {mean([r['win'] for r in part])}  "
+                f"static {np.mean([r['static'] for r in part]):5.0f}  made the winning move {sum(r['fin'] for r in part)}"
+            )
+    asked = defaultdict(dict)
+    for r in rows("wasted.jsonl.xz"):
+        asked[r["slot"], r["turn"]][r["agent"]] = r
+    print(f"  {len(asked)} promotions taken at once against one royal, 700 ms a search")
+    for agent in ("parent", "price"):
+        print(f"    {agent} repeats {sum(a[agent]['move'] == a[agent]['played'] for a in asked.values())}")
+    changed = [a for a in asked.values() if a["parent"]["move"] != a["keep"]["move"]]
+    cost = np.median([a["parent"]["score"] - a["keep"]["score"] for a in changed])
+    print(f"    keeping the Chariot Soldier changes {len(changed)} moves at a median cost of {cost:.0f} points")
+
+    held = defaultdict(lambda: defaultdict(list))
+    for r in rows("holds.jsonl.xz"):
+        when = "before the promotion" if r["after"] < 0 else "the reply" if r["after"] == 1 else "later"
+        for key in (when, "all"):
+            held[r["agent"]][key].append(r)
+    print("  Last turns that could still be held, 1 s a search")
+    for agent, parts in held.items():
+        text = ", ".join(f"{k} {sum(r['holds'] for r in v)}/{len(v)}" for k, v in parts.items())
+        lost = sum(bool(r["lost"]) for r in parts["all"])
+        print(f"    {agent:12s}{text}; called lost {lost}")
+
+
+def perpetuals():
+    drawn = rows("draws.jsonl.xz")
+    chased = [r for r in drawn if r["typ"] == "perpetual on royal"]
+    print(f"\n{len(drawn)} draws: {Counter(r['typ'] for r in drawn)}")
+    print("  who checks:", Counter(tuple(sorted(set(r["checker"]))) for r in chased))
+    leads = sorted((r["lead"] for r in chased), reverse=True)
+    lost = sum(1 / (1 + np.exp(-lead / 1400)) - 0.5 for lead in leads)
+    print(f"  leads thrown away {leads}")
+    print(f"  worth {lost:.1f} points in all, {100 * lost / len(INDEX) / 2:.2f} per 100 games of one side")
+    for name in ("perpetuals everywhere, from perpetuals", "perpetuals near the root, from perpetuals"):
+        games = defaultdict(lambda: defaultdict(list))
+        for r in rows("matches.jsonl.xz"):
+            if r["match"] == name:
+                games["both"][r["slot"]].append(r["score"])
+                games[r["role"]][r["slot"]].append(r["score"])
+        text = ", ".join(f"{k} {mean([np.mean(x) for x in v.values()])}" for k, v in games.items())
+        print(f"  {name}: {text}, over {len(games['both'])} games of origin")
+
+
 if __name__ == "__main__":
     black, white = panel()
     split = black.slot.map(lambda s: INDEX[s]["split"] if s in INDEX else "")
@@ -251,6 +307,8 @@ if __name__ == "__main__":
     ):
         regression(black[keep].reset_index(drop=True), white[keep].reset_index(drop=True), label)
     promotions()
+    after_the_promotion()
     removal()
     matches()
+    perpetuals()
     mates()

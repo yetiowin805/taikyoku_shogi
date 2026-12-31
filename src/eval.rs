@@ -2,6 +2,7 @@
 
 pub mod phase_table;
 pub mod royal_probes;
+pub mod shitennou_price;
 pub mod v10;
 pub mod v9;
 
@@ -1065,6 +1066,9 @@ pub struct EvalWeights {
     /// Policy v5.1: network scale and piece-square tables.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub phase_table: Option<phase_table::PhaseTable>,
+    /// Royal attack study, #373: price a Shitennou by the enemy's royals. v10 agents only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shitennou_price: Option<shitennou_price::ShitennouPrice>,
     /// V9 experiments: optional strategic evaluator. The ordinary piece table stays tactical.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub v9: Option<Box<v9::Model>>,
@@ -1390,6 +1394,7 @@ impl EvalWeights {
             v9: None,
             v10: None,
             phase_table: None,
+            shitennou_price: None,
             policy_v1: None,
             v8_hang: None,
             v8_threat_floor: None,
@@ -1514,6 +1519,12 @@ impl EvalCheckpoint {
             }
             l.load(path.as_ref())?;
         }
+        if let Some(price) = cp.weights.shitennou_price {
+            if cp.weights.v10.is_none() {
+                return Err("shitennou_price requires a v10 parent".into());
+            }
+            price.validate()?;
+        }
         let off = cp.weights.phase_table.as_ref().is_some_and(|l| l.net == 0.);
         if let Some(d) = cp.weights.nnue.as_ref().filter(|_| !off) {
             if cp.weights.v9.is_some() && d.output_mode != crate::nnue::OutputMode::Residual {
@@ -1564,6 +1575,7 @@ pub struct EvalInc {
     undev: [f32; 2],
     royals: [u16; 2],
     non_royals: [u16; 2],
+    shitennou: [u16; 2],
 }
 
 fn neural_baseline_fresh(board: &Board, weights: &EvalWeights) -> f32 {
@@ -1587,6 +1599,7 @@ impl EvalInc {
             undev: [0.0; 2],
             royals: [0; 2],
             non_royals: [0; 2],
+            shitennou: [0; 2],
         };
         for color in [Color::Black, Color::White] {
             for p in board.pieces_by_color(color) {
@@ -1605,6 +1618,9 @@ impl EvalInc {
                 .phase_table
                 .as_ref()
                 .map_or(0., |l| l.score(board, self.phase_table))
+            + weights
+                .shitennou_price
+                .map_or(0., |p| p.score(self.shitennou, self.royals))
     }
 
     pub fn matches(&self, weights: &EvalWeights) -> bool {
@@ -1626,6 +1642,7 @@ impl EvalInc {
             self.phase_table[i] += early;
             self.phase_table[i + 2] += late;
         }
+        self.shitennou[i] += u16::from(piece.piece_type == PieceType::Shitennou);
         self.mat[i] += material_piece_value(piece, weights);
         if self.positional {
             self.pst[i] += rank_pst_excess(piece, weights);
@@ -1652,6 +1669,7 @@ impl EvalInc {
             self.phase_table[i] -= early;
             self.phase_table[i + 2] -= late;
         }
+        self.shitennou[i] -= u16::from(piece.piece_type == PieceType::Shitennou);
         self.mat[i] -= material_piece_value(piece, weights);
         if self.positional {
             self.pst[i] -= rank_pst_excess(piece, weights);
