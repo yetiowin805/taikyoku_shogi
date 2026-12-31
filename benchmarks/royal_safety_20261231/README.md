@@ -29,7 +29,8 @@ danger shows too late for an evaluation term to act on it.
 
 ## What to run
 
-Neither rule exists in the engine yet. [`lab.patch`](lab.patch) has a working version of both.
+Both rules are now in the engine as one opt-in policy setting, `shitennou_mates`. See [the engine version](#the-engine-version).
+The measurements below come from the lab build, [`lab.patch`](lab.patch).
 
 | Priority | Entrant | Parent | Where | Games |
 |---|---|---|---|---:|
@@ -270,7 +271,7 @@ python3 benchmarks/royal_safety_20261231/tables.py
 python3 benchmarks/royal_safety_20261231/regression.py
 ```
 
-[`lab.patch`](lab.patch) adds the rules, the evaluation trials and the probes to a disposable checkout. It never belongs in a
+[`lab.patch`](lab.patch) adds the rules, the evaluation trials and the probes to a disposable checkout of `2927bba`. It never belongs in a
 tournament build. The [policy kit](../policy_next_20261230/README.md#start-here) says where to download the evaluator.
 
 ```sh
@@ -292,16 +293,40 @@ exact games. The other commands of `royal_lab` are `panel` (the geometry of reco
 
 ### A targeted match
 
-The round-robin format already takes a directory of starts, plays both colors from each, and supports the tournament clock:
+The round-robin format already takes a directory of starts, plays both colors from each, and supports the tournament clock.
+`RUN` is a tournament run whose `state.json` lists the parents. `OUTPUT` is a new directory for the trials:
 
 ```sh
 python3 benchmarks/royal_safety_20261231/lab.py starts data/raw/royal_starts
-target/release/taikyoku_shogi tournament --manifest MANIFEST --format round_robin \
-  --starts data/raw/royal_starts --games-per-pair 435 --initial-time-ms 60000 --increment-ms 1000 --outdir OUTDIR
+python3 deploy/policy_v6_agents.py RUN OUTPUT
+target/release/taikyoku_shogi tournament --manifest OUTPUT/pol6_6CmW10_Reply20H_NQF_Mates/pair.json \
+  --format round_robin --starts data/raw/royal_starts --games-per-pair 435 \
+  --initial-time-ms 60000 --increment-ms 1000 --outdir OUTDIR
 ```
 
-With a manifest of two agents, `--games-per-pair 435` plays every start once from each side. I checked the command with a
-short clock and the seed model, not with these agents.
+`--games-per-pair 435` plays every start once from each side. To try the rules on other policy agents, name them after `OUTPUT`.
+I ran these commands with both agents and a 2-second clock, for eight games.
+
+### The engine version
+
+`src/search/jump_mate.rs` holds the first rule, and `frontier_node` in `src/search/policy_v3.rs` the second. A policy without the
+setting searches exactly as before.
+
+It differs from the lab build in one way. The lab build dropped every jump to a square the royal could itself step to,
+even when the Shitennou was protected there. The engine keeps those. In 4,533 sampled turns of recorded games a
+Shitennou had a mate in one 170 times. The lab rule saw 135 of them and the engine sees 162. Neither claimed one that was not there.
+
+| Agent with the setting | Lab build | Engine |
+|---|---:|---:|
+| `Reply20H_NQF`: sees it is lost at depth 2, Shitennou finishes | 59 of 85 | 59 of 85 |
+| the same, other finishes | 146 of 286 | 150 of 286 |
+| `Reply20H_NQF`: holds the last turn that could be held, 1 second | 47 of 70 | 51 of 70 |
+| `Top10H_NQ`: the same | 56 of 70 | 60 of 70 |
+| `Reply20H_NQF` against its parent, 200 ms, 122 starts | 54.4% ± 1.2 | 54.6% ± 1.3 |
+| `Top10H_NQ` against its parent, 200 ms, 110 starts | 52.7% ± 1.1 | Not played |
+
+On the 122 starts the engine version scored 0.2 ± 1.3 points more than the lab build. The match shows that the gain survived the
+port, not that the extra mates add to it. The 1-second counts vary by a few between runs: the parent held 22 and then 20.
 
 ### Files
 

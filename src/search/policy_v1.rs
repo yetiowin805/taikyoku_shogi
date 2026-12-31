@@ -106,6 +106,10 @@ struct Descriptor {
     control: Option<super::policy_v3::Control>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     giveaway: Option<super::Giveaway>,
+    /// Royal safety study, #366. See a Shitennou's mate of the last royal at every node.
+    /// Under NQF, also try its quiet checks at hopeless frontier nodes.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    shitennou_mates: bool,
     recipe: Recipe,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     first: Option<net::Weights>,
@@ -233,6 +237,10 @@ impl Policy {
 
     pub(super) fn giveaway(&self) -> Option<super::Giveaway> {
         self.0.data.giveaway
+    }
+
+    pub(super) fn shitennou_mates(&self) -> bool {
+        self.0.data.shitennou_mates
     }
 
     fn recipe(&self) -> Recipe {
@@ -463,9 +471,14 @@ fn policy_descriptor_rejects_missing_or_incompatible_networks() {
     assert!(load(r#"{"recipe":"Top10H"}"#).is_err());
     assert!(load(r#"{"recipe":"Tiny10H","first":{}}"#).is_err());
     assert!(load(r#"{"recipe":"Exchange","second":{}}"#).is_err());
-    let control = r#"{"recipe":"ThreatLMR"}"#;
-    assert_eq!(
-        serde_json::to_string(&load(control).unwrap()).unwrap(),
-        control
-    );
+    // Options round-trip, and an unset one leaves older checkpoints unchanged.
+    for policy in [
+        r#"{"recipe":"ThreatLMR"}"#,
+        r#"{"shitennou_mates":true,"recipe":"ThreatLMR"}"#,
+    ] {
+        assert_eq!(
+            serde_json::to_string(&load(policy).unwrap()).unwrap(),
+            policy
+        );
+    }
 }
