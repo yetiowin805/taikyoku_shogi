@@ -1,0 +1,100 @@
+{
+  "a": [
+    {"name": "ab", "model": "Reply20H --control NQF", "ms": 7000},
+    {"name": "old", "model": "Reply20H --control NQF", "tree": {"ms": 4000, "sq": 250.0}},
+    {"name": "old_wide", "model": "Reply20H --control NQF", "tree": {"ms": 4000, "sq": 250.0, "wk": 4.0}},
+    {"name": "old_tempo", "model": "Reply20H --control NQF", "tree": {"ms": 4000, "sq": 250.0, "auto": true}},
+    {"name": "leaf1", "model": "Reply20H --control NQF", "tree": {"ms": 4000, "sq": 250.0, "leaf": 1}},
+    {"name": "leaf2", "model": "Reply20H --control NQF", "tree": {"ms": 4000, "sq": 250.0, "leaf": 2, "width": 20}}
+  ],
+  "b": [
+    {"name": "cache", "model": "Reply20H --control NQF", "ms": 7000, "sw": {"cache": true}},
+    {"name": "fade40", "model": "Reply20H --control NQF", "ms": 7000, "sw": {"cache": true, "fade": 40.0, "fade_max": 3}},
+    {"name": "fade80", "model": "Reply20H --control NQF", "ms": 7000, "sw": {"cache": true, "fade": 80.0, "fade_max": 2}},
+    {"name": "single80", "model": "Reply20H --control NQF", "ms": 7000, "sw": {"cache": true, "single": 80.0}},
+    {"name": "wide8", "model": "Reply20H --control NQF", "tree": {"ms": 4000, "sq": 250.0, "width": 64, "root": 64, "wk": 8.0}},
+    {"name": "widefv", "model": "Reply20H --control NQF", "tree": {"ms": 4000, "sq": 250.0, "wk": 4.0, "fin": "value"}},
+    {"name": "l1m0", "model": "Reply20H --control NQF", "tree": {"ms": 4000, "sq": 250.0, "leaf": 1, "margin": 0, "wk": 2.0}},
+    {"name": "l2m0", "model": "Reply20H --control NQF", "tree": {"ms": 4000, "sq": 250.0, "leaf": 2, "margin": 0, "root": 60, "width": 20, "wk": 2.0}}
+  ],
+  "c": [
+    {"name": "ab", "model": "Reply20H --control NQF", "ms": 7000},
+    {"name": "cache", "model": "Reply20H --control NQF", "ms": 7000, "sw": {"cache": true}},
+    {"name": "keep", "model": "Reply20H --control NQF", "ms": 7000, "warm": true, "sw": {"cache": true, "keep": true}},
+    {"name": "early", "model": "Reply20H --control NQF", "ms": 7000, "sw": {"cache": true, "early": true}},
+    {"name": "fade40e", "model": "Reply20H --control NQF", "ms": 7000, "sw": {"cache": true, "early": true, "fade": 40.0, "fade_max": 3}}
+  ],
+  "d": [
+    {"name": "cache", "model": "Reply20H --control NQF", "ms": 7000, "sw": {"cache": true}},
+    {"name": "l2m0", "model": "Reply20H --control NQF", "tree": {"ms": 4000, "sq": 250.0, "leaf": 2, "margin": 0, "root": 60, "width": 20, "wk": 2.0}},
+    {"name": "cut", "model": "Reply20H --control NQF", "tree": {"ms": 4000, "sq": 250.0, "leaf": 2, "margin": 0, "root": 60, "width": 20, "wk": 2.0, "cut": true}},
+    {"name": "cut30", "model": "Reply20H --control NQF", "tree": {"ms": 4000, "sq": 250.0, "leaf": 2, "margin": 0, "root": 60, "width": 20, "wk": 2.0, "cut": true, "slack": 30.0}},
+    {"name": "c40", "model": "Reply20H --control NQF", "tree": {"ms": 4000, "sq": 250.0, "leaf": 2, "margin": 0, "root": 60, "width": 20, "wk": 2.0, "cut": true, "c": 40.0}},
+    {"name": "c400", "model": "Reply20H --control NQF", "tree": {"ms": 4000, "sq": 250.0, "leaf": 2, "margin": 0, "root": 60, "width": 20, "wk": 2.0, "cut": true, "c": 400.0}},
+    {"name": "cut_l3", "model": "Reply20H --control NQF", "tree": {"ms": 4000, "sq": 250.0, "leaf": 3, "margin": 0, "root": 60, "width": 20, "wk": 2.0, "cut": true}}
+  ],
+  "e": [
+    {"name": "cache", "model": "Reply20H --control NQF", "ms": 7000, "sw": {"cache": true}},
+    {"name": "c40", "model": "Reply20H --control NQF", "tree": {"ms": 4000, "sq": 250.0, "leaf": 2, "margin": 0, "root": 60, "width": 20, "wk": 2.0, "cut": true, "c": 40.0}},
+    {"name": "hash", "model": "Reply20H --control NQF", "tree": {"ms": 4000, "sq": 250.0, "leaf": 2, "margin": 0, "root": 60, "width": 20, "wk": 2.0, "cut": true, "c": 40.0, "hash": true}},
+    {"name": "full", "model": "Reply20H --control NQF", "tree": {"ms": 4000, "sq": 250.0, "leaf": 2, "margin": 0, "root": 60, "width": 20, "wk": 2.0, "cut": true, "c": 40.0, "hash": true, "hist": 10, "seed": 2}},
+    {"name": "full_c10", "model": "Reply20H --control NQF", "tree": {"ms": 4000, "sq": 250.0, "leaf": 2, "margin": 0, "root": 60, "width": 20, "wk": 2.0, "cut": true, "c": 10.0, "hash": true, "hist": 10, "seed": 2}},
+    {"name": "full_w10", "model": "Reply20H --control NQF", "tree": {"ms": 4000, "sq": 250.0, "leaf": 2, "margin": 0, "root": 60, "width": 10, "wk": 1.0, "cut": true, "c": 40.0, "hash": true, "hist": 10, "seed": 2}},
+    {"name": "full_l1", "model": "Reply20H --control NQF", "tree": {"ms": 4000, "sq": 250.0, "leaf": 1, "margin": 0, "root": 60, "width": 20, "wk": 2.0, "cut": true, "c": 40.0, "hash": true, "hist": 10, "seed": 2}},
+    {"name": "full_l3", "model": "Reply20H --control NQF", "tree": {"ms": 4000, "sq": 250.0, "leaf": 3, "margin": 0, "root": 60, "width": 20, "wk": 2.0, "cut": true, "c": 40.0, "hash": true, "hist": 10, "seed": 2}}
+  ],
+  "o": [
+    {"name": "o0", "model": "Reply20H --control NQF", "tree": {"ms": 0, "sq": 250.0, "expansions": 800, "wk": 4.0}},
+    {"name": "o1", "model": "Reply20H --control NQF", "tree": {"ms": 0, "sq": 250.0, "expansions": 200, "leaf": 1, "margin": 0, "wk": 4.0}}
+  ],
+  "why": [
+    {"name": "judge", "model": "Reply20H --control NQF", "ms": 1500, "judge": true},
+    {"name": "old", "model": "Reply20H --control NQF", "tree": {"ms": 4000, "sq": 250.0}, "diagnose": "judge"},
+    {"name": "old_wide", "model": "Reply20H --control NQF", "tree": {"ms": 4000, "sq": 250.0, "wk": 4.0}, "diagnose": "judge"},
+    {"name": "leaf1", "model": "Reply20H --control NQF", "tree": {"ms": 4000, "sq": 250.0, "leaf": 1}, "diagnose": "judge"}
+  ],
+  "h": [
+    {"name": "cache", "model": "Reply20H --control NQF", "ms": 7000, "sw": {"cache": true}},
+    {"name": "c40", "model": "Reply20H --control NQF", "tree": {"ms": 4000, "sq": 250.0, "leaf": 2, "margin": 0, "root": 60, "width": 20, "wk": 2.0, "cut": true, "c": 40.0}},
+    {"name": "old", "model": "Reply20H --control NQF", "tree": {"ms": 4000, "sq": 250.0}}
+  ],
+  "judge": [
+    {"name": "J_pol", "model": "Top10H --control NQF", "ms": 2500},
+    {"name": "J_v10", "model": "parent", "ms": 2500}
+  ],
+  "match_0250": [
+    {"name": "ab", "model": "Reply20H --control NQF", "inc": 250},
+    {"name": "c40", "model": "Reply20H --control NQF", "pace": 250, "tree": {"sq": 250.0, "leaf": 2, "margin": 0, "root": 60, "width": 20, "wk": 2.0, "cut": true, "c": 40.0}},
+    {"name": "old", "model": "Reply20H --control NQF", "pace": 250, "tree": {"sq": 250.0}},
+    {"name": "J", "model": "parent", "ms": 1500, "judge": true}
+  ],
+  "match_1000": [
+    {"name": "ab", "model": "Reply20H --control NQF", "inc": 1000},
+    {"name": "c40", "model": "Reply20H --control NQF", "pace": 1000, "tree": {"sq": 250.0, "leaf": 2, "margin": 0, "root": 60, "width": 20, "wk": 2.0, "cut": true, "c": 40.0}},
+    {"name": "J", "model": "parent", "ms": 1500, "judge": true}
+  ],
+  "g": [
+    {"name": "cache", "model": "Reply20H --control NQF", "ms": 2500, "sw": {"cache": true}},
+    {"name": "c40", "model": "Reply20H --control NQF", "tree": {"ms": 1000, "sq": 250.0, "leaf": 2, "margin": 0, "root": 60, "width": 20, "wk": 2.0, "cut": true, "c": 40.0}}
+  ],
+  "match_1000_net": [
+    {"name": "ab", "model": "Reply20H --control NQF", "inc": 1000},
+    {"name": "full", "model": "Reply20H --control NQF", "pace": 1000, "tree": {"sq": 250.0, "leaf": 2, "margin": 0, "root": 60, "width": 20, "wk": 2.0, "cut": true, "c": 40.0, "hash": true, "hist": 10, "seed": 2}},
+    {"name": "J", "model": "parent", "ms": 1500, "judge": true}
+  ],
+  "match_1000_reductions": [
+    {"name": "ab", "model": "Reply20H --control NQF", "inc": 1000},
+    {"name": "fade80", "model": "Reply20H --control NQF", "inc": 1000, "sw": {"cache": true, "fade": 80.0, "fade_max": 2}},
+    {"name": "J", "model": "parent", "ms": 1500, "judge": true}
+  ],
+  "match_3000": [
+    {"name": "ab", "model": "Reply20H --control NQF", "inc": 3000},
+    {"name": "c40", "model": "Reply20H --control NQF", "pace": 3000, "tree": {"sq": 250.0, "leaf": 2, "margin": 0, "root": 60, "width": 20, "wk": 2.0, "cut": true, "c": 40.0}},
+    {"name": "J", "model": "parent", "ms": 1500, "judge": true}
+  ],
+  "match_3000_net": [
+    {"name": "ab", "model": "Reply20H --control NQF", "inc": 3000},
+    {"name": "full", "model": "Reply20H --control NQF", "pace": 3000, "tree": {"sq": 250.0, "leaf": 2, "margin": 0, "root": 60, "width": 20, "wk": 2.0, "cut": true, "c": 40.0, "hash": true, "hist": 10, "seed": 2}},
+    {"name": "J", "model": "parent", "ms": 1500, "judge": true}
+  ]
+}

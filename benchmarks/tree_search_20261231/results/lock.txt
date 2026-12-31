@@ -1,0 +1,7 @@
+Locked before opening the holdout.
+Candidate: c40 = {leaf 2, margin 0, root 60, width 20, wk 2, wa 0.5, cut, c 40, sq 250}. Control: Reply20H_NQF alpha-beta, stock switches.
+Reference: old = fixed 32 list, static leaf, c 125, sq 250.
+Panel: 93 holdout positions, budgets 250/1000/4000 ms, judges J_pol and J_v10, loss cap 300.
+Games: 60 plies, both colours, tree paced to the control's mean time. Primary score: win beyond 300 points as judged by the parent v10 at 1.5 s, natural results count as such.
+Added after the c40 games, before these ran: "full" = c40 plus hash move, 10 killer/history moves and a 2-ply full-width root pass.
+It scored 43.3% in 60 exploratory games. Confirmation: the same 68 starts as c40 at 1 s, then the same 30 starts at 3 s. Same scoring.

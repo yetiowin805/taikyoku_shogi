@@ -7,8 +7,9 @@ earlier proposals, including experiments that have since run.
 
 The [30 December offline kit](../benchmarks/policy_next_20261230/README.md) includes
 corrected-rules replays, ratings and all sixteen policy v3 controls. Use it to
-[compare tree search with alpha–beta](../benchmarks/policy_next_20261230/search.md)
-or [decide what the next evaluator should learn](../benchmarks/policy_next_20261230/value.md).
+[decide what the next evaluator should learn](../benchmarks/policy_next_20261230/value.md).
+Its [search question](../benchmarks/policy_next_20261230/search.md) has an
+[answer](../benchmarks/tree_search_20261231/README.md): stay with alpha–beta for now.
 
 ## Evaluation
 
@@ -61,9 +62,10 @@ or [decide what the next evaluator should learn](../benchmarks/policy_next_20261
   Train a move policy and value model on tournament games. Check whether
   they help alpha–beta and whether MCTS can improve on the policy at 1+1
   before committing compute to self-play. The [architecture report](../benchmarks/policy_value_architectures_20261228/README.md#4-where-i-disagree-with-our-existing-reports)
-  found that search scores teach a policy better than played moves do. Its first tree-search
-  prototype fell from 60% to 34% against the capped search as the time went from 100 to 1,600 ms a move,
-  so fix that before any self-play.
+  found that search scores teach a policy better than played moves do. **The tree part is answered for now.**
+  The [tree search study](../benchmarks/tree_search_20261231/README.md) explains why the first prototype got
+  worse with time and fixes the main causes. The best version still scored 40% [35, 46] against Reply20H_NQF at one
+  second a move and 35% [27, 43] at three. Try it again when the evaluator judges quiet positions much better.
 - [Can the search keep fewer quiet moves below the root?](selective-search.md)
   **Tried, and it did not help.** Dropping most quiet moves scored about 66% against
   today's search in short scratch matches, but the 15 capped agents in the 1+1 tournament

@@ -1,0 +1,1674 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 880b24d..48dfbe7 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -50,3 +50,9 @@ required-features = ["royal-probes"]
+ [lints.clippy]
+ dbg_macro = "warn"
+ todo = "warn"
++
++[profile.lab]
++inherits = "release"
++lto = false
++codegen-units = 16
++incremental = true
+diff --git a/src/bin/tree_lab.rs b/src/bin/tree_lab.rs
+new file mode 100644
+index 0000000..371f3e0
+--- /dev/null
++++ b/src/bin/tree_lab.rs
+@@ -0,0 +1,366 @@
++//! LAB: many positions x many searches, one thread, JSON lines out. Never for production.
++use std::collections::HashMap;
++use std::io::{BufRead, Write};
++use std::time::Instant;
++use taikyoku_shogi::{
++    alphabeta_player::AlphaBetaPlayer,
++    eval::EvalCheckpoint,
++    game_state::{GameState, Move},
++    notation::move_encode,
++    piece::Color,
++    search::{
++        lab_counts, lab_forget, lab_set, search_with_progress,
++        tree_lab::{self, Tree, TreeConfig, TreeResult},
++        SearchResult,
++    },
++    training::{clock::FischerControl, record::GameRecordV2, worker::replay_to_ply},
++};
++use serde_json::{json, Value};
++
++struct Version {
++    name: String,
++    player: std::rc::Rc<AlphaBetaPlayer>,
++    tree: Option<TreeConfig>,
++    spec: Value,
++}
++impl Version {
++    fn u(&self, k: &str) -> Option<u64> {
++        self.spec[k].as_u64()
++    }
++    fn alphabeta(&self, s: &GameState, bank: Option<u64>, its: &mut Vec<Value>) -> SearchResult {
++        lab_set(if self.spec["sw"].is_null() {
++            Default::default()
++        } else {
++            serde_json::from_value(self.spec["sw"].clone()).unwrap()
++        });
++        let mut c = self.player.config().clone();
++        c.depth = self.u("depth").unwrap_or(16) as u32;
++        c.max_time_ms = self.u("ms");
++        if let Some(inc) = self.u("inc") {
++            let b = FischerControl { initial_ms: 60 * inc, increment_ms: inc }
++                .budget(bank.or(self.u("bank")).unwrap_or(60 * inc));
++            c.max_time_ms = Some(b.hard_ms);
++            c.fischer_soft_ms = Some(b.soft_ms);
++        }
++        let t = Instant::now();
++        search_with_progress(s, self.player.weights(), &c, &mut |d, v, m, n, _| {
++            its.push(json!([d, v, move_encode(m), n, t.elapsed().as_micros() as u64]));
++        })
++    }
++    /// One second on an earlier position, as in a game, so that kept tables have something in them.
++    fn warm(&self, s: &GameState) {
++        lab_set(serde_json::from_value(self.spec["sw"].clone()).unwrap());
++        let mut c = self.player.config().clone();
++        c.depth = 16;
++        c.max_time_ms = Some(1000);
++        search_with_progress(s, self.player.weights(), &c, &mut |_, _, _, _, _| {});
++    }
++    fn grow<'a>(&'a self, s: &GameState, ms: Option<u64>) -> Tree<'a> {
++        let mut cfg = self.tree.clone().unwrap();
++        if let Some(ms) = ms {
++            cfg.ms = ms;
++        }
++        let mut c = self.player.config().clone();
++        c.depth = 1;
++        let mut t = Tree::new(s, self.player.weights(), &c, cfg);
++        t.run();
++        t
++    }
++}
++fn versions(path: &str) -> Vec<Version> {
++    let specs: Vec<Value> = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
++    let mut players: HashMap<String, std::rc::Rc<AlphaBetaPlayer>> = HashMap::new();
++    specs
++        .into_iter()
++        .map(|spec| {
++            let m = spec["model"].as_str().unwrap().to_string();
++            let player = players
++                .entry(m.clone())
++                .or_insert_with(|| {
++                    std::rc::Rc::new(
++                        AlphaBetaPlayer::from_checkpoint(EvalCheckpoint::load_path(&m).unwrap())
++                            .unwrap(),
++                    )
++                })
++                .clone();
++            Version {
++                name: spec["name"].as_str().unwrap().into(),
++                player,
++                tree: (!spec["tree"].is_null())
++                    .then(|| serde_json::from_value(spec["tree"].clone()).unwrap()),
++                spec,
++            }
++        })
++        .collect()
++}
++fn load(path: &str, need: &std::collections::HashSet<String>) -> HashMap<String, GameRecordV2> {
++    let mut out = HashMap::new();
++    for l in std::io::BufReader::new(std::fs::File::open(path).unwrap()).lines() {
++        let l = l.unwrap();
++        // The id sits near the front, so skip parsing games we do not need.
++        let head = &l[..l.len().min(400)];
++        if head.contains("game_id") && !need.iter().any(|n| head.contains(&format!("\"{n}\""))) {
++            continue;
++        }
++        let v: GameRecordV2 = serde_json::from_str(&l).unwrap();
++        if need.contains(&v.game_id) {
++            out.insert(v.game_id.clone(), v);
++        }
++    }
++    out
++}
++/// The board before turn `ply`, after any `extra` moves played from there in a match.
++fn board(game: &GameRecordV2, ply: usize, task: &Value) -> GameState {
++    let mut s = replay_to_ply(game, ply - 1).unwrap();
++    for m in task["extra"].as_array().into_iter().flatten() {
++        let mv = s.generate_legal_moves().into_iter().find(|x| move_encode(x) == m.as_str().unwrap());
++        s.make_move(mv.unwrap());
++    }
++    s
++}
++fn tree_json(r: &TreeResult) -> Value {
++    json!({"move": r.best.as_ref().map(move_encode), "score": r.score, "exp": r.expanded, "visits": r.visits,
++        "valued": r.valued, "depth": r.depth, "mdepth": r.mean_depth, "tempo": r.tempo, "pus": r.policy_us,
++        "lus": r.leaf_us, "us": r.total_us, "nodes": r.nodes, "line": r.line, "top": r.top, "shots": r.shots, "steps": r.steps,
++        "root": r.root, "wide": r.widened, "late": r.late_best, "hash": r.hash})
++}
++fn main() {
++    let a: Vec<String> = std::env::args().collect();
++    if a[1] == "match" {
++        return play(&a);
++    }
++    if a[1] == "judge" {
++        return judge(&a);
++    }
++    if a[1] == "price" {
++        return price(&a);
++    }
++    // tree_lab run GAMES TASKS VERSIONS shard shards
++    let (i, n): (usize, usize) = (a[5].parse().unwrap(), a[6].parse().unwrap());
++    let tasks: Vec<Value> = std::fs::read_to_string(&a[3])
++        .unwrap()
++        .lines()
++        .map(|l| serde_json::from_str(l).unwrap())
++        .enumerate()
++        .filter(|(k, _)| k % n == i)
++        .map(|x| x.1)
++        .collect();
++    let need = tasks.iter().map(|t| t["game"].as_str().unwrap().to_string()).collect();
++    let games = load(&a[2], &need);
++    let vs = versions(&a[4]);
++    for t in &tasks {
++        let (id, ply) = (t["game"].as_str().unwrap(), t["ply"].as_u64().unwrap() as usize);
++        let state = board(&games[id], ply, t);
++        let kids: Vec<(Option<String>, GameState)> = match t["cands"].as_array() {
++            None => vec![(None, state.clone())],
++            Some(cs) => {
++                let legal = state.generate_legal_moves();
++                cs.iter()
++                    .filter_map(|c| {
++                        let c = c.as_str().unwrap();
++                        let m = legal.iter().find(|m| move_encode(m) == c)?;
++                        let mut k = state.clone();
++                        k.make_move(m.clone());
++                        Some((Some(c.to_string()), k))
++                    })
++                    .collect()
++            }
++        };
++        for (cand, s) in &kids {
++            for v in &vs {
++                let mut o = if s.get_winner().is_some() {
++                    json!({"won": true, "score": -1_000_000, "its": []})
++                } else if v.tree.is_some() {
++                    let tree = v.grow(s, None);
++                    let mut o = tree_json(&tree.out);
++                    if let Some(j) = v.spec["diagnose"].as_str() {
++                        let judge = vs.iter().find(|v| v.name == j).unwrap();
++                        o["why"] = tree.diagnose(
++                            s,
++                            &mut |s| {
++                                let r = judge.alphabeta(s, None, &mut Vec::new());
++                                (r.score, r.best_move)
++                            },
++                            v.u("slack").unwrap_or(75) as i32,
++                        );
++                    }
++                    o
++                } else if v.spec["judge"].as_bool() == Some(true) && t["cands"].is_null() {
++                    continue;
++                } else {
++                    lab_forget();
++                    if v.spec["warm"].as_bool() == Some(true) && ply > 3 && cand.is_none() {
++                        let before = replay_to_ply(&games[id], ply - 3).unwrap();
++                        v.warm(&before);
++                    }
++                    let t0 = Instant::now();
++                    let mut its = Vec::new();
++                    let r = v.alphabeta(s, None, &mut its);
++                    json!({"move": r.best_move.as_ref().map(move_encode), "score": r.score, "depth": r.completed_depth,
++                        "nodes": r.nodes, "us": t0.elapsed().as_micros() as u64, "its": its, "lab": lab_counts()})
++                };
++                o["game"] = t["tag"].as_str().unwrap_or(id).into();
++                o["ply"] = ply.into();
++                o["v"] = v.name.clone().into();
++                if let Some(c) = cand {
++                    o["cand"] = c.clone().into();
++                }
++                writeln!(std::io::stdout().lock(), "{o}").unwrap();
++            }
++        }
++    }
++}
++
++/// tree_lab match GAMES OPENINGS VERSIONS shard shards PLIES
++/// versions[1..] against versions[0] from every opening with both colours. The last version may be
++/// marked `"judge": true`; it scores the final position. Each side gets `ms` a move, or a clock.
++fn play(a: &[String]) {
++    let (i, n, plies): (usize, usize, usize) =
++        (a[5].parse().unwrap(), a[6].parse().unwrap(), a[7].parse().unwrap());
++    let tasks: Vec<Value> = std::fs::read_to_string(&a[3])
++        .unwrap()
++        .lines()
++        .map(|l| serde_json::from_str(l).unwrap())
++        .collect();
++    let need = tasks.iter().map(|t| t["game"].as_str().unwrap().to_string()).collect();
++    let games = load(&a[2], &need);
++    let mut vs = versions(&a[4]);
++    let judge = (vs.last().unwrap().spec["judge"].as_bool() == Some(true)).then(|| vs.pop().unwrap());
++    let mut k = 0;
++    for t in &tasks {
++        let (id, ply) = (t["game"].as_str().unwrap(), t["ply"].as_u64().unwrap() as usize);
++        for c in 1..vs.len() {
++            for black in [true, false] {
++                k += 1;
++                if (k - 1) % n != i {
++                    continue;
++                }
++                lab_forget();
++                let mut s = replay_to_ply(&games[id], ply - 1).unwrap();
++                let mut log: Vec<Value> = Vec::new();
++                let (mut used, mut cnt) = ([0u64; 2], [0u64; 2]);
++                // Banks for sides that play on a Fischer clock.
++                let start = |v: &Version| v.u("inc").map(|x| v.u("bank").unwrap_or(18 * x));
++                let mut bank = [start(&vs[0]), start(&vs[c])];
++                let mut end: Option<(i32, &str)> = None;
++                eprintln!("game {k}");
++                for _ in 0..plies {
++                    let us = s.get_current_turn();
++                    let side = usize::from((us == Color::Black) == black);
++                    let v = if side == 1 { &vs[c] } else { &vs[0] };
++                    let sign = if us == Color::Black { 1 } else { -1 };
++                    let t0 = Instant::now();
++                    let (mv, score, depth): (Option<Move>, i32, u32) = if v.tree.is_some() {
++                        // `pace`: spend what the opponent spends on average.
++                        let ms = v.u("pace").map(|first| {
++                            let o = 1 - side;
++                            if cnt[o] < 3 {
++                                return first;
++                            }
++                            // Aim for equal totals, so an overrun is paid back on the next move.
++                            let mean = used[o] / cnt[o];
++                            let fair = (mean * (cnt[side] + 1)).saturating_sub(used[side]);
++                            fair.clamp(mean / 2, mean * 2) / 1000
++                        });
++                        let r = v.grow(&s, ms).out;
++                        (r.best, r.score, r.expanded as u32)
++                    } else {
++                        let r = v.alphabeta(&s, bank[side], &mut Vec::new());
++                        (r.best_move, r.score, r.completed_depth)
++                    };
++                    let us_spent = t0.elapsed().as_micros() as u64;
++                    if let (Some(b), Some(inc)) = (&mut bank[side], v.u("inc")) {
++                        *b = (*b + inc).saturating_sub(us_spent / 1000);
++                    }
++                    used[side] += us_spent;
++                    cnt[side] += 1;
++                    let Some(mv) = mv else {
++                        end = Some((-20_000 * sign, "nomove"));
++                        break;
++                    };
++                    log.push(json!([move_encode(&mv), score * sign, depth, us_spent / 1000]));
++                    s.make_move(mv);
++                    if let Some(w) = s.get_winner() {
++                        end = Some((if w == Color::Black { 20_000 } else { -20_000 }, "won"));
++                        break;
++                    }
++                    if s.draw_reason().is_some() {
++                        end = Some((0, "draw"));
++                        break;
++                    }
++                }
++                let (e, why) = end.unwrap_or_else(|| {
++                    let sign = if s.get_current_turn() == Color::Black { 1 } else { -1 };
++                    let j = judge.as_ref().unwrap_or(&vs[0]);
++                    (j.alphabeta(&s, None, &mut Vec::new()).score * sign, "cap")
++                });
++                let o = json!({"game": id, "ply": ply, "v": vs[c].name, "against": vs[0].name, "black": black, "end": e,
++                    "why": why, "ms": [used[0] / 1000 / cnt[0].max(1), used[1] / 1000 / cnt[1].max(1)], "bank": bank, "log": log});
++                writeln!(std::io::stdout().lock(), "{o}").unwrap();
++            }
++        }
++    }
++}
++
++/// tree_lab price GAMES TASKS VERSIONS shard shards: value against bound, 20 moves, depths 0 to 3.
++fn price(a: &[String]) {
++    let (i, n): (usize, usize) = (a[5].parse().unwrap(), a[6].parse().unwrap());
++    let tasks: Vec<Value> = std::fs::read_to_string(&a[3])
++        .unwrap()
++        .lines()
++        .map(|l| serde_json::from_str(l).unwrap())
++        .enumerate()
++        .filter(|(k, _)| k % n == i)
++        .map(|x| x.1)
++        .collect();
++    let need = tasks.iter().map(|t| t["game"].as_str().unwrap().to_string()).collect();
++    let games = load(&a[2], &need);
++    let v = &versions(&a[4])[0];
++    let mut c = v.player.config().clone();
++    c.depth = 1;
++    for t in &tasks {
++        let (id, ply) = (t["game"].as_str().unwrap(), t["ply"].as_u64().unwrap() as usize);
++        let state = replay_to_ply(&games[id], ply - 1).unwrap();
++        for d in 0..=3 {
++            let r = tree_lab::price(&state, v.player.weights(), &c, d, 20);
++            println!("{}", json!({"game": id, "ply": ply, "depth": d, "r": r}));
++        }
++    }
++}
++
++/// tree_lab judge GAMES TASKS VERSIONS shard shards: every version scores each task's `cands`,
++/// with its `ms` for each candidate.
++fn judge(a: &[String]) {
++    let (i, n): (usize, usize) = (a[5].parse().unwrap(), a[6].parse().unwrap());
++    let tasks: Vec<Value> = std::fs::read_to_string(&a[3])
++        .unwrap()
++        .lines()
++        .map(|l| serde_json::from_str(l).unwrap())
++        .enumerate()
++        .filter(|(k, _)| k % n == i)
++        .map(|x| x.1)
++        .collect();
++    let need = tasks.iter().map(|t| t["game"].as_str().unwrap().to_string()).collect();
++    let games = load(&a[2], &need);
++    let vs = versions(&a[4]);
++    for t in &tasks {
++        let (id, ply) = (t["game"].as_str().unwrap(), t["ply"].as_u64().unwrap() as usize);
++        let state = board(&games[id], ply, t);
++        let legal = state.generate_legal_moves();
++        let moves: Vec<Move> = t["cands"]
++            .as_array()
++            .unwrap()
++            .iter()
++            .filter_map(|c| legal.iter().find(|m| move_encode(m) == c.as_str().unwrap()).cloned())
++            .collect();
++        let names: Vec<String> = moves.iter().map(move_encode).collect();
++        for v in &vs {
++            lab_set(Default::default());
++            let mut c = v.player.config().clone();
++            c.depth = 1;
++            let ms = v.u("ms").unwrap() * moves.len() as u64;
++            let its = tree_lab::judge(&state, v.player.weights(), &c, &moves, ms, 400);
++            println!("{}", json!({"game": t["tag"].as_str().unwrap_or(id), "ply": ply, "v": v.name, "cands": names, "its": its}));
++        }
++    }
++}
+diff --git a/src/game_state.rs b/src/game_state.rs
+index 46a61a2..75c6988 100644
+--- a/src/game_state.rs
++++ b/src/game_state.rs
+@@ -605,6 +605,10 @@ impl GameState {
+         self.hash
+     }
+ 
++    pub fn lab_draw_counter(&self) -> usize {
++        self.turns_without_capture_or_promotion as usize
++    }
++
+     /// Pieces + side-to-move key used for fivefold / search repetition.
+     #[inline]
+     pub fn repetition_key(&self) -> u64 {
+diff --git a/src/search.rs b/src/search.rs
+index 6e3727f..cfea950 100644
+--- a/src/search.rs
++++ b/src/search.rs
+@@ -19,6 +19,7 @@ mod experiments;
+ pub mod policy_v1;
+ mod policy_v3;
+ use policy_v3::Control;
++pub mod tree_lab;
+ mod v8x3;
+ use crate::eval::{SearchDefaults, SearchExperiment, SearchTrial};
+ use experiments::{ExperimentState, QuietEntry};
+@@ -447,6 +448,7 @@ struct SearchContext {
+     sib_researched: u64,
+     royal_extension_spent: bool,
+     royal_extensions: u64,
++    lab_root_ply: usize,
+ }
+ 
+ enum SearchStart {
+@@ -551,6 +553,7 @@ impl SearchContext {
+             sib_researched: 0,
+             royal_extension_spent: false,
+             royal_extensions: 0,
++            lab_root_ply: root_ply,
+             config,
+         }
+     }
+@@ -2053,6 +2056,88 @@ fn soft_stop_before_next_iteration(last_duration: Duration, remaining: Duration)
+     last_duration.saturating_mul(2) > remaining
+ }
+ 
++/// LAB: switches and counters for the alpha-beta side, set per search by the bench.
++#[derive(Clone, Debug, Default, Deserialize)]
++#[serde(default, deny_unknown_fields)]
++pub struct LabSwitches {
++    /// Reuse a position's network ranking when the search returns to it.
++    pub cache: bool,
++    /// Reduce by policy loss instead of list index: one ply per this many points (0 = off).
++    pub fade: f32,
++    /// Largest reduction with `fade`.
++    pub fade_max: u32,
++    /// Extend a node's top move by one ply when the policy puts the rest this far below (0 = off).
++    pub single: f32,
++    /// Shortlist the root with the policy from the first iteration instead of the third.
++    pub early: bool,
++    /// Keep the transposition table and rankings for the next search of the same `slot`.
++    pub keep: bool,
++    pub slot: usize,
++}
++#[derive(Clone, Copy, Debug, Default, Serialize)]
++pub struct LabCounts {
++    pub policy_ns: u64,
++    pub policy_calls: u64,
++    pub policy_repeats: u64,
++    pub depth_calls: [u64; 12],
++}
++#[derive(Default)]
++struct LabState {
++    sw: LabSwitches,
++    counts: LabCounts,
++    seen: HashSet<u64>,
++    ranks: HashMap<u64, std::rc::Rc<Vec<(Move, f32)>>>,
++}
++type Kept = (TranspositionTable, HashMap<u64, std::rc::Rc<Vec<(Move, f32)>>>);
++thread_local!(static KEPT: std::cell::RefCell<HashMap<usize, Kept>> = std::cell::RefCell::default());
++/// Forget everything kept between searches, at the start of a game or position.
++pub fn lab_forget() {
++    KEPT.with_borrow_mut(HashMap::clear);
++}
++/// The table key. The ordinary hash includes the draw counter, which changes every turn, so a kept
++/// table could never answer. Leave the counter out while a progress draw is far away.
++fn lab_key(state: &GameState) -> u64 {
++    if LAB.with_borrow(|l| l.sw.keep) && state.lab_draw_counter() < 60 {
++        state.repetition_key()
++    } else {
++        state.hash()
++    }
++}
++thread_local!(static LAB: std::cell::RefCell<LabState> = std::cell::RefCell::default());
++pub fn lab_set(sw: LabSwitches) {
++    LAB.with_borrow_mut(|l| *l = LabState { sw, ..Default::default() });
++}
++/// Moves of one position in policy order, with the points each is thought to lose.
++type LabPrior = Option<std::rc::Rc<Vec<(Move, f32)>>>;
++fn lab_sw() -> LabSwitches {
++    LAB.with_borrow(|l| l.sw.clone())
++}
++fn lab_prior_on() -> bool {
++    LAB.with_borrow(|l| l.sw.cache || l.sw.fade > 0.0 || l.sw.single > 0.0)
++}
++fn lab_ranks(key: u64, make: impl FnOnce() -> Vec<(Move, f32)>) -> std::rc::Rc<Vec<(Move, f32)>> {
++    let cache = LAB.with_borrow(|l| l.sw.cache);
++    if cache {
++        if let Some(r) = LAB.with_borrow(|l| l.ranks.get(&key).cloned()) {
++            return r;
++        }
++    }
++    let r = std::rc::Rc::new(make());
++    if cache {
++        LAB.with_borrow_mut(|l| l.ranks.insert(key, r.clone()));
++    }
++    r
++}
++fn lab_loss(prior: &LabPrior, mv: &Move) -> Option<f32> {
++    prior
++        .as_ref()
++        .and_then(|p| p.iter().find(|x| &x.0 == mv))
++        .map(|x| x.1)
++}
++pub fn lab_counts() -> LabCounts {
++    LAB.with_borrow(|l| l.counts)
++}
++
+ /// Pick a move with alpha-beta (no GUI trace by default).
+ ///
+ /// Uses iterative deepening from depth 1..=`config.depth`. Timed searches may stop
+@@ -2116,6 +2201,13 @@ pub fn search_with_progress(
+         .as_ref()
+         .and_then(policy_v1::Policy::giveaway);
+     let max_depth = ctx.search_depth;
++    let kept = lab_sw();
++    if kept.keep {
++        if let Some((tt, ranks)) = KEPT.with_borrow_mut(|k| k.remove(&kept.slot)) {
++            ctx.tt = tt;
++            LAB.with_borrow_mut(|l| l.ranks = ranks);
++        }
++    }
+ 
+     let mut pos = nnue_root.take().unwrap_or_else(|| state.clone());
+     pos.ensure_eval_inc(weights);
+@@ -2266,7 +2358,8 @@ pub fn search_with_progress(
+         ctx.phase = "root";
+         // Score once on first reaching the policy horizon. Aspiration retries
+         // and deeper iterations keep the shortlist and the incumbent.
+-        if let Some(policy) = root_policy.filter(|p| p.start_depth() == d && p.selects()) {
++        let first = |p: &&policy_v1::Policy| if kept.early { 1 } else { p.start_depth() };
++        if let Some(policy) = root_policy.filter(|p| first(p) == d && p.selects()) {
+             policy_cuts = policy.select(
+                 &pos,
+                 weights,
+@@ -2278,6 +2371,7 @@ pub fn search_with_progress(
+                 },
+             );
+         }
++        let lab_root = Some(lab_sw()).filter(|s| s.fade > 0.0);
+         policy_cuts.narrow(d, &mut moves, &completed_best);
+         let parity = (d % 2) as usize;
+         let mut guard_root = matches!(ctx.giveaway, Some(Giveaway::Root | Giveaway::Both))
+@@ -2376,6 +2470,9 @@ pub fn search_with_progress(
+                         policy_defenses.get(i).copied().unwrap_or(false),
+                     );
+                 }
++                if let (Some(sw), Some(loss)) = (&lab_root, lab_loss(&policy_cuts.1, mv)) {
++                    quiet_red = ((loss / sw.fade) as u32).min(sw.fade_max).min(child_depth);
++                }
+                 let protection =
+                     experiments::reduction_targets(&quiet_threats, state, weights, &ctx, quiet_red);
+                 let previous_move = ctx.experiments.previous_move;
+@@ -2701,6 +2798,14 @@ pub fn search_with_progress(
+         );
+     }
+ 
++    if kept.keep {
++        let tt = std::mem::replace(&mut ctx.tt, TranspositionTable::new(1024));
++        let mut ranks = LAB.with_borrow_mut(|l| std::mem::take(&mut l.ranks));
++        if ranks.len() > 20_000 {
++            ranks.clear();
++        }
++        KEPT.with_borrow_mut(|k| k.insert(kept.slot, (tt, ranks)));
++    }
+     let tree = if config.collect_trace {
+         build_trace_tree(
+             state,
+@@ -3080,7 +3185,7 @@ fn alphabeta_impl(
+         return leaf_or_quiesce(state, weights, alpha, beta, is_pv, ctx);
+     }
+ 
+-    let key = state.hash() ^ royal_extension_key(ctx) ^ experiments::verification_key(ctx);
++    let key = lab_key(state) ^ royal_extension_key(ctx) ^ experiments::verification_key(ctx);
+     let alpha_orig = alpha;
+     let mut tt_move: Option<MoveKey> = None;
+     if let Some(e) = ctx.tt.probe(key) {
+@@ -3219,7 +3324,7 @@ fn alphabeta_impl(
+         let parent_ply = ctx.ply;
+         let (best, best_move_key, _, _, _) = search_move_list(
+             state, weights, depth, alpha, beta, is_pv, ctx, parent_ply, &evasions, 0, None, true,
+-            None,
++            None, None,
+         );
+         if best == i32::MIN + 1 {
+             return -weights.mate_score;
+@@ -3264,6 +3369,7 @@ fn alphabeta_impl(
+         .policy_v1
+         .as_ref()
+         .filter(|p| p.interior() && p.active(depth, ctx) && p.selects());
++    let mut lab_prior: LabPrior = None;
+     if let Some(policy) = selector {
+         // Joint ranking must include quiet multi-leg routes even if a
+         // conventional first stage would have cut off.
+@@ -3272,13 +3378,23 @@ fn alphabeta_impl(
+             order_moves_with_heuristics(state, weights, &mut later, ctx, ctx.ply, true, false);
+             moves.append(&mut later);
+         }
+-        policy.select(
++        let began = Instant::now();
++        lab_prior = policy.select(
+             state,
+             weights,
+             ctx,
+             &mut moves,
+             policy_v1::Pins::Interior(tt_move),
+-        );
++        )
++        .1;
++        LAB.with_borrow_mut(|l| {
++            l.counts.policy_ns += began.elapsed().as_nanos() as u64;
++            l.counts.policy_calls += 1;
++            l.counts.depth_calls[(depth as usize).min(11)] += 1;
++            if !l.seen.insert(state.hash()) {
++                l.counts.policy_repeats += 1;
++            }
++        });
+     }
+     prefer_tt_move(&mut moves, tt_move);
+     if selector.is_none() {
+@@ -3301,6 +3417,7 @@ fn alphabeta_impl(
+         selector.and(tt_move),
+         false,
+         None,
++        lab_prior,
+     );
+ 
+     if !did_cutoff && !ctx.abort && !used_only_stage_b && selector.is_none() {
+@@ -3327,6 +3444,7 @@ fn alphabeta_impl(
+                 None,
+                 false,
+                 None,
++                None,
+             );
+             if b2 > best {
+                 best = b2;
+@@ -3370,7 +3488,9 @@ fn search_move_list(
+     pinned: Option<MoveKey>,
+     in_check: bool,
+     front: Option<&policy_v3::Frontier>,
++    lab_prior: LabPrior,
+ ) -> (i32, Option<MoveKey>, i32, bool, usize) {
++    let lab = lab_prior.as_ref().map(|_| lab_sw());
+     let mut best = i32::MIN + 1;
+     let mut best_move_key = None;
+     let mut did_cutoff = false;
+@@ -3465,6 +3585,17 @@ fn search_move_list(
+                 saved.get(i).copied().unwrap_or(false),
+             );
+         }
++        let mut lab_extend = false;
++        if let Some(sw) = &lab {
++            if let (true, Some(loss)) = (sw.fade > 0.0, lab_loss(&lab_prior, mv)) {
++                quiet_red = ((loss / sw.fade) as u32).min(sw.fade_max).min(depth - 1);
++            }
++            let runner_up = lab_prior.as_ref().and_then(|p| p.get(1)).map_or(0.0, |x| x.1);
++            lab_extend = sw.single > 0.0
++                && runner_up >= sw.single
++                && lab_loss(&lab_prior, mv) == Some(0.0)
++                && parent_ply < ctx.lab_root_ply + 2 * ctx.search_depth as usize;
++        }
+         let protection =
+             experiments::reduction_targets(&quiet_threats, state, weights, ctx, quiet_red);
+         let previous_move = ctx.experiments.previous_move;
+@@ -3578,7 +3709,8 @@ fn search_move_list(
+             let reduced = depth - 1 - reduction;
+             -alphabeta(state, weights, reduced, -beta, -alpha, false, ctx)
+         } else {
+-            -alphabeta(state, weights, depth - 1, -beta, -alpha, child_pv, ctx)
++            let d = depth - 1 + u32::from(lab_extend);
++            -alphabeta(state, weights, d, -beta, -alpha, child_pv, ctx)
+         };
+ 
+         // Re-search at full depth if reduced search looks interesting.
+@@ -3713,6 +3845,7 @@ fn search_leaf_evasions(
+         None,
+         true,
+         None,
++        None,
+     );
+     ctx.royal_extension_spent = saved;
+     (
+diff --git a/src/search/policy_v1.rs b/src/search/policy_v1.rs
+index 6688a85..9c63bb4 100644
+--- a/src/search/policy_v1.rs
++++ b/src/search/policy_v1.rs
+@@ -88,7 +88,7 @@ impl Recipe {
+ // Keep the original ranking across aspiration retries and deeper iterations.
+ // Only unpinned neural picks can expire. Compare entire routes, never endpoints.
+ #[derive(Default)]
+-pub(super) struct RootCuts(Vec<(Move, u32)>);
++pub(super) struct RootCuts(Vec<(Move, u32)>, pub(super) super::LabPrior);
+ impl RootCuts {
+     pub(super) fn narrow(&self, d: u32, moves: &mut Vec<Move>, best: &Move) {
+         if !self.0.is_empty() && d >= 4 {
+@@ -199,6 +199,50 @@ impl Policy {
+     fn recipe(&self) -> Recipe {
+         self.0.data.recipe
+     }
++
++    /// LAB: every legal move in policy order with its raw score. The networks were trained on
++    /// softmax(value / 40 points), so 40 * (score - best score) reads as a loss in points.
++    /// Recipes with two networks rank the first 30 with the second network and keep the
++    /// first network's order, shifted below them, for the rest.
++    pub(super) fn rank_all(
++        &self,
++        st: &GameState,
++        w: &EvalWeights,
++        path: &Path,
++        moves: &[Move],
++    ) -> Vec<(usize, f32)> {
++        let data = &self.0.data;
++        let mut order: Vec<usize> = (0..moves.len()).collect();
++        let mut f = features::features(st, w, moves, &path.0);
++        let mut out: Vec<(usize, f32)> = Vec::with_capacity(moves.len());
++        let mut tail: Vec<(usize, f32)> = Vec::new();
++        if let (Some(first), Some(weights)) = (&self.0.first, &data.first) {
++            let mut s: Vec<(usize, f32)> = order
++                .iter()
++                .map(|&i| (i, first.score::<32>(weights, &f, i)))
++                .collect();
++            s.sort_by(|a, b| b.1.total_cmp(&a.1));
++            if self.0.second.is_some() {
++                tail = s.split_off(s.len().min(30));
++                order = s.iter().map(|x| x.0).collect();
++            } else {
++                return s;
++            }
++        }
++        if let (Some(second), Some(weights)) = (&self.0.second, &data.second) {
++            f.enrich(st, w, moves, &order);
++            out.extend(
++                order
++                    .iter()
++                    .map(|&i| (i, second.score::<128>(weights, &f, i))),
++            );
++            out.sort_by(|a, b| b.1.total_cmp(&a.1));
++        }
++        if let (Some(last), Some(top)) = (out.last().map(|x| x.1), tail.first().map(|x| x.1)) {
++            out.extend(tail.into_iter().map(|(i, s)| (i, last + s - top)));
++        }
++        out
++    }
+     pub(super) fn active(&self, d: u32, ctx: &SearchContext) -> bool {
+         ctx.allow_null && !ctx.experiments.verifying_null && d >= self.start_depth()
+     }
+@@ -305,6 +349,59 @@ impl Policy {
+             for i in ranked {
+                 take(i);
+             }
++        } else if super::lab_prior_on()
++            && !matches!(recipe, Recipe::Top10X | Recipe::Quiet30)
++        {
++            // LAB: same shortlist, but remember how many points each move is thought to lose.
++            let key = ctx.policy_path.0.iter().rev().take(2).fold(st.hash(), |h, s| {
++                (h ^ (s.0.to_index() as u64) << 11 ^ s.1.to_index() as u64)
++                    .wrapping_mul(0x9E37_79B9_7F4A_7C15)
++            });
++            let order = super::lab_ranks(key, || {
++                let mut order = self.rank_all(st, w, &ctx.policy_path, moves);
++                let top = order.first().map_or(0.0, |x| x.1);
++                order
++                    .drain(..)
++                    .map(|(i, s)| (moves[i].clone(), 40.0 * (top - s)))
++                    .collect()
++            });
++            let at: HashMap<&Move, usize> = moves.iter().zip(0..).collect();
++            let mut able = vec![false; moves.len()];
++            for &i in &eligible {
++                able[i] = true;
++            }
++            let mut n = 0;
++            for (m, _) in order.iter() {
++                let Some(&i) = at.get(m).filter(|&&i| able[i]) else {
++                    continue;
++                };
++                if n >= widths[0] {
++                    break;
++                }
++                if take(i) && root && n >= widths[2] {
++                    cuts.0
++                        .push((moves[i].clone(), if n >= widths[1] { 3 } else { 4 }));
++                }
++                n += 1;
++            }
++            quiets.sort_by_cached_key(|&i| {
++                let m = &moves[i];
++                std::cmp::Reverse((
++                    killer_rank(ctx, ctx.ply, m),
++                    history_score(ctx, m)
++                        .saturating_add(experiments::continuation_score(ctx, st, m)),
++                ))
++            });
++            let mut extra = 0;
++            for i in quiets {
++                if extra >= 10 {
++                    break;
++                }
++                if take(i) {
++                    extra += 1;
++                }
++            }
++            cuts.1 = Some(order);
+         } else {
+             let data = &self.0.data;
+             let mut f = features::features(st, w, moves, &ctx.policy_path.0);
+diff --git a/src/search/policy_v3.rs b/src/search/policy_v3.rs
+index 6e2d1f6..5b92306 100644
+--- a/src/search/policy_v3.rs
++++ b/src/search/policy_v3.rs
+@@ -81,7 +81,7 @@ pub(super) fn frontier_node(
+     prefer_tt_move(&mut loud, tt_move);
+     prefer_refutation(&mut loud, tt_move, ctx, ply);
+     let (mut best, mut key, mut a, cut, _) = search_move_list(
+-        state, weights, depth, alpha, beta, is_pv, ctx, ply, &loud, 0, None, false, None,
++        state, weights, depth, alpha, beta, is_pv, ctx, ply, &loud, 0, None, false, None, None,
+     );
+     if cut || ctx.abort {
+         return (best, key);
+@@ -170,6 +170,7 @@ pub(super) fn frontier_node(
+         tt_move,
+         false,
+         Some(&front),
++        None,
+     );
+     if b > best {
+         best = b;
+@@ -198,6 +199,7 @@ pub(super) fn frontier_node(
+             tt_move,
+             false,
+             Some(&front),
++            None,
+         );
+         if b > best {
+             best = b;
+diff --git a/src/search/tree_lab.rs b/src/search/tree_lab.rs
+new file mode 100644
+index 0000000..5f710ac
+--- /dev/null
++++ b/src/search/tree_lab.rs
+@@ -0,0 +1,826 @@
++//! LAB: best-first tree search on the engine's own policy, evaluation and leaf search.
++//! Every suspected cause of the first prototype's poor scaling is a switch in `TreeConfig`.
++//! Research code. Never part of a tournament build.
++use super::*;
++
++#[derive(Clone, Debug, Deserialize)]
++#[serde(default, deny_unknown_fields)]
++pub struct TreeConfig {
++    /// Wall-clock limit, or 0 for none.
++    pub ms: u64,
++    /// Limit on expanded nodes, or 0 for none.
++    pub expansions: u64,
++    /// Children valued when a node is expanded, at the root and elsewhere.
++    pub root: usize,
++    pub width: usize,
++    /// Progressive widening: a node visited n times may value `width + wk * n^wa` children.
++    pub wk: f32,
++    pub wa: f32,
++    /// Alpha-beta depth used to value a child. 0 is the quiescence search alone.
++    pub leaf: u32,
++    /// Children this far below the best sibling get only an upper bound (needs `leaf` >= 1).
++    pub margin: i32,
++    /// Exploration, in points: `c * p * sqrt(N) / (1 + n)`. 0 is best-first minimax.
++    pub c: f32,
++    /// Prior softmax temperature in units of the network's 40-point training temperature.
++    pub temp: f32,
++    /// Squash scores as `sq * tanh((v - root) / sq)` before selecting. 0 leaves points alone.
++    pub sq: f32,
++    /// Share of the average (0 = best line only, 1 = plain MCTS average).
++    pub mean: f32,
++    /// Bonus for the side to move at a leaf. `auto` learns it from the tree instead.
++    pub tempo: f32,
++    pub auto: bool,
++    /// Play the most visited move (`visits`) or the best value among well visited moves (`value`).
++    pub fin: String,
++    /// Give leaves the wider quiescence used on principal variations.
++    pub pvq: bool,
++    /// Pass alternatives down the path as a window, so a node stops at its first refutation.
++    /// Scores more than `slack` outside the window stay bounds.
++    pub cut: bool,
++    pub slack: f32,
++    /// Let the search add to the policy's list, as alpha-beta does: the best move an earlier
++    /// search of the node found goes first, and this many killer and history moves follow the
++    /// first `root` or `width`.
++    pub hash: bool,
++    pub hist: usize,
++    /// Search the root this deep at full width before opening it.
++    pub seed: u32,
++    /// Do not charge policy time to the clock (an oracle for faster inference).
++    pub free: bool,
++}
++impl Default for TreeConfig {
++    fn default() -> Self {
++        Self {
++            ms: 1000,
++            expansions: 0,
++            root: 32,
++            width: 32,
++            wk: 0.0,
++            wa: 0.5,
++            leaf: 0,
++            margin: 100,
++            c: 125.0,
++            temp: 1.0,
++            sq: 0.0,
++            mean: 0.0,
++            tempo: 0.0,
++            auto: false,
++            fin: "visits".into(),
++            pvq: false,
++            cut: false,
++            slack: 0.0,
++            hash: false,
++            hist: 0,
++            seed: 0,
++            free: false,
++        }
++    }
++}
++
++struct Edge {
++    mv: Move,
++    p: f32,
++    node: u32,
++}
++struct Node {
++    edges: Vec<Edge>,
++    open: bool,
++    term: bool,
++    /// Value is only known to be at most `raw` for the side that moved here.
++    bound: bool,
++    valued: usize,
++    n: u32,
++    raw: i32,
++    v: f32,
++    w: f64,
++}
++impl Node {
++    fn leaf(raw: i32, term: bool, bound: bool) -> Self {
++        Self {
++            edges: Vec::new(),
++            open: false,
++            term,
++            bound,
++            valued: 0,
++            n: 0,
++            raw,
++            v: raw as f32,
++            w: 0.0,
++        }
++    }
++    fn solved(&self) -> bool {
++        self.term || self.v.abs() >= MATE_SCORE_BAND as f32
++    }
++}
++
++#[derive(Clone, Debug, Default, Serialize)]
++pub struct Snapshot {
++    pub ms: u64,
++    pub mv: String,
++    pub score: i32,
++    pub expanded: u64,
++    pub depth: u32,
++}
++#[derive(Clone, Debug, Default)]
++pub struct TreeResult {
++    pub best: Option<Move>,
++    pub score: i32,
++    pub expanded: u64,
++    pub visits: u64,
++    pub valued: u64,
++    pub depth: u32,
++    pub mean_depth: f32,
++    pub tempo: f32,
++    pub policy_us: u64,
++    pub leaf_us: u64,
++    pub total_us: u64,
++    pub nodes: u64,
++    pub line: Vec<String>,
++    /// Move, visits, value, prior, rank in the policy's order.
++    pub top: Vec<(String, u32, i32, f32, usize)>,
++    pub shots: Vec<Snapshot>,
++    /// The same by expanded nodes, for comparisons that ignore cost (`ms` holds the count).
++    pub steps: Vec<Snapshot>,
++    /// Every valued root move: move, visits, value, bound only.
++    pub root: Vec<(String, u32, i32, bool)>,
++    /// Nodes that valued a child beyond the first `width`, and how often it became the best one.
++    pub widened: u64,
++    pub late_best: u64,
++    /// Nodes whose earlier search suggested a move, and how often it was outside the first `width`.
++    pub hash: (u64, u64),
++}
++
++pub const STEPS: [u64; 7] = [12, 25, 50, 100, 200, 400, 800];
++pub const SHOTS: [u64; 7] = [125, 250, 500, 1000, 2000, 4000, 8000];
++
++pub struct Tree<'a> {
++    w: &'a EvalWeights,
++    cfg: TreeConfig,
++    ctx: SearchContext,
++    pos: GameState,
++    base: usize,
++    nodes: Vec<Node>,
++    tempo: f32,
++    gap: (f64, f64),
++    window: Option<(i32, i32)>,
++    pub out: TreeResult,
++}
++
++impl<'a> Tree<'a> {
++    pub fn new(st: &GameState, w: &'a EvalWeights, search: &SearchConfig, cfg: TreeConfig) -> Self {
++        gate_memo_new_search();
++        let mut pos = st.clone();
++        pos.ensure_eval_inc(w);
++        pos.prepare_search(large_victim_kinds(w));
++        let base = pos.get_move_history().len();
++        let mut ctx = SearchContext::root(search, base, None);
++        ctx.control = w.policy_v1.as_ref().and_then(policy_v1::Policy::control);
++        ctx.giveaway = w.policy_v1.as_ref().and_then(policy_v1::Policy::giveaway);
++        ctx.policy_path.start(&pos);
++        let raw = evaluate_with_ply(&pos, w, base);
++        let tempo = cfg.tempo;
++        Self {
++            w,
++            cfg,
++            ctx,
++            pos,
++            base,
++            nodes: vec![Node::leaf(raw, false, false)],
++            tempo,
++            gap: (0.0, 0.0),
++            window: None,
++            out: TreeResult::default(),
++        }
++    }
++
++    /// Value a move for the side that plays it. `floor` is that side's best sibling so far.
++    fn value(&mut self, mv: &Move, ply: usize, floor: Option<f32>) -> Option<Node> {
++        let t = Instant::now();
++        let info = (
++            move_loudness(
++                &self.pos,
++                self.w,
++                mv,
++                move_captures_enemy(&self.pos, mv),
++                self.ctx.experiments.trial,
++            ),
++            quiesce_move_looks_path_or_multileg(&self.pos, mv),
++            mover_is_large(&self.pos, mv),
++            self.pos.get_current_turn(),
++        );
++        let undo = self
++            .pos
++            .make_move_for_search_with_weights(mv.clone(), self.w)?;
++        self.ctx.policy_path.push(mv, info.3);
++        let us = self.pos.get_current_turn();
++        let node = if self.pos.has_lost(us) {
++            Node::leaf(-self.w.mate_score, true, false)
++        } else if self.pos.has_lost(us.opposite()) {
++            Node::leaf(self.w.mate_score, true, false)
++        } else if self.pos.is_repetition_draw_for_search() || self.pos.is_draw_by_progress_rule() {
++            Node::leaf(0, true, false)
++        } else {
++            self.ctx.last_ab_capture_enemy = info.0;
++            self.ctx.last_ab_to = Some(mv.to);
++            self.ctx.last_ab_wipe = info.1;
++            self.ctx.last_ab_mover_large = info.2;
++            self.ctx.ply = self.base + ply + 1;
++            let inf = i32::MAX - 1;
++            // Bounds are taken before the tempo bonus, which both sides of the comparison carry.
++            let beta = match floor {
++                Some(f) if self.cfg.leaf > 0 && f.abs() < MATE_SCORE_BAND as f32 => {
++                    -(f as i32 - self.cfg.margin + self.tempo as i32)
++                }
++                _ => inf,
++            };
++            let pv = self.cfg.pvq || (self.cfg.leaf > 0 && beta == inf);
++            let (alpha, beta, pv) = match self.window {
++                Some((a, b)) => (a, b, b - a > 1),
++                None => (-inf, beta, pv),
++            };
++            let raw = alphabeta(
++                &mut self.pos,
++                self.w,
++                self.cfg.leaf,
++                alpha,
++                beta,
++                pv,
++                &mut self.ctx,
++            );
++            Node::leaf(raw, false, raw >= beta)
++        };
++        self.ctx.policy_path.pop();
++        self.pos.unmake_move_for_search(undo);
++        self.out.leaf_us += t.elapsed().as_micros() as u64;
++        if self.ctx.abort {
++            return None;
++        }
++        self.out.valued += 1;
++        let mut node = node;
++        if !node.solved() {
++            node.v = node.raw as f32 + self.tempo;
++        }
++        Some(node)
++    }
++
++    /// Generate and rank the moves of the current position.
++    fn open(&mut self, cur: usize, ply: usize) {
++        let t = Instant::now();
++        let moves = last_royal_evasions(&mut self.pos)
++            .unwrap_or_else(|| self.pos.generate_legal_moves());
++        let policy = self.w.policy_v1.as_ref().expect("tree search needs a policy");
++        let mut order = policy.rank_all(&self.pos, self.w, &self.ctx.policy_path, &moves);
++        let top = order.first().map_or(0.0, |x| x.1);
++        self.ctx.ply = self.base + ply;
++        if self.cfg.hist > 0 {
++            let after = if cur == 0 { self.cfg.root } else { self.cfg.width }.min(order.len());
++            let mut extra: Vec<(i32, usize)> = order
++                .iter()
++                .enumerate()
++                .skip(after)
++                .filter(|(_, x)| !move_captures_enemy(&self.pos, &moves[x.0]))
++                .map(|(k, x)| {
++                    let (m, c) = (&moves[x.0], &self.ctx);
++                    let s = killer_rank(c, c.ply, m) * 2_000_000
++                        + history_score(c, m)
++                        + experiments::continuation_score(c, &self.pos, m);
++                    (-s, k)
++                })
++                .filter(|x| x.0 < 0)
++                .collect();
++            extra.sort_unstable();
++            extra.truncate(self.cfg.hist);
++            // Removing by descending index keeps the other indices valid.
++            let mut at: Vec<usize> = extra.iter().map(|x| x.1).collect();
++            at.sort_unstable_by(|a, b| b.cmp(a));
++            let taken: Vec<_> = at.into_iter().map(|k| order.remove(k)).collect();
++            order.splice(after..after, taken);
++        }
++        if self.cfg.hash {
++            let best = self.ctx.tt.probe(lab_key(&self.pos)).and_then(|e| e.best);
++            if let Some(k) = best.and_then(|b| order.iter().position(|x| same_tt_move(&moves[x.0], b))) {
++                self.out.hash.0 += 1;
++                self.out.hash.1 += u64::from(k >= self.cfg.width);
++                let x = order.remove(k);
++                order.insert(0, x);
++            }
++        }
++        let e = |s: f32| ((s - top) / self.cfg.temp).exp();
++        let z: f32 = order.iter().map(|x| e(x.1)).sum();
++        let mut moves: Vec<Option<Move>> = moves.into_iter().map(Some).collect();
++        let node = &mut self.nodes[cur];
++        node.edges = order
++            .iter()
++            .map(|&(i, s)| Edge {
++                mv: moves[i].take().unwrap(),
++                p: e(s) / z,
++                node: u32::MAX,
++            })
++            .collect();
++        node.open = true;
++        if node.edges.is_empty() {
++            node.term = true;
++            node.raw = -self.w.mate_score;
++            node.v = node.raw as f32;
++        }
++        self.out.policy_us += t.elapsed().as_micros() as u64;
++        self.out.expanded += 1;
++    }
++
++    fn best(&self, cur: usize) -> f32 {
++        self.nodes[cur].edges[..self.nodes[cur].valued]
++            .iter()
++            .filter(|e| e.node != u32::MAX)
++            .map(|e| -self.nodes[e.node as usize].v)
++            .fold(f32::MIN, f32::max)
++    }
++
++    /// Value more children, up to `upto` in the policy's order.
++    fn widen(&mut self, cur: usize, upto: usize, ply: usize, (low, high): (f32, f32)) {
++        let first = self.nodes[cur].valued == 0;
++        let mut best = self.best(cur);
++        while self.nodes[cur].valued < upto.min(self.nodes[cur].edges.len()) {
++            let i = self.nodes[cur].valued;
++            let mv = self.nodes[cur].edges[i].mv.clone();
++            if self.cfg.cut {
++                // Convert to the raw scores of the side that replies.
++                let raw = |v: f32| (-v - self.tempo).clamp(-2.0e9, 2.0e9) as i32;
++                let bar = (best - self.cfg.margin as f32).max(low - self.cfg.slack);
++                let top = high + self.cfg.slack;
++                let floor = if top > 1.0e8 { -(i32::MAX - 1) } else { raw(top) };
++                let ceiling = if bar < -1.0e8 { i32::MAX - 1 } else { raw(bar) };
++                self.window = Some((floor.min(ceiling - 1), ceiling));
++            }
++            let child = self.value(&mv, ply, (best > f32::MIN).then_some(best));
++            self.window = None;
++            if self.ctx.abort {
++                break;
++            }
++            if let Some(child) = child {
++                let v = -child.v;
++                self.nodes.push(child);
++                let id = self.nodes.len() as u32 - 1;
++                self.nodes[cur].edges[i].node = id;
++                if !first {
++                    self.out.widened += 1;
++                    self.out.late_best += u64::from(v > best);
++                }
++                best = best.max(v);
++            }
++            self.nodes[cur].valued += 1;
++            // Stop at a winning move, and look further while every line loses.
++            if best >= MATE_SCORE_BAND as f32 || (self.cfg.cut && best >= high + self.cfg.slack) {
++                break;
++            }
++        }
++        if best > f32::MIN {
++            self.nodes[cur].v = best;
++        }
++    }
++
++    fn allowed(&self, cur: usize) -> usize {
++        let n = &self.nodes[cur];
++        let base = if cur == 0 { self.cfg.root } else { self.cfg.width };
++        let extra = self.cfg.wk * (n.n as f32).powf(self.cfg.wa);
++        let lost = n.valued > 0 && n.v <= -(MATE_SCORE_BAND as f32);
++        base + self.cfg.hist + extra as usize + if lost { n.valued } else { 0 }
++    }
++
++    fn squash(&self, v: f32) -> f32 {
++        if self.cfg.sq > 0.0 {
++            self.cfg.sq * (v / self.cfg.sq).tanh()
++        } else {
++            v
++        }
++    }
++
++    /// One visit: walk to a leaf or to a node that may widen, value children there, back up.
++    fn visit(&mut self) -> bool {
++        let center = self.nodes[0].raw as f32;
++        let (mut path, mut undo, mut cur) = (vec![0usize], Vec::new(), 0usize);
++        let (mut low, mut high) = (f32::MIN, f32::MAX);
++        loop {
++            if !self.nodes[cur].open {
++                self.open(cur, path.len() - 1);
++            }
++            if self.nodes[cur].term {
++                break;
++            }
++            let allowed = self.allowed(cur);
++            let have = self.nodes[cur].valued;
++            if have < allowed.min(self.nodes[cur].edges.len()) {
++                let before = self.nodes[cur].raw as f32;
++                self.widen(cur, allowed, path.len() - 1, (low, high));
++                let after = self.nodes[cur].v;
++                if have == 0 && cur != 0 && after.abs() < 5000.0 && before.abs() < 5000.0 {
++                    // Raw value one ply deeper, less the raw value here: twice the tempo.
++                    let gap = f64::from(after + self.tempo - before);
++                    self.gap.0 += gap.clamp(-400.0, 400.0);
++                    self.gap.1 += 1.0;
++                }
++                break;
++            }
++            let nd = &self.nodes[cur];
++            let sq = (nd.n as f32).sqrt();
++            // Scores are for the side to move here. The root's owner sees `center`.
++            let c0 = if path.len() % 2 == 1 { center } else { -center };
++            let mut pick = (f32::MIN, usize::MAX);
++            for (i, e) in nd.edges[..nd.valued].iter().enumerate() {
++                if e.node == u32::MAX {
++                    continue;
++                }
++                let c = &self.nodes[e.node as usize];
++                if c.solved() {
++                    continue;
++                }
++                let mut q = self.squash(-c.v - c0);
++                if self.cfg.mean > 0.0 && c.n > 0 {
++                    q = (1.0 - self.cfg.mean) * q
++                        - self.cfg.mean * (c.w / f64::from(c.n)) as f32;
++                }
++                let u = q + self.cfg.c * e.p.max(1e-4) * sq / (1.0 + c.n as f32);
++                if u > pick.0 {
++                    pick = (u, i);
++                }
++            }
++            if pick.1 == usize::MAX {
++                break;
++            }
++            let other = nd.edges[..nd.valued]
++                .iter()
++                .enumerate()
++                .filter(|(i, e)| *i != pick.1 && e.node != u32::MAX)
++                .map(|(_, e)| -self.nodes[e.node as usize].v)
++                .fold(low, f32::max);
++            (low, high) = (-high, -other);
++            let e = &nd.edges[pick.1];
++            let (next, mv) = (e.node as usize, e.mv.clone());
++            let side = self.pos.get_current_turn();
++            let Some(u) = self.pos.make_move_for_search_with_weights(mv.clone(), self.w) else {
++                break;
++            };
++            self.ctx.policy_path.push(&mv, side);
++            undo.push(u);
++            path.push(next);
++            cur = next;
++        }
++        while let Some(u) = undo.pop() {
++            self.ctx.policy_path.pop();
++            self.pos.unmake_move_for_search(u);
++        }
++        self.out.depth = self.out.depth.max(path.len() as u32);
++        self.out.mean_depth += path.len() as f32;
++        self.out.visits += 1;
++        let mut below = 0f64;
++        for (up, &p) in path.iter().rev().enumerate() {
++            if self.nodes[p].valued > 0 {
++                let b = self.best(p);
++                if b > f32::MIN {
++                    self.nodes[p].v = b;
++                    self.nodes[p].bound = false;
++                }
++            }
++            let c0 = if (path.len() - 1 - up) % 2 == 0 { center } else { -center };
++            below = if up == 0 {
++                f64::from(self.squash(self.nodes[p].v - c0))
++            } else {
++                -below
++            };
++            let nd = &mut self.nodes[p];
++            nd.n += 1;
++            nd.w += below;
++        }
++        !(self.nodes[0].solved() || self.nodes[0].term)
++    }
++
++    /// Children always follow their parent in the arena, so one backward pass renews all values.
++    fn refresh(&mut self) {
++        for i in (0..self.nodes.len()).rev() {
++            if self.nodes[i].valued == 0 {
++                if !self.nodes[i].term && self.nodes[i].raw.abs() < MATE_SCORE_BAND {
++                    self.nodes[i].v = self.nodes[i].raw as f32 + self.tempo;
++                }
++            } else {
++                let b = self.best(i);
++                if b > f32::MIN {
++                    self.nodes[i].v = b;
++                }
++            }
++        }
++    }
++
++    fn choose(&self) -> Option<usize> {
++        let r = &self.nodes[0];
++        let kid = |i: usize| -> Option<&Node> {
++            let e = &r.edges[i];
++            (e.node != u32::MAX).then(|| &self.nodes[e.node as usize])
++        };
++        let ids = (0..r.valued).filter(|&i| kid(i).is_some());
++        if let Some(i) = ids
++            .clone()
++            .find(|&i| kid(i).unwrap().v <= -(MATE_SCORE_BAND as f32))
++        {
++            return Some(i);
++        }
++        let most = ids.clone().map(|i| kid(i).unwrap().n).max()?;
++        let key = |i: usize| {
++            let k = kid(i).unwrap();
++            let lost = k.v >= MATE_SCORE_BAND as f32;
++            if self.cfg.fin == "value" {
++                (!lost && k.n * 4 >= most && (!k.bound || most == 0), -k.v, k.n as f32)
++            } else {
++                (!lost, k.n as f32, -k.v)
++            }
++        };
++        ids.max_by(|&a, &b| {
++            let (x, y) = (key(a), key(b));
++            x.0.cmp(&y.0)
++                .then(x.1.total_cmp(&y.1))
++                .then(x.2.total_cmp(&y.2))
++                .then(b.cmp(&a))
++        })
++    }
++
++    pub fn run(&mut self) {
++        let start = Instant::now();
++        let stop = self.cfg.ms;
++        let (mut shot, mut step) = (0, 0);
++        for d in 1..=self.cfg.seed {
++            let inf = i32::MAX - 1;
++            self.ctx.ply = self.base;
++            alphabeta(&mut self.pos, self.w, d, -inf, inf, true, &mut self.ctx);
++        }
++        loop {
++            let spent = start.elapsed().as_micros() as u64
++                - if self.cfg.free { self.out.policy_us } else { 0 };
++            while shot < SHOTS.len() && spent >= SHOTS[shot] * 1000 {
++                let s = self.shoot(SHOTS[shot]);
++                self.out.shots.extend(s);
++                shot += 1;
++            }
++            while step < STEPS.len() && self.out.expanded >= STEPS[step] {
++                let s = self.shoot(STEPS[step]);
++                self.out.steps.extend(s);
++                step += 1;
++            }
++            if self.nodes[0].valued > 0
++                && ((stop > 0 && spent >= stop * 1000)
++                    || (self.cfg.expansions > 0 && self.out.expanded >= self.cfg.expansions))
++            {
++                break;
++            }
++            if stop > 0 && self.nodes[0].valued > 0 {
++                self.ctx.deadline = Some(Instant::now() + Duration::from_micros(stop * 1000 - spent));
++            }
++            let more = self.visit();
++            if self.cfg.auto && self.gap.1 >= 4.0 {
++                let t = (self.gap.0 / (self.gap.1 + 4.0) / 2.0) as f32;
++                if (t - self.tempo).abs() > 5.0 {
++                    self.tempo = t;
++                    self.refresh();
++                }
++            }
++            if !more || self.ctx.abort || self.out.visits > 2_000_000 {
++                break;
++            }
++        }
++        while shot < SHOTS.len() && SHOTS[shot] <= stop {
++            let s = self.shoot(SHOTS[shot]);
++            self.out.shots.extend(s);
++            shot += 1;
++        }
++        self.finish();
++        self.out.total_us = start.elapsed().as_micros() as u64;
++    }
++
++    fn shoot(&self, ms: u64) -> Option<Snapshot> {
++        self.choose().map(|i| {
++            let e = &self.nodes[0].edges[i];
++            Snapshot {
++                ms,
++                mv: crate::notation::move_encode(&e.mv),
++                score: -self.nodes[e.node as usize].v as i32,
++                expanded: self.out.expanded,
++                depth: self.out.depth,
++            }
++        })
++    }
++
++    fn finish(&mut self) {
++        self.out.mean_depth /= self.out.visits.max(1) as f32;
++        self.out.tempo = self.tempo;
++        self.out.nodes = self.ctx.nodes;
++        let Some(i) = self.choose() else {
++            self.out.best = self.nodes[0].edges.first().map(|e| e.mv.clone());
++            return;
++        };
++        let e = &self.nodes[0].edges[i];
++        self.out.best = Some(e.mv.clone());
++        self.out.score = -self.nodes[e.node as usize].v as i32;
++        let mut line = vec![crate::notation::move_encode(&e.mv)];
++        let mut at = e.node as usize;
++        while self.nodes[at].valued > 0 {
++            let nd = &self.nodes[at];
++            let Some(e) = nd.edges[..nd.valued]
++                .iter()
++                .filter(|e| e.node != u32::MAX)
++                .min_by(|a, b| {
++                    self.nodes[a.node as usize]
++                        .v
++                        .total_cmp(&self.nodes[b.node as usize].v)
++                })
++            else {
++                break;
++            };
++            line.push(crate::notation::move_encode(&e.mv));
++            at = e.node as usize;
++        }
++        self.out.line = line;
++        let r = &self.nodes[0];
++        let mut top: Vec<_> = r.edges[..r.valued]
++            .iter()
++            .enumerate()
++            .filter(|(_, e)| e.node != u32::MAX)
++            .map(|(k, e)| {
++                let c = &self.nodes[e.node as usize];
++                (crate::notation::move_encode(&e.mv), c.n, -c.v as i32, e.p, k)
++            })
++            .collect();
++        self.out.root = r.edges[..r.valued]
++            .iter()
++            .filter(|e| e.node != u32::MAX)
++            .map(|e| {
++                let c = &self.nodes[e.node as usize];
++                (crate::notation::move_encode(&e.mv), c.n, -c.v as i32, c.bound)
++            })
++            .collect();
++        top.sort_by(|a, b| (b.1, b.2).cmp(&(a.1, a.2)));
++        top.truncate(8);
++        self.out.top = top;
++    }
++
++    /// Follow the played line and compare the tree's value with a judge's at every step.
++    /// Reports where the tree's belief first parts from the judge and why.
++    pub fn diagnose(
++        &self,
++        st: &GameState,
++        judge: &mut dyn FnMut(&GameState) -> (i32, Option<Move>),
++        slack: i32,
++    ) -> serde_json::Value {
++        let mut steps = Vec::new();
++        let Some(mut i) = self.choose() else {
++            return serde_json::json!(null);
++        };
++        let mut state = st.clone();
++        let mut at = 0usize;
++        // After our move the tree is too optimistic for us, so too pessimistic for the replier.
++        let mut low = true;
++        loop {
++            let e = &self.nodes[at].edges[i];
++            state.make_move(e.mv.clone());
++            at = e.node as usize;
++            let nd = &self.nodes[at];
++            let (js, reply) = if state.get_winner().is_some() {
++                (-self.w.mate_score, None)
++            } else {
++                judge(&state)
++            };
++            let tree = nd.v as i32;
++            let mut step = serde_json::json!({"mv": crate::notation::move_encode(&e.mv), "rank": i, "tree": tree,
++                "judge": js, "n": nd.n, "valued": nd.valued, "low": low});
++            let err = if low { js - tree } else { tree - js };
++            let why = if err < slack {
++                Some("agrees")
++            } else if nd.valued == 0 {
++                Some("leaf")
++            } else if low {
++                match reply {
++                    None => Some("no reply"),
++                    Some(r) => {
++                        let k = nd.edges.iter().position(|e| e.mv == r);
++                        step["reply"] = crate::notation::move_encode(&r).into();
++                        step["reply_rank"] = serde_json::json!(k);
++                        match k {
++                            None => Some("illegal"),
++                            Some(k) if k >= nd.valued => Some("unlisted"),
++                            Some(k) => {
++                                i = k;
++                                None
++                            }
++                        }
++                    }
++                }
++            } else {
++                // The side to move here is thought better off than it is: check its favourite.
++                i = nd.edges[..nd.valued]
++                    .iter()
++                    .enumerate()
++                    .filter(|(_, e)| e.node != u32::MAX)
++                    .min_by(|a, b| {
++                        self.nodes[a.1.node as usize]
++                            .v
++                            .total_cmp(&self.nodes[b.1.node as usize].v)
++                    })
++                    .map_or(0, |x| x.0);
++                None
++            };
++            if let Some(why) = why {
++                step["why"] = why.into();
++                steps.push(step);
++                break;
++            }
++            steps.push(step);
++            low = !low;
++        }
++        steps.into()
++    }
++}
++
++/// Cost of a value against the cost of a bound: for the first `k` moves in policy order, search
++/// each reply position to `depth` with an open window, and with a null window at the best value.
++/// Returns (moves, open microseconds, scout microseconds, open nodes, scout nodes).
++pub fn price(
++    st: &GameState,
++    w: &EvalWeights,
++    search: &SearchConfig,
++    depth: u32,
++    k: usize,
++) -> (usize, u64, u64, u64, u64) {
++    let mut best = i32::MIN;
++    let mut n = 0;
++    let mut out = [0u64; 4];
++    for scout in [false, true] {
++        let cfg = TreeConfig { leaf: depth, ..Default::default() };
++        let mut t = Tree::new(st, w, search, cfg);
++        t.open(0, 0);
++        let moves: Vec<Move> = t.nodes[0].edges.iter().take(k).map(|e| e.mv.clone()).collect();
++        for mv in &moves {
++            // `floor - margin` is the bar, so a zero margin and tempo leaves the best value itself.
++            t.cfg.margin = 0;
++            let bar = scout.then_some(best as f32);
++            let (began, nodes) = (Instant::now(), t.ctx.nodes);
++            let node = if scout { t.scout(mv, best) } else { t.value(mv, 0, bar) };
++            let i = usize::from(scout);
++            out[i] += began.elapsed().as_micros() as u64;
++            out[2 + i] += t.ctx.nodes - nodes;
++            if let (false, Some(node)) = (scout, node) {
++                best = best.max(-node.raw);
++                n += 1;
++            }
++        }
++    }
++    (n, out[0], out[1], out[2], out[3])
++}
++impl Tree<'_> {
++    /// Ask only whether a move beats `bar` for the side that plays it.
++    fn scout(&mut self, mv: &Move, bar: i32) -> Option<Node> {
++        let (alpha, beta) = (-bar - 1, -bar);
++        self.window = Some((alpha, beta));
++        let node = self.value(mv, 0, None);
++        self.window = None;
++        node
++    }
++}
++
++/// Score every candidate to the same depths with one shared table. Each candidate gets an exact
++/// score unless it falls more than `cap` below the best. Returns (depth, scores) per finished depth.
++pub fn judge(
++    st: &GameState,
++    w: &EvalWeights,
++    search: &SearchConfig,
++    moves: &[Move],
++    ms: u64,
++    cap: i32,
++) -> Vec<(u32, Vec<i32>)> {
++    let mut t = Tree::new(st, w, search, TreeConfig::default());
++    let start = Instant::now();
++    t.ctx.deadline = Some(start + Duration::from_millis(ms));
++    let inf = i32::MAX - 1;
++    let mut out: Vec<(u32, Vec<i32>)> = Vec::new();
++    let mut order: Vec<usize> = (0..moves.len()).collect();
++    for d in 1..=16u32 {
++        t.cfg.leaf = d - 1;
++        t.ctx.search_depth = d;
++        let mut best = -inf;
++        let mut v = vec![-inf; moves.len()];
++        for &i in &order {
++            let bar = if best == -inf { inf } else { -(best - cap) };
++            t.window = Some((-inf, bar));
++            let Some(node) = t.value(&moves[i], 0, None) else {
++                if t.ctx.abort {
++                    return out;
++                }
++                continue;
++            };
++            v[i] = -node.raw;
++            best = best.max(v[i]);
++        }
++        order.sort_by_key(|&i| std::cmp::Reverse(v[i]));
++        out.push((d, v));
++        if best.abs() >= MATE_SCORE_BAND && d >= 4 {
++            break;
++        }
++    }
++    out
++}
