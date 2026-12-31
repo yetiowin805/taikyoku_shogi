@@ -1,0 +1,214 @@
+# Can we get more out of our Great Generals?
+
+31 December 2026 · Offline study on the engine of `cfa65c7` with the [policy kit](../policy_four_20261231/README.md).
+No production code, agents or tournament settings changed. Answers [the range capturer brief](../policy_four_20261231/generals.md).
+
+**Not by pricing or placing them differently. Look at how the search handles the opponent's reply instead.**
+
+- **The striking correlation is material, not something special about generals.** Once you know how much value was won,
+  the number of pieces a general took says nothing more about who wins.
+- **A general's captures can be forecast. Its side's gain cannot.** We can explain about 30% of what a general will
+  take over 60 plies. Knowing where it stands adds nothing to a forecast of the lead.
+- **Its price is about right.** Removing one costs its owner 910 to 990 points, against a price of 855. Agents trade
+  generals at about break-even. Raising the price to 1,300 scored 49.5% ± 1.0.
+- **When our agent misses a better general move, it has usually overrated its own choice.** This happened on 16% of
+  turns and cost 85 ± 20 points each time. Putting more general moves on the root shortlist fixed none of it.
+
+## What to do next
+
+| Priority | Proposal | Why |
+|---|---|---|
+| 1 | Before playing a move, search the opponent's reply to it once more at the wider root settings. If the score collapses, search the runner-up the same way | Aims at the overrated choices [below](#what-our-agents-miss). Not built. It covers every piece, so it belongs with the quiet threat study |
+| 2 | Use those turns as training examples for the policy, with the reply that refutes the choice as the target | 385 turns gave 62 examples for under an hour of processor time |
+| Stop | A dearer Great General, a bonus for advancing or infiltrating, a guarded back rank term, a forecast of each general's captures | Each is covered below. The phase tables of the `policy_v5.1` trials already test a price that changes with the phase |
+
+I recommend **no tournament entrant from this study**. For proposal 1, first check on the
+[385 turns](overlook.csv) that it recovers at least 5 points a turn at equal time. Catching every case would be worth about 14.
+
+## Why captures predict wins
+
+I took the 460 decisive games that had 300 plies before the mate scores, and looked at plies 101 to 300.
+
+| Lead of the winner in | More | Fewer | Correlation with the result |
+|---|---:|---:|---:|
+| Pieces taken by Great Generals | 274 | 73 | 0.49 |
+| Net value won by Great Generals | 275 | 75 | 0.48 |
+| Net value won by everything else | 285 | 175 | 0.35 |
+| Material, already at ply 100 | 345 | 115 | **0.59** |
+
+Put together in one regression, a thousand points won by a general move the result by 0.23 ± 0.02, and a thousand won by
+other pieces by 0.20 ± 0.03. The capture counts add nothing (t = 0.1 and 0.2). Great Generals matter because they take 21%
+of all enemy value, and take many small pieces at a time. That is why counting pieces makes them look unique.
+
+## Can we tell in advance?
+
+I used every Great General on boards 40 plies apart, fitted on the study and example games and tested on the holdout.
+The "simple" forecast knows the lead, phase, remaining pieces, turn, best sweep available now and whether the general
+is attacked. "Placement" adds 15 facts, such as rank, safe moves, enemy value on its lines and the sweeps it could threaten next.
+
+| Variance explained, best of two models | Simple | With placement |
+|---|---:|---:|
+| What this general takes in 60 plies | 30.6% | 32.4% |
+| In 150 plies | 28.6% | 28.1% |
+| Change of its side's lead in 60 plies | 10.6% | 10.5% |
+| In 150 plies | 9.6% | 9.3% |
+
+**Fresh players inherit the captures more than the advantage.** I let the agent play both sides from 314 of these
+boards. Beyond the simple facts, the general's captures correlate 0.30 with the recorded game, and its side's lead only 0.10.
+My reading is that a busy general partly does work that other pieces would have done, while the enemy gains elsewhere.
+
+## Does the square matter?
+
+This is a randomized test. On 325 boards I moved one Great General to three random empty squares where it was not
+attacked, and played each on for 60 plies. Effects are points of lead per standard deviation of each fact, given the sweep available at once.
+
+| | After 8 plies | 16 | 60 | The general's own captures |
+|---|---:|---:|---:|---:|
+| **Further advanced** (7 ranks) | −6 (t −0.9) | −9 (t −1.1) | **−19 (t −1.1)** | **+26 (t 2.4)** |
+| Nearer the side edge (5 files) | +12 (t 1.6) | +10 (t 1.1) | +13 (t 0.7) | +44 (t 3.5) |
+| More safe moves (15) | +8 (t 1.1) | +8 (t 1.0) | +13 (t 0.8) | +25 (t 2.0) |
+| More enemy value on its lines (318) | +40 (t 3.1) | +41 (t 2.9) | +36 (t 1.7) | +62 (t 3.3) |
+| Better sweeps to threaten next (110) | +29 (t 2.9) | +24 (t 2.2) | +30 (t 1.4) | +43 (t 2.3) |
+
+**Infiltration makes a general busier without helping its side.** A bonus for advancing would reward the wrong thing.
+Targets on its lines do help, but the gain arrives within 8 plies and does not grow, so search can already see most of it.
+With no sweep available, the best of up to four squares was worth 36 ± 11 points after 8 plies.
+
+I tried the one signal that held up as a bonus: 8% of the enemy value on each general's lines. It scored
+[50.8% ± 1.0](#matches).
+
+## What is a general worth?
+
+**Take it away.** On the same 325 boards I also removed the general. The difference includes its 855 points.
+
+| | After 8 plies | 16 | 32 | 60 |
+|---|---:|---:|---:|---:|
+| All boards | 906 ± 19 | 907 ± 24 | 934 ± 32 | 994 ± 47 |
+| Plies 20 to 60 | 997 ± 63 | 920 ± 74 | 1,004 ± 88 | 1,140 ± 104 |
+| Plies 301 to 450 | 890 ± 21 | 930 ± 42 | 962 ± 60 | 796 ± 114 |
+
+It may be worth more early and when the enemy has none (1,035 ± 57 against 894 ± 83 after 60 plies). Neither difference is clear.
+
+**Decline the trade.** Of 1,770 Great Generals taken after moving, 1,376 fell to the reply to their own move, after a
+median last sweep of 1,322 points. That is mostly deliberate. I replayed 245 such trades worth 500 to 1,700 points, once as
+played and once with the move of an agent that prices a general at 1,800.
+
+| After | Gain from declining | Price at which it breaks even (90% interval) |
+|---|---:|---:|
+| 16 plies | −85 ± 38 | 1,083 (919 to 1,263) |
+| 32 | −16 ± 46 | 896 (685 to 1,103) |
+| 60 | −47 ± 64 | 997 (683 to 1,337) |
+| 100 | +24 ± 75 | 780 (430 to 1,173) |
+
+**Raise the price.** At 1,300 the agent kept a third of a general more than its opponent, and scored [49.5% ± 1.0](#matches).
+
+This disagrees with our earlier result, [57.9% ± 4.6 at 1,710](../piece_prices_20261226/README.md#the-great-general). That was an
+older engine without a policy, playing 240 games from 60 positions at 100 and 200 ms. Tournament ratings at 1,300, 1,700 and 2,200
+[never separated from zero](../eval_next_steps_20261230/README.md#the-refinements). I would no longer call that change ready to build.
+
+## Defending against raids
+
+**Raids end on the back rank.** After ply 100, 46% of the sweeps worth 100 or more that were not punished at once landed there.
+But the back rank is already well guarded: until ply 500, on average at most two of its 36 squares lack a recapture. The general
+probably gets away because its sweep removes the guards on its way.
+
+More unguarded squares do go with more captures at plies 100 to 300 (54 per standard deviation, t 3.6), but not with a clear gain
+in the lead (26, t 1.0). After ply 300 it is the other way round: no more captures, and 46 points (t 2.8). With no consistent link
+I did not build a term. I did not test guards at random, so this part is only a correlation.
+
+## What our agents miss
+
+On 385 turns where the side to move had a Great General, the agent chose a move in 800 ms. I then scored every general move by
+searching the reply to depth 2, and searched the best one and the agent's choice two plies deeper.
+
+| Another general move looks better by | Turns | Better in the deeper search by | Better at all |
+|---|---:|---:|---:|
+| 20 or more | 139 | 26 ± 14 | 60% |
+| **100 or more** | **62 (16%)** | **85 ± 20** | **77%** |
+
+**A longer shortlist does not help.** Keeping the ten best general moves at the root at every depth changed 6% of choices, and gained
+2 ± 4 points on the 62 turns.
+
+**The choice was overrated.** On those 62 turns the agent's own score was 169 ± 29 above the deeper value of its choice, against
+68 ± 26 on 62 others. With five times as long it dropped its choice on 61% of the 62 turns and 50% of the others, but took the general move on only 10% of the 62. Some gap
+is expected, because I selected turns where the choice did badly.
+
+Examples, with the deeper values of both moves:
+
+| Slot, ply | Played | Better general move |
+|---|---|---|
+| 21522, 55 | `30,15-3,15`, 480 | `22,8-26,12`, 1,021 |
+| 21493, 92 | `22,0-23,0`, 2,376 | `4,21-34,21`, 2,713 |
+| 21463, 42 | `29,18-30,18`, −128 | `25,18-4,18`, 151 |
+| 21274, 319 | `29,0-30,1`, 13 | `30,19-1,19`, 274 |
+| 21619, 454 | `24,34-24,33`, 1,987 | `28,25-20,17`, 2,242 |
+
+All five better moves are quiet and land safely.
+
+## Matches
+
+Each candidate played its parent, the rank 1 agent of the kit, from 190 boards with a Great General at plies 20 to 300. Both
+colours, 200 ms a move, up to 120 plies. An unfinished game counts as the leader's estimated winning chance.
+
+| Candidate | Score | From plies 20–60 | 61–150 | 151–300 | Mean depth, against the parent |
+|---|---:|---:|---:|---:|---:|
+| Great General at 1,300 | 49.5% ± 1.0 | 46.1% ± 2.2 | 49.0% ± 1.7 | 51.4% ± 1.5 | 2.88, 2.88 |
+| 8% of the enemy value on its lines | 50.8% ± 1.0 | 47.9% ± 1.8 | 51.5% ± 1.4 | 51.6% ± 1.7 | 2.80, 2.83 |
+
+The number of games was fixed before the start. I looked at the score twice on the way, and changed nothing.
+
+## Limits
+
+- **Speed.** The replays used 60 ms a move, about depth 2, with the network replaced by a bonus for the side to move. Matches
+  reached depth 2.8. At tournament time the same agent reaches about 4 to 6. A plan that needs long, accurate play could be missed here.
+- **Unfinished games.** 88% of the match games stopped at 120 plies and were scored on material, which pulls scores toward 50%. A gain
+  that shows only in the mating phase would be invisible. Material was counted with the general at 855, which is slightly unfair
+  to the dearer price: its extra generals would add about 140 points a game to a lead of −44.
+- **One family of players.** The recorded games, the replays and the judge of the missed moves share prices and most of the search.
+- **Vice Generals** get no experiment of their own. In the records, 70% of the 511 lost were taken where they stood, most often by
+  a Great General. How they get to promote belongs to the development study.
+- **Many comparisons.** I looked at about 27 facts about each general. Treat a lone t of 2 or 3 as a lead.
+- The coefficient of 8% came from the placement test. The match boards were not used there, but some come from the same games.
+- `±` is one standard error, `t` an estimate divided by it, both clustered by game or start. About two hours on 4 cores.
+
+## Reproduce
+
+`python3 tables.py` prints the figures here in about two minutes, or name one section, such as `python3 tables.py trades`. It needs
+numpy, pandas, scikit-learn and statsmodels. The Vice General counts and the five examples were read off separately, from the
+kit's events and from `overlook.csv`.
+
+[`lab.patch`](lab.patch) adds the probes to a disposable checkout. It contains the
+[earlier value lab](../eval_direction_20261230/README.md#reproduce) and does not belong in a tournament build.
+
+```sh
+lab=$PWD/benchmarks/generals_20261231
+work=$(mktemp -d)
+git worktree add --detach "$work/repo" 15d1919
+git -C "$work/repo" apply "$lab/lab.patch"
+(cd "$work/repo" && cargo build --locked --profile lab --bin value_lab)
+probe=$work/repo/target/lab/value_lab
+cd "$work"
+curl -fL https://github.com/yetiowin805/taikyoku_shogi/releases/download/policy-v1-lab-20261228/6Cm.nnue -o 6Cm.nnue
+python3 "$lab/lab.py" games
+$probe gfeat net.json games.jsonl 40 > gfeat.csv
+$probe holes net.json games.jsonl 40 > holes.csv
+python3 "$lab/lab.py" pack
+python3 "$lab/lab.py" boards
+$probe garms net.json games.jsonl arms.txt fast.json 60 60 3 > arms.csv
+$probe trade net.json games.jsonl trades.txt fast.json price1800.json 800 60 200 > trades.csv
+$probe overlook net.json games.jsonl overlook.txt net.json 800 2 > overlook.csv
+$probe versus net.json games.jsonl overlook.txt net.json keep10.json 800 4 > root_width.csv
+python3 "$lab/lab.py" jobs price1300.json 190
+$probe match net.json jobs.jsonl > matches.csv
+```
+
+The replays stop when you stop them. I played the first 325 boards of `arms.txt` and 261 of `trades.txt`, a few minutes at a time
+on four cores. Timed searches vary, so expect the averages and not the exact games.
+
+| File | One row per |
+|---|---|
+| `generals.csv.xz` | Great or Vice General on a sampled board, its surroundings, and what it and its side did next |
+| `arms.csv.xz` | board played on with the general left, removed or moved |
+| `trades.csv.xz` | recorded trade, played or declined. `l` is the lead without Great Generals, `g` their difference |
+| `matches.csv` | match game |
+| `overlook.csv`, `root_width.csv`, `recheck.csv` | turn checked for a better general move, the longer shortlist, and longer searches |

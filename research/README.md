@@ -8,6 +8,9 @@ earlier proposals, including experiments that have since run.
 [31 December offline kit](../benchmarks/policy_four_20261231/README.md) · 561 games, piece histories
 and five policy_v5 controls. Start here for range capturers, development and promotion denial,
 royal attacks, or quiet threat search.
+The [range capturer answer](../benchmarks/generals_20261231/README.md): leave the Great General's price and
+placement alone. When an agent misses a better general move, it has usually overrated its own choice. Next: search
+the reply to the chosen move once more before playing it.
 
 [Royal escape routes and Shitennou attacks](../benchmarks/royal_escape_20261230/README.md)
 asks whether maintaining perpendicular exits is worth more than simply keeping
@@ -36,9 +39,10 @@ Its [search question](../benchmarks/policy_next_20261230/search.md) has an
   In [4,146 self-play games](../benchmarks/piece_prices_20261226/README.md) from randomly
   altered positions, most current prices held at 100 ms a move. The same test at 15 ms was
   misleading. Still open: opening bias, and whether the prices hold at one second.
-- [Should the Great General cost more?](../benchmarks/piece_prices_20261226/README.md#the-great-general)
-  **Ready to build.** Pricing it at 1,710 instead of 855 scored 57.9% ± 4.6 over 240
-  scratch games at 100 and 200 ms a move. It changes one number, `weights.piece.GreatGeneral`.
+- [Should the Great General cost more?](../benchmarks/generals_20261231/README.md#what-is-a-general-worth)
+  **No.** Pricing it at 1,300 scored 49.5% ± 1.0 on a policy agent, and removing one costs its owner 910 to 990
+  points against a price of 855. An [older engine](../benchmarks/piece_prices_20261226/README.md#the-great-general) had
+  scored 57.9% ± 4.6 at 1,710.
 - [Should slow pieces get credit for walking to promotion?](promotion-walks.md)
   **In the v10 tournament.** Earlier agents left pieces priced at 4 to 6 at home that could
   become Hook Movers and Great Generals. Crediting the walk scored 59%
