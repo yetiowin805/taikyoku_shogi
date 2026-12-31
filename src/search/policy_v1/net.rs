@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 const PIECES: usize = 2048;
 const SQUARES: usize = 1296;
-const INPUT: usize = DENSE + 3 * 24 + 2 * 12;
+const EMBED: usize = 3 * 24 + 2 * 12;
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -30,12 +30,16 @@ pub(super) struct Net {
 }
 impl Weights {
     pub(super) fn prepare(&self, h: usize) -> Result<Net, String> {
+        self.prepare_dense(h, DENSE)
+    }
+    pub(super) fn prepare_dense(&self, h: usize, dense: usize) -> Result<Net, String> {
+        let input = dense + EMBED;
         for (name, v, len) in [
-            ("mu", &self.mu, DENSE),
-            ("sd", &self.sd, DENSE),
+            ("mu", &self.mu, dense),
+            ("sd", &self.sd, dense),
             ("pe", &self.pe, PIECES * 24),
             ("se", &self.se, SQUARES * 12),
-            ("w1", &self.w1, h * INPUT),
+            ("w1", &self.w1, h * input),
             ("b1", &self.b1, h),
             ("w2", &self.w2, 32 * h),
             ("b2", &self.b2, 32),
@@ -54,21 +58,21 @@ impl Weights {
         let project = |e: &[f32], d: usize, offset: usize| {
             let mut table = Vec::with_capacity(e.len() / d * h);
             for row in e.chunks_exact(d) {
-                for unit in self.w1.chunks_exact(INPUT) {
+                for unit in self.w1.chunks_exact(input) {
                     table.push(row.iter().zip(&unit[offset..]).map(|(x, y)| x * y).sum());
                 }
             }
             table
         };
         let embeddings = [
-            project(&self.pe, 24, DENSE),
-            project(&self.pe, 24, DENSE + 24),
-            project(&self.pe, 24, DENSE + 48),
-            project(&self.se, 12, DENSE + 72),
-            project(&self.se, 12, DENSE + 84),
+            project(&self.pe, 24, dense),
+            project(&self.pe, 24, dense + 24),
+            project(&self.pe, 24, dense + 48),
+            project(&self.se, 12, dense + 72),
+            project(&self.se, 12, dense + 84),
         ];
-        let cols = (0..DENSE * h)
-            .map(|i| self.w1[(i % h) * INPUT + i / h])
+        let cols = (0..dense * h)
+            .map(|i| self.w1[(i % h) * input + i / h])
             .collect();
         let second = (0..h * 32).map(|j| self.w2[j % 32 * h + j / 32]).collect();
         Ok(Net {
@@ -82,6 +86,15 @@ impl Weights {
 impl Net {
     /// Both widths use the same inner loop. Keeping H constant enables vectorization.
     pub(super) fn score<const H: usize>(&self, w: &Weights, f: &Feat, i: usize) -> f32 {
+        self.score_extra::<H>(w, f, i, &[])
+    }
+    pub(super) fn score_extra<const H: usize>(
+        &self,
+        w: &Weights,
+        f: &Feat,
+        i: usize,
+        extra: &[f32],
+    ) -> f32 {
         let mut a = [0f32; H];
         a.copy_from_slice(&w.b1);
         for (e, &id) in self.embeddings.iter().zip(&f.ids[i]) {
@@ -91,8 +104,13 @@ impl Net {
             }
         }
         let x = &f.dense[i * DENSE..][..DENSE];
-        for (k, r) in self.cols.chunks_exact(H).enumerate() {
-            let dx = (x[k] - w.mu[k]) / w.sd[k];
+        for (k, (value, r)) in x
+            .iter()
+            .chain(extra)
+            .zip(self.cols.chunks_exact(H))
+            .enumerate()
+        {
+            let dx = (value - w.mu[k]) / w.sd[k];
             if dx != 0. {
                 for j in 0..H {
                     a[j] += dx * r[j];
