@@ -135,6 +135,19 @@ pub(super) fn frontier_node(
         if let Some(k) = ctx.refute.get(ply).copied().flatten() {
             add(k);
         }
+        // Material cannot tell that a quiet jump will mate a lone royal, so
+        // keep the checks of our Shitennou, and none of its other moves.
+        let target = state
+            .get_board()
+            .single_royal(us.opposite())
+            .filter(|_| ctx.shitennou_mates);
+        let hunters: Vec<Position> = target.map_or_else(Vec::new, |_| {
+            jump_mate::shitennou(state, us)
+                .filter(|p| !from.contains(p))
+                .collect()
+        });
+        from.extend(&hunters);
+        front.threatened.extend(&hunters);
         let pieces: Vec<Piece> = from
             .iter()
             .filter_map(|p| state.get_board().get_piece(*p))
@@ -142,6 +155,9 @@ pub(super) fn frontier_node(
             .collect();
         quiets = Vec::new();
         state.generate_legal_moves_for_pieces_mode(&pieces, LegalMoveGen::All, &mut quiets);
+        if let Some(royal) = target {
+            quiets.retain(|m| !hunters.contains(&m.from) || jump_mate::aligned(m.to, royal));
+        }
     } else {
         quiets = state.generate_legal_moves_mode(LegalMoveGen::WithoutQuietMultiLeg);
     }

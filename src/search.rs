@@ -16,12 +16,14 @@ use crate::piece::{Color, Piece};
 use crate::position::Position;
 mod evasion;
 mod experiments;
+mod jump_mate;
 pub mod policy_v1;
 mod policy_v3;
 use policy_v3::Control;
 mod v8x3;
 use crate::eval::{SearchDefaults, SearchExperiment, SearchTrial};
 use experiments::{ExperimentState, QuietEntry};
+use jump_mate::jump_mate;
 use serde::{Deserialize, Serialize};
 pub(crate) use v8x3::promotion_type;
 
@@ -397,6 +399,7 @@ struct SearchContext {
     // Policy v3 only. The last sibling cutoff can be a capture or a quiet.
     control: Option<Control>,
     giveaway: Option<Giveaway>,
+    shitennou_mates: bool,
     refute: Vec<Option<MoveKey>>,
     policy_path: policy_v1::Path,
     /// Quiet history: (from_index << 16) | to_index → score.
@@ -516,6 +519,7 @@ impl SearchContext {
             killers: Vec::new(),
             control: None,
             giveaway: None,
+            shitennou_mates: false,
             refute: Vec::new(),
             policy_path: policy_v1::Path::default(),
             history: HashMap::default(),
@@ -1221,25 +1225,36 @@ fn gate_memo_new_search() {
     });
 }
 
-/// Memoize a position-only boolean leaf gate for the current search.
-fn gate_memo(state: &GameState, kind: u64, f: impl FnOnce() -> bool) -> bool {
+/// Kind of the memoized answer of [`jump_mate`]. The leaf gates use one to three.
+const JUMP_MATE_GATE: u64 = 4;
+
+fn gate_memo_slot(state: &GameState, kind: u64) -> (u64, usize) {
     let key = state.hash() ^ kind.wrapping_mul(0xD6E8_FEB8_6659_FD93);
-    let slot = (key >> (64 - GATE_MEMO_BITS)) as usize;
-    let cached = GATE_MEMO.with(|m| {
+    (key, (key >> (64 - GATE_MEMO_BITS)) as usize)
+}
+
+fn gate_memo_get(state: &GameState, kind: u64) -> Option<bool> {
+    let (key, slot) = gate_memo_slot(state, kind);
+    GATE_MEMO.with(|m| {
         let m = m.borrow();
         let (k, v) = m.1[slot];
         (k == key && v >> 1 == m.0).then_some(v & 1 == 1)
-    });
-    if let Some(answer) = cached {
-        return answer;
-    }
-    let answer = f();
+    })
+}
+
+fn gate_memo_set(state: &GameState, kind: u64, answer: bool) -> bool {
+    let (key, slot) = gate_memo_slot(state, kind);
     GATE_MEMO.with(|m| {
         let mut m = m.borrow_mut();
         let generation = m.0;
         m.1[slot] = (key, (generation << 1) | answer as u32);
     });
     answer
+}
+
+/// Memoize a position-only boolean leaf gate for the current search.
+fn gate_memo(state: &GameState, kind: u64, f: impl FnOnce() -> bool) -> bool {
+    gate_memo_get(state, kind).unwrap_or_else(|| gate_memo_set(state, kind, f()))
 }
 
 const ATTACK_MEMO_BITS: u32 = 16;
@@ -2115,6 +2130,10 @@ pub fn search_with_progress(
         .policy_v1
         .as_ref()
         .and_then(policy_v1::Policy::giveaway);
+    ctx.shitennou_mates = weights
+        .policy_v1
+        .as_ref()
+        .is_some_and(policy_v1::Policy::shitennou_mates);
     let max_depth = ctx.search_depth;
 
     let mut pos = nnue_root.take().unwrap_or_else(|| state.clone());
@@ -3076,6 +3095,9 @@ fn alphabeta_impl(
     if state.is_draw_by_progress_rule() {
         return 0;
     }
+    if ctx.shitennou_mates && jump_mate(state) {
+        return weights.mate_score;
+    }
     if depth == 0 {
         return leaf_or_quiesce(state, weights, alpha, beta, is_pv, ctx);
     }
@@ -3150,7 +3172,10 @@ fn alphabeta_impl(
         let parent_ply = ctx.ply;
         ctx.ply = parent_ply + 1;
         let null_depth = depth - 1 - r;
-        let score = if null_depth == 0 {
+        let score = if null_depth == 0 && ctx.shitennou_mates && jump_mate(state) {
+            // Passing allows mate, so the static score below would be an illusion.
+            -weights.mate_score
+        } else if null_depth == 0 {
             let stand = -evaluate_with_ply(state, weights, ctx.ply);
             if stand >= beta && matches!(ctx.control, Some(Control::Nq | Control::Nqf)) {
                 let saved = ctx.quiesce_entry_depth;
@@ -3866,6 +3891,9 @@ fn quiesce_impl(
         return 0;
     }
 
+    if ctx.shitennou_mates && !known_not_in_check && jump_mate(state) {
+        return weights.mate_score;
+    }
     // Forced royal defense precedes TT, stand pat, and the qdepth-zero exit.
     // The normal leaf caller has already performed this exact check.
     if !known_not_in_check {
