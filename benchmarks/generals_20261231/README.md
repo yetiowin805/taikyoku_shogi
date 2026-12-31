@@ -1,29 +1,75 @@
 # Can we get more out of our Great Generals?
 
 31 December 2026 · Offline study on the engine of `cfa65c7` with the [policy kit](../policy_four_20261231/README.md).
-No production code, agents or tournament settings changed. Answers [the range capturer brief](../policy_four_20261231/generals.md).
+Answers [the range capturer brief](../policy_four_20261231/generals.md). Adds one engine option, off by default. No live agent changes.
 
-**Not by pricing or placing them differently. Look at how the search handles the opponent's reply instead.**
+**Yes, by letting the search see the captures that are ready where it stops looking.**
 
-- **The striking correlation is material, not something special about generals.** Once you know how much value was won,
-  the number of pieces a general took says nothing more about who wins.
-- **A general's captures can be forecast. Its side's gain cannot.** We can explain about 30% of what a general will
-  take over 60 plies. Knowing where it stands adds nothing to a forecast of the lead.
-- **Its price is about right.** Removing one costs its owner 910 to 990 points, against a price of 855. Agents trade
-  generals at about break-even. Raising the price to 1,300 scored 49.5% ± 1.0.
-- **When our agent misses a better general move, it has usually overrated its own choice.** This happened on 16% of
-  turns and cost 85 ± 20 points each time. Putting more general moves on the root shortlist fixed none of it.
+- **Our search is blind to a sweep it could play next.** Where it stops on a quiet board, the score ignores it. A deeper search
+  ends up worth about 0.85 points more for every point of the best sweep the side to move has ready.
+- **Counting those sweeps makes Great Generals more effective.** With Great Generals alone the agent scored 56.0% ± 1.8 at 200 ms.
+- **The same blind spot covers every capture of a major piece.** Counting those too scored **65.3% ± 1.5** in fast games and
+  **62.1% ± 2.9** at one second a move.
+- **Pricing or placing generals differently gained nothing.** A general's price is about right, and infiltration makes it busier
+  without helping its side.
 
 ## What to do next
 
-| Priority | Proposal | Why |
-|---|---|---|
-| 1 | Before playing a move, search the opponent's reply to it once more at the wider root settings. If the score collapses, search the runner-up the same way | Aims at the overrated choices [below](#what-our-agents-miss). Not built. It covers every piece, so it belongs with the quiet threat study |
-| 2 | Use those turns as training examples for the policy, with the reply that refutes the choice as the target | 385 turns gave 62 examples for under an hour of processor time |
-| Stop | A dearer Great General, a bonus for advancing or infiltrating, a guarded back rank term, a forecast of each general's captures | Each is covered below. The phase tables of the `policy_v5.1` trials already test a price that changes with the phase |
+| Priority | Proposal | What it could be worth | Status |
+|---|---|---|---|
+| 1 | Enter the parent with [`ready_capture`](#the-engine-option) in the tournament | About 85 Elo at one second in the games below (95% range 45 to 130) | Built. Needs the merge and a 1+1 test |
+| 2 | Make the credit cheaper | It searches about 40% fewer positions a second. Winning all of that back would be like 1.6 times the time, up to 70 Elo at fast controls | Not built. Finding attacked majors is most of the cost |
+| 3 | Learn the leaf correction from depth-4 scores | Two simple facts explain 42% of what deeper search adds. A small tree model with more captures and ready promotions reached 55% | Offline fit only. Needs a cheap way to compute the facts |
+| Stop | A dearer Great General, a bonus for advancing, a guarded back rank term, a longer root shortlist for generals | None gained anything | Covered below |
 
-I recommend **no tournament entrant from this study**. For proposal 1, first check on the
-[385 turns](overlook.csv) that it recovers at least 5 points a turn at equal time. Catching every case would be worth about 14.
+These Elo figures are rough. They turn a score into Elo directly, and most of these games were cut off and scored on material.
+
+## Captures that are ready
+
+A sweep is a slide by a range capturer, which takes everything on its way. The search stops at a set depth. If nothing large has just
+been taken, it scores the board as it stands. I compared that score with a depth-4 search on 1,530 boards from 369 games.
+
+| Known at once | Share of the difference explained | Points per point, side to move | Other side |
+|---|---:|---:|---:|
+| Best Great General sweep | 9% | 0.76 ± 0.08 | −0.14 ± 0.05 |
+| Best sweep by any range capturer | 21% | 0.85 ± 0.05 | −0.20 ± 0.04 |
+| Best other capture of a piece worth 240 or more | 17% | 0.71 ± 0.06 | −0.08 ± 0.02 |
+| Both of the last two | **42%** | 0.83 and 0.76 | −0.38 and −0.17 |
+
+Each capture counts what it takes, less the capturer if it can be retaken. The shares were measured on games left out of the fit.
+
+I then added such a credit to the score at the end of the search, and played each version against its parent, the rank 1 agent of the kit.
+
+| Counted where the search stops | Time | Games | Score | Mean depth, against the parent |
+|---|---:|---:|---:|---:|
+| All sweeps, both sides | 200 ms | 230 | 57.1% ± 1.4 | 2.72, 2.86 |
+| Only our own sweeps | 200 ms | 160 | 55.0% ± 1.6 | 2.62, 2.70 |
+| Only the enemy's sweeps | 200 ms | 160 | 45.9% ± 1.5 | 2.60, 2.73 |
+| **Great General sweeps, both sides** | 200 ms | 160 | 56.0% ± 1.8 | 2.70, 2.74 |
+| | 1,000 ms | 76 | 54.1% ± 2.2 | 4.03, 4.16 |
+| **All sweeps, and our captures of majors** | about 100 ms | 160 | **65.3% ± 1.5** | 1.72, 2.08 |
+| | 1,000 ms | 50 | **62.1% ± 2.9** | 3.68, 4.01 |
+| Control: 70 points for having the move | 200 ms | 42 | 47.5% ± 2.1 | 2.63, 2.64 |
+
+Full-length games at 200 ms are still running.
+
+**The gain is in attack.** Fearing the enemy's sweeps alone made the agent worse. It is not just a bonus for having the move, because
+the control gained nothing.
+
+**What refutes our choices is mostly quiet.** On the 62 turns where a general move was [overlooked](#what-our-agents-miss), the best
+reply to the agent's choice was a sweep or slide by a range capturer worth 30 or more only 11% of the time. So this change does not fix those turns.
+
+### The engine option
+
+`weights.ready_capture` in a checkpoint turns it on. [The code](../../src/search/ready_capture.rs) is separate from the lab's version and
+gave the same moves, scores and node counts on 12 boards, for both trials below.
+
+```sh
+python3 deploy/policy_v6_agents.py RUN OUTPUT --ready
+```
+
+builds two trials of the rank 1 agent, each with a manifest that pairs it with its parent. `Ready` counts everything. `ReadyGG` counts Great
+Generals alone. I would enter `Ready` first.
 
 ## Why captures predict wins
 
@@ -161,7 +207,12 @@ The number of games was fixed before the start. I looked at the score twice on t
 
 - **Speed.** The replays used 60 ms a move, about depth 2, with the network replaced by a bonus for the side to move. Matches
   reached depth 2.8. At tournament time the same agent reaches about 4 to 6. A plan that needs long, accurate play could be missed here.
-- **Unfinished games.** 88% of the match games stopped at 120 plies and were scored on material, which pulls scores toward 50%. A gain
+- **How the ready capture matches ran.** I stopped the 230-game match early, after it was clearly ahead, and the control after 42. The
+  other sizes were fixed in advance, except that the slower match had 44 more games that overlapped another match. Those scored 49.5% ± 2.7 at
+  about half the time, and are in the file. The 65.3% match ran wholly in such an overlap. Both sides always had the same time.
+  I also dropped a first full-length match, of all sweeps without majors, after 28 games at 41.1% ± 8.7 to try stronger versions first.
+- **The choice of 240 points and the credits** came from the 1,530 boards. I tried no other settings in games.
+- **Unfinished games.** 88% of the price and placement games stopped at 120 plies and were scored on material, which pulls scores toward 50%. A gain
   that shows only in the mating phase would be invisible. Material was counted with the general at 855, which is slightly unfair
   to the dearer price: its extra generals would add about 140 points a game to a lead of −44.
 - **One family of players.** The recorded games, the replays and the judge of the missed moves share prices and most of the search.
@@ -169,7 +220,7 @@ The number of games was fixed before the start. I looked at the score twice on t
   a Great General. How they get to promote belongs to the development study.
 - **Many comparisons.** I looked at about 27 facts about each general. Treat a lone t of 2 or 3 as a lead.
 - The coefficient of 8% came from the placement test. The match boards were not used there, but some come from the same games.
-- `±` is one standard error, `t` an estimate divided by it, both clustered by game or start. About two hours on 4 cores.
+- `±` is one standard error, `t` an estimate divided by it, both clustered by game or start. About six hours on 4 cores.
 
 ## Reproduce
 
@@ -200,6 +251,15 @@ $probe overlook net.json games.jsonl overlook.txt net.json 800 2 > overlook.csv
 $probe versus net.json games.jsonl overlook.txt net.json keep10.json 800 4 > root_width.csv
 python3 "$lab/lab.py" jobs price1300.json 190
 $probe match net.json jobs.jsonl > matches.csv
+# Ready captures. Positions and choices come from the data files.
+tail -n +2 "$lab/ready.csv" | cut -d, -f1,2 | tr , ' ' > ready.txt
+$probe ready games.jsonl ready.txt net.json 4 > ready_scores.csv
+$probe leaf net.json games.jsonl ready.txt > ready_captures.csv
+python3 "$lab/lab.py" jobs both.json 190
+python3 "$lab/lab.py" jobs generals.json 80 --fresh --skip 140    # also attack, defense, ready and tempo
+python3 "$lab/lab.py" jobs generals.json 60 --fresh --skip 80 --ms 1000
+python3 "$lab/lab.py" jobs ready.json 60 --fresh --skip 220 --ms 1000
+python3 "$lab/lab.py" jobs ready.json 80 --fresh --cap 600
 ```
 
 The replays stop when you stop them. I played the first 325 boards of `arms.txt` and 261 of `trades.txt`, a few minutes at a time
@@ -211,4 +271,6 @@ on four cores. Timed searches vary, so expect the averages and not the exact gam
 | `arms.csv.xz` | board played on with the general left, removed or moved |
 | `trades.csv.xz` | recorded trade, played or declined. `l` is the lead without Great Generals, `g` their difference |
 | `matches.csv` | match game |
+| `ready.csv` | board with its score at once and at depth 4, and each side's best captures by kind |
+| `ready_matches.csv` | match game of the ready capture study. `shared` marks games played while another match ran |
 | `overlook.csv`, `root_width.csv`, `recheck.csv` | turn checked for a better general move, the longer shortlist, and longer searches |

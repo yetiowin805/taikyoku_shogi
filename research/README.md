@@ -8,9 +8,9 @@ earlier proposals, including experiments that have since run.
 [31 December offline kit](../benchmarks/policy_four_20261231/README.md) · 561 games, piece histories
 and five policy_v5 controls. Start here for range capturers, development and promotion denial,
 royal attacks, or quiet threat search.
-The [range capturer answer](../benchmarks/generals_20261231/README.md): leave the Great General's price and
-placement alone. When an agent misses a better general move, it has usually overrated its own choice. Next: search
-the reply to the chosen move once more before playing it.
+The [range capturer answer](../benchmarks/generals_20261231/README.md): the search is blind to captures that are ready
+where it stops. Counting them scored 62.1% ± 2.9 against the rank 1 agent at one second a move. It is an engine option, off by
+default, ready for a tournament. Leave the Great General's price and placement alone.
 
 [Royal escape routes and Shitennou attacks](../benchmarks/royal_escape_20261230/README.md)
 asks whether maintaining perpendicular exits is worth more than simply keeping

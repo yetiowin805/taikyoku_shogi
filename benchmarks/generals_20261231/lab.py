@@ -49,6 +49,8 @@ def games():
         "attack": {"lab": {"net": 10.0, "sweep": [0.85, 0.0]}},
         "defense": {"lab": {"net": 10.0, "sweep": [0.0, 0.2]}},
         "generals": {"lab": {"net": 10.0, "sweep": [0.85, 0.2], "sweep_generals_only": True}},
+        "ready": {"lab": {"net": 10.0, "sweep": [0.85, 0.2], "major": 0.75}},
+        "tempo": {"lab": {"net": 10.0, "tempo": [70.0, 70.0]}},
         "price1300": {"price": 1300.0},
         "price1800": {"price": 1800.0},
     }

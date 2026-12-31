@@ -9,6 +9,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import statsmodels.api as sm
+from sklearn.linear_model import LinearRegression
+from sklearn.model_selection import GroupKFold, cross_val_predict
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "policy_four_20261231"))
@@ -292,6 +294,42 @@ def overlook():
         )
 
 
+def ready():
+    """How much of what a depth-4 search adds to the static score is visible at once?"""
+    d = pd.read_csv(HERE / "ready.csv")
+    gap = (d.score - d.static).clip(-1500, 1500)
+    d = d.clip(upper=900).assign(slot=d.slot)
+    print(f"{len(d)} boards of {d.slot.nunique()} games. Gap {gap.mean():.0f}, sd {gap.std():.0f}")
+    sets = {
+        "Great General sweeps": ["gg_us", "gg_them"],
+        "all sweeps": ["us_sweep", "them_sweep"],
+        "major captures": ["us_rest240", "them_rest240"],
+        "sweeps and majors, mover": ["us_sweep", "them_sweep", "us_rest240"],
+        "sweeps and majors": ["us_sweep", "them_sweep", "us_rest240", "them_rest240"],
+    }
+    for name, columns in sets.items():
+        guess = cross_val_predict(LinearRegression(), d[columns], gap, groups=d.slot, cv=GroupKFold(10))
+        share = 1 - ((gap - guess) ** 2).sum() / ((gap - gap.mean()) ** 2).sum()
+        fit = sm.OLS(gap, sm.add_constant(d[columns])).fit(cov_type="cluster", cov_kwds={"groups": d.slot})
+        parts = ", ".join(f"{k} {v:.2f} +- {fit.bse[k]:.2f}" for k, v in fit.params.items())
+        print(f"  {name}: {share:.0%} explained. {parts}")
+
+
+def ready_matches():
+    d = pd.read_csv(HERE / "ready_matches.csv")
+    for (name, shared), games in d.groupby(["series", "shared"], sort=False):
+        whole = games.groupby("start").filter(lambda x: len(x) == 2)
+        pairs = whole.groupby("start").score.mean()
+        early = whole.groupby("start").lead120.mean().dropna()
+        print(
+            f"  {name}{' (two matches at once)' if shared else ''}, {games.ms.iloc[0]} ms:"
+            f" {pairs.mean():.1%} +- {pairs.sem():.1%}, {len(pairs)} pairs of {len(games)} games."
+            f" Lead {whole.candidate_lead.mean():+.0f}, depth {whole.candidate_depth.mean():.2f}"
+            f" against {whole.opponent_depth.mean():.2f}. Ends {whole.reason.value_counts().to_dict()}"
+            + (f". Lead at ply 120 {early.mean():+.0f} +- {early.sem():.0f}" if len(early) else "")
+        )
+
+
 def main():
     wanted = sys.argv[1:] or [
         "winners",
@@ -303,6 +341,8 @@ def main():
         "trades",
         "matches",
         "overlook",
+        "ready",
+        "ready_matches",
     ]
     moves = events() if {"winners", "ledger"} & set(wanted) else None
     for name in wanted:
