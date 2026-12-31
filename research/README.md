@@ -5,13 +5,17 @@ earlier proposals, including experiments that have since run.
 
 ## Current policy investigations
 
+[31 December offline kit](../benchmarks/policy_four_20261231/README.md) · 561 games, piece histories
+and five policy_v5 controls. Start here for range capturers, development and promotion denial,
+royal attacks, or quiet threat search.
+
 [Royal escape routes and Shitennou attacks](../benchmarks/royal_escape_20261230/README.md)
 asks whether maintaining perpendicular exits is worth more than simply keeping
 safe squares available. Includes 410 endings and a reproducible measurement.
 The [answer](../benchmarks/royal_safety_20261231/README.md) is no. Perpendicular exits predict next to
-nothing once safe squares are counted. **Ready to run** instead: two search rules that see a Shitennou's quiet mate.
+nothing once safe squares are counted. The new search rules target quiet Shitennou mates.
 They scored 53.6% ± 0.9 at 800 ms a move from positions where a last royal first meets one, worth about 8 Elo over
-whole games. They are in the engine as the `policy_v6` trials, and the report has the command for a targeted match.
+whole games. The live cohort is `policy_v5.1`. The earlier report uses the provisional v6 name.
 
 The [30 December offline kit](../benchmarks/policy_next_20261230/README.md) includes
 corrected-rules replays, ratings and all sixteen policy v3 controls. Use it to
@@ -22,7 +26,7 @@ Its [search question](../benchmarks/policy_next_20261230/search.md) has an
 ## Evaluation
 
 - [Where is the next evaluation gain?](../benchmarks/eval_direction_20261230/README.md) **Start here.**
-  - **Can a lookup table and a side-to-move bonus replace the network?** **Ready to build.** They scored
+  - **Can a lookup table and a side-to-move bonus replace the network?** **In policy_v5.1 trials.** They scored
     60.6% ± 1.8 against `Reply20H_NQF` in 320 scratch games at equal time. The gain is in material, so watch
     how the games end in the tournament.
   - **Can an evaluator learn from fresh players?** Two unlike agents that continue the same recorded board
