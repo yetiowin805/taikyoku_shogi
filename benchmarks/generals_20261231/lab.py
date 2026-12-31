@@ -3,7 +3,8 @@
 lab.py games              games.jsonl and the agents
 lab.py pack               generals.csv.xz from gfeat.csv and holes.csv
 lab.py boards             arms.txt and trades.txt, in the order they were played
-lab.py jobs CANDIDATE N   jobs.jsonl: N starts against net.json, colours swapped
+lab.py jobs CANDIDATE N   jobs.jsonl: N starts against net.json, colours swapped. With --fresh, starts
+                          from other games, after --skip of them. --ms and --cap set the time and length
 """
 
 import argparse
@@ -21,6 +22,7 @@ import kit  # noqa: E402  (lives in the shared research folder)
 
 GENERALS = ("GreatGeneral", "ViceGeneral")
 HORIZONS = (20, 60, 150)
+FIRST = 190  # starts of the first matches
 
 
 def prices():
@@ -42,6 +44,11 @@ def games():
         "fast": {"lab": {"net": 0.0, "tempo": [50.0, 12.0]}},
         "pressure": {"lab": {"net": 10.0, "pressure": 0.08}},
         "keep10": {"lab": {"net": 10.0, "general_root": 10}},
+        # The ready sweep trials: credit for the side to move, and against it.
+        "both": {"lab": {"net": 10.0, "sweep": [0.85, 0.2]}},
+        "attack": {"lab": {"net": 10.0, "sweep": [0.85, 0.0]}},
+        "defense": {"lab": {"net": 10.0, "sweep": [0.0, 0.2]}},
+        "generals": {"lab": {"net": 10.0, "sweep": [0.85, 0.2], "sweep_generals_only": True}},
         "price1300": {"price": 1300.0},
         "price1800": {"price": 1800.0},
     }
@@ -129,14 +136,27 @@ def boards():
     Path("overlook.txt").write_text("".join(f"{s} {t}\n" for s, t in zip(d.slot, d.turn, strict=True)))
 
 
-def jobs(candidate, starts):
-    """One start a game, from turn 20 to 300 with a Great General on the board and a lead under 1,500."""
-    d = pd.read_csv("generals.csv.xz")
+def starts(count, skip=0, fresh=False):
+    """One start a game, from turn 20 to 300 with a lead under 1,500: a board with a Great General, or
+    with fresh, any board of the games those starts do not use."""
+    boards = pd.read_csv("generals.csv.xz").drop_duplicates(["slot", "turn", "piece"])
+    boards = boards[boards.turn.between(20, 300) & (boards.lead.abs() < 1500)]
+
+    def pick(d, word):
+        d = d.drop_duplicates(["slot", "turn"])
+        order = [digest(f"{word}{s}/{t}") for s, t in zip(d.slot, d.turn, strict=True)]
+        return d.assign(order=order).sort_values("order").drop_duplicates("slot")
+
     used = {tuple(map(int, x.split())) for f in ("arms.txt", "trades.txt") for x in Path(f).read_text().splitlines()}
-    d = d[(d.piece == "GreatGeneral") & d.turn.between(20, 300) & (d.lead.abs() < 1500)]
-    d = d[[pair not in used for pair in zip(d.slot, d.turn, strict=True)]]
-    d = d.assign(order=[digest(f"start{s}/{t}") for s, t in zip(d.slot, d.turn, strict=True)]).sort_values("order")
-    d = d.drop_duplicates("slot").head(starts)
+    d = boards[[pair not in used for pair in zip(boards.slot, boards.turn, strict=True)]]
+    first = pick(d[d.piece == "GreatGeneral"], "start")
+    if fresh:
+        first = pick(boards[~boards.slot.isin(first.head(FIRST).slot)], "second")
+    return first.iloc[skip : skip + count]
+
+
+def jobs(candidate, count, skip, fresh, ms, cap):
+    d = starts(count, skip, fresh)
     want = dict(zip(d.slot, d.turn, strict=True))
     with open("jobs.jsonl", "w") as out:
         for meta, game in kit.games():
@@ -150,7 +170,7 @@ def jobs(candidate, starts):
             }
             for black in (True, False):
                 job = dict(record=record, candidate=candidate, opponent="net.json", candidate_black=black)
-                out.write(json.dumps(job | dict(ms=200, cap=120)) + "\n")
+                out.write(json.dumps(job | dict(ms=ms, cap=cap)) + "\n")
 
 
 def main():
@@ -160,7 +180,11 @@ def main():
         commands.add_parser(action.__name__)
     match = commands.add_parser("jobs")
     match.add_argument("candidate")
-    match.add_argument("starts", type=int)
+    match.add_argument("count", type=int)
+    match.add_argument("--skip", type=int, default=0)
+    match.add_argument("--fresh", action="store_true")
+    match.add_argument("--ms", type=int, default=200)
+    match.add_argument("--cap", type=int, default=120)
     arguments = vars(parser.parse_args())
     globals()[arguments.pop("action")](**arguments)
 

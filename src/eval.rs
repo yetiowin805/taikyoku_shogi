@@ -1065,6 +1065,9 @@ pub struct EvalWeights {
     /// Policy v5.1: network scale and piece-square tables.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub phase_table: Option<phase_table::PhaseTable>,
+    /// Experiment `generals_20261231`: credit for captures that are ready where the search stops.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ready_capture: Option<crate::search::ready_capture::ReadyCapture>,
     /// V9 experiments: optional strategic evaluator. The ordinary piece table stays tactical.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub v9: Option<Box<v9::Model>>,
@@ -1390,6 +1393,7 @@ impl EvalWeights {
             v9: None,
             v10: None,
             phase_table: None,
+            ready_capture: None,
             policy_v1: None,
             v8_hang: None,
             v8_threat_floor: None,
@@ -1507,6 +1511,9 @@ impl EvalCheckpoint {
                     .is_some_and(|d| d.output_mode == crate::nnue::OutputMode::Residual))
         {
             return Err("v10 requires a residual P01 parent without v9 terms".into());
+        }
+        if let Some(r) = &cp.weights.ready_capture {
+            r.check()?;
         }
         if let Some(l) = cp.weights.phase_table.as_mut() {
             if cp.weights.v10.is_none() || cp.weights.policy_v1.is_none() {
