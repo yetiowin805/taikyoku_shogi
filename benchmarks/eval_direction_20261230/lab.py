@@ -5,11 +5,11 @@ lab.py games                          games.jsonl, old/games.jsonl, panel_*.txt,
 lab.py readout                        sums and deltas output -> u_early.f32, u_late.f32
 lab.py evidence                       track, dump, squares and net_*.f32 -> positions.csv.xz, placements.npz, states.csv
 lab.py losses                         track output -> losses.csv.xz
-lab.py tables                         net_*.f32 and the evidence -> smooth_*.f32, new_*.f32
+lab.py tables                         net_*.f32 and the evidence -> smooth_*.f32, new_*.f32, fix_*.f32
 lab.py cheap                          net_*.f32 and new_*.f32 -> share of small pieces worth less than nothing
 lab.py boards                         takeover.txt, the boards for fresh players
 lab.py models                         a checkpoint for every trial evaluation
-lab.py jobs CANDIDATE OPPONENT MS N   jobs.jsonl: the first N openings, colours swapped
+lab.py jobs CANDIDATE OPPONENT MS N   jobs.jsonl: the first N openings, colours swapped (--depth 3: equal depth)
 """
 
 import argparse
@@ -34,21 +34,23 @@ HANDOFF = HERE.parent / "eval_handoff_20261229"
 SQUARES, WIDTH = 1296, 256
 RESULT = {"BlackWins": 1.0, "WhiteWins": 0.0, "Draw": 0.5}
 FEATURES = """take attacked safe_major stuck_major major_back adv_major mob_mid promo_total royal_hits space"""
-# name: (recipe, control), network multiplier, table, prices
+# name: (recipe, control), network scale in percent (None: the agent's own 10%), table, prices
 FIVE = dict(GreatGeneral=1050.0, HookMover=1350.0, FierceDragon=350.0, ViceGeneral=600.0, Capricorn=1200.0)
 V10, REPLY = ("parent",), ("Reply20H", "--control", "NQF")
 TRIALS = {
-    "v10": (V10, 1.0, None, {}),
-    "none": (V10, 0.0, None, {}),
-    "table": (V10, 0.0, "net", {}),
-    "new": (V10, 0.0, "new", {}),
-    "five_prices": (V10, 0.0, None, FIVE),
-    "gg1710": (V10, 0.0, None, {"GreatGeneral": 1710.0}),
-    "reply_network": (REPLY, 1.0, None, {}),
-    "reply_none": (REPLY, 0.0, None, {}),
-    "reply_table": (REPLY, 0.0, "net", {}),
-    "reply_smooth": (REPLY, 0.0, "smooth", {}),
-    "reply_new": (REPLY, 0.0, "new", {}),
+    "v10": (V10, None, None, {}),
+    "none": (V10, 0, None, {}),
+    "table": (V10, 0, "net", {}),
+    "new": (V10, 0, "new", {}),
+    "five_prices": (V10, 0, None, FIVE),
+    "gg1710": (V10, 0, None, {"GreatGeneral": 1710.0}),
+    "reply_network": (REPLY, None, None, {}),
+    "reply_none": (REPLY, 0, None, {}),
+    "reply_table": (REPLY, 0, "net", {}),
+    "reply_smooth": (REPLY, 0, "smooth", {}),
+    "reply_new": (REPLY, 0, "new", {}),
+    "reply_new_tempo": (REPLY, 0, "new", {}),
+    "reply_fixed": (REPLY, 10, "fix", {}),
 }
 
 
@@ -247,7 +249,10 @@ def tables():
     # Nothing may be worth less than a quarter of its price, or an agent would be glad to lose it.
     floor = -0.75 * terms.price[:, None]
     new = dict(new_early=np.maximum(early + price + place, floor), new_late=np.maximum(price, floor))
-    for name, cells in (dict(smooth_early=early, smooth_late=end) | new).items():
+    raw = network_tables()
+    # Added on top of the network, `fix` replaces the network's own table with the new one.
+    fix = dict(fix_early=new["new_early"] - raw[0], fix_late=new["new_late"] - raw[1])
+    for name, cells in (dict(smooth_early=early, smooth_late=end) | new | fix).items():
         cells.astype("<f4").tofile(f"{name}.f32")
 
 
@@ -279,15 +284,18 @@ def models():
         model = json.loads(kit("model", recipe[0], "6Cm.nnue", *recipe[1:]))
         model["name"] = name
         model["weights"]["piece"].update(prices)
-        if network != 1.0:
+        if network is not None:
             model["weights"]["lab"] = {"net": network}
         if table:
             files = {"table": f"{table}_early.f32", "table_late": f"{table}_late.f32", "table_scale": 1.0}
             model["weights"]["lab"].update(files)
+        if name.endswith("tempo"):
+            # The network's bonus for the side to move, on a full and on a thin board.
+            model["weights"]["lab"]["tempo"] = [50.0, 12.0]
         Path(f"{name}.json").write_text(json.dumps(model))
 
 
-def jobs(candidate, opponent, ms, pairs):
+def jobs(candidate, opponent, ms, pairs, depth):
     """Openings leave a recorded game after 12 to 60 plies, where the recorded search called it level."""
     with (HERE / "openings.csv").open() as f:
         openings = list(csv.DictReader(f))[:pairs]
@@ -300,7 +308,8 @@ def jobs(candidate, opponent, ms, pairs):
             start = game | {"moves": game["moves"][:plies], "result": None, "game_id": f"slot{slot}@{plies}"}
             for black in (True, False):
                 job = dict(record=start, candidate=f"{candidate}.json", opponent=f"{opponent}.json")
-                out.write(json.dumps(job | dict(candidate_black=black, ms=ms, cap=400)) + "\n")
+                limit = dict(ms=ms, cap=400) | ({"depth": depth} if depth else {})
+                out.write(json.dumps(job | dict(candidate_black=black) | limit) + "\n")
 
 
 def main():
@@ -313,6 +322,7 @@ def main():
     match.add_argument("opponent")
     match.add_argument("ms", type=int)
     match.add_argument("pairs", type=int)
+    match.add_argument("--depth", type=int, help="search to this depth instead of for MS")
     arguments = vars(parser.parse_args())
     globals()[arguments.pop("action")](**arguments)
 

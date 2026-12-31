@@ -38,18 +38,25 @@ def elo(p):
 
 def matches():
     d = read("matches.csv")
-    for (candidate, opponent, limit), g in d.groupby(["candidate", "opponent", "limit"], sort=False):
-        pairs = g.groupby("start").score.agg(["mean", "size"])
-        pairs = pairs[pairs["size"] == 2]["mean"]
-        s, se = clustered(pairs, pairs.index.str.split("@").str[0])
-        lead = clustered(g.candidate_lead, g.start.str.split("@").str[0])
+    d["game"] = d.start.str.split("@").str[0]
+
+    def line(name, g):
+        pairs = g.groupby(["candidate", "limit", "start"]).score.agg(["mean", "size"]).reset_index()
+        assert (pairs["size"] == 2).all(), "every opening is played with both colours"
+        s, se = clustered(pairs["mean"], pairs.start.str.split("@").str[0])
+        lead = clustered(g.candidate_lead, g.game)
         over = g[g.reason != "cap"]
         print(
-            f"{candidate} v {opponent}, {limit} a move: {len(g)} games, {100 * s:.1f}% ± {100 * se:.1f}, "
+            f"{name}: {len(g)} games, {100 * s:.1f}% ± {100 * se:.1f}, "
             f"Elo {elo(s):+.0f} ({elo(s - 1.96 * se):+.0f} to {elo(s + 1.96 * se):+.0f}), "
             f"lead {lead[0]:+.0f} ± {lead[1]:.0f}, depth {g.candidate_depth.mean():.2f} v {g.opponent_depth.mean():.2f}, "
             f"{len(over)} finished, {100 * over.score.mean():.0f}% of those won"
         )
+
+    for (candidate, opponent, limit), g in d.groupby(["candidate", "opponent", "limit"], sort=False):
+        line(f"{candidate} v {opponent}, {limit} a move", g)
+    same_change = (d.candidate == "reply_fixed") | (d.opponent == "reply_table")
+    line("new table for old, with and without the network", d[same_change])
 
 
 def cost():

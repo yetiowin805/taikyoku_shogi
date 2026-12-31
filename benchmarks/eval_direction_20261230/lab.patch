@@ -961,7 +961,7 @@ index 51573de..2a6afc1 100644
              .file()
              .abs_diff(to.file())
 diff --git a/src/eval.rs b/src/eval.rs
-index c838595..00cb9b3 100644
+index c838595..ea53777 100644
 --- a/src/eval.rs
 +++ b/src/eval.rs
 @@ -1,5 +1,6 @@
@@ -1067,14 +1067,14 @@ index c838595..00cb9b3 100644
          });
          return (signed + residual).clamp(-weights.mate_score / 2, weights.mate_score / 2);
      }
-+    if weights.lab.is_some() && weights.nnue_runtime.is_none() {
++    if let (Some(lab), None) = (&weights.lab, &weights.nnue_runtime) {
 +        let v = state
 +            .eval_inc()
 +            .filter(|i| i.matches(weights))
 +            .map(|i| i.neural_baseline(state.get_board(), weights))
 +            .unwrap_or_else(|| neural_baseline_fresh(state.get_board(), weights))
 +            .round() as i32;
-+        return if stm == Color::Black { v } else { -v };
++        return if stm == Color::Black { v } else { -v } + lab.to_move(state.get_board());
 +    }
      if let Some(net) = &weights.nnue_runtime {
          let fresh;
@@ -1096,10 +1096,10 @@ index c838595..00cb9b3 100644
      assert!(
 diff --git a/src/eval/lab.rs b/src/eval/lab.rs
 new file mode 100644
-index 0000000..889df65
+index 0000000..aec8960
 --- /dev/null
 +++ b/src/eval/lab.rs
-@@ -0,0 +1,84 @@
+@@ -0,0 +1,92 @@
 +//! Lab only: scale the network, or replace it with tables of (piece state, square)
 +//! corrections kept up to date as pieces move.
 +use crate::{
@@ -1122,6 +1122,9 @@ index 0000000..889df65
 +    pub table_late: Option<String>,
 +    #[serde(default)]
 +    pub table_scale: f32,
++    /// Points for the side to move, on a full and on a thin board.
++    #[serde(default)]
++    pub tempo: [f32; 2],
 +    #[serde(skip)]
 +    pub cells: Arc<Vec<i32>>,
 +    #[serde(skip)]
@@ -1134,6 +1137,9 @@ index 0000000..889df65
 +/// Weight of the late table: 0 with 700 pieces or more, 1 with 200 or fewer.
 +pub fn late(pieces: usize) -> f32 {
 +    ((700. - pieces as f32) / 500.).clamp(0., 1.)
++}
++fn pieces(board: &Board) -> usize {
++    board.pieces_by_color(Color::Black).len() + board.pieces_by_color(Color::White).len()
 +}
 +impl Lab {
 +    pub fn load(&mut self, checkpoint: &Path) -> Result<(), String> {
@@ -1153,6 +1159,10 @@ index 0000000..889df65
 +        };
 +        (self.cells, self.late) = (read(&self.table)?, read(&self.table_late)?);
 +        Ok(())
++    }
++    pub fn to_move(&self, board: &Board) -> i32 {
++        let k = late(pieces(board));
++        (self.tempo[0] * (1. - k) + self.tempo[1] * k).round() as i32
 +    }
 +    fn index(p: &Piece) -> usize {
 +        let sq = p.position.to_index();
@@ -1176,9 +1186,7 @@ index 0000000..889df65
 +        let total = if self.late.is_empty() {
 +            early
 +        } else {
-+            let n = board.pieces_by_color(Color::Black).len()
-+                + board.pieces_by_color(Color::White).len();
-+            let k = late(n);
++            let k = late(pieces(board));
 +            early * (1. - k) + (sums[2] - sums[3]) as f32 * k
 +        };
 +        total / UNIT
