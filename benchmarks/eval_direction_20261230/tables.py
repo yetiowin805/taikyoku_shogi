@@ -38,14 +38,14 @@ def elo(p):
 
 def matches():
     d = read("matches.csv")
-    for (candidate, opponent), g in d.groupby(["candidate", "opponent"], sort=False):
+    for (candidate, opponent, limit), g in d.groupby(["candidate", "opponent", "limit"], sort=False):
         pairs = g.groupby("start").score.agg(["mean", "size"])
         pairs = pairs[pairs["size"] == 2]["mean"]
         s, se = clustered(pairs, pairs.index.str.split("@").str[0])
         lead = clustered(g.candidate_lead, g.start.str.split("@").str[0])
         over = g[g.reason != "cap"]
         print(
-            f"{candidate} v {opponent}: {len(g)} games, {100 * s:.1f}% ± {100 * se:.1f}, "
+            f"{candidate} v {opponent}, {limit} a move: {len(g)} games, {100 * s:.1f}% ± {100 * se:.1f}, "
             f"Elo {elo(s):+.0f} ({elo(s - 1.96 * se):+.0f} to {elo(s + 1.96 * se):+.0f}), "
             f"lead {lead[0]:+.0f} ± {lead[1]:.0f}, depth {g.candidate_depth.mean():.2f} v {g.opponent_depth.mean():.2f}, "
             f"{len(over)} finished, {100 * over.score.mean():.0f}% of those won"
@@ -95,7 +95,9 @@ def swing():
 def swaps():
     """The same trapped major put on an open square or on another closed one."""
     d = read("swaps.csv.xz")
-    for model, g in d.groupby("model", sort=False):
+    board = ["slot", "turn", "price", "horizon", "arm"]
+    mean_of_both = d.groupby(board, as_index=False).change.mean().assign(model="both agents")
+    for model, g in pd.concat([d, mean_of_both]).groupby("model", sort=False):
         w = g.pivot(index=["slot", "turn", "price", "horizon"], columns="arm", values="change").reset_index()
         w["gain"] = (w.free - w.placebo).clip(-3000, 3000)
         cells = []
@@ -117,7 +119,8 @@ def moved(d, first, last):
 def shared(w, known, game, repeats=300):
     """Variance of the mean continuation that two agents have in common once `known` is accounted for."""
     x = np.column_stack([np.ones(len(w)), known])
-    first = np.array([style == w.columns[0][0] for style, _ in w.columns])
+    styles = w.columns.get_level_values(0)
+    first = np.asarray(styles == styles[0])
     groups = [np.where(game == g)[0] for g in np.unique(game)]
     rng, out = np.random.default_rng(0), []
     for i in range(repeats + 1):
@@ -130,7 +133,7 @@ def shared(w, known, game, repeats=300):
         rest = y - (z @ np.linalg.lstsq(z, y.mean(1), rcond=None)[0])[:, None]
         cross = (rest[:, first].mean(1) * rest[:, ~first].mean(1)).mean()
         out.append(cross * len(rows) / (len(rows) - x.shape[1]))
-    return out[0], np.std(out[1:])
+    return out[0], np.array(out[1:])
 
 
 def playouts():
@@ -162,12 +165,24 @@ def playouts():
         for label, columns in extra.items():
             known = np.zeros((len(w), 0)) if label == "nothing" else terms.loc[w.index].values
             known = np.column_stack([known, *[c.loc[w.index].values for c in columns]])
-            v, se = shared(w, known, w.index.get_level_values(0).values)
+            v, draws = shared(w, known, w.index.get_level_values(0).values)
+            se = np.std(draws)
             print(
                 f"  decided by the position, given {label:32}{100 * v / total:4.0f}% ± {100 * se / total:.0f}  sd {max(v, 0) ** 0.5:.0f}"
             )
 
 
+COUNTS = [
+    "stuck_major",
+    "major_back",
+    "safe_major",
+    "promo_total",
+    "take",
+    "mob_mid",
+    "royal_hits",
+    "space",
+    "attacked",
+]
 TAKEOVER = ["net", "smooth", "rest", "new", "fitted", "stuck_major", "safe_major", "major_back", "promo_total"]
 
 
@@ -197,6 +212,28 @@ def takeover():
                 f"  {f:14}sd {q[f].std():6.0f}"
                 + "".join(f"{v:>18}" for v in cells)
                 + f"   recorded {r[0][0]:.0f} ({r[0][0] / r[1][0]:.1f})"
+            )
+        y, column, game = w.values.mean(1), (q.new / q.new.std()).values, q.slot.values
+        without = {}
+        for agent in sorted({*q.black, *q.white}):
+            keep = ((q.black != agent) & (q.white != agent)).values
+            b, se = ols(np.column_stack([x, column])[keep], y[keep], game[keep])
+            without[agent] = (b[-1], b[-1] / se[-1], (~keep).sum())
+        agent = min(without, key=lambda k: without[k][0])
+        print("  new tables without the games of {}: {:.0f} ({:.1f}), {} boards fewer".format(agent, *without[agent]))
+        total = ((w - w.mean()) ** 2).mean().mean()
+        alone, draws = shared(w, x[:, 1:], game)
+        print(
+            f"  shared by both agents, given the lead: {100 * alone / total:.1f}% ± {100 * np.std(draws) / total:.1f}, sd {max(alone, 0) ** 0.5:.0f}"
+        )
+        for label, f in (
+            ("network", ["net"]),
+            ("new tables", ["new"]),
+            ("new tables and nine counts", ["new", *COUNTS]),
+        ):
+            v, rest = shared(w, np.column_stack([x[:, 1:], q[f] / q[f].std()]), game)
+            print(
+                f"    explained by the {label}: {100 * (alone - v) / total:.1f}% ± {100 * np.std(draws - rest) / total:.1f}"
             )
 
 
@@ -237,6 +274,31 @@ def network():
         print(
             f"  turns {lo}+: smoothed {b[0]:+4.0f} ({b[0] / se[0]:.1f}), remainder {b[1]:+4.0f} ({b[1] / se[1]:.1f}) points per sd"
         )
+
+
+def moves():
+    """Moves that v10 plays only with, or only without, its network, on the 93 reserved positions at depth 3."""
+    d = read("moves.csv")
+    for model, g in d[d.capture == 0].groupby("model", sort=False):
+        gain = ", ".join(f"{f} {g[f].mean():+.1f}" for f in ("table", "smooth", "remainder"))
+        print(f"  {len(g)} quiet moves by {model}: mean change of {gain}")
+    d = positions()
+    d = d.assign(new=new_score(d, Terms(d)))
+    print("the counterexample")
+    print(
+        d[(d.slot == 20878) & (d.turn == 87)][["now", "net", "new", "major_back", "at80", "at170"]].to_string(
+            index=False
+        )
+    )
+    level = d[(d.source == "new") & (d.split != "holdout") & (d.now.abs() < 800) & d.at170.notna()]
+    for f, strong in (("new", 350), ("net", 450)):
+        q = level[level[f].abs() > strong]
+        right = np.sign(q.at170 - q.at20) == np.sign(q[f])
+        once = right.groupby(q.slot).first()
+        print(
+            f"  leads under 800, {f} over {strong}: {len(q)} boards, {100 * right.mean():.0f}% moved its way;", end=" "
+        )
+        print(f"first of each game {100 * once.mean():.0f}% of {len(once)}")
 
 
 def style():
@@ -404,6 +466,17 @@ def sacrifices():
             f"  {label:28}{len(q):6}  loss {q.loss.mean():5.0f}  then "
             + ", ".join(f"{a:+.0f} ± {b:.0f}" for a, b in cells)
         )
+    seen = d[after >= 100]
+    back = (seen.next100 >= -0.5 * seen.loss).values
+    print(
+        f"  of the first group, {100 * back.mean():.0f}% won back at least half within 100 plies. AUC for which ones:",
+        end=" ",
+    )
+    for label, x in (("size of the compensation", seen.believed), ("rating gap", seen.mover_elo)):
+        rank = x.rank().values
+        area = (rank[back].sum() - back.sum() * (back.sum() + 1) / 2) / (back.sum() * (~back).sum())
+        print(f"{label} {area:.2f}", end="; ")
+    print()
     p = positions()
     p = p[(p.split != "holdout")]
     p = p.assign(premium=p.search - p.material)
@@ -421,6 +494,7 @@ SECTIONS = {
         stakes,
         swing,
         network,
+        moves,
         style,
         drift,
         prices,
@@ -428,6 +502,7 @@ SECTIONS = {
         capacity,
         swaps,
         playouts,
+        takeover,
         sacrifices,
     )
 }

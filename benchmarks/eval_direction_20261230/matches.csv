@@ -1,168 +1,641 @@
-start,candidate,opponent,ms,candidate_black,score,reason,plies,candidate_lead,candidate_depth,opponent_depth
-slot20978@13,reply_none,reply_network,200,1,0.197,cap,400,-1332,2.84,2.72
-slot21004@47,reply_none,reply_network,200,1,0.056,lead,280,-3188,3.27,3.22
-slot20830@31,reply_none,reply_network,200,1,0.929,lead,217,2179,2.81,2.27
-slot20964@46,reply_none,reply_network,200,1,0.629,cap,400,559,2.23,2.19
-slot20581@21,reply_none,reply_network,200,1,0.085,cap,400,-2479,2.94,2.85
-slot20769@30,reply_none,reply_network,200,1,0.745,cap,400,1240,3.43,3.53
-slot20591@19,reply_none,reply_network,200,1,0.962,lead,109,3741,2.56,2.38
-slot20934@15,reply_none,reply_network,200,1,0.927,lead,137,2782,3.43,3.3
-slot20432@28,reply_none,reply_network,200,1,0.724,cap,400,843,3.43,3.11
-slot21013@36,reply_none,reply_network,200,1,0.066,lead,313,-2741,3.08,3.15
-slot20572@53,reply_none,reply_network,200,1,0.662,cap,400,704,3.88,3.8
-slot21103@41,reply_none,reply_network,200,1,0.837,cap,400,1596,4.05,3.83
-slot20512@22,reply_none,reply_network,200,1,0.063,lead,215,-3048,3.28,3.13
-slot20977@24,reply_none,reply_network,200,1,0.93,lead,336,2385,3.2,3.06
-slot20589@13,reply_none,reply_network,200,1,0.266,cap,400,-1185,2.92,2.83
-slot20843@33,reply_none,reply_network,200,1,1.0,royal,272,1779,3.04,2.69
-slot21070@39,reply_none,reply_network,200,1,0.066,lead,332,-2548,3.22,3.01
-slot20686@26,reply_none,reply_network,200,1,0.926,lead,356,2723,3.01,2.53
-slot20746@13,reply_none,reply_network,200,1,1.0,royal,250,1776,3.22,2.77
-slot20963@32,reply_none,reply_network,200,1,0.948,lead,312,3519,3.1,2.73
-slot20892@25,reply_none,reply_network,200,1,0.935,lead,235,1987,3.42,3.25
-slot20770@12,reply_none,reply_network,200,1,0.858,cap,400,1864,3.47,3.16
-slot21022@43,reply_none,reply_network,200,1,0.929,lead,235,2874,3.47,3.2
-slot20952@48,reply_none,reply_network,200,1,0.074,lead,221,-2968,3.42,3.32
-slot20847@39,reply_none,reply_network,200,1,0.5,draw,90,49,3.33,2.71
-slot20867@37,reply_none,reply_network,200,1,0.044,lead,86,-3772,3.35,3.6
-slot20884@24,reply_none,reply_network,200,1,0.237,cap,400,-1245,2.61,2.9
-slot20874@22,reply_none,reply_network,200,1,0.336,cap,400,-785,3.23,3.06
-slot20999@23,reply_none,reply_network,200,1,0.585,cap,400,393,3.79,3.38
-slot21069@13,reply_none,reply_network,200,1,0.933,lead,365,2863,3.42,3.42
-slot20455@47,reply_none,reply_network,200,1,0.647,cap,400,709,3.15,3.22
-slot20607@21,reply_none,reply_network,200,1,0.064,lead,302,-2567,2.76,2.95
-slot20960@40,reply_none,reply_network,200,1,0.057,lead,291,-2502,2.85,2.9
-slot21106@16,reply_none,reply_network,200,1,0.0,royal,286,-2005,3.22,3.38
-slot21024@45,reply_none,reply_network,200,1,0.394,cap,400,-419,3.09,3.28
-slot21011@37,reply_none,reply_network,200,1,0.06,lead,182,-2778,3.4,3.46
-slot20956@45,reply_none,reply_network,200,1,1.0,royal,144,1576,3.21,2.62
-slot20743@31,reply_none,reply_network,200,1,0.94,lead,241,3093,3.38,3.01
-slot20737@25,reply_none,reply_network,200,1,0.717,cap,400,798,3.16,2.87
-slot20672@27,reply_none,reply_network,200,1,0.574,cap,400,244,3.08,2.95
-slot20978@13,reply_none,reply_network,200,0,0.69,cap,400,892,3.7,3.39
-slot21004@47,reply_none,reply_network,200,0,0.454,cap,400,-209,3.47,3.31
-slot20830@31,reply_none,reply_network,200,0,0.451,cap,400,-186,3.17,2.79
-slot20964@46,reply_none,reply_network,200,0,0.311,cap,400,-893,2.34,2.15
-slot20581@21,reply_none,reply_network,200,0,0.541,cap,400,175,3.39,3.29
-slot20769@30,reply_none,reply_network,200,0,0.253,cap,400,-1291,3.83,3.61
-slot20591@19,reply_none,reply_network,200,0,0.621,cap,400,527,3.42,3.31
-slot20934@15,reply_none,reply_network,200,0,0.925,lead,286,2942,3.77,3.41
-slot20432@28,reply_none,reply_network,200,0,0.933,lead,215,2753,3.22,2.7
-slot21013@36,reply_none,reply_network,200,0,0.917,cap,400,2411,3.66,3.51
-slot20572@53,reply_none,reply_network,200,0,0.218,cap,400,-1120,3.56,3.21
-slot21103@41,reply_none,reply_network,200,0,0.841,cap,400,1846,3.29,3.03
-slot20512@22,reply_none,reply_network,200,0,0.201,cap,400,-1498,2.97,2.7
-slot20977@24,reply_none,reply_network,200,0,0.06,lead,146,-2919,3.4,3.48
-slot20589@13,reply_none,reply_network,200,0,0.198,cap,400,-1577,2.89,2.66
-slot20843@33,reply_none,reply_network,200,0,0.5,draw,391,-540,3.44,3.08
-slot21070@39,reply_none,reply_network,200,0,0.072,lead,109,-2764,2.78,3.17
-slot20686@26,reply_none,reply_network,200,0,0.364,cap,400,-658,3.24,3.05
-slot20746@13,reply_none,reply_network,200,0,0.669,cap,400,723,3.12,2.98
-slot20963@32,reply_none,reply_network,200,0,0.0,royal,127,-2682,3.02,3.38
-slot20892@25,reply_none,reply_network,200,0,0.0,royal,138,313,3.04,3.03
-slot20770@12,reply_none,reply_network,200,0,1.0,royal,176,1382,3.02,2.59
-slot21022@43,reply_none,reply_network,200,0,0.5,draw,59,-256,2.83,2.72
-slot20952@48,reply_none,reply_network,200,0,0.948,lead,95,3403,3.34,2.81
-slot20847@39,reply_none,reply_network,200,0,0.662,cap,400,674,3.57,3.63
-slot20867@37,reply_none,reply_network,200,0,0.942,lead,90,3436,3.4,3.38
-slot20884@24,reply_none,reply_network,200,0,0.928,cap,400,2239,2.74,2.19
-slot20874@22,reply_none,reply_network,200,0,0.5,draw,215,576,2.79,2.64
-slot20999@23,reply_none,reply_network,200,0,1.0,royal,367,-1972,3.64,3.51
-slot21069@13,reply_none,reply_network,200,0,0.586,cap,400,322,3.4,3.05
-slot20455@47,reply_none,reply_network,200,0,0.227,cap,400,-1253,3.43,3.58
-slot20607@21,reply_none,reply_network,200,0,0.536,cap,400,119,2.88,2.82
-slot20960@40,reply_none,reply_network,200,0,0.471,cap,400,-119,3.33,3.09
-slot21106@16,reply_none,reply_network,200,0,0.0,royal,381,-2709,3.36,3.09
-slot21024@45,reply_none,reply_network,200,0,0.3,cap,400,-914,4.01,3.64
-slot21011@37,reply_none,reply_network,200,0,0.691,cap,400,833,3.55,3.21
-slot20956@45,reply_none,reply_network,200,0,0.103,cap,400,-2084,3.04,2.72
-slot20743@31,reply_none,reply_network,200,0,0.322,cap,400,-815,3.22,3.3
-slot20737@25,reply_none,reply_network,200,0,0.931,lead,272,2502,2.89,2.9
-slot20672@27,reply_none,reply_network,200,0,0.07,lead,201,-2668,3.53,3.27
-slot20691@58,reply_none,reply_network,200,1,0.068,lead,389,-2489,3.71,3.63
-slot20519@34,reply_none,reply_network,200,1,0.929,lead,68,3363,2.59,2.62
-slot20937@12,reply_none,reply_network,200,1,0.0,royal,108,-1744,2.48,2.89
-slot21085@12,reply_none,reply_network,200,1,0.147,cap,400,-1904,3.46,3.18
-slot20431@16,reply_none,reply_network,200,1,0.34,cap,400,-770,3.41,3.41
-slot20920@21,reply_none,reply_network,200,1,0.709,cap,400,833,2.97,2.42
-slot20777@44,reply_none,reply_network,200,1,0.942,lead,218,3265,2.93,2.54
-slot20599@59,reply_none,reply_network,200,1,0.944,lead,117,3192,2.79,2.53
-slot21114@32,reply_none,reply_network,200,1,0.051,lead,331,-2654,3.4,3.16
-slot20582@40,reply_none,reply_network,200,1,0.75,cap,400,1064,3.46,3.27
-slot20526@58,reply_none,reply_network,200,1,0.831,cap,400,1537,3.04,2.76
-slot20839@32,reply_none,reply_network,200,1,0.93,lead,350,2326,3.83,3.5
-slot21019@32,reply_none,reply_network,200,1,0.936,lead,122,3062,3.92,3.05
-slot20919@24,reply_none,reply_network,200,1,1.0,royal,331,1068,3.48,2.93
-slot21012@25,reply_none,reply_network,200,1,0.933,lead,343,2730,3.85,3.61
-slot20671@49,reply_none,reply_network,200,1,0.773,cap,400,1176,3.54,3.18
-slot20446@25,reply_none,reply_network,200,1,0.578,cap,400,331,4.03,3.71
-slot20654@59,reply_none,reply_network,200,1,0.071,lead,318,-2536,3.57,3.4
-slot20643@49,reply_none,reply_network,200,1,0.097,cap,400,-2204,2.9,2.88
-slot20959@19,reply_none,reply_network,200,1,0.153,cap,400,-1734,3.12,2.81
-slot21098@19,reply_none,reply_network,200,1,0.823,cap,400,1654,3.43,3.27
-slot20864@19,reply_none,reply_network,200,1,0.863,cap,400,1278,3.19,3.02
-slot20467@15,reply_none,reply_network,200,1,0.885,cap,400,1967,2.91,2.72
-slot20664@28,reply_none,reply_network,200,1,0.239,cap,400,-1293,3.49,3.46
-slot20712@14,reply_none,reply_network,200,1,0.063,lead,209,-2980,2.84,2.64
-slot20705@36,reply_none,reply_network,200,1,0.135,cap,400,-1887,3.37,3.15
-slot20914@12,reply_none,reply_network,200,1,0.066,lead,287,-2828,3.1,3.06
-slot20445@40,reply_none,reply_network,200,1,0.055,lead,211,-3086,3.28,3.23
-slot20885@28,reply_none,reply_network,200,1,0.335,cap,400,-813,3.81,3.52
-slot20982@40,reply_none,reply_network,200,1,0.57,cap,400,249,2.57,2.38
-slot20498@38,reply_none,reply_network,200,1,0.772,cap,400,1151,3.04,3.11
-slot21023@17,reply_none,reply_network,200,1,0.935,lead,195,2956,3.16,2.81
-slot20778@22,reply_none,reply_network,200,1,0.255,cap,400,-1106,3.35,3.22
-slot20848@28,reply_none,reply_network,200,1,0.058,lead,285,-2317,3.2,2.95
-slot20891@39,reply_none,reply_network,200,1,0.0,royal,175,-701,3.68,3.72
-slot21113@49,reply_none,reply_network,200,1,0.86,cap,400,1747,3.12,2.74
-slot20995@58,reply_none,reply_network,200,1,0.388,cap,400,-491,2.73,2.7
-slot21105@29,reply_none,reply_network,200,1,0.967,lead,337,2855,3.08,2.86
-slot20663@57,reply_none,reply_network,200,1,0.943,lead,105,3389,3.15,3.04
-slot20592@21,reply_none,reply_network,200,1,0.215,cap,400,-1321,2.62,2.63
-slot20691@58,reply_none,reply_network,200,0,0.605,cap,400,466,3.73,3.33
-slot20519@34,reply_none,reply_network,200,0,0.321,cap,400,-816,3.56,3.27
-slot20937@12,reply_none,reply_network,200,0,0.059,lead,278,-2607,3.4,3.19
-slot21085@12,reply_none,reply_network,200,0,1.0,royal,326,348,2.93,2.72
-slot20431@16,reply_none,reply_network,200,0,0.934,lead,333,2778,2.97,2.75
-slot20920@21,reply_none,reply_network,200,0,0.967,lead,184,3758,3.43,3.17
-slot20777@44,reply_none,reply_network,200,0,0.069,lead,192,-3065,3.48,3.4
-slot20599@59,reply_none,reply_network,200,0,0.054,lead,79,-3569,2.42,2.1
-slot21114@32,reply_none,reply_network,200,0,0.91,cap,400,2560,3.74,3.64
-slot20582@40,reply_none,reply_network,200,0,0.068,lead,252,-2468,3.02,2.94
-slot20526@58,reply_none,reply_network,200,0,0.471,cap,400,-123,3.17,3.05
-slot20839@32,reply_none,reply_network,200,0,0.873,cap,400,1343,4.01,3.85
-slot21019@32,reply_none,reply_network,200,0,0.0,royal,195,-945,3.65,3.57
-slot20919@24,reply_none,reply_network,200,0,0.0,royal,201,-1411,3.4,3.5
-slot21012@25,reply_none,reply_network,200,0,0.937,lead,246,3159,3.3,2.9
-slot20671@49,reply_none,reply_network,200,0,0.0,royal,178,-2151,3.62,3.78
-slot20446@25,reply_none,reply_network,200,0,0.482,cap,400,-61,3.87,3.66
-slot20654@59,reply_none,reply_network,200,0,0.936,lead,338,3078,3.41,3.23
-slot20643@49,reply_none,reply_network,200,0,0.074,lead,377,-2830,3.33,3.14
-slot20959@19,reply_none,reply_network,200,0,0.05,lead,275,-3214,3.02,2.88
-slot21098@19,reply_none,reply_network,200,0,0.141,cap,400,-1995,3.27,3.28
-slot20864@19,reply_none,reply_network,200,0,0.063,lead,153,-2831,2.68,2.29
-slot20467@15,reply_none,reply_network,200,0,0.041,lead,207,-3648,3.2,3.14
-slot20664@28,reply_none,reply_network,200,0,0.043,lead,350,-3307,3.38,3.47
-slot20712@14,reply_none,reply_network,200,0,0.951,lead,119,3562,2.95,2.72
-slot20705@36,reply_none,reply_network,200,0,1.0,royal,386,659,3.46,3.13
-slot20914@12,reply_none,reply_network,200,0,0.496,cap,400,-16,3.58,3.55
-slot20445@40,reply_none,reply_network,200,0,0.056,lead,182,-2825,2.82,2.58
-slot20885@28,reply_none,reply_network,200,0,0.782,cap,400,1422,3.6,3.34
-slot20982@40,reply_none,reply_network,200,0,0.053,lead,256,-3007,2.48,2.15
-slot20498@38,reply_none,reply_network,200,0,0.067,lead,206,-2807,3.29,3.21
-slot21023@17,reply_none,reply_network,200,0,0.061,lead,399,-2343,3.36,3.26
-slot20778@22,reply_none,reply_network,200,0,0.0,royal,339,-1100,2.87,2.81
-slot20848@28,reply_none,reply_network,200,0,0.932,lead,217,2348,3.23,2.83
-slot20891@39,reply_none,reply_network,200,0,0.931,lead,234,2989,3.95,3.5
-slot21113@49,reply_none,reply_network,200,0,0.0,royal,240,-923,2.21,2.32
-slot20995@58,reply_none,reply_network,200,0,0.391,cap,400,-528,3.18,2.96
-slot21105@29,reply_none,reply_network,200,0,0.926,lead,358,2196,3.02,2.83
-slot20663@57,reply_none,reply_network,200,0,0.679,cap,400,603,3.39,3.13
-slot20592@21,reply_none,reply_network,200,0,0.153,cap,400,-1655,3.32,3.22
-slot20978@13,reply_new,reply_network,200,1,0.929,lead,101,3145,3.56,2.98
-slot21004@47,reply_new,reply_network,200,1,0.461,cap,400,-156,2.87,3.02
-slot20978@13,reply_new,reply_network,200,0,0.445,cap,400,-239,3.25,2.83
-slot20691@58,reply_new,reply_network,200,1,0.07,lead,203,-2544,3.49,3.35
-slot20519@34,reply_new,reply_network,200,1,0.937,lead,82,3580,2.85,2.8
-slot20937@12,reply_new,reply_network,200,1,1.0,royal,17,-697,5.11,2.88
-slot20691@58,reply_new,reply_network,200,0,0.854,cap,400,1770,3.85,3.68
+start,candidate,opponent,limit,candidate_black,score,reason,plies,candidate_lead,candidate_depth,opponent_depth
+slot20978@13,reply_none,reply_network,200 ms,1,0.197,cap,400,-1332,2.84,2.72
+slot21004@47,reply_none,reply_network,200 ms,1,0.056,lead,280,-3188,3.27,3.22
+slot20830@31,reply_none,reply_network,200 ms,1,0.929,lead,217,2179,2.81,2.27
+slot20964@46,reply_none,reply_network,200 ms,1,0.629,cap,400,559,2.23,2.19
+slot20581@21,reply_none,reply_network,200 ms,1,0.085,cap,400,-2479,2.94,2.85
+slot20769@30,reply_none,reply_network,200 ms,1,0.745,cap,400,1240,3.43,3.53
+slot20591@19,reply_none,reply_network,200 ms,1,0.962,lead,109,3741,2.56,2.38
+slot20934@15,reply_none,reply_network,200 ms,1,0.927,lead,137,2782,3.43,3.3
+slot20432@28,reply_none,reply_network,200 ms,1,0.724,cap,400,843,3.43,3.11
+slot21013@36,reply_none,reply_network,200 ms,1,0.066,lead,313,-2741,3.08,3.15
+slot20572@53,reply_none,reply_network,200 ms,1,0.662,cap,400,704,3.88,3.8
+slot21103@41,reply_none,reply_network,200 ms,1,0.837,cap,400,1596,4.05,3.83
+slot20512@22,reply_none,reply_network,200 ms,1,0.063,lead,215,-3048,3.28,3.13
+slot20977@24,reply_none,reply_network,200 ms,1,0.93,lead,336,2385,3.2,3.06
+slot20589@13,reply_none,reply_network,200 ms,1,0.266,cap,400,-1185,2.92,2.83
+slot20843@33,reply_none,reply_network,200 ms,1,1.0,royal,272,1779,3.04,2.69
+slot21070@39,reply_none,reply_network,200 ms,1,0.066,lead,332,-2548,3.22,3.01
+slot20686@26,reply_none,reply_network,200 ms,1,0.926,lead,356,2723,3.01,2.53
+slot20746@13,reply_none,reply_network,200 ms,1,1.0,royal,250,1776,3.22,2.77
+slot20963@32,reply_none,reply_network,200 ms,1,0.948,lead,312,3519,3.1,2.73
+slot20892@25,reply_none,reply_network,200 ms,1,0.935,lead,235,1987,3.42,3.25
+slot20770@12,reply_none,reply_network,200 ms,1,0.858,cap,400,1864,3.47,3.16
+slot21022@43,reply_none,reply_network,200 ms,1,0.929,lead,235,2874,3.47,3.2
+slot20952@48,reply_none,reply_network,200 ms,1,0.074,lead,221,-2968,3.42,3.32
+slot20847@39,reply_none,reply_network,200 ms,1,0.5,draw,90,49,3.33,2.71
+slot20867@37,reply_none,reply_network,200 ms,1,0.044,lead,86,-3772,3.35,3.6
+slot20884@24,reply_none,reply_network,200 ms,1,0.237,cap,400,-1245,2.61,2.9
+slot20874@22,reply_none,reply_network,200 ms,1,0.336,cap,400,-785,3.23,3.06
+slot20999@23,reply_none,reply_network,200 ms,1,0.585,cap,400,393,3.79,3.38
+slot21069@13,reply_none,reply_network,200 ms,1,0.933,lead,365,2863,3.42,3.42
+slot20455@47,reply_none,reply_network,200 ms,1,0.647,cap,400,709,3.15,3.22
+slot20607@21,reply_none,reply_network,200 ms,1,0.064,lead,302,-2567,2.76,2.95
+slot20960@40,reply_none,reply_network,200 ms,1,0.057,lead,291,-2502,2.85,2.9
+slot21106@16,reply_none,reply_network,200 ms,1,0.0,royal,286,-2005,3.22,3.38
+slot21024@45,reply_none,reply_network,200 ms,1,0.394,cap,400,-419,3.09,3.28
+slot21011@37,reply_none,reply_network,200 ms,1,0.06,lead,182,-2778,3.4,3.46
+slot20956@45,reply_none,reply_network,200 ms,1,1.0,royal,144,1576,3.21,2.62
+slot20743@31,reply_none,reply_network,200 ms,1,0.94,lead,241,3093,3.38,3.01
+slot20737@25,reply_none,reply_network,200 ms,1,0.717,cap,400,798,3.16,2.87
+slot20672@27,reply_none,reply_network,200 ms,1,0.574,cap,400,244,3.08,2.95
+slot20978@13,reply_none,reply_network,200 ms,0,0.69,cap,400,892,3.7,3.39
+slot21004@47,reply_none,reply_network,200 ms,0,0.454,cap,400,-209,3.47,3.31
+slot20830@31,reply_none,reply_network,200 ms,0,0.451,cap,400,-186,3.17,2.79
+slot20964@46,reply_none,reply_network,200 ms,0,0.311,cap,400,-893,2.34,2.15
+slot20581@21,reply_none,reply_network,200 ms,0,0.541,cap,400,175,3.39,3.29
+slot20769@30,reply_none,reply_network,200 ms,0,0.253,cap,400,-1291,3.83,3.61
+slot20591@19,reply_none,reply_network,200 ms,0,0.621,cap,400,527,3.42,3.31
+slot20934@15,reply_none,reply_network,200 ms,0,0.925,lead,286,2942,3.77,3.41
+slot20432@28,reply_none,reply_network,200 ms,0,0.933,lead,215,2753,3.22,2.7
+slot21013@36,reply_none,reply_network,200 ms,0,0.917,cap,400,2411,3.66,3.51
+slot20572@53,reply_none,reply_network,200 ms,0,0.218,cap,400,-1120,3.56,3.21
+slot21103@41,reply_none,reply_network,200 ms,0,0.841,cap,400,1846,3.29,3.03
+slot20512@22,reply_none,reply_network,200 ms,0,0.201,cap,400,-1498,2.97,2.7
+slot20977@24,reply_none,reply_network,200 ms,0,0.06,lead,146,-2919,3.4,3.48
+slot20589@13,reply_none,reply_network,200 ms,0,0.198,cap,400,-1577,2.89,2.66
+slot20843@33,reply_none,reply_network,200 ms,0,0.5,draw,391,-540,3.44,3.08
+slot21070@39,reply_none,reply_network,200 ms,0,0.072,lead,109,-2764,2.78,3.17
+slot20686@26,reply_none,reply_network,200 ms,0,0.364,cap,400,-658,3.24,3.05
+slot20746@13,reply_none,reply_network,200 ms,0,0.669,cap,400,723,3.12,2.98
+slot20963@32,reply_none,reply_network,200 ms,0,0.0,royal,127,-2682,3.02,3.38
+slot20892@25,reply_none,reply_network,200 ms,0,0.0,royal,138,313,3.04,3.03
+slot20770@12,reply_none,reply_network,200 ms,0,1.0,royal,176,1382,3.02,2.59
+slot21022@43,reply_none,reply_network,200 ms,0,0.5,draw,59,-256,2.83,2.72
+slot20952@48,reply_none,reply_network,200 ms,0,0.948,lead,95,3403,3.34,2.81
+slot20847@39,reply_none,reply_network,200 ms,0,0.662,cap,400,674,3.57,3.63
+slot20867@37,reply_none,reply_network,200 ms,0,0.942,lead,90,3436,3.4,3.38
+slot20884@24,reply_none,reply_network,200 ms,0,0.928,cap,400,2239,2.74,2.19
+slot20874@22,reply_none,reply_network,200 ms,0,0.5,draw,215,576,2.79,2.64
+slot20999@23,reply_none,reply_network,200 ms,0,1.0,royal,367,-1972,3.64,3.51
+slot21069@13,reply_none,reply_network,200 ms,0,0.586,cap,400,322,3.4,3.05
+slot20455@47,reply_none,reply_network,200 ms,0,0.227,cap,400,-1253,3.43,3.58
+slot20607@21,reply_none,reply_network,200 ms,0,0.536,cap,400,119,2.88,2.82
+slot20960@40,reply_none,reply_network,200 ms,0,0.471,cap,400,-119,3.33,3.09
+slot21106@16,reply_none,reply_network,200 ms,0,0.0,royal,381,-2709,3.36,3.09
+slot21024@45,reply_none,reply_network,200 ms,0,0.3,cap,400,-914,4.01,3.64
+slot21011@37,reply_none,reply_network,200 ms,0,0.691,cap,400,833,3.55,3.21
+slot20956@45,reply_none,reply_network,200 ms,0,0.103,cap,400,-2084,3.04,2.72
+slot20743@31,reply_none,reply_network,200 ms,0,0.322,cap,400,-815,3.22,3.3
+slot20737@25,reply_none,reply_network,200 ms,0,0.931,lead,272,2502,2.89,2.9
+slot20672@27,reply_none,reply_network,200 ms,0,0.07,lead,201,-2668,3.53,3.27
+slot20691@58,reply_none,reply_network,200 ms,1,0.068,lead,389,-2489,3.71,3.63
+slot20519@34,reply_none,reply_network,200 ms,1,0.929,lead,68,3363,2.59,2.62
+slot20937@12,reply_none,reply_network,200 ms,1,0.0,royal,108,-1744,2.48,2.89
+slot21085@12,reply_none,reply_network,200 ms,1,0.147,cap,400,-1904,3.46,3.18
+slot20431@16,reply_none,reply_network,200 ms,1,0.34,cap,400,-770,3.41,3.41
+slot20920@21,reply_none,reply_network,200 ms,1,0.709,cap,400,833,2.97,2.42
+slot20777@44,reply_none,reply_network,200 ms,1,0.942,lead,218,3265,2.93,2.54
+slot20599@59,reply_none,reply_network,200 ms,1,0.944,lead,117,3192,2.79,2.53
+slot21114@32,reply_none,reply_network,200 ms,1,0.051,lead,331,-2654,3.4,3.16
+slot20582@40,reply_none,reply_network,200 ms,1,0.75,cap,400,1064,3.46,3.27
+slot20526@58,reply_none,reply_network,200 ms,1,0.831,cap,400,1537,3.04,2.76
+slot20839@32,reply_none,reply_network,200 ms,1,0.93,lead,350,2326,3.83,3.5
+slot21019@32,reply_none,reply_network,200 ms,1,0.936,lead,122,3062,3.92,3.05
+slot20919@24,reply_none,reply_network,200 ms,1,1.0,royal,331,1068,3.48,2.93
+slot21012@25,reply_none,reply_network,200 ms,1,0.933,lead,343,2730,3.85,3.61
+slot20671@49,reply_none,reply_network,200 ms,1,0.773,cap,400,1176,3.54,3.18
+slot20446@25,reply_none,reply_network,200 ms,1,0.578,cap,400,331,4.03,3.71
+slot20654@59,reply_none,reply_network,200 ms,1,0.071,lead,318,-2536,3.57,3.4
+slot20643@49,reply_none,reply_network,200 ms,1,0.097,cap,400,-2204,2.9,2.88
+slot20959@19,reply_none,reply_network,200 ms,1,0.153,cap,400,-1734,3.12,2.81
+slot21098@19,reply_none,reply_network,200 ms,1,0.823,cap,400,1654,3.43,3.27
+slot20864@19,reply_none,reply_network,200 ms,1,0.863,cap,400,1278,3.19,3.02
+slot20467@15,reply_none,reply_network,200 ms,1,0.885,cap,400,1967,2.91,2.72
+slot20664@28,reply_none,reply_network,200 ms,1,0.239,cap,400,-1293,3.49,3.46
+slot20712@14,reply_none,reply_network,200 ms,1,0.063,lead,209,-2980,2.84,2.64
+slot20705@36,reply_none,reply_network,200 ms,1,0.135,cap,400,-1887,3.37,3.15
+slot20914@12,reply_none,reply_network,200 ms,1,0.066,lead,287,-2828,3.1,3.06
+slot20445@40,reply_none,reply_network,200 ms,1,0.055,lead,211,-3086,3.28,3.23
+slot20885@28,reply_none,reply_network,200 ms,1,0.335,cap,400,-813,3.81,3.52
+slot20982@40,reply_none,reply_network,200 ms,1,0.57,cap,400,249,2.57,2.38
+slot20498@38,reply_none,reply_network,200 ms,1,0.772,cap,400,1151,3.04,3.11
+slot21023@17,reply_none,reply_network,200 ms,1,0.935,lead,195,2956,3.16,2.81
+slot20778@22,reply_none,reply_network,200 ms,1,0.255,cap,400,-1106,3.35,3.22
+slot20848@28,reply_none,reply_network,200 ms,1,0.058,lead,285,-2317,3.2,2.95
+slot20891@39,reply_none,reply_network,200 ms,1,0.0,royal,175,-701,3.68,3.72
+slot21113@49,reply_none,reply_network,200 ms,1,0.86,cap,400,1747,3.12,2.74
+slot20995@58,reply_none,reply_network,200 ms,1,0.388,cap,400,-491,2.73,2.7
+slot21105@29,reply_none,reply_network,200 ms,1,0.967,lead,337,2855,3.08,2.86
+slot20663@57,reply_none,reply_network,200 ms,1,0.943,lead,105,3389,3.15,3.04
+slot20592@21,reply_none,reply_network,200 ms,1,0.215,cap,400,-1321,2.62,2.63
+slot20691@58,reply_none,reply_network,200 ms,0,0.605,cap,400,466,3.73,3.33
+slot20519@34,reply_none,reply_network,200 ms,0,0.321,cap,400,-816,3.56,3.27
+slot20937@12,reply_none,reply_network,200 ms,0,0.059,lead,278,-2607,3.4,3.19
+slot21085@12,reply_none,reply_network,200 ms,0,1.0,royal,326,348,2.93,2.72
+slot20431@16,reply_none,reply_network,200 ms,0,0.934,lead,333,2778,2.97,2.75
+slot20920@21,reply_none,reply_network,200 ms,0,0.967,lead,184,3758,3.43,3.17
+slot20777@44,reply_none,reply_network,200 ms,0,0.069,lead,192,-3065,3.48,3.4
+slot20599@59,reply_none,reply_network,200 ms,0,0.054,lead,79,-3569,2.42,2.1
+slot21114@32,reply_none,reply_network,200 ms,0,0.91,cap,400,2560,3.74,3.64
+slot20582@40,reply_none,reply_network,200 ms,0,0.068,lead,252,-2468,3.02,2.94
+slot20526@58,reply_none,reply_network,200 ms,0,0.471,cap,400,-123,3.17,3.05
+slot20839@32,reply_none,reply_network,200 ms,0,0.873,cap,400,1343,4.01,3.85
+slot21019@32,reply_none,reply_network,200 ms,0,0.0,royal,195,-945,3.65,3.57
+slot20919@24,reply_none,reply_network,200 ms,0,0.0,royal,201,-1411,3.4,3.5
+slot21012@25,reply_none,reply_network,200 ms,0,0.937,lead,246,3159,3.3,2.9
+slot20671@49,reply_none,reply_network,200 ms,0,0.0,royal,178,-2151,3.62,3.78
+slot20446@25,reply_none,reply_network,200 ms,0,0.482,cap,400,-61,3.87,3.66
+slot20654@59,reply_none,reply_network,200 ms,0,0.936,lead,338,3078,3.41,3.23
+slot20643@49,reply_none,reply_network,200 ms,0,0.074,lead,377,-2830,3.33,3.14
+slot20959@19,reply_none,reply_network,200 ms,0,0.05,lead,275,-3214,3.02,2.88
+slot21098@19,reply_none,reply_network,200 ms,0,0.141,cap,400,-1995,3.27,3.28
+slot20864@19,reply_none,reply_network,200 ms,0,0.063,lead,153,-2831,2.68,2.29
+slot20467@15,reply_none,reply_network,200 ms,0,0.041,lead,207,-3648,3.2,3.14
+slot20664@28,reply_none,reply_network,200 ms,0,0.043,lead,350,-3307,3.38,3.47
+slot20712@14,reply_none,reply_network,200 ms,0,0.951,lead,119,3562,2.95,2.72
+slot20705@36,reply_none,reply_network,200 ms,0,1.0,royal,386,659,3.46,3.13
+slot20914@12,reply_none,reply_network,200 ms,0,0.496,cap,400,-16,3.58,3.55
+slot20445@40,reply_none,reply_network,200 ms,0,0.056,lead,182,-2825,2.82,2.58
+slot20885@28,reply_none,reply_network,200 ms,0,0.782,cap,400,1422,3.6,3.34
+slot20982@40,reply_none,reply_network,200 ms,0,0.053,lead,256,-3007,2.48,2.15
+slot20498@38,reply_none,reply_network,200 ms,0,0.067,lead,206,-2807,3.29,3.21
+slot21023@17,reply_none,reply_network,200 ms,0,0.061,lead,399,-2343,3.36,3.26
+slot20778@22,reply_none,reply_network,200 ms,0,0.0,royal,339,-1100,2.87,2.81
+slot20848@28,reply_none,reply_network,200 ms,0,0.932,lead,217,2348,3.23,2.83
+slot20891@39,reply_none,reply_network,200 ms,0,0.931,lead,234,2989,3.95,3.5
+slot21113@49,reply_none,reply_network,200 ms,0,0.0,royal,240,-923,2.21,2.32
+slot20995@58,reply_none,reply_network,200 ms,0,0.391,cap,400,-528,3.18,2.96
+slot21105@29,reply_none,reply_network,200 ms,0,0.926,lead,358,2196,3.02,2.83
+slot20663@57,reply_none,reply_network,200 ms,0,0.679,cap,400,603,3.39,3.13
+slot20592@21,reply_none,reply_network,200 ms,0,0.153,cap,400,-1655,3.32,3.22
+slot20978@13,reply_new,reply_network,200 ms,1,0.929,lead,101,3145,3.56,2.98
+slot21004@47,reply_new,reply_network,200 ms,1,0.461,cap,400,-156,2.87,3.02
+slot20830@31,reply_new,reply_network,200 ms,1,0.95,lead,147,3381,3.05,2.92
+slot20964@46,reply_new,reply_network,200 ms,1,0.0,royal,248,-717,2.85,2.75
+slot20581@21,reply_new,reply_network,200 ms,1,0.434,cap,400,-238,3.41,3.24
+slot20769@30,reply_new,reply_network,200 ms,1,0.761,cap,400,1286,3.82,3.66
+slot20591@19,reply_new,reply_network,200 ms,1,0.954,lead,97,3501,3.04,2.78
+slot20934@15,reply_new,reply_network,200 ms,1,0.734,cap,400,818,3.88,3.63
+slot20432@28,reply_new,reply_network,200 ms,1,0.932,lead,374,2023,3.32,3.24
+slot21013@36,reply_new,reply_network,200 ms,1,0.022,lead,203,-4264,3.06,3.16
+slot20572@53,reply_new,reply_network,200 ms,1,0.953,lead,89,3273,2.77,2.44
+slot21103@41,reply_new,reply_network,200 ms,1,0.933,lead,191,2866,3.44,3.1
+slot20512@22,reply_new,reply_network,200 ms,1,0.067,lead,371,-2636,3.01,3.3
+slot20977@24,reply_new,reply_network,200 ms,1,0.926,lead,370,2563,3.5,3.28
+slot20589@13,reply_new,reply_network,200 ms,1,0.688,cap,400,928,2.98,3.08
+slot20843@33,reply_new,reply_network,200 ms,1,0.532,cap,400,126,3.36,3.38
+slot21070@39,reply_new,reply_network,200 ms,1,1.0,royal,246,1367,3.37,3.02
+slot20686@26,reply_new,reply_network,200 ms,1,0.057,lead,309,-3059,3.72,3.84
+slot20746@13,reply_new,reply_network,200 ms,1,0.936,lead,167,3213,3.23,2.73
+slot20963@32,reply_new,reply_network,200 ms,1,0.072,lead,205,-3210,3.07,2.8
+slot20892@25,reply_new,reply_network,200 ms,1,0.929,lead,193,2858,3.21,2.93
+slot20770@12,reply_new,reply_network,200 ms,1,0.0,royal,310,-558,3.05,3.06
+slot21022@43,reply_new,reply_network,200 ms,1,1.0,royal,140,596,3.29,2.89
+slot20952@48,reply_new,reply_network,200 ms,1,0.055,lead,167,-3325,3.37,3.24
+slot20847@39,reply_new,reply_network,200 ms,1,0.336,cap,400,-668,3.52,3.32
+slot20867@37,reply_new,reply_network,200 ms,1,0.139,cap,400,-1996,3.3,3.31
+slot20884@24,reply_new,reply_network,200 ms,1,0.742,cap,400,1129,3.59,3.55
+slot20874@22,reply_new,reply_network,200 ms,1,0.938,lead,334,2148,3.56,3.31
+slot20999@23,reply_new,reply_network,200 ms,1,0.71,cap,400,1078,3.47,3.55
+slot21069@13,reply_new,reply_network,200 ms,1,0.932,lead,357,2625,3.43,3.25
+slot20455@47,reply_new,reply_network,200 ms,1,0.308,cap,400,-893,3.69,3.92
+slot20607@21,reply_new,reply_network,200 ms,1,0.07,lead,298,-2861,3.3,3.19
+slot20960@40,reply_new,reply_network,200 ms,1,0.043,lead,255,-2986,3.72,3.65
+slot21106@16,reply_new,reply_network,200 ms,1,0.968,lead,194,3613,3.52,3.25
+slot21024@45,reply_new,reply_network,200 ms,1,0.0,royal,307,51,3.27,3.44
+slot21011@37,reply_new,reply_network,200 ms,1,0.0,royal,247,-2487,3.21,3.37
+slot20956@45,reply_new,reply_network,200 ms,1,0.551,cap,400,223,3.01,3.22
+slot20743@31,reply_new,reply_network,200 ms,1,0.931,lead,387,2767,3.12,3.0
+slot20737@25,reply_new,reply_network,200 ms,1,0.646,cap,400,569,2.87,2.63
+slot20672@27,reply_new,reply_network,200 ms,1,1.0,royal,370,2401,3.79,3.67
+slot20843@28,reply_new,reply_network,200 ms,1,0.696,cap,400,717,3.01,2.99
+slot20743@14,reply_new,reply_network,200 ms,1,0.942,lead,274,3282,3.61,3.18
+slot20873@12,reply_new,reply_network,200 ms,1,0.149,cap,400,-2019,3.73,3.44
+slot21114@52,reply_new,reply_network,200 ms,1,0.178,cap,400,-1642,2.9,2.71
+slot21113@12,reply_new,reply_network,200 ms,1,1.0,royal,257,1091,3.28,2.95
+slot21109@55,reply_new,reply_network,200 ms,1,0.926,lead,291,2450,3.25,3.01
+slot20643@47,reply_new,reply_network,200 ms,1,0.0,royal,81,-1136,2.85,2.9
+slot20691@12,reply_new,reply_network,200 ms,1,0.06,lead,221,-2902,3.41,2.83
+slot20607@23,reply_new,reply_network,200 ms,1,0.064,lead,300,-2996,3.37,3.35
+slot20858@15,reply_new,reply_network,200 ms,1,0.241,cap,400,-1277,3.21,3.12
+slot21012@35,reply_new,reply_network,200 ms,1,0.631,cap,400,613,3.34,3.29
+slot20705@16,reply_new,reply_network,200 ms,1,0.935,lead,376,2514,3.32,2.94
+slot20654@47,reply_new,reply_network,200 ms,1,0.68,cap,400,889,3.44,3.23
+slot20446@29,reply_new,reply_network,200 ms,1,0.652,cap,400,578,2.88,2.77
+slot21004@43,reply_new,reply_network,200 ms,1,0.917,cap,400,2664,2.78,2.98
+slot21022@59,reply_new,reply_network,200 ms,1,0.084,cap,400,-2025,2.58,2.6
+slot20891@49,reply_new,reply_network,200 ms,1,0.0,royal,117,1258,3.72,3.59
+slot20467@16,reply_new,reply_network,200 ms,1,0.294,cap,400,-856,3.12,3.03
+slot20920@15,reply_new,reply_network,200 ms,1,1.0,royal,232,210,3.49,3.45
+slot21102@13,reply_new,reply_network,200 ms,1,0.049,lead,314,-3114,3.17,3.02
+slot20599@47,reply_new,reply_network,200 ms,1,0.945,lead,179,3151,1.8,2.07
+slot20436@16,reply_new,reply_network,200 ms,1,0.0,royal,194,-565,3.2,3.1
+slot20978@19,reply_new,reply_network,200 ms,1,0.504,cap,400,18,2.97,3.03
+slot20608@12,reply_new,reply_network,200 ms,1,0.649,cap,400,567,3.43,3.24
+slot20874@58,reply_new,reply_network,200 ms,1,0.945,lead,136,3299,3.37,3.01
+slot20581@39,reply_new,reply_network,200 ms,1,0.765,cap,400,1126,3.39,3.18
+slot20799@14,reply_new,reply_network,200 ms,1,0.5,draw,25,-19,3.0,3.08
+slot20884@58,reply_new,reply_network,200 ms,1,0.955,lead,306,3227,2.97,3.06
+slot21013@16,reply_new,reply_network,200 ms,1,1.0,royal,85,2108,4.0,3.24
+slot20621@19,reply_new,reply_network,200 ms,1,0.409,cap,400,-401,2.96,2.93
+slot20976@58,reply_new,reply_network,200 ms,1,0.577,cap,400,323,4.01,3.76
+slot20839@31,reply_new,reply_network,200 ms,1,0.437,cap,400,-251,3.11,3.03
+slot20498@42,reply_new,reply_network,200 ms,1,0.912,cap,400,2260,3.66,3.55
+slot20431@41,reply_new,reply_network,200 ms,1,1.0,royal,128,1091,3.2,2.73
+slot21024@39,reply_new,reply_network,200 ms,1,0.0,royal,179,2619,3.38,3.57
+slot21086@59,reply_new,reply_network,200 ms,1,0.055,lead,248,-3151,3.21,3.46
+slot20664@26,reply_new,reply_network,200 ms,1,0.0,royal,4,-454,2.5,12.0
+slot20455@22,reply_new,reply_network,200 ms,1,0.131,cap,400,-1984,3.74,3.74
+slot20914@17,reply_new,reply_network,200 ms,1,0.901,cap,400,2444,3.69,3.17
+slot20878@31,reply_new,reply_network,200 ms,1,0.365,cap,400,-519,2.86,2.54
+slot20978@13,reply_new,reply_network,200 ms,0,0.445,cap,400,-239,3.25,2.83
+slot21004@47,reply_new,reply_network,200 ms,0,0.686,cap,400,733,3.37,3.12
+slot20830@31,reply_new,reply_network,200 ms,0,0.678,cap,400,637,3.32,3.06
+slot20964@46,reply_new,reply_network,200 ms,0,0.0,royal,155,-530,2.52,2.56
+slot20581@21,reply_new,reply_network,200 ms,0,0.587,cap,400,304,2.98,2.91
+slot20769@30,reply_new,reply_network,200 ms,0,0.877,cap,400,2146,3.67,3.26
+slot20591@19,reply_new,reply_network,200 ms,0,0.075,lead,111,-3089,2.18,2.16
+slot20934@15,reply_new,reply_network,200 ms,0,0.106,cap,400,-2183,3.14,2.9
+slot20432@28,reply_new,reply_network,200 ms,0,0.747,cap,400,943,3.23,3.03
+slot21013@36,reply_new,reply_network,200 ms,0,0.965,lead,297,3373,2.85,2.52
+slot20572@53,reply_new,reply_network,200 ms,0,1.0,royal,67,-481,3.29,2.45
+slot21103@41,reply_new,reply_network,200 ms,0,0.074,cap,400,-2320,3.75,3.77
+slot20512@22,reply_new,reply_network,200 ms,0,0.947,lead,81,3870,3.1,2.66
+slot20977@24,reply_new,reply_network,200 ms,0,0.059,lead,138,-3005,3.09,3.1
+slot20589@13,reply_new,reply_network,200 ms,0,0.507,cap,400,33,3.47,3.22
+slot20843@33,reply_new,reply_network,200 ms,0,0.956,lead,110,3251,3.53,2.85
+slot21070@39,reply_new,reply_network,200 ms,0,0.719,cap,400,798,3.41,3.34
+slot20686@26,reply_new,reply_network,200 ms,0,0.956,lead,287,3208,3.37,3.35
+slot20746@13,reply_new,reply_network,200 ms,0,0.072,lead,267,-2578,3.5,3.42
+slot20963@32,reply_new,reply_network,200 ms,0,0.0,royal,299,-1700,2.95,3.03
+slot20892@25,reply_new,reply_network,200 ms,0,0.534,cap,400,102,3.99,3.65
+slot20770@12,reply_new,reply_network,200 ms,0,0.048,lead,280,-2887,3.52,3.34
+slot21022@43,reply_new,reply_network,200 ms,0,1.0,royal,213,2188,3.96,3.48
+slot20952@48,reply_new,reply_network,200 ms,0,0.97,lead,193,3652,3.61,3.33
+slot20847@39,reply_new,reply_network,200 ms,0,0.067,lead,277,-2724,3.73,3.77
+slot20867@37,reply_new,reply_network,200 ms,0,0.939,lead,110,3449,3.2,2.87
+slot20884@24,reply_new,reply_network,200 ms,0,0.032,lead,390,-3562,3.28,3.21
+slot20874@22,reply_new,reply_network,200 ms,0,0.498,cap,400,-12,3.51,3.37
+slot20999@23,reply_new,reply_network,200 ms,0,0.933,lead,256,2899,3.49,3.16
+slot21069@13,reply_new,reply_network,200 ms,0,0.667,cap,400,718,3.68,3.51
+slot20455@47,reply_new,reply_network,200 ms,0,0.404,cap,400,-403,3.64,3.51
+slot20607@21,reply_new,reply_network,200 ms,0,0.957,lead,226,3479,3.51,3.03
+slot20960@40,reply_new,reply_network,200 ms,0,0.62,cap,400,522,4.12,3.88
+slot21106@16,reply_new,reply_network,200 ms,0,0.51,cap,400,44,2.66,2.63
+slot21024@45,reply_new,reply_network,200 ms,0,0.053,lead,51,-3677,2.73,2.6
+slot21011@37,reply_new,reply_network,200 ms,0,0.062,lead,195,-2962,2.91,2.84
+slot20956@45,reply_new,reply_network,200 ms,0,0.0,royal,194,-2293,3.06,3.09
+slot20743@31,reply_new,reply_network,200 ms,0,0.261,cap,400,-1127,2.9,2.91
+slot20737@25,reply_new,reply_network,200 ms,0,0.163,cap,400,-1596,3.01,2.95
+slot20672@27,reply_new,reply_network,200 ms,0,0.565,cap,400,278,3.2,3.24
+slot20843@28,reply_new,reply_network,200 ms,0,0.075,lead,366,-2199,3.33,3.13
+slot20743@14,reply_new,reply_network,200 ms,0,0.851,cap,400,1925,3.54,3.43
+slot20873@12,reply_new,reply_network,200 ms,0,0.885,cap,400,2205,3.91,3.84
+slot21114@52,reply_new,reply_network,200 ms,0,0.307,cap,400,-824,3.33,3.22
+slot21113@12,reply_new,reply_network,200 ms,0,0.652,cap,400,632,3.14,3.12
+slot21109@55,reply_new,reply_network,200 ms,0,0.0,royal,144,-1707,2.35,2.54
+slot20643@47,reply_new,reply_network,200 ms,0,1.0,royal,221,182,3.48,3.3
+slot20691@12,reply_new,reply_network,200 ms,0,0.967,lead,227,4009,3.78,3.79
+slot20607@23,reply_new,reply_network,200 ms,0,0.068,lead,357,-2501,3.57,3.58
+slot20858@15,reply_new,reply_network,200 ms,0,0.375,cap,400,-598,3.22,3.21
+slot21012@35,reply_new,reply_network,200 ms,0,0.062,lead,221,-2939,3.3,3.25
+slot20705@16,reply_new,reply_network,200 ms,0,0.267,cap,400,-1028,3.0,3.03
+slot20654@47,reply_new,reply_network,200 ms,0,0.073,lead,351,-3039,3.18,3.29
+slot20446@29,reply_new,reply_network,200 ms,0,0.0,royal,250,-1535,2.83,2.89
+slot21004@43,reply_new,reply_network,200 ms,0,0.089,cap,400,-2129,3.57,3.33
+slot21022@59,reply_new,reply_network,200 ms,0,0.355,cap,400,-705,1.57,1.5
+slot20891@49,reply_new,reply_network,200 ms,0,0.035,lead,257,-3573,3.25,3.23
+slot20467@16,reply_new,reply_network,200 ms,0,0.078,cap,400,-2663,3.45,3.29
+slot20920@15,reply_new,reply_network,200 ms,0,0.895,cap,400,2074,3.26,3.12
+slot21102@13,reply_new,reply_network,200 ms,0,0.726,cap,400,1084,3.19,3.05
+slot20599@47,reply_new,reply_network,200 ms,0,0.069,lead,103,-3271,3.13,2.67
+slot20436@16,reply_new,reply_network,200 ms,0,0.955,lead,237,3150,3.26,2.87
+slot20978@19,reply_new,reply_network,200 ms,0,1.0,royal,305,-498,2.9,2.84
+slot20608@12,reply_new,reply_network,200 ms,0,0.06,lead,168,-3287,3.06,3.05
+slot20874@58,reply_new,reply_network,200 ms,0,0.638,cap,400,617,3.13,3.15
+slot20581@39,reply_new,reply_network,200 ms,0,1.0,royal,205,1170,3.15,2.7
+slot20799@14,reply_new,reply_network,200 ms,0,0.925,lead,381,2587,3.75,3.53
+slot20884@58,reply_new,reply_network,200 ms,0,0.449,cap,400,-201,3.21,2.86
+slot21013@16,reply_new,reply_network,200 ms,0,0.149,cap,400,-1392,3.19,3.15
+slot20621@19,reply_new,reply_network,200 ms,0,0.074,lead,246,-2752,2.9,2.66
+slot20976@58,reply_new,reply_network,200 ms,0,0.049,lead,390,-2594,3.48,3.51
+slot20839@31,reply_new,reply_network,200 ms,0,0.176,cap,400,-1077,3.3,3.47
+slot20498@42,reply_new,reply_network,200 ms,0,0.054,lead,228,-2811,3.55,3.45
+slot20431@41,reply_new,reply_network,200 ms,0,0.892,cap,400,1917,3.44,3.12
+slot21024@39,reply_new,reply_network,200 ms,0,0.067,lead,199,-2805,3.64,3.54
+slot21086@59,reply_new,reply_network,200 ms,0,0.926,lead,376,2857,3.09,2.72
+slot20664@26,reply_new,reply_network,200 ms,0,1.0,royal,4,454,12.0,2.5
+slot20455@22,reply_new,reply_network,200 ms,0,0.0,royal,261,-1314,3.95,4.11
+slot20914@17,reply_new,reply_network,200 ms,0,0.943,lead,134,3281,2.75,2.96
+slot20878@31,reply_new,reply_network,200 ms,0,0.677,cap,400,613,3.2,2.97
+slot20691@58,reply_new,reply_network,200 ms,1,0.07,lead,203,-2544,3.49,3.35
+slot20519@34,reply_new,reply_network,200 ms,1,0.937,lead,82,3580,2.85,2.8
+slot20937@12,reply_new,reply_network,200 ms,1,1.0,royal,17,-697,5.11,2.88
+slot21085@12,reply_new,reply_network,200 ms,1,0.748,cap,400,1129,3.7,3.54
+slot20431@16,reply_new,reply_network,200 ms,1,0.934,lead,164,3367,3.34,3.01
+slot20920@21,reply_new,reply_network,200 ms,1,1.0,royal,232,988,3.98,3.78
+slot20777@44,reply_new,reply_network,200 ms,1,0.074,lead,327,-2511,3.77,3.77
+slot20599@59,reply_new,reply_network,200 ms,1,0.932,lead,201,2834,3.19,2.82
+slot21114@32,reply_new,reply_network,200 ms,1,0.215,cap,400,-1352,3.3,2.98
+slot20582@40,reply_new,reply_network,200 ms,1,1.0,royal,143,1473,3.38,2.85
+slot20526@58,reply_new,reply_network,200 ms,1,1.0,royal,137,63,2.94,2.37
+slot20839@32,reply_new,reply_network,200 ms,1,0.046,lead,287,-2737,3.09,3.03
+slot21019@32,reply_new,reply_network,200 ms,1,0.926,lead,246,2627,2.92,2.66
+slot20919@24,reply_new,reply_network,200 ms,1,0.279,cap,400,-1079,3.34,3.35
+slot21012@25,reply_new,reply_network,200 ms,1,0.932,lead,315,2952,3.76,3.31
+slot20671@49,reply_new,reply_network,200 ms,1,0.549,cap,400,172,3.54,3.23
+slot20446@25,reply_new,reply_network,200 ms,1,0.945,lead,251,2880,3.51,2.98
+slot20654@59,reply_new,reply_network,200 ms,1,0.074,lead,390,-2818,3.56,3.41
+slot20643@49,reply_new,reply_network,200 ms,1,0.423,cap,400,-337,3.54,3.39
+slot20959@19,reply_new,reply_network,200 ms,1,0.957,cap,400,3145,3.45,3.31
+slot21098@19,reply_new,reply_network,200 ms,1,0.653,cap,400,717,3.82,3.56
+slot20864@19,reply_new,reply_network,200 ms,1,0.941,lead,153,3142,2.91,2.83
+slot20467@15,reply_new,reply_network,200 ms,1,0.926,lead,293,2827,3.48,2.89
+slot20664@28,reply_new,reply_network,200 ms,1,0.711,cap,400,898,3.87,3.64
+slot20712@14,reply_new,reply_network,200 ms,1,1.0,royal,293,-100,3.57,3.17
+slot20705@36,reply_new,reply_network,200 ms,1,0.05,lead,359,-3168,3.33,3.66
+slot20914@12,reply_new,reply_network,200 ms,1,1.0,royal,57,-1624,4.07,3.39
+slot20445@40,reply_new,reply_network,200 ms,1,0.937,lead,296,2808,3.64,3.34
+slot20885@28,reply_new,reply_network,200 ms,1,0.624,cap,400,487,3.47,3.38
+slot20982@40,reply_new,reply_network,200 ms,1,0.893,cap,400,2299,3.11,3.12
+slot20498@38,reply_new,reply_network,200 ms,1,0.84,cap,400,1752,3.44,3.25
+slot21023@17,reply_new,reply_network,200 ms,1,0.96,lead,335,3106,3.43,3.23
+slot20778@22,reply_new,reply_network,200 ms,1,0.062,lead,249,-3193,3.23,3.46
+slot20848@28,reply_new,reply_network,200 ms,1,0.949,lead,246,2840,3.3,3.07
+slot20891@39,reply_new,reply_network,200 ms,1,0.596,cap,400,437,3.16,3.19
+slot21113@49,reply_new,reply_network,200 ms,1,0.928,lead,239,2634,3.11,2.91
+slot20995@58,reply_new,reply_network,200 ms,1,0.175,cap,400,-1564,2.73,2.79
+slot21105@29,reply_new,reply_network,200 ms,1,0.93,lead,317,2330,3.1,2.84
+slot20663@57,reply_new,reply_network,200 ms,1,0.926,lead,189,2433,3.07,2.71
+slot20592@21,reply_new,reply_network,200 ms,1,0.066,lead,258,-2917,3.01,3.02
+slot20490@15,reply_new,reply_network,200 ms,1,0.929,lead,193,2614,3.2,3.08
+slot20744@52,reply_new,reply_network,200 ms,1,0.056,lead,245,-2662,3.35,3.48
+slot21104@46,reply_new,reply_network,200 ms,1,0.069,lead,201,-2772,3.5,3.45
+slot20656@55,reply_new,reply_network,200 ms,1,0.073,lead,306,-2645,3.58,3.5
+slot20622@16,reply_new,reply_network,200 ms,1,0.779,cap,400,1068,3.37,3.05
+slot20963@34,reply_new,reply_network,200 ms,1,0.067,lead,199,-3381,2.88,2.59
+slot20859@58,reply_new,reply_network,200 ms,1,0.926,cap,400,2515,3.86,3.46
+slot20937@16,reply_new,reply_network,200 ms,1,0.199,cap,400,-1289,3.18,3.19
+slot20892@17,reply_new,reply_network,200 ms,1,0.934,lead,157,2971,3.65,3.49
+slot21011@40,reply_new,reply_network,200 ms,1,0.0,royal,188,-43,2.62,2.83
+slot21110@38,reply_new,reply_network,200 ms,1,0.629,cap,400,465,3.39,3.18
+slot20864@17,reply_new,reply_network,200 ms,1,0.943,lead,285,2907,2.49,2.44
+slot20844@56,reply_new,reply_network,200 ms,1,0.927,lead,222,2417,3.57,3.11
+slot20572@50,reply_new,reply_network,200 ms,1,0.929,lead,362,2806,3.09,3.02
+slot20519@33,reply_new,reply_network,200 ms,1,0.979,lead,351,4183,3.35,3.02
+slot20777@53,reply_new,reply_network,200 ms,1,0.929,lead,101,3065,2.74,2.31
+slot20424@12,reply_new,reply_network,200 ms,1,0.054,lead,255,-3318,3.74,3.76
+slot20951@46,reply_new,reply_network,200 ms,1,0.071,lead,319,-2886,3.24,3.47
+slot21106@35,reply_new,reply_network,200 ms,1,0.946,lead,221,3160,2.97,3.12
+slot20995@40,reply_new,reply_network,200 ms,1,0.935,lead,378,3041,3.54,3.19
+slot21037@48,reply_new,reply_network,200 ms,1,0.932,lead,400,2845,3.55,3.47
+slot20655@25,reply_new,reply_network,200 ms,1,0.697,cap,400,837,3.69,3.59
+slot20512@18,reply_new,reply_network,200 ms,1,0.881,cap,400,2086,3.34,3.32
+slot20847@55,reply_new,reply_network,200 ms,1,0.202,cap,400,-1204,3.41,2.98
+slot20952@46,reply_new,reply_network,200 ms,1,0.053,lead,81,-3570,3.24,3.3
+slot20520@22,reply_new,reply_network,200 ms,1,0.07,lead,139,-3175,2.64,2.71
+slot20959@17,reply_new,reply_network,200 ms,1,0.0,royal,173,-2462,2.78,2.82
+slot20999@21,reply_new,reply_network,200 ms,1,0.069,lead,334,-3167,3.71,3.55
+slot21019@30,reply_new,reply_network,200 ms,1,0.933,lead,314,2635,3.64,3.26
+slot20686@46,reply_new,reply_network,200 ms,1,0.978,lead,244,4256,3.48,3.07
+slot20671@58,reply_new,reply_network,200 ms,1,0.93,lead,172,2814,3.73,3.4
+slot20982@54,reply_new,reply_network,200 ms,1,0.496,cap,400,-17,2.89,2.82
+slot20737@35,reply_new,reply_network,200 ms,1,0.676,cap,400,646,3.18,3.1
+slot21085@24,reply_new,reply_network,200 ms,1,0.839,cap,400,1593,3.59,3.13
+slot20867@32,reply_new,reply_network,200 ms,1,0.045,lead,193,-3748,3.54,2.98
+slot20769@16,reply_new,reply_network,200 ms,1,0.413,cap,400,-327,3.32,3.14
+slot20600@13,reply_new,reply_network,200 ms,1,0.929,lead,51,3461,3.48,3.04
+slot20955@17,reply_new,reply_network,200 ms,1,0.48,cap,400,-76,3.18,3.14
+slot21103@52,reply_new,reply_network,200 ms,1,0.772,cap,400,872,3.83,3.55
+slot20860@15,reply_new,reply_network,200 ms,1,0.963,lead,176,3570,3.28,2.99
+slot20691@58,reply_new,reply_network,200 ms,0,0.854,cap,400,1770,3.85,3.68
+slot20519@34,reply_new,reply_network,200 ms,0,0.271,cap,400,-1065,2.69,2.68
+slot20937@12,reply_new,reply_network,200 ms,0,0.931,lead,160,2801,3.28,3.16
+slot21085@12,reply_new,reply_network,200 ms,0,0.0,royal,239,-1286,2.88,2.87
+slot20431@16,reply_new,reply_network,200 ms,0,0.281,cap,400,-1116,3.67,3.4
+slot20920@21,reply_new,reply_network,200 ms,0,0.064,lead,215,-3115,3.66,3.76
+slot20777@44,reply_new,reply_network,200 ms,0,0.06,lead,350,-2847,3.1,3.0
+slot20599@59,reply_new,reply_network,200 ms,0,0.064,lead,61,-3395,3.0,2.77
+slot21114@32,reply_new,reply_network,200 ms,0,0.934,lead,227,3112,3.23,3.23
+slot20582@40,reply_new,reply_network,200 ms,0,0.0,royal,121,-2733,2.67,3.23
+slot20526@58,reply_new,reply_network,200 ms,0,0.975,lead,317,2934,3.27,3.21
+slot20839@32,reply_new,reply_network,200 ms,0,0.255,cap,400,-773,3.81,3.55
+slot21019@32,reply_new,reply_network,200 ms,0,0.069,lead,130,-2954,3.45,3.46
+slot20919@24,reply_new,reply_network,200 ms,0,0.063,lead,338,-2646,3.34,3.44
+slot21012@25,reply_new,reply_network,200 ms,0,0.0,royal,310,-137,3.15,3.26
+slot20671@49,reply_new,reply_network,200 ms,0,0.071,lead,269,-2513,3.39,3.33
+slot20446@25,reply_new,reply_network,200 ms,0,0.164,cap,400,-1113,3.31,3.15
+slot20654@59,reply_new,reply_network,200 ms,0,0.341,cap,400,-770,3.6,3.48
+slot20643@49,reply_new,reply_network,200 ms,0,0.948,lead,314,3221,3.03,2.99
+slot20959@19,reply_new,reply_network,200 ms,0,0.595,cap,400,372,3.09,3.22
+slot21098@19,reply_new,reply_network,200 ms,0,0.675,cap,400,747,2.96,2.84
+slot20864@19,reply_new,reply_network,200 ms,0,0.032,lead,135,-4122,2.53,2.42
+slot20467@15,reply_new,reply_network,200 ms,0,0.704,cap,400,791,3.36,3.19
+slot20664@28,reply_new,reply_network,200 ms,0,0.407,cap,400,-404,3.86,3.87
+slot20712@14,reply_new,reply_network,200 ms,0,0.954,lead,95,3652,3.6,3.17
+slot20705@36,reply_new,reply_network,200 ms,0,0.884,cap,400,2242,3.32,3.12
+slot20914@12,reply_new,reply_network,200 ms,0,0.929,lead,361,2215,4.0,3.72
+slot20445@40,reply_new,reply_network,200 ms,0,0.07,lead,198,-2236,3.38,3.15
+slot20885@28,reply_new,reply_network,200 ms,0,0.744,cap,400,1243,4.09,3.8
+slot20982@40,reply_new,reply_network,200 ms,0,0.5,draw,40,-250,2.55,2.65
+slot20498@38,reply_new,reply_network,200 ms,0,0.061,lead,212,-3020,3.76,3.88
+slot21023@17,reply_new,reply_network,200 ms,0,0.069,lead,205,-2915,2.97,2.94
+slot20778@22,reply_new,reply_network,200 ms,0,0.849,cap,400,1556,2.88,2.58
+slot20848@28,reply_new,reply_network,200 ms,0,0.712,cap,400,972,3.87,3.79
+slot20891@39,reply_new,reply_network,200 ms,0,0.333,cap,400,-685,3.29,3.07
+slot21113@49,reply_new,reply_network,200 ms,0,0.175,cap,400,-1468,2.89,2.66
+slot20995@58,reply_new,reply_network,200 ms,0,0.443,cap,400,-247,3.24,3.34
+slot21105@29,reply_new,reply_network,200 ms,0,0.67,cap,400,702,2.67,2.41
+slot20663@57,reply_new,reply_network,200 ms,0,0.068,lead,237,-2710,2.99,2.72
+slot20592@21,reply_new,reply_network,200 ms,0,0.081,cap,400,-2602,3.11,2.87
+slot20490@15,reply_new,reply_network,200 ms,0,0.159,cap,400,-1442,3.21,3.34
+slot20744@52,reply_new,reply_network,200 ms,0,0.418,cap,400,-370,3.15,3.29
+slot21104@46,reply_new,reply_network,200 ms,0,0.443,cap,400,-227,3.63,3.52
+slot20656@55,reply_new,reply_network,200 ms,0,0.169,cap,400,-1733,3.09,2.94
+slot20622@16,reply_new,reply_network,200 ms,0,0.929,lead,125,3227,3.11,2.76
+slot20963@34,reply_new,reply_network,200 ms,0,0.639,cap,400,690,3.64,3.45
+slot20859@58,reply_new,reply_network,200 ms,0,0.501,cap,400,4,3.19,3.13
+slot20937@16,reply_new,reply_network,200 ms,0,0.471,cap,400,-122,3.23,3.15
+slot20892@17,reply_new,reply_network,200 ms,0,1.0,royal,393,883,3.75,3.38
+slot21011@40,reply_new,reply_network,200 ms,0,0.864,cap,400,1858,3.14,2.99
+slot21110@38,reply_new,reply_network,200 ms,0,0.977,lead,353,3642,3.24,3.18
+slot20864@17,reply_new,reply_network,200 ms,0,0.149,cap,400,-1459,3.0,2.83
+slot20844@56,reply_new,reply_network,200 ms,0,0.0,royal,209,-1397,3.47,3.59
+slot20572@50,reply_new,reply_network,200 ms,0,0.0,royal,223,-2455,3.27,3.44
+slot20519@33,reply_new,reply_network,200 ms,0,0.626,cap,400,602,2.92,2.93
+slot20777@53,reply_new,reply_network,200 ms,0,0.5,draw,173,-8,3.1,2.95
+slot20424@12,reply_new,reply_network,200 ms,0,0.939,lead,91,3438,3.49,3.43
+slot20951@46,reply_new,reply_network,200 ms,0,0.317,cap,400,-662,3.4,3.08
+slot21106@35,reply_new,reply_network,200 ms,0,1.0,royal,111,1178,3.05,2.56
+slot20995@40,reply_new,reply_network,200 ms,0,0.735,cap,400,1093,3.27,3.01
+slot21037@48,reply_new,reply_network,200 ms,0,0.879,cap,400,2225,3.92,3.77
+slot20655@25,reply_new,reply_network,200 ms,0,0.93,lead,342,2703,3.25,3.13
+slot20512@18,reply_new,reply_network,200 ms,0,0.536,cap,400,152,3.27,3.27
+slot20847@55,reply_new,reply_network,200 ms,0,1.0,royal,251,1123,3.59,3.31
+slot20952@46,reply_new,reply_network,200 ms,0,0.932,lead,75,3287,3.08,2.95
+slot20520@22,reply_new,reply_network,200 ms,0,0.05,lead,368,-3478,3.55,3.56
+slot20959@17,reply_new,reply_network,200 ms,0,0.065,lead,289,-2918,3.6,3.58
+slot20999@21,reply_new,reply_network,200 ms,0,0.565,cap,400,308,3.91,3.65
+slot21019@30,reply_new,reply_network,200 ms,0,0.0,royal,235,-2124,3.37,3.61
+slot20686@46,reply_new,reply_network,200 ms,0,0.112,cap,400,-2363,3.17,3.17
+slot20671@58,reply_new,reply_network,200 ms,0,0.217,cap,400,-1275,3.27,3.11
+slot20982@54,reply_new,reply_network,200 ms,0,0.069,lead,330,-2662,2.95,2.42
+slot20737@35,reply_new,reply_network,200 ms,0,0.0,royal,316,-1677,3.08,3.06
+slot21085@24,reply_new,reply_network,200 ms,0,0.504,cap,400,16,3.61,3.54
+slot20867@32,reply_new,reply_network,200 ms,0,0.925,lead,303,2929,4.07,3.74
+slot20769@16,reply_new,reply_network,200 ms,0,0.687,cap,400,845,3.3,3.38
+slot20600@13,reply_new,reply_network,200 ms,0,0.896,cap,400,2343,3.65,3.44
+slot20955@17,reply_new,reply_network,200 ms,0,0.927,lead,104,3094,3.12,2.88
+slot21103@52,reply_new,reply_network,200 ms,0,1.0,royal,138,1170,3.45,2.88
+slot20860@15,reply_new,reply_network,200 ms,0,0.155,cap,400,-1907,3.1,3.06
+slot20978@13,reply_none,reply_network,depth 3,1,0.5,draw,24,-362,3.0,3.0
+slot21004@47,reply_none,reply_network,depth 3,1,0.631,cap,400,584,3.0,3.0
+slot20830@31,reply_none,reply_network,depth 3,1,0.177,cap,400,-1287,3.0,3.0
+slot20964@46,reply_none,reply_network,depth 3,1,0.438,cap,400,-292,3.0,3.0
+slot20581@21,reply_none,reply_network,depth 3,1,0.0,royal,179,-1251,3.0,3.0
+slot20769@30,reply_none,reply_network,depth 3,1,0.0,royal,196,-1206,3.0,3.0
+slot20591@19,reply_none,reply_network,depth 3,1,0.728,cap,400,1153,3.0,3.0
+slot20934@15,reply_none,reply_network,depth 3,1,0.646,cap,400,672,3.0,3.0
+slot20432@28,reply_none,reply_network,depth 3,1,0.067,lead,351,-2361,3.0,3.0
+slot21013@36,reply_none,reply_network,depth 3,1,0.253,cap,400,-1317,3.0,3.0
+slot20572@53,reply_none,reply_network,depth 3,1,0.421,cap,400,-301,3.0,3.0
+slot21103@41,reply_none,reply_network,depth 3,1,0.505,cap,400,15,3.0,3.0
+slot20512@22,reply_none,reply_network,depth 3,1,0.0,royal,176,-2189,3.0,3.0
+slot20977@24,reply_none,reply_network,depth 3,1,0.932,lead,208,2931,3.0,3.0
+slot20589@13,reply_none,reply_network,depth 3,1,0.329,cap,400,-867,3.0,3.0
+slot20843@33,reply_none,reply_network,depth 3,1,0.191,cap,400,-1401,3.0,3.0
+slot21070@39,reply_none,reply_network,depth 3,1,0.116,cap,400,-2283,3.0,3.0
+slot20686@26,reply_none,reply_network,depth 3,1,0.127,cap,400,-2196,3.0,3.0
+slot20746@13,reply_none,reply_network,depth 3,1,0.75,cap,400,1324,3.0,3.0
+slot20963@32,reply_none,reply_network,depth 3,1,0.471,cap,400,-130,3.0,3.0
+slot20892@25,reply_none,reply_network,depth 3,1,0.06,lead,264,-2412,3.0,3.0
+slot20770@12,reply_none,reply_network,depth 3,1,0.5,draw,31,-520,3.0,3.0
+slot21022@43,reply_none,reply_network,depth 3,1,0.5,draw,19,-134,3.0,3.0
+slot20952@48,reply_none,reply_network,depth 3,1,0.068,lead,69,-3330,3.0,3.0
+slot20847@39,reply_none,reply_network,depth 3,1,0.068,lead,310,-2594,3.0,3.0
+slot20867@37,reply_none,reply_network,depth 3,1,0.663,cap,400,747,3.0,3.0
+slot20884@24,reply_none,reply_network,depth 3,1,0.322,cap,400,-786,3.0,3.0
+slot20874@22,reply_none,reply_network,depth 3,1,0.625,cap,400,627,3.0,3.0
+slot20999@23,reply_none,reply_network,depth 3,1,0.029,lead,134,-4405,3.0,3.0
+slot21069@13,reply_none,reply_network,depth 3,1,0.362,cap,400,-673,3.0,3.0
+slot20455@47,reply_none,reply_network,depth 3,1,0.784,cap,400,1284,3.0,3.0
+slot20607@21,reply_none,reply_network,depth 3,1,0.0,royal,115,-1841,3.0,3.0
+slot20960@40,reply_none,reply_network,depth 3,1,0.628,cap,400,445,3.0,3.0
+slot21106@16,reply_none,reply_network,depth 3,1,0.177,cap,400,-1508,3.0,3.0
+slot21024@45,reply_none,reply_network,depth 3,1,0.681,cap,400,797,3.0,3.0
+slot21011@37,reply_none,reply_network,depth 3,1,0.5,draw,38,-125,3.0,3.0
+slot20956@45,reply_none,reply_network,depth 3,1,1.0,royal,228,1120,3.0,3.0
+slot20743@31,reply_none,reply_network,depth 3,1,0.391,cap,400,-514,3.0,3.0
+slot20737@25,reply_none,reply_network,depth 3,1,0.0,royal,375,-160,3.0,3.0
+slot20672@27,reply_none,reply_network,depth 3,1,0.762,cap,400,1152,3.0,3.0
+slot20978@13,reply_none,reply_network,depth 3,0,0.056,lead,287,-3008,3.0,3.0
+slot21004@47,reply_none,reply_network,depth 3,0,0.221,cap,400,-1466,3.0,3.0
+slot20830@31,reply_none,reply_network,depth 3,0,0.074,lead,267,-2705,3.0,3.0
+slot20964@46,reply_none,reply_network,depth 3,0,0.0,royal,387,-2350,3.0,3.0
+slot20581@21,reply_none,reply_network,depth 3,0,0.5,draw,29,220,3.0,3.0
+slot20769@30,reply_none,reply_network,depth 3,0,0.076,lead,392,-2420,3.0,3.0
+slot20591@19,reply_none,reply_network,depth 3,0,0.15,cap,400,-2061,3.0,3.0
+slot20934@15,reply_none,reply_network,depth 3,0,0.327,cap,400,-687,3.0,3.0
+slot20432@28,reply_none,reply_network,depth 3,0,0.519,cap,400,85,3.0,3.0
+slot21013@36,reply_none,reply_network,depth 3,0,0.064,lead,140,-2988,3.0,3.0
+slot20572@53,reply_none,reply_network,depth 3,0,0.5,draw,64,-140,3.0,3.0
+slot21103@41,reply_none,reply_network,depth 3,0,0.935,lead,242,2757,3.0,3.0
+slot20512@22,reply_none,reply_network,depth 3,0,0.269,cap,400,-978,3.0,3.0
+slot20977@24,reply_none,reply_network,depth 3,0,0.065,lead,168,-2988,3.0,3.0
+slot20589@13,reply_none,reply_network,depth 3,0,0.698,cap,400,1022,3.0,3.0
+slot20843@33,reply_none,reply_network,depth 3,0,0.07,lead,388,-2276,3.0,3.0
+slot21070@39,reply_none,reply_network,depth 3,0,0.0,royal,228,-625,3.0,3.0
+slot20686@26,reply_none,reply_network,depth 3,0,0.19,cap,400,-1526,3.0,3.0
+slot20746@13,reply_none,reply_network,depth 3,0,0.5,draw,42,315,3.0,3.0
+slot20963@32,reply_none,reply_network,depth 3,0,0.867,cap,400,2210,3.0,3.0
+slot20892@25,reply_none,reply_network,depth 3,0,0.142,cap,400,-1564,3.0,3.0
+slot20770@12,reply_none,reply_network,depth 3,0,0.124,cap,400,-2352,3.0,3.0
+slot21022@43,reply_none,reply_network,depth 3,0,0.5,draw,25,39,3.0,3.0
+slot20952@48,reply_none,reply_network,depth 3,0,0.946,lead,117,3535,3.0,3.0
+slot20847@39,reply_none,reply_network,depth 3,0,0.618,cap,400,319,3.0,3.0
+slot20867@37,reply_none,reply_network,depth 3,0,0.736,cap,400,984,3.0,3.0
+slot20884@24,reply_none,reply_network,depth 3,0,0.075,lead,286,-2857,3.0,3.0
+slot20874@22,reply_none,reply_network,depth 3,0,0.373,cap,400,-597,3.0,3.0
+slot20999@23,reply_none,reply_network,depth 3,0,0.684,cap,400,967,3.0,3.0
+slot21069@13,reply_none,reply_network,depth 3,0,0.075,lead,285,-2946,3.0,3.0
+slot20455@47,reply_none,reply_network,depth 3,0,0.5,draw,23,62,3.0,3.0
+slot20607@21,reply_none,reply_network,depth 3,0,0.5,draw,75,302,3.0,3.0
+slot20960@40,reply_none,reply_network,depth 3,0,0.098,cap,400,-2171,3.0,3.0
+slot21106@16,reply_none,reply_network,depth 3,0,0.073,lead,354,-2448,3.0,3.0
+slot21024@45,reply_none,reply_network,depth 3,0,0.062,lead,257,-2886,3.0,3.0
+slot21011@37,reply_none,reply_network,depth 3,0,0.5,draw,16,328,3.0,3.0
+slot20956@45,reply_none,reply_network,depth 3,0,0.0,royal,118,-1801,3.0,3.0
+slot20743@31,reply_none,reply_network,depth 3,0,0.0,royal,316,3591,3.0,3.0
+slot20737@25,reply_none,reply_network,depth 3,0,0.07,lead,337,-2434,3.0,3.0
+slot20672@27,reply_none,reply_network,depth 3,0,0.065,lead,107,-3222,3.0,3.0
+slot20691@58,reply_none,reply_network,depth 3,1,0.284,cap,400,-918,3.0,3.0
+slot20519@34,reply_none,reply_network,depth 3,1,0.939,lead,234,3460,3.0,3.0
+slot20937@12,reply_none,reply_network,depth 3,1,0.0,royal,44,1394,3.0,3.0
+slot21085@12,reply_none,reply_network,depth 3,1,0.068,lead,371,-3200,3.0,3.0
+slot20431@16,reply_none,reply_network,depth 3,1,0.535,cap,400,146,3.0,3.0
+slot20920@21,reply_none,reply_network,depth 3,1,0.5,draw,242,-887,3.0,3.0
+slot20777@44,reply_none,reply_network,depth 3,1,0.349,cap,400,-507,3.0,3.0
+slot20599@59,reply_none,reply_network,depth 3,1,0.0,royal,101,3142,3.0,3.0
+slot21114@32,reply_none,reply_network,depth 3,1,0.171,cap,400,-1374,3.0,3.0
+slot20582@40,reply_none,reply_network,depth 3,1,0.971,lead,254,3719,3.0,3.0
+slot20526@58,reply_none,reply_network,depth 3,1,0.247,cap,400,-1234,3.0,3.0
+slot20839@32,reply_none,reply_network,depth 3,1,0.0,royal,302,-1414,3.0,3.0
+slot21019@32,reply_none,reply_network,depth 3,1,0.937,lead,191,3078,3.0,3.0
+slot20919@24,reply_none,reply_network,depth 3,1,0.5,draw,59,-310,3.0,3.0
+slot21012@25,reply_none,reply_network,depth 3,1,0.5,draw,29,-340,3.0,3.0
+slot20671@49,reply_none,reply_network,depth 3,1,0.047,lead,366,-2657,3.0,3.0
+slot20446@25,reply_none,reply_network,depth 3,1,0.072,lead,336,-2398,3.0,3.0
+slot20654@59,reply_none,reply_network,depth 3,1,0.131,cap,400,-2163,3.0,3.0
+slot20643@49,reply_none,reply_network,depth 3,1,0.79,cap,400,1572,3.0,3.0
+slot20959@19,reply_none,reply_network,depth 3,1,0.056,lead,150,-3361,3.0,3.0
+slot21098@19,reply_none,reply_network,depth 3,1,0.056,lead,288,-3257,3.0,3.0
+slot20864@19,reply_none,reply_network,depth 3,1,0.5,draw,19,212,3.0,3.0
+slot20467@15,reply_none,reply_network,depth 3,1,0.051,lead,206,-3112,3.0,3.0
+slot20664@28,reply_none,reply_network,depth 3,1,0.062,lead,107,-3276,3.0,3.0
+slot20712@14,reply_none,reply_network,depth 3,1,0.045,lead,165,-3597,3.0,3.0
+slot20705@36,reply_none,reply_network,depth 3,1,0.081,cap,400,-2450,3.0,3.0
+slot20914@12,reply_none,reply_network,depth 3,1,0.841,cap,400,1726,3.0,3.0
+slot20445@40,reply_none,reply_network,depth 3,1,0.531,cap,400,131,3.0,3.0
+slot20885@28,reply_none,reply_network,depth 3,1,0.061,lead,97,-3492,3.0,3.0
+slot20982@40,reply_none,reply_network,depth 3,1,0.179,cap,400,-1803,3.0,3.0
+slot20498@38,reply_none,reply_network,depth 3,1,0.892,cap,400,1799,3.0,3.0
+slot21023@17,reply_none,reply_network,depth 3,1,0.661,cap,400,678,3.0,3.0
+slot20778@22,reply_none,reply_network,depth 3,1,0.0,royal,358,396,3.0,3.0
+slot20848@28,reply_none,reply_network,depth 3,1,0.057,lead,191,-3291,3.0,3.0
+slot20891@39,reply_none,reply_network,depth 3,1,0.064,lead,170,-2934,3.0,3.0
+slot21113@49,reply_none,reply_network,depth 3,1,0.07,lead,352,-2705,3.0,3.0
+slot20995@58,reply_none,reply_network,depth 3,1,0.465,cap,400,-157,3.0,3.0
+slot21105@29,reply_none,reply_network,depth 3,1,0.909,cap,400,2224,3.0,3.0
+slot20663@57,reply_none,reply_network,depth 3,1,0.944,lead,205,3028,3.0,3.0
+slot20592@21,reply_none,reply_network,depth 3,1,0.075,lead,74,-3205,3.0,3.0
+slot20691@58,reply_none,reply_network,depth 3,0,0.037,lead,226,-3943,3.0,3.0
+slot20519@34,reply_none,reply_network,depth 3,0,0.043,lead,254,-3528,3.0,3.0
+slot20937@12,reply_none,reply_network,depth 3,0,0.0,royal,35,345,3.0,3.0
+slot21085@12,reply_none,reply_network,depth 3,0,0.073,cap,400,-2782,3.0,3.0
+slot20431@16,reply_none,reply_network,depth 3,0,0.065,lead,334,-3070,3.0,3.0
+slot20920@21,reply_none,reply_network,depth 3,0,0.929,lead,218,2401,3.0,3.0
+slot20777@44,reply_none,reply_network,depth 3,0,0.5,draw,19,-34,3.0,3.0
+slot20599@59,reply_none,reply_network,depth 3,0,0.056,lead,207,-3247,3.0,3.0
+slot21114@32,reply_none,reply_network,depth 3,0,1.0,royal,364,2006,3.0,3.0
+slot20582@40,reply_none,reply_network,depth 3,0,0.0,royal,259,-2161,3.0,3.0
+slot20526@58,reply_none,reply_network,depth 3,0,1.0,royal,306,-531,3.0,3.0
+slot20839@32,reply_none,reply_network,depth 3,0,1.0,royal,80,388,3.0,3.0
+slot21019@32,reply_none,reply_network,depth 3,0,0.244,cap,400,-1068,3.0,3.0
+slot20919@24,reply_none,reply_network,depth 3,0,0.215,cap,400,-1481,3.0,3.0
+slot21012@25,reply_none,reply_network,depth 3,0,0.492,cap,400,-34,3.0,3.0
+slot20671@49,reply_none,reply_network,depth 3,0,0.062,cap,400,-1892,3.0,3.0
+slot20446@25,reply_none,reply_network,depth 3,0,0.5,draw,242,582,3.0,3.0
+slot20654@59,reply_none,reply_network,depth 3,0,0.5,draw,17,-29,3.0,3.0
+slot20643@49,reply_none,reply_network,depth 3,0,0.0,royal,208,-1857,3.0,3.0
+slot20959@19,reply_none,reply_network,depth 3,0,0.379,cap,400,-580,3.0,3.0
+slot21098@19,reply_none,reply_network,depth 3,0,0.561,cap,400,261,3.0,3.0
+slot20864@19,reply_none,reply_network,depth 3,0,0.059,lead,109,-3202,3.0,3.0
+slot20467@15,reply_none,reply_network,depth 3,0,1.0,royal,173,-846,3.0,3.0
+slot20664@28,reply_none,reply_network,depth 3,0,0.156,cap,400,-1818,3.0,3.0
+slot20712@14,reply_none,reply_network,depth 3,0,0.5,draw,307,-131,3.0,3.0
+slot20705@36,reply_none,reply_network,depth 3,0,0.5,draw,47,-289,3.0,3.0
+slot20914@12,reply_none,reply_network,depth 3,0,0.084,cap,400,-2480,3.0,3.0
+slot20445@40,reply_none,reply_network,depth 3,0,0.0,royal,393,-1783,3.0,3.0
+slot20885@28,reply_none,reply_network,depth 3,0,0.072,lead,256,-3164,3.0,3.0
+slot20982@40,reply_none,reply_network,depth 3,0,0.164,cap,400,-1581,3.0,3.0
+slot20498@38,reply_none,reply_network,depth 3,0,0.11,cap,400,-2379,3.0,3.0
+slot21023@17,reply_none,reply_network,depth 3,0,0.055,lead,387,-3027,3.0,3.0
+slot20778@22,reply_none,reply_network,depth 3,0,0.831,cap,400,1843,3.0,3.0
+slot20848@28,reply_none,reply_network,depth 3,0,0.263,cap,400,-838,3.0,3.0
+slot20891@39,reply_none,reply_network,depth 3,0,0.0,royal,114,-2211,3.0,3.0
+slot21113@49,reply_none,reply_network,depth 3,0,0.465,cap,400,-144,3.0,3.0
+slot20995@58,reply_none,reply_network,depth 3,0,0.08,cap,400,-2567,3.0,3.0
+slot21105@29,reply_none,reply_network,depth 3,0,1.0,royal,139,507,3.0,3.0
+slot20663@57,reply_none,reply_network,depth 3,0,0.059,lead,149,-2963,3.0,3.0
+slot20592@21,reply_none,reply_network,depth 3,0,0.578,cap,400,400,3.0,3.0

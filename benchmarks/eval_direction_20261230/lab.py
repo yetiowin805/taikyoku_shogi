@@ -6,6 +6,8 @@ lab.py readout                        sums and deltas output -> u_early.f32, u_l
 lab.py evidence                       track, dump, squares and net_*.f32 -> positions.csv.xz, placements.npz, states.csv
 lab.py losses                         track output -> losses.csv.xz
 lab.py tables                         net_*.f32 and the evidence -> smooth_*.f32, new_*.f32
+lab.py cheap                          net_*.f32 and new_*.f32 -> share of small pieces worth less than nothing
+lab.py boards                         takeover.txt, the boards for fresh players
 lab.py models                         a checkpoint for every trial evaluation
 lab.py jobs CANDIDATE OPPONENT MS N   jobs.jsonl: the first N openings, colours swapped
 """
@@ -249,6 +251,29 @@ def tables():
         cells.astype("<f4").tofile(f"{name}.f32")
 
 
+def cheap():
+    """How much of the board's small change each table makes worth less than nothing."""
+    d = np.load(HERE / "placements.npz")
+    price, king = drift.placements()[1:3]
+    seen = d["seen"].astype(float)
+    small = (price < 10) & ~king
+    for name in ("net", "new"):
+        for phase, visits in zip(("early", "late"), seen, strict=True):
+            cells = np.fromfile(f"{name}_{phase}.f32", "<f4").reshape(-1, SQUARES)[small]
+            worth = price[small][:, None] + cells
+            print(name, phase, f"{np.average(worth < 0, weights=visits[small]):.0%} of pieces priced under 10")
+
+
+def boards():
+    """Up to six positions a game, picked by hash, with a lead under 1,500: fresh players take over from here."""
+    d = drift.positions()
+    ordinary = (d.source == "new") & (d.split != "holdout") & (d.now.abs() <= 1500) & d.turn.between(10, 500)
+    d = d[ordinary]
+    d = d.assign(order=[pick(f"takeover/{s}/{t}", 10**9) for s, t in zip(d.slot, d.turn, strict=True)])
+    d = d.sort_values(["slot", "order"]).groupby("slot").head(6).sort_values(["slot", "turn"])
+    Path("takeover.txt").write_text("".join(f"{s} {t}\n" for s, t in zip(d.slot, d.turn, strict=True)))
+
+
 def models():
     for name, (recipe, network, table, prices) in TRIALS.items():
         model = json.loads(kit("model", recipe[0], "6Cm.nnue", *recipe[1:]))
@@ -281,7 +306,7 @@ def jobs(candidate, opponent, ms, pairs):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="action", required=True)
-    for action in (games, readout, evidence, losses, tables, models):
+    for action in (games, readout, evidence, losses, tables, cheap, boards, models):
         commands.add_parser(action.__name__)
     match = commands.add_parser("jobs")
     match.add_argument("candidate")
