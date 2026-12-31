@@ -1,9 +1,12 @@
 """Build the policy_v6 trials: existing policy agents that also see a Shitennou's quiet mates (#366).
 
 Each trial comes with pair.json, a tournament manifest of the trial and its parent.
+--price adds the conditional Shitennou price of #373. Its parent may already have the mates,
+and then the pair tests the price alone.
 """
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 
@@ -14,17 +17,25 @@ GENERATION = "policy_v6"
 PARENTS = ("pol3_6CmW10_Reply20H_NQF", "pol3_6CmW10_Top10H_NQ")
 
 
-def cohort(models, parents):
+def cohort(models, parents, price=None):
     for parent_id in parents:
         path = models[parent_id]
         model = json.loads(path.read_text())
         policy = model["weights"].get("policy_v1")
-        if model["name"] != parent_id or not policy or policy.get("shitennou_mates"):
+        if model["name"] != parent_id or not policy:
             raise ValueError(f"Unexpected policy parent: {parent_id}")
+        added = [] if policy.get("shitennou_mates") else ["Mates"]
+        if price:
+            added.append("Price{}s{}".format(*price).replace("-", "m"))
+        if not added or model["weights"].get("shitennou_price"):
+            raise ValueError(f"{parent_id} already has these settings")
         nnue = model["weights"]["nnue"]
         nnue["file"] = str((path.parent / nnue["file"]).resolve(strict=True))
         policy["shitennou_mates"] = True
-        model["name"] = f"pol6_{parent_id.split('_', 1)[1]}_Mates"
+        name = model["name"] = "_".join(["pol6", parent_id.split("_", 1)[1], *added])
+        if price:
+            model["weights"]["shitennou_price"] = dict(zip(("last", "spare"), price, strict=True))
+            model["weights"]["weight_seed"] = int(hashlib.sha256(name.encode()).hexdigest()[:12], 16)
         yield GENERATION, model
 
 
@@ -33,10 +44,17 @@ def main():
     parser.add_argument("run", type=Path, help="tournament run whose state.json lists the parents")
     parser.add_argument("output", type=Path)
     parser.add_argument("parents", nargs="*", default=PARENTS, help="entrant IDs, by default the two tested")
+    parser.add_argument(
+        "--price",
+        type=int,
+        nargs=2,
+        metavar=("LAST", "SPARE"),
+        help="points for a Shitennou against a last royal, and for each one against a spare; tested at 600 -300",
+    )
     args = parser.parse_args()
     entrants = json.loads((args.run / "state.json").read_text())["entrants"]
     models = {entry["id"]: Path(entry["model"]).resolve() for entry in entrants}
-    trials = list(cohort(models, args.parents))
+    trials = list(cohort(models, args.parents, args.price))
     write_cohort(args.output, trials, [GENERATION], indent=None)
     for parent_id, (_, model) in zip(args.parents, trials, strict=True):
         directory = (args.output / model["name"]).resolve()

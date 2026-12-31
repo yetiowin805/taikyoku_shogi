@@ -4,7 +4,7 @@ use std::{
     fs,
     path::{Path, PathBuf},
     sync::{
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
         Arc,
     },
     time::{Duration, Instant},
@@ -17,15 +17,18 @@ use taikyoku_shogi::training::{
 struct Fixture(PathBuf);
 impl Fixture {
     fn new() -> Self {
+        // Tests start together, so the clock alone can give two of them the same folder.
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
         let p = std::env::temp_dir().join(format!(
-            "rolling-{}-{}",
+            "rolling-{}-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap()
-                .as_nanos()
+                .as_nanos(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
         ));
-        fs::create_dir_all(&p).unwrap();
+        fs::create_dir(&p).unwrap();
         Self(p)
     }
     fn bundle(&self, name: &str) -> EngineBundle {

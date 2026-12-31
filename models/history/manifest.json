@@ -264,6 +264,12 @@
       "git": "cfa65c7b0532bd0acaa77b7709f4ac9b0f5d7088",
       "kind": "logic",
       "summary": "Before policy_v5.1 phase tables and residual blends."
+    },
+    {
+      "id": "LOGIC_PRE_SHITENNOU_PRICE",
+      "git": "ff69f2974a299b323c4034bd71322701882b15b2",
+      "kind": "logic",
+      "summary": "Before the opt-in Shitennou price that depends on the enemy's royals."
     }
   ]
 }
