@@ -21,6 +21,13 @@ Its [search question](../benchmarks/policy_next_20261230/search.md) has an
 
 ## Evaluation
 
+- [Where is the next evaluation gain?](../benchmarks/eval_direction_20261230/README.md) **Start here.**
+  - **Can a lookup table and a side-to-move bonus replace the network?** **Ready to build.** They scored
+    60.6% ± 1.8 against `Reply20H_NQF` in 320 scratch games at equal time. The gain is in material, so watch
+    how the games end in the tournament.
+  - **Can an evaluator learn from fresh players?** Two unlike agents that continue the same recorded board
+    agree on a long-term favourite, by about 300 points. The network sees none of it. Next: a pilot on 2,000
+    boards.
 - [Which material values survive a change of playing style?](material-outcomes.md)
   In [4,146 self-play games](../benchmarks/piece_prices_20261226/README.md) from randomly
   altered positions, most current prices held at 100 ms a move. The same test at 15 ms was
@@ -101,12 +108,6 @@ Its [search question](../benchmarks/policy_next_20261230/search.md) has an
 - **Can the last ply be cheaper once the cap is on?** Listing captures first and
   skipping hopeless ones [scored about 58%](../benchmarks/after_the_cap_20261226/README.md#4-a-cheaper-last-ply)
   over 64 scratch games.
-- **Is 1% still the right network scale?** No agent has tried 10% since the prices
-  were refitted. [Scratch matches](../benchmarks/after_the_cap_20261226/README.md#5-a-stronger-network-under-the-cap)
-  gave it 52% to 57%.
-- **How often does the 1% network change a decision?** Compare against a
-  material-only control and a tie-breaker of similar magnitude. Check whether
-  skipping network work near the leaves translates into strength at equal time.
 
 ## Tournament
 
