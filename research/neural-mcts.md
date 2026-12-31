@@ -7,6 +7,10 @@ tested parts of this plan on the 240 recent games. Scores from our own search ta
 played moves did, so step 1 should label positions by search. A first tree-search prototype lost ground as
 thinking time rose.
 
+**Update, 31 December 2026.** [A second study](../benchmarks/tree_search_20261231/README.md) covers step 3. The
+prototype never considered some refutations and paid for exact scores that alpha–beta avoids. With both fixed,
+the tree still loses to alpha–beta at one and three seconds a move, so do not start self-play from it.
+
 Keep improving alpha–beta while testing whether a small network can narrow
 the search enough to make Monte Carlo tree search (MCTS) competitive at 1+1.
 The first useful result could be a better move ordering model for alpha–beta.
