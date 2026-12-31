@@ -83,7 +83,7 @@ def swing():
     """How far the score moves between odd and even depths, side to move's view."""
     d = read("swing.csv")
     d["score"] *= np.where(d.turn % 2 == 1, 1, -1)
-    for (model, late), g in d.groupby(["model", d.turn >= 100], sort=False):
+    for (model, late), g in d[d.model != "new"].groupby(["model", d.turn >= 100], sort=False):
         w = g[g.score.abs() < 5000].pivot(index=["slot", "turn"], columns="depth", values="score").dropna()
         cells = []
         for a, b in ((1, 2), (3, 2)):
@@ -108,33 +108,96 @@ def swaps():
         )
 
 
-def playouts():
-    """How much of the material to come is decided by the position, and how much of that is seen."""
-    d = read("playouts.csv.xz")
-    for h in (16, 32, 60, 100):
-        d["change"] = (d[f"m{h}"] + d[f"w{h}"] - d.start - d.walk0).clip(-3000, 3000)
-        w = d.pivot(index=["slot", "turn"], columns=["style", "rep"], values="change").dropna()
-        w = w - w.mean()
-        total = (w**2).mean().mean()
-        styles = w.columns.levels[0]
-        rng = np.random.default_rng(0)
-        draws = []
-        game = w.index.get_level_values(0)
-        rows = [np.where(game == g)[0] for g in game.unique()]
-        for i in range(501):
-            chosen = rng.integers(0, len(rows), len(rows))
-            q = w if i == 0 else w.iloc[np.concatenate([rows[j] for j in chosen])]
-            own = []
-            for s in styles:
-                c = np.cov(q[s].values.T)
-                own.append(c[np.triu_indices(len(c), 1)].mean())
-            cross = (q[styles[0]].mean(axis=1) * q[styles[1]].mean(axis=1)).mean()
-            draws.append([*own, cross])
-        draws = np.array(draws) / total
-        cells = [f"{100 * m:.0f}% ± {100 * e:.0f}" for m, e in zip(draws[0], draws[1:].std(0), strict=True)]
-        print(
-            f"  {h:3} plies, sd {total**0.5:.0f}: repeats for {styles[0]} {cells[0]}, for {styles[1]} {cells[1]}, across both {cells[2]}  n={len(w)}"
+def moved(d, first, last):
+    """Change of lead between two plies of a continuation, Black's view."""
+    at = lambda h: d.start + d.walk0 if h == 0 else d[f"m{h}"] + d[f"w{h}"]  # noqa: E731 - used twice, next line
+    return (at(last) - at(first)).clip(-3000, 3000)
+
+
+def shared(w, known, game, repeats=300):
+    """Variance of the mean continuation that two agents have in common once `known` is accounted for."""
+    x = np.column_stack([np.ones(len(w)), known])
+    first = np.array([style == w.columns[0][0] for style, _ in w.columns])
+    groups = [np.where(game == g)[0] for g in np.unique(game)]
+    rng, out = np.random.default_rng(0), []
+    for i in range(repeats + 1):
+        rows = (
+            np.arange(len(w))
+            if i == 0
+            else np.concatenate([groups[j] for j in rng.integers(0, len(groups), len(groups))])
         )
+        y, z = w.values[rows], x[rows]
+        rest = y - (z @ np.linalg.lstsq(z, y.mean(1), rcond=None)[0])[:, None]
+        cross = (rest[:, first].mean(1) * rest[:, ~first].mean(1)).mean()
+        out.append(cross * len(rows) / (len(rows) - x.shape[1]))
+    return out[0], np.std(out[1:])
+
+
+def playouts():
+    """How much of the material to come does the position decide, and how much of that can we see?"""
+    d = read("playouts.csv.xz")
+    s = read("swing.csv").set_index(["model", "depth", "slot", "turn"]).sort_index()
+    none, network, new = (s.loc[k] for k in (("none", 3), ("v10", 3), ("new", 1)))
+    side = pd.Series(np.where(none.index.get_level_values(1) % 2 == 1, 1.0, -1.0), none.index)
+    left = d.groupby(["slot", "turn"]).pieces.first() / 700
+    terms = pd.DataFrame({"lead": none.static, "side": side, "lead late": none.static * left, "side late": side * left})
+    extra = {
+        "nothing": [],
+        "lead, side to move, pieces left": [],
+        "and the network": [network.static - none.static],
+        "and the new tables": [new.static - none.static],
+        "and the depth-3 score": [none.score.clip(-5000, 5000)],
+    }
+    for first, last in ((0, 100), (16, 100)):
+        w = (
+            d.assign(y=moved(d, first, last))
+            .pivot(index=["slot", "turn"], columns=["style", "rep"], values="y")
+            .dropna()
+        )
+        total = ((w - w.mean()) ** 2).mean().mean()
+        own = np.mean([np.cov(w[k].values.T)[np.triu_indices(3, 1)].mean() for k in w.columns.levels[0]])
+        print(
+            f"plies {first} to {last}: sd {total**0.5:.0f}, {100 * own / total:.0f}% repeats when the same agent replays it"
+        )
+        for label, columns in extra.items():
+            known = np.zeros((len(w), 0)) if label == "nothing" else terms.loc[w.index].values
+            known = np.column_stack([known, *[c.loc[w.index].values for c in columns]])
+            v, se = shared(w, known, w.index.get_level_values(0).values)
+            print(
+                f"  decided by the position, given {label:32}{100 * v / total:4.0f}% ± {100 * se / total:.0f}  sd {max(v, 0) ** 0.5:.0f}"
+            )
+
+
+TAKEOVER = ["net", "smooth", "rest", "new", "fitted", "stuck_major", "safe_major", "major_back", "promo_total"]
+
+
+def takeover():
+    """The drift test again, but with fresh players on both sides from the moment the feature is read."""
+    d = positions()
+    d = d.assign(rest=d.table - d.smooth, new=new_score(d, Terms(d)))
+    d = d.assign(fitted=d.new - d.early)[d.source == "new"].set_index(["slot", "turn"])
+    c = read("takeover.csv.xz")
+    print("later lead per standard deviation (t); the recorded column uses the same boards")
+    for first, last in ((0, 100), (16, 100)):
+        w = c.assign(y=moved(c, first, last)).pivot(index=["slot", "turn"], columns="style", values="y").dropna()
+        q = d.loc[w.index].reset_index()
+        x = base(q, q.now.values)
+        print(
+            f"plies {first} to {last}, {len(w)} boards, {q.slot.nunique()} games"
+            + "".join(f"{s:>18}" for s in [*w.columns, "both"])
+        )
+        for f in TAKEOVER:
+            column = (q[f] / q[f].std()).values
+            cells = []
+            for y in (*w.values.T, w.values.mean(1)):
+                b, se = ols(np.column_stack([x, column]), y, q.slot.values)
+                cells.append(f"{b[-1]:.0f} ({b[-1] / se[-1]:.1f})")
+            r = slopes(q, [f], 0 if first == 0 else 20, 170)
+            print(
+                f"  {f:14}sd {q[f].std():6.0f}"
+                + "".join(f"{v:>18}" for v in cells)
+                + f"   recorded {r[0][0]:.0f} ({r[0][0] / r[1][0]:.1f})"
+            )
 
 
 def network():
