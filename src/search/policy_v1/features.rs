@@ -542,3 +542,52 @@ fn approx(st: &GameState, w: &EvalWeights, mvs: &[Move], om: &[Move]) -> Vec<f32
         })
         .collect()
 }
+
+/// Policy v5. Mirror the labeler's two capture lists on the post-move board.
+/// Only the best raw gain per destination contributes to the top two.
+pub(super) fn exact(
+    st: &GameState,
+    w: &EvalWeights,
+    moves: &[Move],
+    indices: &[usize],
+) -> Vec<[f32; 10]> {
+    let mut pos = st.clone();
+    let mut buf = Vec::new();
+    let mut def = Def::new();
+    let mut gains = std::collections::HashMap::new();
+    let mut rows = vec![[0.; 10]; moves.len()];
+    for &i in indices {
+        let undo = pos
+            .make_move_for_search_with_weights(moves[i].clone(), w)
+            .expect("legal policy candidate");
+        for (side, row) in [&pos, &pos.with_opponent_turn()]
+            .into_iter()
+            .zip(rows[i].chunks_exact_mut(5))
+        {
+            let (gain, _, royal) = best_take(side, w, &mut buf, &mut def);
+            gains.clear();
+            for m in &buf {
+                let c = capture(side.get_board(), m, w);
+                let e = gains.entry(m.to).or_insert(0f32);
+                *e = e.max(c.enemy - c.own);
+            }
+            let mut best = [0f32; 2];
+            for &g in gains.values() {
+                if g > best[0] {
+                    best = [g, best[0]];
+                } else {
+                    best[1] = best[1].max(g);
+                }
+            }
+            row.copy_from_slice(&[
+                lg(gain),
+                lg(best[0]),
+                lg(best[1]),
+                lg(gains.len() as f32),
+                f32::from(royal),
+            ]);
+        }
+        pos.unmake_move_for_search(undo);
+    }
+    rows
+}
