@@ -8,6 +8,10 @@ earlier proposals, including experiments that have since run.
 [Royal escape routes and Shitennou attacks](../benchmarks/royal_escape_20261230/README.md)
 asks whether maintaining perpendicular exits is worth more than simply keeping
 safe squares available. Includes 410 endings and a reproducible measurement.
+The [answer](../benchmarks/royal_safety_20261231/README.md) is no. Perpendicular exits predict next to
+nothing once safe squares are counted. **Ready to build** instead: two search rules that see a Shitennou's quiet mate.
+They scored 53.6% ± 0.9 at 800 ms a move from positions where a last royal first meets one, worth about 8 Elo over
+whole games. The report has the starts for a targeted match.
 
 The [30 December offline kit](../benchmarks/policy_next_20261230/README.md) includes
 corrected-rules replays, ratings and all sixteen policy v3 controls. Use it to
@@ -93,7 +97,8 @@ or [decide what the next evaluator should learn](../benchmarks/policy_next_20261
   Compare their [destination and route rules](../src/search/v8x3.rs) on fresh
   games. [Slot 7773](archive/FUTURE_NOTES.md#quiescence-can-stop-one-move-before-a-major-recapture)
   is a useful regression case.
-- **Can we detect danger to the last royal earlier?** Recheck the
+- **Can we detect danger to the last royal earlier?** Against a Shitennou, [not from the board](../benchmarks/royal_safety_20261231/README.md#is-the-geometry-predictive):
+  the warning comes under 20 plies before the end. Other attackers are open. Recheck the
   [older examples of conversion, traps and jumping attacks](archive/FUTURE_NOTES.md#recurring-game-review-conversion-and-tactical-awareness-2026-11-13)
   on current agents. In [replays](../benchmarks/after_the_cap_20261226/README.md#6-repeated-attacks-on-the-last-royal),
   the game was usually not lost yet at the third attack. Start with the [game corpus](../benchmarks/search_review_20261224/corpus/README.md)

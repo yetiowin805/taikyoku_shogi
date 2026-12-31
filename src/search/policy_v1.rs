@@ -101,6 +101,8 @@ impl RootCuts {
 #[serde(deny_unknown_fields)]
 struct Descriptor {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    exact: Option<ExactPolicy>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     control: Option<super::policy_v3::Control>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     giveaway: Option<super::Giveaway>,
@@ -111,7 +113,22 @@ struct Descriptor {
     second: Option<net::Weights>,
 }
 
+/// Policy v5 exact capture reranking. Tiny uses a single small interior policy.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ExactPolicy {
+    mode: ExactMode,
+    weights: net::Weights,
+}
+#[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize, Deserialize)]
+enum ExactMode {
+    Root,
+    Deep,
+    Tiny,
+}
+
 struct Loaded {
+    exact: Option<net::Net>,
     data: Descriptor,
     first: Option<net::Net>,
     second: Option<net::Net>,
@@ -135,7 +152,17 @@ impl<'de> Deserialize<'de> for Policy {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         use serde::de::Error;
         let data = Descriptor::deserialize(d)?;
+        let mode = data.exact.as_ref().map(|x| x.mode);
+        if mode.is_some()
+            && !matches!(
+                data.recipe,
+                Recipe::Top10H | Recipe::Top10X | Recipe::Reply20H
+            )
+        {
+            return Err(D::Error::custom("invalid exact policy recipe"));
+        }
         let expected = match data.recipe {
+            _ if mode == Some(ExactMode::Tiny) => (true, false),
             Recipe::Exchange | Recipe::ThreatLMR => (false, false),
             Recipe::Tiny10H | Recipe::Quiet30 => (true, false),
             r if r.full_only() => (false, true),
@@ -156,7 +183,19 @@ impl<'de> Deserialize<'de> for Policy {
             .map(|w| w.prepare(128))
             .transpose()
             .map_err(D::Error::custom)?;
+        let exact = data
+            .exact
+            .as_ref()
+            .map(|x| {
+                x.weights.prepare_dense(
+                    if x.mode == ExactMode::Tiny { 32 } else { 128 },
+                    features::DENSE + 10,
+                )
+            })
+            .transpose()
+            .map_err(D::Error::custom)?;
         Ok(Self(Arc::new(Loaded {
+            exact,
             data,
             first,
             second,
@@ -308,18 +347,39 @@ impl Policy {
         } else {
             let data = &self.0.data;
             let mut f = features::features(st, w, moves, &ctx.policy_path.0);
-            if let (Some(first), Some(weights)) = (&self.0.first, &data.first) {
-                if self.0.second.is_some() {
-                    rank(&mut ranked, |i| first.score::<32>(weights, &f, i));
-                    ranked.truncate(30);
-                } else {
+            let exact = self.0.exact.as_ref().zip(data.exact.as_ref());
+            if root && exact.is_some() {
+                // Don't let the fast policy discard candidates before exact root scoring.
+                f.enrich(st, w, moves, &ranked);
+            } else {
+                if let (Some(first), Some(weights)) = (&self.0.first, &data.first) {
+                    if self.0.second.is_some() {
+                        rank(&mut ranked, |i| first.score::<32>(weights, &f, i));
+                        ranked.truncate(30);
+                    } else {
+                        f.enrich(st, w, moves, &ranked);
+                        rank(&mut ranked, |i| first.score::<32>(weights, &f, i));
+                    }
+                }
+                if let (Some(second), Some(weights)) = (&self.0.second, &data.second) {
                     f.enrich(st, w, moves, &ranked);
-                    rank(&mut ranked, |i| first.score::<32>(weights, &f, i));
+                    rank(&mut ranked, |i| second.score::<128>(weights, &f, i));
                 }
             }
-            if let (Some(second), Some(weights)) = (&self.0.second, &data.second) {
-                f.enrich(st, w, moves, &ranked);
-                rank(&mut ranked, |i| second.score::<128>(weights, &f, i));
+            if let Some((net, spec)) =
+                exact.filter(|(_, spec)| root || spec.mode == ExactMode::Deep)
+            {
+                if !root {
+                    ranked.truncate(30);
+                }
+                let extra = features::exact(st, w, moves, &ranked);
+                rank(&mut ranked, |i| {
+                    if spec.mode == ExactMode::Tiny {
+                        net.score_extra::<32>(&spec.weights, &f, i, &extra[i])
+                    } else {
+                        net.score_extra::<128>(&spec.weights, &f, i, &extra[i])
+                    }
+                });
             }
             match recipe {
                 Recipe::Order => {

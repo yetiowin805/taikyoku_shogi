@@ -246,6 +246,12 @@
       "git": "b8908bacdad529f416126a66a718e1b294ed33c0",
       "kind": "logic",
       "summary": "Before policy_v4 root and frontier giveaway experiments on three policy_v3 parents."
+    },
+    {
+      "id": "LOGIC_PRE_POLICY_V5",
+      "git": "adc2baf78bb566fdc74e06017c8d69978e0057af",
+      "kind": "logic",
+      "summary": "Before policy_v5 retrained and exact capture ranking trials."
     }
   ]
 }

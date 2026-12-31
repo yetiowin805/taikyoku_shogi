@@ -1,0 +1,1365 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 880b24d..48dfbe7 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -50,3 +50,9 @@ required-features = ["royal-probes"]
+ [lints.clippy]
+ dbg_macro = "warn"
+ todo = "warn"
++
++[profile.lab]
++inherits = "release"
++lto = false
++codegen-units = 16
++incremental = true
+diff --git a/src/bin/royal_lab.rs b/src/bin/royal_lab.rs
+new file mode 100644
+index 0000000..e238dd8
+--- /dev/null
++++ b/src/bin/royal_lab.rs
+@@ -0,0 +1,23 @@
++use taikyoku_shogi::royal_lab::run;
++fn main() {
++    let args: Vec<String> = std::env::args().skip(1).collect();
++    let args: Vec<&str> = args.iter().map(String::as_str).collect();
++    match args[..] {
++        ["panel", games, stride, first] => {
++            run::panel(games, stride.parse().unwrap(), first.parse().unwrap())
++        }
++        ["finishes", games] => run::finishes(games),
++        ["choose", models, games, wanted, depth, ms] => run::choose(
++            models,
++            games,
++            wanted,
++            depth.parse().unwrap(),
++            ms.parse().unwrap(),
++        ),
++        ["scan", model, games, wanted, ms] => run::scan(model, games, wanted, ms.parse().unwrap()),
++        ["describe", games, wanted] => run::describe(games, wanted),
++        ["positions", games, wanted] => run::positions(games, wanted),
++        ["match", games, jobs, out] => run::play(games, jobs, out),
++        _ => panic!("see src/bin/royal_lab.rs"),
++    }
++}
+diff --git a/src/eval.rs b/src/eval.rs
+index c838595..155e27e 100644
+--- a/src/eval.rs
++++ b/src/eval.rs
+@@ -1061,6 +1061,9 @@ pub struct EvalWeights {
+     /// V10 and v8x5 trials on residual P01 checkpoints only.
+     #[serde(default, skip_serializing_if = "Option::is_none")]
+     pub v10: Option<v10::Trial>,
++    /// LAB: royal safety study switches.
++    #[serde(default)]
++    pub lab: crate::royal_lab::Lab,
+     /// V9 experiments: optional strategic evaluator. The ordinary piece table stays tactical.
+     #[serde(default, skip_serializing_if = "Option::is_none")]
+     pub v9: Option<Box<v9::Model>>,
+@@ -1385,6 +1388,7 @@ impl EvalWeights {
+             nnue_runtime: None,
+             v9: None,
+             v10: None,
++            lab: Default::default(),
+             policy_v1: None,
+             v8_hang: None,
+             v8_threat_floor: None,
+@@ -1551,6 +1555,8 @@ pub struct EvalInc {
+     undev: [f32; 2],
+     royals: [u16; 2],
+     non_royals: [u16; 2],
++    pub(crate) jumpers: [u16; 2],
++    pub(crate) chariots: [u16; 2],
+ }
+ 
+ fn neural_baseline_fresh(board: &Board, weights: &EvalWeights) -> f32 {
+@@ -1573,6 +1579,8 @@ impl EvalInc {
+             undev: [0.0; 2],
+             royals: [0; 2],
+             non_royals: [0; 2],
++            jumpers: [0; 2],
++            chariots: [0; 2],
+         };
+         for color in [Color::Black, Color::White] {
+             for p in board.pieces_by_color(color) {
+@@ -1602,6 +1610,8 @@ impl EvalInc {
+         if let Some(trial) = weights.v10 {
+             self.v10[i] += trial.contribution(piece, weights);
+         }
++        self.jumpers[i] += u16::from(piece.piece_type == PieceType::Shitennou);
++        self.chariots[i] += u16::from(piece.piece_type == PieceType::ChariotSoldier);
+         self.mat[i] += material_piece_value(piece, weights);
+         if self.positional {
+             self.pst[i] += rank_pst_excess(piece, weights);
+@@ -1623,6 +1633,8 @@ impl EvalInc {
+         if let Some(trial) = weights.v10 {
+             self.v10[i] -= trial.contribution(piece, weights);
+         }
++        self.jumpers[i] -= u16::from(piece.piece_type == PieceType::Shitennou);
++        self.chariots[i] -= u16::from(piece.piece_type == PieceType::ChariotSoldier);
+         self.mat[i] -= material_piece_value(piece, weights);
+         if self.positional {
+             self.pst[i] -= rank_pst_excess(piece, weights);
+@@ -1714,6 +1726,7 @@ pub fn evaluate_with_ply(state: &GameState, weights: &EvalWeights, ply: usize) -
+             -material
+         };
+         return (signed.round() as i32
++            + crate::royal_lab::score(state, weights, stm)
+             + acc.scaled_residual(stm, weights.v10.map_or(1., v10::Trial::residual_multiplier)))
+         .clamp(-weights.mate_score / 2, weights.mate_score / 2);
+     }
+diff --git a/src/lib.rs b/src/lib.rs
+index f18a985..43b4559 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -26,6 +26,7 @@ pub mod position;
+ pub mod profile_timers;
+ pub mod random_player;
+ pub mod royal_capture_player;
++pub mod royal_lab;
+ pub mod search;
+ pub mod server;
+ pub mod session_api;
+diff --git a/src/royal_lab.rs b/src/royal_lab.rs
+new file mode 100644
+index 0000000..4a5540d
+--- /dev/null
++++ b/src/royal_lab.rs
+@@ -0,0 +1,479 @@
++//! Offline probes for the royal safety study. Never part of a tournament build.
++use crate::board::Board;
++use crate::game_state::GameState;
++use crate::piece::{Color, Piece, PieceType};
++use crate::position::Position;
++
++pub fn axis(p: Position, q: Position) -> u8 {
++    let x = i32::from(q.file()) - i32::from(p.file());
++    let y = i32::from(q.rank()) - i32::from(p.rank());
++    match (x, y) {
++        (0, 0) => 0,
++        (0, _) => 1,
++        (_, 0) => 2,
++        _ if x == y => 4,
++        _ if x == -y => 8,
++        _ => 0,
++    }
++}
++
++fn aligned(p: Position, q: Position) -> bool {
++    axis(p, q) != 0
++}
++
++/// Squares where a Shitennou at `s` could give check to a royal at `k`:
++/// the crossings of their lines, or every square of a shared line.
++pub fn checking_squares(s: Position, k: Position, out: &mut Vec<Position>) {
++    out.clear();
++    let (sf, sr) = (i32::from(s.file()), i32::from(s.rank()));
++    let (kf, kr) = (i32::from(k.file()), i32::from(k.rank()));
++    let mut add = |f: i32, r: i32| {
++        if (0..36).contains(&f) && (0..36).contains(&r) {
++            let p = Position::new(f as u8, r as u8).unwrap();
++            if p != s && p != k && !out.contains(&p) {
++                out.push(p);
++            }
++        }
++    };
++    if aligned(s, k) {
++        // Already attacking. Every square of the line keeps the check.
++        let (dx, dy) = ((kf - sf).signum(), (kr - sr).signum());
++        for n in -35..=35 {
++            add(sf + dx * n, sr + dy * n);
++        }
++    }
++    // Lines through s: file, rank, rising (f - r), falling (f + r). Same through k.
++    add(sf, kr);
++    add(kf, sr);
++    let (sd, sa, kd, ka) = (sf - sr, sf + sr, kf - kr, kf + kr);
++    for (d, a) in [(sd, ka), (kd, sa)] {
++        if (d + a) % 2 == 0 {
++            add((d + a) / 2, (a - d) / 2);
++        }
++    }
++    for d in [sd] {
++        add(kf, kf - d);
++        add(kr + d, kr);
++    }
++    for a in [sa] {
++        add(kf, a - kf);
++        add(a - kr, kr);
++    }
++    add(sf, sf - kd);
++    add(sr + kd, sr);
++    add(sf, ka - sf);
++    add(ka - sr, sr);
++}
++
++/// One mating square per entry: a Shitennou of `attacker` lands there with check, no royal
++/// step is safe, and nothing but the royal could take it. Other movers' pins are ignored.
++pub fn jump_nets(board: &Board, defender: Color, first_only: bool) -> Vec<(Position, Position)> {
++    let mut found = Vec::new();
++    let Some(k) = board.single_royal(defender) else {
++        return found;
++    };
++    let attacker = defender.opposite();
++    let mut squares = Vec::new();
++    for s in board
++        .iter_pieces_by_color(attacker)
++        .filter(|p| p.piece_type == PieceType::Shitennou)
++    {
++        let mut lifted = board.clone();
++        lifted.remove_piece(s.position);
++        let flights = safe_steps(&lifted, defender, k);
++        checking_squares(s.position, k, &mut squares);
++        for &t in &squares {
++            if board.has_piece_of_color(t, attacker)
++                || flights.iter().any(|&f| f == t || !aligned(f, t))
++            {
++                continue;
++            }
++            let mut after = lifted.clone();
++            after.remove_piece(t);
++            after.place_piece(Piece { position: t, ..s });
++            // Taken by something other than the royal. The royal's own capture needs
++            // a protected landing, and `flights` already covers it.
++            let mut without = after.clone();
++            without.remove_piece(k);
++            if without.is_position_attacked_by_color(t, defender) {
++                continue;
++            }
++            found.push((s.position, t));
++            if first_only {
++                return found;
++            }
++        }
++    }
++    found
++}
++
++/// Squares from which a Shitennou arriving from anywhere would mate, whether or not one exists.
++pub fn latent_nets(board: &Board, defender: Color) -> usize {
++    let Some(k) = board.single_royal(defender) else {
++        return 0;
++    };
++    let attacker = defender.opposite();
++    let mut lifted = board.clone();
++    let jumpers: Vec<_> = board
++        .iter_pieces_by_color(attacker)
++        .filter(|p| p.piece_type == PieceType::Shitennou)
++        .map(|p| p.position)
++        .collect();
++    for p in jumpers {
++        lifted.remove_piece(p);
++    }
++    let flights = safe_steps(&lifted, defender, k);
++    let mut n = 0;
++    for i in 0..36 * 36u16 {
++        let t = Position::new((i % 36) as u8, (i / 36) as u8).unwrap();
++        if t == k
++            || !aligned(t, k)
++            || lifted.has_piece_of_color(t, attacker)
++            || flights.iter().any(|&f| f == t || !aligned(f, t))
++        {
++            continue;
++        }
++        let mut after = lifted.clone();
++        after.remove_piece(t);
++        after.remove_piece(k);
++        after.place_piece(Piece::new(PieceType::Shitennou, attacker, t));
++        n += usize::from(!after.is_position_attacked_by_color(t, defender));
++    }
++    n
++}
++
++/// Enemy Chariot Soldiers with a promoting move available now.
++pub fn ready_chariots(state: &GameState, defender: Color) -> usize {
++    let mut st = state.clone();
++    st.set_current_turn(defender.opposite());
++    let cs: Vec<Piece> = st
++        .get_board()
++        .iter_pieces_by_color(defender.opposite())
++        .filter(|p| p.piece_type == PieceType::ChariotSoldier)
++        .collect();
++    cs.iter()
++        .filter(|p| {
++            st.generate_legal_moves_for_pieces(&[**p])
++                .iter()
++                .any(|m| m.promoted)
++        })
++        .count()
++}
++
++/// Landing squares of the royal that no enemy attacks once it has moved.
++pub fn safe_steps(board: &Board, defender: Color, k: Position) -> Vec<Position> {
++    steps(board, k)
++        .into_iter()
++        .filter(|&to| {
++            let mut b = board.clone();
++            b.move_piece(k, to);
++            !b.is_position_attacked_by_color_for_check(to, defender.opposite())
++        })
++        .collect()
++}
++
++pub fn steps(board: &Board, k: Position) -> Vec<Position> {
++    let royal = board.get_piece(k).unwrap();
++    let cfg = crate::movement::MovementConfig::for_piece(&royal);
++    let mut v =
++        crate::movement::MovementGenerator::generate_targets(&royal, board, &cfg.capabilities);
++    v.sort_by_key(|p| p.to_index());
++    v.dedup();
++    v
++}
++
++pub struct View {
++    pub royals: usize,
++    pub kind: PieceType,
++    pub at: Position,
++    pub check: bool,
++    pub steps: Vec<Position>,
++    pub safe: Vec<Position>,
++    pub enemy_sh: usize,
++    pub nets: usize,
++}
++
++pub fn view(state: &GameState, d: Color) -> Option<View> {
++    let mut board = state.get_board().clone();
++    let royals = board.royal_squares(d).to_vec();
++    let k = *royals.first()?;
++    let a = d.opposite();
++    // With a spare royal, describe the first one as if it were alone.
++    let nets = if royals.len() == 1 {
++        jump_nets(&board, d, false).len()
++    } else {
++        0
++    };
++    board.prepare_search_cache();
++    let steps = steps(&board, k);
++    let safe = safe_steps(&board, d, k);
++    Some(View {
++        royals: royals.len(),
++        kind: board.get_piece(k)?.piece_type,
++        at: k,
++        check: board.is_position_attacked_by_color_for_check(k, a),
++        steps,
++        safe,
++        enemy_sh: board
++            .iter_pieces_by_color(a)
++            .filter(|p| p.piece_type == PieceType::Shitennou)
++            .count(),
++        nets,
++    })
++}
++
++/// Switches of one trial. All zero is the unchanged engine.
++#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
++#[serde(default)]
++pub struct Lab {
++    /// 1: a jump that mates at once ends the node. 2: such a jump also refutes the null move.
++    /// 16: the frontier never gives up on a lone enemy royal.
++    /// 32: the same, only when that royal has at most two safe steps.
++    /// 512: as 32, and only while the hunter has a Shitennou.
++    /// 1024: a hopeless frontier also tries our Shitennou's quiet checks on a lone royal.
++    /// 64, 128: reopen the root or interior shortlist before calling a position lost.
++    /// 256: when passing loses the last royal, the frontier tries every quiet move.
++    pub flags: u32,
++    /// Points for a last royal with no safe neighbor while the enemy has a Shitennou.
++    pub confined: i32,
++    /// Extra price of a Shitennou while the enemy is on its last royal.
++    pub hunter: i32,
++    /// Points for a last royal that a Shitennou landing on some undefended square would mate.
++    pub mateable: i32,
++    /// Count every safe direction equally (0) or only pairs of axes (1).
++    pub axes: bool,
++}
++
++/// Neighbors of the last royal that are free and not attacked right now.
++/// Uses the live board, so squares behind the royal can look safer than they are.
++fn quick_safe(board: &Board, defender: Color, k: Position, out: &mut [Position; 24]) -> usize {
++    let mut n = 0;
++    let reach: i8 = if board
++        .get_piece(k)
++        .is_some_and(|p| p.piece_type == PieceType::King)
++    {
++        2
++    } else {
++        1
++    };
++    for d in crate::movement::direction::Direction::ALL {
++        let (df, dr) = d.to_offset();
++        for step in 1..=reach {
++            let Some(q) = k.offset(df * step, dr * step) else {
++                break;
++            };
++            let own = board.has_piece_of_color(q, defender);
++            if own {
++                break;
++            }
++            if !board.is_position_attacked_by_color_for_check(q, defender.opposite()) {
++                out[n] = q;
++                n += 1;
++            }
++            if !board.is_empty(q) {
++                break;
++            }
++        }
++    }
++    n
++}
++
++pub(crate) fn count_safe(board: &Board, defender: Color, k: Position) -> usize {
++    quick_safe(board, defender, k, &mut [k; 24])
++}
++
++/// Shitennou moves that might mate: each check that covers every free safe step and
++/// does not land on an attacked square. Attack queries are lazy: one safe step rules out
++/// every jump that leaves it uncovered, so most positions need two or three.
++pub(crate) fn proposals(board: &Board, defender: Color) -> Vec<(Position, Position)> {
++    let Some(k) = board.single_royal(defender) else {
++        return Vec::new();
++    };
++    let attacker = defender.opposite();
++    let mut jumps: Vec<(Position, Position)> = Vec::new();
++    let mut squares = Vec::with_capacity(16);
++    for s in board.pieces_by_color(attacker) {
++        if s.piece_type == PieceType::Shitennou {
++            checking_squares(s.position, k, &mut squares);
++            jumps.extend(
++                squares
++                    .iter()
++                    .filter(|&&t| !board.has_piece_of_color(t, attacker))
++                    .map(|&t| (s.position, t)),
++            );
++        }
++    }
++    let reach: i8 = if board
++        .get_piece(k)
++        .is_some_and(|p| p.piece_type == PieceType::King)
++    {
++        2
++    } else {
++        1
++    };
++    for step in 1..=reach {
++        for d in crate::movement::direction::Direction::ALL {
++            let (df, dr) = d.to_offset();
++            let Some(q) = k.offset(df * step, dr * step) else {
++                continue;
++            };
++            if board.has_piece_of_color(q, defender)
++                || (step == 2 && !board.is_empty(k.offset(df, dr).unwrap()))
++            {
++                continue;
++            }
++            let covers = |t: Position| q != t && aligned(q, t);
++            if jumps.iter().all(|&(_, t)| covers(t)) {
++                continue;
++            }
++            if board.line_attackers(q, attacker).next().is_some() {
++                continue;
++            }
++            // The jumper stops covering its old lines, so it cannot count as the attacker here.
++            let mut by_jumper = None;
++            let mut other = false;
++            for p in board.probed_candidates(q, attacker) {
++                if crate::board::is_position_attacked_by_piece_iter(
++                    board,
++                    q,
++                    std::iter::once(p),
++                    true,
++                ) {
++                    if by_jumper.is_none() && jumps.iter().any(|j| j.0 == p.position) {
++                        by_jumper = Some(p.position);
++                    } else {
++                        other = true;
++                        break;
++                    }
++                }
++            }
++            if other {
++                continue;
++            }
++            jumps.retain(|&(s, t)| covers(t) || by_jumper.is_some_and(|b| b != s));
++            if jumps.is_empty() {
++                return jumps;
++            }
++        }
++    }
++    jumps.retain(|&(_, t)| !board.is_position_attacked_by_color(t, defender));
++    jumps
++}
++
++/// Would a Shitennou landing somewhere undefended give mate? Squares held only by the current
++/// Shitennou count as free. Stops as soon as the safe steps share no line with any square.
++pub(crate) fn mateable(board: &Board, defender: Color, k: Position) -> bool {
++    use crate::board::is_position_attacked_by_piece_iter as hits;
++    let attacker = defender.opposite();
++    let mut landings = [k; 140];
++    let mut n = 0;
++    for d in crate::movement::direction::Direction::ALL {
++        let (df, dr) = d.to_offset();
++        let mut q = k;
++        while let Some(next) = q.offset(df, dr) {
++            q = next;
++            if !board.has_piece_of_color(q, attacker) {
++                landings[n] = q;
++                n += 1;
++            }
++        }
++    }
++    let reach: i8 = if board
++        .get_piece(k)
++        .is_some_and(|p| p.piece_type == PieceType::King)
++    {
++        2
++    } else {
++        1
++    };
++    for step in 1..=reach {
++        for d in crate::movement::direction::Direction::ALL {
++            let (df, dr) = d.to_offset();
++            let Some(q) = k.offset(df * step, dr * step) else {
++                continue;
++            };
++            if board.has_piece_of_color(q, defender)
++                || (step == 2 && !board.is_empty(k.offset(df, dr).unwrap()))
++            {
++                continue;
++            }
++            let covers = |t: Position| q != t && aligned(q, t);
++            if landings[..n].iter().all(|&t| covers(t))
++                || board.line_attackers(q, attacker).next().is_some()
++                || board.probed_candidates(q, attacker).any(|p| {
++                    p.piece_type != PieceType::Shitennou && hits(board, q, std::iter::once(p), true)
++                })
++            {
++                continue;
++            }
++            let mut kept = 0;
++            for i in 0..n {
++                if covers(landings[i]) {
++                    landings[kept] = landings[i];
++                    kept += 1;
++                }
++            }
++            n = kept;
++            if n == 0 {
++                return false;
++            }
++        }
++    }
++    // Far squares are rarely defended, so look there first. Landings on a piece come last:
++    // attack queries ignore a square held by the same side, so lift that piece virtually.
++    let left = &landings[..n];
++    left.iter().rev().filter(|&&t| board.is_empty(t)).any(|&t| {
++        !board
++            .candidates(t, defender)
++            .any(|p| p.position != k && hits(board, t, std::iter::once(p), false))
++    }) || left.iter().filter(|&&t| !board.is_empty(t)).any(|&t| {
++        let held = board.get_piece(t).unwrap();
++        let mut delta = crate::move_simulation::MoveDelta::new();
++        delta.pieces_removed.push((t, held));
++        let lifted = crate::move_simulation::VirtualBoard::new(board, delta);
++        !board.candidates(t, defender).any(|p| {
++            p.position != k && p.position != t && hits(&lifted, t, std::iter::once(p), false)
++        })
++    })
++}
++
++/// Side-to-move score of the evaluation trials.
++pub(crate) fn score(state: &GameState, weights: &crate::eval::EvalWeights, stm: Color) -> i32 {
++    let lab = weights.lab;
++    if lab.confined == 0 && lab.hunter == 0 && lab.mateable == 0 {
++        return 0;
++    }
++    let Some(inc) = state.eval_inc() else {
++        return 0;
++    };
++    let board = state.get_board();
++    let mut total = 0;
++    for defender in [Color::Black, Color::White] {
++        let attacker = usize::from(defender == Color::Black);
++        if inc.jumpers[attacker] == 0 {
++            continue;
++        }
++        let Some(k) = board.single_royal(defender) else {
++            continue;
++        };
++        let mut bad = lab.hunter;
++        if lab.confined != 0 {
++            let mut safe = [k; 24];
++            let n = quick_safe(board, defender, k, &mut safe);
++            let n = if lab.axes {
++                let mask = safe[..n].iter().fold(0u8, |m, &q| m | axis(k, q));
++                [0, 1, 3, 5, 5][mask.count_ones() as usize]
++            } else {
++                n
++            };
++            bad += lab.confined * [100, 75, 45, 25, 12, 0][n.min(5)] / 100;
++        }
++        if lab.mateable != 0 && mateable(board, defender, k) {
++            bad += lab.mateable;
++        }
++        total += if defender == stm { -bad } else { bad };
++    }
++    total
++}
++
++pub mod run;
+diff --git a/src/royal_lab/run.rs b/src/royal_lab/run.rs
+new file mode 100644
+index 0000000..c86ad35
+--- /dev/null
++++ b/src/royal_lab/run.rs
+@@ -0,0 +1,462 @@
++use super::*;
++use crate::game_history::GameHistory;
++use crate::training::record::GameRecordV2;
++use crate::training::worker::replay_to_ply;
++use std::io::BufRead;
++
++pub fn records(path: &str) -> impl Iterator<Item = (String, GameRecordV2)> {
++    let shard = std::env::var("LAB_SHARD").unwrap_or("0/1".into());
++    let (k, n) = shard.split_once('/').unwrap();
++    let (k, n): (usize, usize) = (k.parse().unwrap(), n.parse().unwrap());
++    std::io::BufReader::new(std::fs::File::open(path).unwrap())
++        .lines()
++        .skip(k)
++        .step_by(n)
++        .map(|line| {
++            let r: GameRecordV2 = serde_json::from_str(&line.unwrap()).unwrap();
++            (r.game_id.trim_start_matches("slot").to_string(), r)
++        })
++}
++
++/// One row per color every STRIDE turns, before the move of that turn.
++pub fn panel(path: &str, stride: usize, first: usize) {
++    println!("slot,turn,turns,side,to_move,pieces,own,royals,kind,file,rank,check,steps,safe,step_axes,safe_axes,near_safe,near_axes,enemy_sh,nets,cs,hooks,tengu,latent,ready,static_eval,result");
++    for (slot, rec) in records(path) {
++        let mut st = replay_to_ply(&rec, 0).unwrap();
++        for (i, m) in rec.moves.iter().enumerate() {
++            if i >= first && i % stride == 0 {
++                let b = st.get_board();
++                let n: Vec<usize> = [Color::Black, Color::White]
++                    .iter()
++                    .map(|&c| b.pieces_by_color(c).len())
++                    .collect();
++                for (j, d) in [Color::Black, Color::White].into_iter().enumerate() {
++                    let Some(v) = view(&st, d) else { continue };
++                    let ax = |s: &[Position], near: bool| {
++                        s.iter()
++                            .filter(|q| {
++                                !near
++                                    || q.file()
++                                        .abs_diff(v.at.file())
++                                        .max(q.rank().abs_diff(v.at.rank()))
++                                        == 1
++                            })
++                            .fold(0u8, |m, &q| m | axis(v.at, q))
++                    };
++                    let near = v
++                        .safe
++                        .iter()
++                        .filter(|q| {
++                            q.file()
++                                .abs_diff(v.at.file())
++                                .max(q.rank().abs_diff(v.at.rank()))
++                                == 1
++                        })
++                        .count();
++                    let cnt = |k: &[PieceType]| {
++                        b.iter_pieces_by_color(d.opposite())
++                            .filter(|p| k.contains(&p.piece_type))
++                            .count()
++                    };
++                    let sign = if j == 0 { 1 } else { -1 };
++                    let rank = if j == 0 {
++                        v.at.rank()
++                    } else {
++                        35 - v.at.rank()
++                    };
++                    println!(
++                        "{slot},{i},{},{},{},{},{},{},{:?},{},{rank},{},{},{},{},{},{near},{},{},{},{},{},{},{},{},{},{:?}",
++                        rec.moves.len(), j, u8::from(st.get_current_turn() == d), n[0] + n[1], n[j], v.royals, v.kind,
++                        v.at.file(), u8::from(v.check), v.steps.len(), v.safe.len(), ax(&v.steps, false), ax(&v.safe, false),
++                        ax(&v.safe, true), v.enemy_sh, v.nets,
++                        cnt(&[PieceType::ChariotSoldier]),
++                        cnt(&[PieceType::HookMover, PieceType::Capricorn]),
++                        cnt(&[PieceType::Tengu, PieceType::Peacock]),
++                        if v.royals == 1 { latent_nets(b, d) } else { 0 },
++                        if v.royals == 1 { ready_chariots(&st, d) } else { 0 },
++                        m.static_eval.map_or(0, |e| e as i64) * sign,
++                        rec.result.clone().unwrap(),
++                    );
++                }
++            }
++            st.apply_recorded_move(GameHistory::record_to_move(m).unwrap(), rec.rules_version);
++        }
++    }
++}
++
++/// How decisive games end: the taking piece, and the check before the last reply.
++pub fn finishes(path: &str) {
++    println!("slot,turns,result,royal,file,rank,taker,taker_line,distance,blockers,check_mover,check_capture,check_promoted,two_leg,in_check,steps,safe,net_before");
++    for (slot, rec) in records(path) {
++        let n = rec.moves.len();
++        let Some(w) = (match format!("{:?}", rec.result.clone().unwrap()).as_str() {
++            "BlackWins" => Some(Color::Black),
++            "WhiteWins" => Some(Color::White),
++            _ => None,
++        }) else {
++            continue;
++        };
++        let d = w.opposite();
++        let mv = |i: usize| GameHistory::record_to_move(&rec.moves[i]).unwrap();
++        let mut st = replay_to_ply(&rec, n - 3).unwrap();
++        let before = st.get_board().clone();
++        let check = mv(n - 3);
++        let mover = before.get_piece(check.from).unwrap();
++        let took = before.get_piece(check.to).is_some();
++        let nets = if before.royal_count(d) == 1 {
++            jump_nets(&before, d, false).len()
++        } else {
++            0
++        };
++        st.apply_recorded_move(check.clone(), rec.rules_version);
++        let v = view(&st, d).unwrap();
++        st.apply_recorded_move(mv(n - 2), rec.rules_version);
++        let last = mv(n - 1);
++        let b = st.get_board();
++        let taker = b.get_piece(last.from).unwrap();
++        let line = axis(last.from, last.to);
++        let blockers = b.pieces_between(last.from, last.to).count();
++        println!(
++            "{slot},{n},{:?},{:?},{},{},{:?},{line},{},{blockers},{:?},{},{},{},{},{},{},{nets}",
++            rec.result.clone().unwrap(),
++            v.kind,
++            last.to.file(),
++            if d == Color::Black {
++                last.to.rank()
++            } else {
++                35 - last.to.rank()
++            },
++            taker.piece_type,
++            last.from
++                .file()
++                .abs_diff(last.to.file())
++                .max(last.from.rank().abs_diff(last.to.rank())),
++            mover.piece_type,
++            u8::from(took),
++            u8::from(check.promoted),
++            u8::from(last.intermediate().is_some()),
++            u8::from(v.check),
++            v.steps.len(),
++            v.safe.len(),
++        );
++    }
++}
++
++use crate::alphabeta_player::AlphaBetaPlayer;
++use crate::eval::EvalCheckpoint;
++use crate::game_state::Move;
++use crate::notation::move_encode;
++use std::collections::HashMap;
++use std::io::Write;
++
++pub fn player(path: &str) -> AlphaBetaPlayer {
++    AlphaBetaPlayer::from_checkpoint(EvalCheckpoint::load_path(path).unwrap()).unwrap()
++}
++
++pub fn search(
++    p: &AlphaBetaPlayer,
++    st: &GameState,
++    depth: u32,
++    ms: Option<u64>,
++) -> crate::search::SearchResult {
++    let mut c = p.config().clone();
++    c.depth = depth;
++    c.max_time_ms = ms;
++    c.collect_trace = false;
++    p.search(st, &c)
++}
++
++fn find(st: &GameState, token: &str) -> Move {
++    st.generate_legal_moves()
++        .into_iter()
++        .find(|m| move_encode(m) == token)
++        .unwrap_or_else(|| panic!("no move {token}"))
++}
++
++/// WANTED: `slot turn [move ...]`, TURN zero-based: moves already played. Extra moves are applied first.
++/// Prints the search of the side then to move.
++pub fn choose(models: &str, games: &str, wanted: &str, depth: u32, ms: u64) {
++    let models: Vec<(String, AlphaBetaPlayer)> = models
++        .split(',')
++        .map(|m| {
++            (
++                m.rsplit('/')
++                    .next()
++                    .unwrap()
++                    .trim_end_matches(".json")
++                    .to_string(),
++                player(m),
++            )
++        })
++        .collect();
++    let recs: HashMap<String, GameRecordV2> = {
++        let mut m = HashMap::new();
++        for line in std::io::BufReader::new(std::fs::File::open(games).unwrap()).lines() {
++            let line = line.unwrap();
++            let r: GameRecordV2 = serde_json::from_str(&line).unwrap();
++            m.insert(r.game_id.trim_start_matches("slot").to_string(), r);
++        }
++        m
++    };
++    let shard = std::env::var("LAB_SHARD").unwrap_or("0/1".into());
++    let (k, n) = shard.split_once('/').unwrap();
++    let (k, n): (usize, usize) = (k.parse().unwrap(), n.parse().unwrap());
++    for line in std::fs::read_to_string(wanted)
++        .unwrap()
++        .lines()
++        .skip(k)
++        .step_by(n)
++    {
++        let w: Vec<&str> = line.split_whitespace().collect();
++        let rec = &recs[w[0]];
++        let turn: usize = w[1].parse().unwrap();
++        let mut st = replay_to_ply(rec, turn).unwrap();
++        for token in &w[2..] {
++            let m = find(&st, token);
++            st.make_move(m);
++        }
++        for (name, p) in &models {
++            let t = std::time::Instant::now();
++            let r = search(p, &st, depth, (ms > 0).then_some(ms));
++            println!(
++                "{}",
++                serde_json::json!({"slot": w[0], "turn": turn, "pre": w[2..], "model": name, "ms": ms, "limit": depth,
++                    "depth": r.completed_depth, "score": r.score, "move": r.best_move.as_ref().map(move_encode),
++                    "nodes": r.nodes, "took": t.elapsed().as_millis() as u64,
++                    "played": rec.moves.get(turn).filter(|_| w.len() == 2).map(|m| move_encode(&GameHistory::record_to_move(m).unwrap()))})
++            );
++        }
++        std::io::stdout().flush().unwrap();
++    }
++}
++
++/// WANTED: `slot`. Walk the loser's turns back from the end until the oracle twice sees no forced loss.
++pub fn scan(model: &str, games: &str, wanted: &str, ms: u64) {
++    let p = player(model);
++    let want: Vec<String> = std::fs::read_to_string(wanted)
++        .unwrap()
++        .lines()
++        .map(|s| s.trim().to_string())
++        .collect();
++    for (slot, rec) in records(games) {
++        if !want.contains(&slot) {
++            continue;
++        }
++        let n = rec.moves.len();
++        let mut clear = 0;
++        let mut t = n - 4;
++        while clear < 2 && t >= 4 && t + 60 > n {
++            let st = replay_to_ply(&rec, t).unwrap();
++            let r = search(&p, &st, 12, Some(ms));
++            println!(
++                "{}",
++                serde_json::json!({"slot": slot, "turn": t, "left": n - t, "depth": r.completed_depth, "score": r.score,
++                    "move": r.best_move.as_ref().map(move_encode), "played": move_encode(&GameHistory::record_to_move(&rec.moves[t]).unwrap())})
++            );
++            std::io::stdout().flush().unwrap();
++            clear = if r.score > -500_000 { clear + 1 } else { 0 };
++            t -= 2;
++        }
++    }
++}
++
++/// WANTED: `slot turn move`. Name the recorded moves from TURN on, and what MOVE would do instead.
++pub fn describe(games: &str, wanted: &str) {
++    let recs: HashMap<String, GameRecordV2> = records(games).collect();
++    for line in std::fs::read_to_string(wanted).unwrap().lines() {
++        let w: Vec<&str> = line.split_whitespace().collect();
++        let (rec, turn) = (&recs[w[0]], w[1].parse::<usize>().unwrap());
++        let mut st = replay_to_ply(rec, turn).unwrap();
++        let us = st.get_current_turn();
++        let picture = |st: &GameState| {
++            view(st, us).map_or("no royal".into(), |v| {
++                format!(
++                    "{:?} {:?} check {} safe {:?} mates now {} mating squares {}",
++                    v.kind,
++                    (v.at.file(), v.at.rank()),
++                    v.check,
++                    v.safe
++                        .iter()
++                        .map(|p| (p.file(), p.rank()))
++                        .collect::<Vec<_>>(),
++                    v.nets,
++                    latent_nets(st.get_board(), us)
++                )
++            })
++        };
++        println!("{line}: {us:?} to move, {}", picture(&st));
++        let mut other = st.clone();
++        let m = find(&other, w[2]);
++        println!(
++            "  instead {:?} {} takes {:?}",
++            other.get_board().get_piece(m.from).unwrap().piece_type,
++            w[2],
++            other.get_board().get_piece(m.to).map(|q| q.piece_type)
++        );
++        other.make_move(m);
++        println!("     then {}", picture(&other));
++        for r in rec.moves[turn..].iter().take(8) {
++            let m = GameHistory::record_to_move(r).unwrap();
++            let (p, q) = (
++                st.get_board().get_piece(m.from).unwrap(),
++                st.get_board().get_piece(m.to),
++            );
++            st.apply_recorded_move(m.clone(), rec.rules_version);
++            println!(
++                "  {:?} {:?} {} takes {:?} | {}",
++                p.color,
++                p.piece_type,
++                move_encode(&m),
++                q.map(|q| q.piece_type),
++                picture(&st)
++            );
++        }
++    }
++}
++
++/// WANTED: `game turn`. One start position per line for the ordinary `match` harness.
++pub fn positions(games: &str, wanted: &str) {
++    let recs: HashMap<String, GameRecordV2> =
++        std::io::BufReader::new(std::fs::File::open(games).unwrap())
++            .lines()
++            .map(|l| serde_json::from_str(&l.unwrap()).unwrap())
++            .map(|r: GameRecordV2| (r.game_id.clone(), r))
++            .collect();
++    for line in std::fs::read_to_string(wanted).unwrap().lines() {
++        let (id, turn) = line.split_once(' ').unwrap();
++        let st = replay_to_ply(&recs[id], turn.parse().unwrap()).unwrap();
++        println!(
++            "{}",
++            serde_json::json!({"id": format!("{id}_{turn}"), "position": crate::board_position::BoardPosition::from_state(&st)})
++        );
++    }
++}
++
++#[derive(serde::Deserialize)]
++struct Job {
++    slot: String,
++    turn: usize,
++    candidate: String,
++    opponent: String,
++    /// The side the candidate plays.
++    black: bool,
++    ms: u64,
++    /// Plies to play before scoring from the static lead.
++    cap: u32,
++}
++
++/// Play recorded positions out under current rules, on fresh repetition history.
++/// Only a royal capture, a draw rule, a decisive lead without danger to the leader's royal,
++/// or the job's ply cap (scored from the static lead) ends a game. JOBS holds one job per line; finished jobs in OUT are skipped.
++pub fn play(games: &str, jobs: &str, out: &str) {
++    use crate::board_position::BoardPosition;
++    use crate::training::record::{GameStart, RulesVersion};
++    let recs: HashMap<String, GameRecordV2> =
++        std::io::BufReader::new(std::fs::File::open(games).unwrap())
++            .lines()
++            .map(|l| {
++                let r: GameRecordV2 = serde_json::from_str(&l.unwrap()).unwrap();
++                (r.game_id.clone(), r)
++            })
++            .collect();
++    let mut players: HashMap<String, AlphaBetaPlayer> = HashMap::new();
++    let jobs: Vec<String> = std::fs::read_to_string(jobs)
++        .unwrap()
++        .lines()
++        .map(String::from)
++        .collect();
++    let next = |i: usize| -> bool {
++        // Claim a job by creating its file. Several workers can share one list.
++        std::fs::OpenOptions::new()
++            .write(true)
++            .create_new(true)
++            .open(format!("{out}/{i}.claim"))
++            .is_ok()
++    };
++    for (i, line) in jobs.iter().enumerate() {
++        if !next(i) {
++            continue;
++        }
++        let job: Job = serde_json::from_str(line).unwrap();
++        for side in [&job.candidate, &job.opponent] {
++            players.entry(side.clone()).or_insert_with(|| player(side));
++        }
++        let mut rec = recs[&job.slot].clone();
++        let branch = replay_to_ply(&rec, job.turn).unwrap();
++        rec.moves.clear();
++        rec.result = None;
++        rec.rules_version = RulesVersion::CURRENT;
++        rec.start = GameStart::Position {
++            position: BoardPosition::from_state(&branch),
++        };
++        let mut st = replay_to_ply(&rec, 0).unwrap();
++        let w = players[&job.candidate].weights().clone();
++        let lead = |st: &GameState| {
++            let sum = |c| {
++                st.get_board()
++                    .pieces_by_color(c)
++                    .iter()
++                    .map(|p| crate::eval::material_piece_value(p, &w))
++                    .sum::<f32>()
++            };
++            sum(Color::Black) - sum(Color::White)
++        };
++        let (mut plies, mut run) = (0u32, 0u32);
++        let (mut depth, mut turns) = ([0u32; 2], [0u32; 2]);
++        let mut last = PieceType::Pawn;
++        let mut line = Vec::new();
++        let mut trail = Vec::new();
++        let (black, reason) = loop {
++            let l = lead(&st);
++            if let Some(win) = st.get_winner() {
++                break (f32::from(win == Color::Black), "royal");
++            }
++            if st.draw_reason().is_some() {
++                break (0.5, "draw");
++            }
++            let expect = 1. / (1. + (-l / 1400.).exp());
++            let leader = if l > 0. { Color::Black } else { Color::White };
++            let danger = st.get_board().royal_count(leader) == 1
++                && st
++                    .get_board()
++                    .iter_pieces_by_color(leader.opposite())
++                    .any(|p| p.piece_type == PieceType::Shitennou);
++            run = if l.abs() > 7000. && !danger {
++                run + 1
++            } else {
++                0
++            };
++            if run >= 12 {
++                break (f32::from(l > 0.), "lead");
++            }
++            if plies >= job.cap {
++                break (expect, "cap");
++            }
++            let c = st.get_current_turn();
++            let side = usize::from((c == Color::Black) != job.black);
++            let name = if side == 0 {
++                &job.candidate
++            } else {
++                &job.opponent
++            };
++            let r = search(&players[name], &st, 64, Some(job.ms));
++            let Some(m) = r.best_move else {
++                break (f32::from(c == Color::White), "nomove");
++            };
++            depth[side] += r.completed_depth;
++            turns[side] += 1;
++            if plies % 10 == 0 {
++                trail.push(l as i32);
++            }
++            last = st.get_board().get_piece(m.from).unwrap().piece_type;
++            line.push(move_encode(&m));
++            st.make_move(m);
++            plies += 1;
++        };
++        let score = if job.black { black } else { 1. - black };
++        let row = serde_json::json!({"job": i, "slot": job.slot, "turn": job.turn, "candidate": job.candidate.rsplit('/').next(), "opponent": job.opponent.rsplit('/').next(),
++            "black": job.black, "ms": job.ms, "score": score, "reason": reason, "plies": plies, "lead": lead(&st) as i32 * if job.black { 1 } else { -1 },
++            "taker": format!("{last:?}"), "depth": [depth[0] as f32 / turns[0].max(1) as f32, depth[1] as f32 / turns[1].max(1) as f32], "trail": trail, "line": line});
++        std::fs::write(format!("{out}/{i}.json"), row.to_string()).unwrap();
++    }
++}
+diff --git a/src/search.rs b/src/search.rs
+index 6e3727f..03938ae 100644
+--- a/src/search.rs
++++ b/src/search.rs
+@@ -804,6 +804,63 @@ fn moves_resolving_last_royal_check(state: &mut GameState) -> Vec<Move> {
+     moves
+ }
+ 
++/// LAB: a Shitennou of the side to move can mate the last enemy royal at once.
++/// The geometry only proposes squares. The ordinary evasion search decides.
++pub(crate) fn jump_mate(state: &mut GameState) -> bool {
++    let us = state.get_current_turn();
++    let them = us.opposite();
++    let armed = match state.eval_inc() {
++        Some(inc) => inc.jumpers[usize::from(us == Color::White)] > 0,
++        None => true,
++    };
++    if !armed || state.get_board().single_royal(them).is_none() {
++        return false;
++    }
++    let kind = 7 + u64::from(us == Color::White);
++    if let Some(known) = gate_memo_get(state, kind) {
++        return known;
++    }
++    let found = crate::royal_lab::proposals(state.get_board(), them)
++        .into_iter()
++        .any(|(from, to)| {
++            if stm_last_royal_in_check(state)
++                && !move_resolves_last_royal_check(state, &Move::new(from, to), None)
++            {
++                return false;
++            }
++            state.with_rule_only_probe(|state| {
++                let Some(undo) = state.make_move_for_search(Move::new(from, to)) else {
++                    return false;
++                };
++                let mate = state.get_board().single_royal(them).is_some_and(|k| {
++                    // A recapture by anything but the royal refutes the jump. Pinned
++                    // defenders count, so this can miss a mate but never invent one.
++                    if state.get_board().candidates(to, them).any(|p| {
++                        p.position != k
++                            && crate::board::is_position_attacked_by_piece_iter(
++                                state.get_board(),
++                                to,
++                                std::iter::once(p),
++                                false,
++                            )
++                    }) {
++                        return false;
++                    }
++                    // Royal steps refute most proposals. Generate the whole army only after them.
++                    let royal = state.get_board().get_piece(k).unwrap();
++                    let steps = state.generate_legal_moves_for_pieces(&[royal]);
++                    stm_last_royal_in_check(state)
++                        && !steps
++                            .iter()
++                            .any(|m| move_resolves_last_royal_check(state, m, None))
++                }) && last_royal_evasions(state).is_some_and(|e| e.is_empty());
++                state.unmake_move_for_search(undo);
++                mate
++            })
++        });
++    gate_memo(state, kind, || found)
++}
++
+ pub fn royal_probe_evasions(state: &mut GameState) -> Option<Vec<Move>> {
+     last_royal_evasions(state)
+ }
+@@ -1221,6 +1278,16 @@ fn gate_memo_new_search() {
+     });
+ }
+ 
++fn gate_memo_get(state: &GameState, kind: u64) -> Option<bool> {
++    let key = state.hash() ^ kind.wrapping_mul(0xD6E8_FEB8_6659_FD93);
++    let slot = (key >> (64 - GATE_MEMO_BITS)) as usize;
++    GATE_MEMO.with(|m| {
++        let m = m.borrow();
++        let (k, v) = m.1[slot];
++        (k == key && v >> 1 == m.0).then_some(v & 1 == 1)
++    })
++}
++
+ /// Memoize a position-only boolean leaf gate for the current search.
+ fn gate_memo(state: &GameState, kind: u64, f: impl FnOnce() -> bool) -> bool {
+     let key = state.hash() ^ kind.wrapping_mul(0xD6E8_FEB8_6659_FD93);
+@@ -2225,6 +2292,9 @@ pub fn search_with_progress(
+     // Previous completed score of the same parity. Depth two compares
+     // against stand pat, depth one has no room for a recapture.
+     let mut horizons = [static_eval, MATE_SCORE_BAND - 1];
++    // LAB 64: every legal root move, kept until a shortlist claims that all is lost.
++    let mut full_root: Vec<Move> = Vec::new();
++    let mut reopened = false;
+     'depths: for d in 1..=max_depth {
+         if ctx.timed_out() {
+             break;
+@@ -2266,6 +2336,12 @@ pub fn search_with_progress(
+         ctx.phase = "root";
+         // Score once on first reaching the policy horizon. Aspiration retries
+         // and deeper iterations keep the shortlist and the incumbent.
++        if weights.lab.flags & 64 != 0
++            && full_root.is_empty()
++            && root_policy.is_some_and(|p| p.selects())
++        {
++            full_root = moves.clone();
++        }
+         if let Some(policy) = root_policy.filter(|p| p.start_depth() == d && p.selects()) {
+             policy_cuts = policy.select(
+                 &pos,
+@@ -2595,6 +2671,11 @@ pub fn search_with_progress(
+                         // completed_depth remains the last fully completed iteration.
+                     }
+                 }
++                // LAB 64: the finished shortlist lost by force, so any move that holds is better.
++                if reopened && iter_score > -MATE_SCORE_BAND && !iter_lines.is_empty() {
++                    completed_best = iter_best.clone();
++                    completed_score = iter_score;
++                }
+                 if completed_depth == 0 && !iter_lines.is_empty() {
+                     // Hard timeout: keep last completed iteration (partial d=1 only if nothing completed yet).
+                     iter_lines.sort_by_key(|l| std::cmp::Reverse(l.1));
+@@ -2605,6 +2686,23 @@ pub fn search_with_progress(
+                 }
+                 break 'depths;
+             }
++            if iter_score <= -MATE_SCORE_BAND && !reopened && full_root.len() > moves.len() {
++                reopened = true;
++                policy_cuts = policy_v1::RootCuts::default();
++                let royal = pos.get_board().single_royal(pos.get_current_turn());
++                let mut rest: Vec<Move> = full_root
++                    .iter()
++                    .filter(|m| !moves.contains(m))
++                    .cloned()
++                    .collect();
++                rest.sort_by_key(|m| Some(m.from) != royal);
++                rest.append(&mut moves);
++                moves = rest;
++                ctx.root_total = moves.len();
++                guard_root = false;
++                width = i32::MAX;
++                continue;
++            }
+             // If only rejected lines might avoid mate, try this depth again
+             // without the filter. Never record an artificial loss or sentinel.
+             if rejected && iter_score <= -MATE_SCORE_BAND {
+@@ -3076,6 +3174,9 @@ fn alphabeta_impl(
+     if state.is_draw_by_progress_rule() {
+         return 0;
+     }
++    if weights.lab.flags & 1 != 0 && jump_mate(state) {
++        return weights.mate_score;
++    }
+     if depth == 0 {
+         return leaf_or_quiesce(state, weights, alpha, beta, is_pv, ctx);
+     }
+@@ -3150,7 +3251,9 @@ fn alphabeta_impl(
+         let parent_ply = ctx.ply;
+         ctx.ply = parent_ply + 1;
+         let null_depth = depth - 1 - r;
+-        let score = if null_depth == 0 {
++        let score = if null_depth == 0 && weights.lab.flags & 2 != 0 && jump_mate(state) {
++            -weights.mate_score
++        } else if null_depth == 0 {
+             let stand = -evaluate_with_ply(state, weights, ctx.ply);
+             if stand >= beta && matches!(ctx.control, Some(Control::Nq | Control::Nqf)) {
+                 let saved = ctx.quiesce_entry_depth;
+@@ -3264,6 +3367,7 @@ fn alphabeta_impl(
+         .policy_v1
+         .as_ref()
+         .filter(|p| p.interior() && p.active(depth, ctx) && p.selects());
++    let mut dropped = Vec::new();
+     if let Some(policy) = selector {
+         // Joint ranking must include quiet multi-leg routes even if a
+         // conventional first stage would have cut off.
+@@ -3272,6 +3376,9 @@ fn alphabeta_impl(
+             order_moves_with_heuristics(state, weights, &mut later, ctx, ctx.ply, true, false);
+             moves.append(&mut later);
+         }
++        if weights.lab.flags & 128 != 0 {
++            dropped = moves.clone();
++        }
+         policy.select(
+             state,
+             weights,
+@@ -3303,6 +3410,21 @@ fn alphabeta_impl(
+         None,
+     );
+ 
++    // LAB 128: a shortlist cannot prove mate. Try what it left out before saying so.
++    if !did_cutoff && !ctx.abort && best <= -MATE_SCORE_BAND && dropped.len() > moves.len() {
++        dropped.retain(|m| !moves.contains(m));
++        let royal = state.get_board().single_royal(state.get_current_turn());
++        dropped.sort_by_key(|m| Some(m.from) != royal);
++        let (b2, k2, _, _, _) = search_move_list(
++            state, weights, depth, alpha, beta, is_pv, ctx, parent_ply, &dropped, 0, None, true,
++            None,
++        );
++        if b2 > best {
++            best = b2;
++            best_move_key = k2;
++        }
++    }
++
+     if !did_cutoff && !ctx.abort && !used_only_stage_b && selector.is_none() {
+         let mut stage_b = state.generate_legal_moves_mode(LegalMoveGen::QuietMultiLegOnly);
+         if !stage_b.is_empty() {
+@@ -3866,6 +3988,9 @@ fn quiesce_impl(
+         return 0;
+     }
+ 
++    if weights.lab.flags & 1 != 0 && !known_not_in_check && jump_mate(state) {
++        return weights.mate_score;
++    }
+     // Forced royal defense precedes TT, stand pat, and the qdepth-zero exit.
+     // The normal leaf caller has already performed this exact check.
+     if !known_not_in_check {
+diff --git a/src/search/policy_v3.rs b/src/search/policy_v3.rs
+index 6e2d1f6..9185764 100644
+--- a/src/search/policy_v3.rs
++++ b/src/search/policy_v3.rs
+@@ -1,5 +1,6 @@
+ //! Policy v3 trials from the search control study. Each control is opt-in.
+ use super::*;
++use crate::piece::PieceType;
+ 
+ #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+ #[serde(rename_all = "UPPERCASE")]
+@@ -104,6 +105,32 @@ pub(super) fn frontier_node(
+         front.pass = evaluate_with_ply(state, weights, ctx.ply);
+         front.hopeless = front.pass + margin <= a;
+     }
++    // LAB 16: a lone enemy royal can be mated by a quiet check however hopeless the material.
++    // LAB 32: the same, only when that royal has at most two safe steps.
++    // LAB 512: the same as 32, and only while we have a Shitennou to do it with.
++    if front.hopeless && weights.lab.flags & 560 != 0 {
++        let flags = weights.lab.flags;
++        let jumper = state
++            .eval_inc()
++            .is_some_and(|inc| inc.jumpers[usize::from(us == Color::White)] > 0);
++        if let Some(k) = state
++            .get_board()
++            .single_royal(us.opposite())
++            .filter(|_| flags & 48 != 0 || jumper)
++        {
++            if flags & 16 != 0
++                || crate::royal_lab::count_safe(state.get_board(), us.opposite(), k) <= 2
++            {
++                front.hopeless = false;
++                front.pass = i32::MAX - 100_000;
++            }
++        }
++    }
++    // LAB 256: if passing loses the last royal, every move may be the one that saves it.
++    if front.pass <= -MATE_SCORE_BAND && weights.lab.flags & 256 != 0 {
++        front.hopeless = false;
++        front.pass = i32::MAX - 100_000;
++    }
+     let mut quiets;
+     if front.hopeless {
+         front.threatened = state
+@@ -135,6 +162,21 @@ pub(super) fn frontier_node(
+         if let Some(k) = ctx.refute.get(ply).copied().flatten() {
+             add(k);
+         }
++        // LAB 1024: also let our Shitennou check a lone royal, and nothing more.
++        let target = state
++            .get_board()
++            .single_royal(us.opposite())
++            .filter(|_| weights.lab.flags & 1024 != 0);
++        let hunters: Vec<Position> = target.map_or_else(Vec::new, |_| {
++            state
++                .get_board()
++                .iter_pieces_by_color(us)
++                .filter(|p| p.piece_type == PieceType::Shitennou && !from.contains(&p.position))
++                .map(|p| p.position)
++                .collect()
++        });
++        from.extend(&hunters);
++        front.threatened.extend(&hunters);
+         let pieces: Vec<Piece> = from
+             .iter()
+             .filter_map(|p| state.get_board().get_piece(*p))
+@@ -142,6 +184,9 @@ pub(super) fn frontier_node(
+             .collect();
+         quiets = Vec::new();
+         state.generate_legal_moves_for_pieces_mode(&pieces, LegalMoveGen::All, &mut quiets);
++        if let Some(k) = target {
++            quiets.retain(|m| !hunters.contains(&m.from) || crate::royal_lab::axis(m.to, k) != 0);
++        }
+     } else {
+         quiets = state.generate_legal_moves_mode(LegalMoveGen::WithoutQuietMultiLeg);
+     }

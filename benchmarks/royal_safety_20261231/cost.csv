@@ -1,0 +1,1961 @@
+run,position,kind,agent,move,score,nodes,ms
+1,old19342_555,"one royal, no Shitennou",Reply20H_NQF,"22,30-24,28",-2097,9875,61
+1,old19342_555,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"9,29-8,28",-2099,18772,79
+1,old19342_555,"one royal, no Shitennou",Top10H_NQ,"9,29-8,28",-2099,22045,86
+1,old19342_555,"one royal, no Shitennou",Top10H_NQ+jump,"9,29-8,28",-2099,22045,95
+1,old18987_840,"one royal, no Shitennou",Reply20H_NQF,"26,5-27,6",-298,7323,56
+1,old18987_840,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"26,5-27,6",-298,8011,48
+1,old18987_840,"one royal, no Shitennou",Top10H_NQ,"26,5-27,6",-279,25610,212
+1,old18987_840,"one royal, no Shitennou",Top10H_NQ+jump,"26,5-27,6",-279,25610,208
+1,old20107_215,"spare royals, no Shitennou",Reply20H_NQF,"31,33-11,13",222,50176,516
+1,old20107_215,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"31,33-11,13",222,50176,539
+1,old20107_215,"spare royals, no Shitennou",Top10H_NQ,"31,33-11,13",93,144551,1258
+1,old20107_215,"spare royals, no Shitennou",Top10H_NQ+jump,"31,33-11,13",93,144551,936
+1,full20706_885,"one royal, Shitennou",Reply20H_NQF,"12,28-15,25",-2425,2621,11
+1,full20706_885,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"12,28-15,25",-2425,5950,31
+1,full20706_885,"one royal, Shitennou",Top10H_NQ,"12,28-15,25",-2422,6650,25
+1,full20706_885,"one royal, Shitennou",Top10H_NQ+jump,"12,28-15,25",-2422,6650,37
+1,old19174_410,"spare royals, no Shitennou",Reply20H_NQF,"12,11-29,11",-2501,21689,69
+1,old19174_410,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"12,11-29,11",-2501,21689,65
+1,old19174_410,"spare royals, no Shitennou",Top10H_NQ,"12,11-29,11",-2501,96915,277
+1,old19174_410,"spare royals, no Shitennou",Top10H_NQ+jump,"12,11-29,11",-2501,96915,275
+1,old19346_150,"one royal, no Shitennou",Reply20H_NQF,"18,7-17,8",-1352,16242,59
+1,old19346_150,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"15,3-30,18",-1362,71210,196
+1,old19346_150,"one royal, no Shitennou",Top10H_NQ,"15,3-30,18",-1383,90623,223
+1,old19346_150,"one royal, no Shitennou",Top10H_NQ+jump,"15,3-30,18",-1383,90623,206
+1,old18805_215,"one royal, no Shitennou",Reply20H_NQF,"18,30-18,4+",-2510,44708,248
+1,old18805_215,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"18,30-18,4+",-2510,78174,363
+1,old18805_215,"one royal, no Shitennou",Top10H_NQ,"18,30-18,4+",-2510,106985,541
+1,old18805_215,"one royal, no Shitennou",Top10H_NQ+jump,"18,30-18,4+",-2510,106985,532
+1,old19462_105,"one royal, no Shitennou",Reply20H_NQF,"4,35-5,35",-2114,11765,64
+1,old19462_105,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"4,35-5,35",-2084,25660,143
+1,old19462_105,"one royal, no Shitennou",Top10H_NQ,"4,35-5,35",-2068,25515,128
+1,old19462_105,"one royal, no Shitennou",Top10H_NQ+jump,"4,35-5,35",-2068,25515,123
+1,old19662_1160,"one royal, Shitennou",Reply20H_NQF,"12,6-12,5",402,8841,33
+1,old19662_1160,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"12,6-12,5",402,8841,31
+1,old19662_1160,"one royal, Shitennou",Top10H_NQ,"12,6-12,5",402,14406,42
+1,old19662_1160,"one royal, Shitennou",Top10H_NQ+jump,"12,6-12,5",402,14406,42
+1,old19980_1240,"one royal, no Shitennou",Reply20H_NQF,"19,6-18,7",459,51431,94
+1,old19980_1240,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"19,6-18,7",459,51431,91
+1,old19980_1240,"one royal, no Shitennou",Top10H_NQ,"19,6-20,5",412,52548,119
+1,old19980_1240,"one royal, no Shitennou",Top10H_NQ+jump,"19,6-20,5",412,52548,117
+1,old19626_635,"one royal, no Shitennou",Reply20H_NQF,"11,32-12,31",-2088,3415,11
+1,old19626_635,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"11,32-12,31",-2081,4922,16
+1,old19626_635,"one royal, no Shitennou",Top10H_NQ,"11,32-12,31",-2095,5360,16
+1,old19626_635,"one royal, no Shitennou",Top10H_NQ+jump,"11,32-12,31",-2095,5360,13
+1,old19527_400,"spare royals, Shitennou",Reply20H_NQF,"18,6-16,8",-1807,107008,1265
+1,old19527_400,"spare royals, Shitennou",Reply20H_NQF+jump+hunt,"18,6-16,8",-1807,100402,1238
+1,old19527_400,"spare royals, Shitennou",Top10H_NQ,"23,5-24,5-25,5",-1941,411484,3682
+1,old19527_400,"spare royals, Shitennou",Top10H_NQ+jump,"23,5-24,5-25,5",-1941,410171,3714
+1,old19028_160,"spare royals, Shitennou",Reply20H_NQF,"35,16-13,16",1653,32509,126
+1,old19028_160,"spare royals, Shitennou",Reply20H_NQF+jump+hunt,"35,16-13,16",1653,33965,123
+1,old19028_160,"spare royals, Shitennou",Top10H_NQ,"17,19-13,19",1302,97490,376
+1,old19028_160,"spare royals, Shitennou",Top10H_NQ+jump,"17,19-13,19",1302,97490,367
+1,old19261_1290,"one royal, no Shitennou",Reply20H_NQF,"23,2-21,4",-20,10231,40
+1,old19261_1290,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"23,2-21,4",-20,16765,46
+1,old19261_1290,"one royal, no Shitennou",Top10H_NQ,"23,2-21,4",-20,26736,155
+1,old19261_1290,"one royal, no Shitennou",Top10H_NQ+jump,"23,2-21,4",-20,26736,136
+1,full20778_690,"one royal, Shitennou",Reply20H_NQF,"12,18-12,21",-2814,8645,38
+1,full20778_690,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"12,18-12,21",-2814,8651,36
+1,full20778_690,"one royal, Shitennou",Top10H_NQ,"9,6-9,7",-3005,48475,193
+1,full20778_690,"one royal, Shitennou",Top10H_NQ+jump,"9,6-9,7",-3005,48639,314
+1,old18946_950,"spare royals, Shitennou",Reply20H_NQF,"31,23-31,29",2474,14335,82
+1,old18946_950,"spare royals, Shitennou",Reply20H_NQF+jump+hunt,"31,23-31,29",2474,14358,78
+1,old18946_950,"spare royals, Shitennou",Top10H_NQ,"31,23-31,35",2510,42971,199
+1,old18946_950,"spare royals, Shitennou",Top10H_NQ+jump,"31,23-31,35",2510,42971,197
+1,old20172_70,"spare royals, no Shitennou",Reply20H_NQF,"3,18-3,16",1389,31167,202
+1,old20172_70,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"3,18-3,16",1389,31167,197
+1,old20172_70,"spare royals, no Shitennou",Top10H_NQ,"3,18-3,16",1389,115652,619
+1,old20172_70,"spare royals, no Shitennou",Top10H_NQ+jump,"3,18-3,16",1389,115652,617
+1,old18954_1035,"one royal, Shitennou",Reply20H_NQF,"10,32-8,30",1930,827,14
+1,old18954_1035,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"10,32-8,30",1930,827,12
+1,old18954_1035,"one royal, Shitennou",Top10H_NQ,"10,32-8,30",1913,2528,35
+1,old18954_1035,"one royal, Shitennou",Top10H_NQ+jump,"10,32-8,30",1913,2529,35
+1,old19620_900,"one royal, Shitennou",Reply20H_NQF,"28,15-28,25+",-4184,5147,30
+1,old19620_900,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"28,15-28,26+",-4144,5635,32
+1,old19620_900,"one royal, Shitennou",Top10H_NQ,"28,15-28,26+",-4193,12946,114
+1,old19620_900,"one royal, Shitennou",Top10H_NQ+jump,"28,15-28,26+",-4193,12946,112
+1,old19075_605,"one royal, no Shitennou",Reply20H_NQF,"18,28-16,28",1553,5409,31
+1,old19075_605,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"18,28-16,28",1639,7649,38
+1,old19075_605,"one royal, no Shitennou",Top10H_NQ,"18,28-16,28",1461,12787,54
+1,old19075_605,"one royal, no Shitennou",Top10H_NQ+jump,"18,28-16,28",1461,12787,52
+1,old19343_315,"spare royals, no Shitennou",Reply20H_NQF,"30,10-34,14-20,28",-573,92200,515
+1,old19343_315,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"30,10-34,14-20,28",-573,92200,518
+1,old19343_315,"spare royals, no Shitennou",Top10H_NQ,"30,10-21,19-11,9",-574,86524,467
+1,old19343_315,"spare royals, no Shitennou",Top10H_NQ+jump,"30,10-21,19-11,9",-574,86524,465
+1,old19173_360,"spare royals, Shitennou",Reply20H_NQF,"9,27-9,14",-2938,6565,39
+1,old19173_360,"spare royals, Shitennou",Reply20H_NQF+jump+hunt,"9,27-9,14",-2938,6960,38
+1,old19173_360,"spare royals, Shitennou",Top10H_NQ,"9,27-18,18",-3090,47327,408
+1,old19173_360,"spare royals, Shitennou",Top10H_NQ+jump,"9,27-18,18",-3090,47327,406
+1,old18963_160,"one royal, no Shitennou",Reply20H_NQF,"7,25-17,15+",70,10069,90
+1,old18963_160,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"7,25-17,15+",70,28849,240
+1,old18963_160,"one royal, no Shitennou",Top10H_NQ,"7,25-17,15+",70,20970,181
+1,old18963_160,"one royal, no Shitennou",Top10H_NQ+jump,"7,25-17,15+",70,20970,178
+1,old18963_2600,"one royal, Shitennou",Reply20H_NQF,"13,6-12,7",-929,1338,12
+1,old18963_2600,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"13,6-12,7",-929,1338,12
+1,old18963_2600,"one royal, Shitennou",Top10H_NQ,"13,6-12,7",-929,7634,75
+1,old18963_2600,"one royal, Shitennou",Top10H_NQ+jump,"13,6-12,7",-929,7634,77
+1,full20976_440,"spare royals, Shitennou",Reply20H_NQF,"19,1-18,2",469,74045,1447
+1,full20976_440,"spare royals, Shitennou",Reply20H_NQF+jump+hunt,"19,1-18,2",469,74055,1359
+1,full20976_440,"spare royals, Shitennou",Top10H_NQ,"7,5-5,7",478,265191,3159
+1,full20976_440,"spare royals, Shitennou",Top10H_NQ+jump,"7,5-5,7",478,253693,3075
+1,full20439_75,"spare royals, no Shitennou",Reply20H_NQF,"20,35-21,35",-931,10798,70
+1,full20439_75,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"20,35-21,35",-931,10798,62
+1,full20439_75,"spare royals, no Shitennou",Top10H_NQ,"20,35-21,35",-974,19751,105
+1,full20439_75,"spare royals, no Shitennou",Top10H_NQ+jump,"20,35-21,35",-974,19751,102
+1,old19079_3580,"one royal, no Shitennou",Reply20H_NQF,"13,7-13,9",2078,3311,11
+1,old19079_3580,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"13,7-13,9",2078,3311,10
+1,old19079_3580,"one royal, no Shitennou",Top10H_NQ,"17,34-17,29",2025,7222,20
+1,old19079_3580,"one royal, no Shitennou",Top10H_NQ+jump,"17,34-17,29",2025,7222,19
+1,old20007_310,"one royal, no Shitennou",Reply20H_NQF,"4,20-23,20-23,8",2461,85642,360
+1,old20007_310,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"4,20-23,20-23,8",2461,190304,629
+1,old20007_310,"one royal, no Shitennou",Top10H_NQ,"4,20-23,20-23,8",2461,87162,469
+1,old20007_310,"one royal, no Shitennou",Top10H_NQ+jump,"4,20-23,20-23,8",2461,87162,464
+1,old19010_455,"one royal, no Shitennou",Reply20H_NQF,"15,29-15,26",-2684,6845,40
+1,old19010_455,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"15,29-15,26",-2684,6845,37
+1,old19010_455,"one royal, no Shitennou",Top10H_NQ,"15,29-15,26",-2684,13267,123
+1,old19010_455,"one royal, no Shitennou",Top10H_NQ+jump,"15,29-15,26",-2684,13267,122
+1,old20051_765,"one royal, no Shitennou",Reply20H_NQF,"18,35-18,34",-2783,3264,21
+1,old20051_765,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"18,35-18,34",-2783,3264,19
+1,old20051_765,"one royal, no Shitennou",Top10H_NQ,"18,35-18,34",-2783,6999,64
+1,old20051_765,"one royal, no Shitennou",Top10H_NQ+jump,"18,35-18,34",-2783,6999,65
+1,old20183_1015,"spare royals, no Shitennou",Reply20H_NQF,"5,19-5,27",-2751,7836,40
+1,old20183_1015,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"5,19-5,27",-2751,7836,35
+1,old20183_1015,"spare royals, no Shitennou",Top10H_NQ,"12,34-12,8+",-2758,23498,78
+1,old20183_1015,"spare royals, no Shitennou",Top10H_NQ+jump,"12,34-12,8+",-2758,23498,75
+1,old19327_175,"spare royals, no Shitennou",Reply20H_NQF,"29,31-31,29",-44,14401,133
+1,old19327_175,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"29,31-31,29",-44,14401,126
+1,old19327_175,"spare royals, no Shitennou",Top10H_NQ,"4,33-24,13",-167,114409,971
+1,old19327_175,"spare royals, no Shitennou",Top10H_NQ+jump,"4,33-24,13",-167,114409,970
+1,old19297_1335,"one royal, Shitennou",Reply20H_NQF,"23,35-22,35",-1456,420,3
+1,old19297_1335,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"23,35-22,35",-1472,4874,56
+1,old19297_1335,"one royal, Shitennou",Top10H_NQ,"23,35-24,35",-1463,9232,47
+1,old19297_1335,"one royal, Shitennou",Top10H_NQ+jump,"23,35-22,35",-1472,12563,271
+1,old19086_1305,"one royal, no Shitennou",Reply20H_NQF,"26,29-26,17-18,17",2245,21310,102
+1,old19086_1305,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"26,29-26,17-18,17",2245,21310,94
+1,old19086_1305,"one royal, no Shitennou",Top10H_NQ,"26,29-26,17-18,17",2245,56593,203
+1,old19086_1305,"one royal, no Shitennou",Top10H_NQ+jump,"26,29-26,17-18,17",2245,56593,202
+1,full20877_430,"one royal, no Shitennou",Reply20H_NQF,"20,24-18,24-18,18",2195,91750,462
+1,full20877_430,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"20,24-23,24-23,19",2385,117902,571
+1,full20877_430,"one royal, no Shitennou",Top10H_NQ,"20,24-16,24-16,8",2425,417090,1270
+1,full20877_430,"one royal, no Shitennou",Top10H_NQ+jump,"20,24-16,24-16,8",2425,417090,1265
+1,old19222_1270,"one royal, no Shitennou",Reply20H_NQF,"19,19-34,19-34,4",195,14267,118
+1,old19222_1270,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"19,19-34,19-34,4",195,14267,114
+1,old19222_1270,"one royal, no Shitennou",Top10H_NQ,"19,19-34,19-34,4",195,12876,122
+1,old19222_1270,"one royal, no Shitennou",Top10H_NQ+jump,"19,19-34,19-34,4",195,12876,122
+1,old19160_760,"one royal, Shitennou",Reply20H_NQF,"2,8-2,29+",-1198,4636,27
+1,old19160_760,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"2,8-2,29+",-1198,4636,26
+1,old19160_760,"one royal, Shitennou",Top10H_NQ,"5,1-4,2-9,7",-1306,6721,47
+1,old19160_760,"one royal, Shitennou",Top10H_NQ+jump,"5,1-4,2-9,7",-1306,6721,46
+1,old19338_775,"one royal, Shitennou",Reply20H_NQF,"8,9-18,9",593,4780,23
+1,old19338_775,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"8,9-18,9",626,10463,46
+1,old19338_775,"one royal, Shitennou",Top10H_NQ,"8,9-18,9",626,7648,32
+1,old19338_775,"one royal, Shitennou",Top10H_NQ+jump,"8,9-18,9",626,7648,31
+1,old19360_1370,"one royal, no Shitennou",Reply20H_NQF,"29,29-35,35",-105,21458,122
+1,old19360_1370,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"0,26-0,17",-108,13383,70
+1,old19360_1370,"one royal, no Shitennou",Top10H_NQ,"2,25-5,22",-107,16454,89
+1,old19360_1370,"one royal, no Shitennou",Top10H_NQ+jump,"2,25-5,22",-107,16454,88
+1,old20021_370,"one royal, no Shitennou",Reply20H_NQF,"14,13-15,14",-884,3543,21
+1,old20021_370,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"14,13-15,14",-884,4185,21
+1,old20021_370,"one royal, no Shitennou",Top10H_NQ,"14,13-15,14",-884,4649,24
+1,old20021_370,"one royal, no Shitennou",Top10H_NQ+jump,"14,13-15,14",-884,4649,24
+1,old19644_435,"spare royals, Shitennou",Reply20H_NQF,"24,27-26,28",-3539,67699,1071
+1,old19644_435,"spare royals, Shitennou",Reply20H_NQF+jump+hunt,"24,27-26,28",-3539,67699,1073
+1,old19644_435,"spare royals, Shitennou",Top10H_NQ,"24,27-26,28",-3539,105527,2144
+1,old19644_435,"spare royals, Shitennou",Top10H_NQ+jump,"24,27-26,28",-3539,105527,1777
+1,old20059_245,"one royal, no Shitennou",Reply20H_NQF,"30,24-28,24",414,5540,29
+1,old20059_245,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"30,24-28,24",414,6555,30
+1,old20059_245,"one royal, no Shitennou",Top10H_NQ,"30,24-28,24",414,24831,178
+1,old20059_245,"one royal, no Shitennou",Top10H_NQ+jump,"30,24-28,24",414,24831,179
+1,old18715_315,"spare royals, no Shitennou",Reply20H_NQF,"9,28-8,27-10,25",-2076,9440,58
+1,old18715_315,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"9,28-8,27-10,25",-2076,9440,53
+1,old18715_315,"spare royals, no Shitennou",Top10H_NQ,"9,28-8,27-10,25",-2076,15975,124
+1,old18715_315,"spare royals, no Shitennou",Top10H_NQ+jump,"9,28-8,27-10,25",-2076,15975,122
+1,old19647_750,"one royal, no Shitennou",Reply20H_NQF,"15,15-13,17",-975,12946,91
+1,old19647_750,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"15,15-15,27",-1052,17045,74
+1,old19647_750,"one royal, no Shitennou",Top10H_NQ,"15,15-15,27",-1052,14627,58
+1,old19647_750,"one royal, no Shitennou",Top10H_NQ+jump,"15,15-15,27",-1052,14701,57
+1,old18883_145,"spare royals, no Shitennou",Reply20H_NQF,"20,32-18,30",2256,64447,393
+1,old18883_145,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"20,32-18,30",2256,64447,392
+1,old18883_145,"spare royals, no Shitennou",Top10H_NQ,"12,25-12,23",2279,257805,2541
+1,old18883_145,"spare royals, no Shitennou",Top10H_NQ+jump,"12,25-12,23",2279,257805,2493
+1,old19155_160,"spare royals, no Shitennou",Reply20H_NQF,"23,10-23,11",2350,76350,568
+1,old19155_160,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"23,10-23,11",2350,76350,652
+1,old19155_160,"spare royals, no Shitennou",Top10H_NQ,"1,22-1,25+",2274,75587,398
+1,old19155_160,"spare royals, no Shitennou",Top10H_NQ+jump,"1,22-1,25+",2274,75587,398
+1,old19154_925,"one royal, Shitennou",Reply20H_NQF,"24,25-23,26",-1630,3877,30
+1,old19154_925,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"24,25-23,26",-1630,3877,29
+1,old19154_925,"one royal, Shitennou",Top10H_NQ,"24,25-23,26",-1630,14952,108
+1,old19154_925,"one royal, Shitennou",Top10H_NQ+jump,"24,25-23,26",-1630,14952,109
+1,full21004_160,"spare royals, no Shitennou",Reply20H_NQF,"14,27-14,13",1985,14771,49
+1,full21004_160,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"14,27-14,13",1985,14771,45
+1,full21004_160,"spare royals, no Shitennou",Top10H_NQ,"14,27-14,13",1985,36465,116
+1,full21004_160,"spare royals, no Shitennou",Top10H_NQ+jump,"14,27-14,13",1985,36465,119
+1,old19979_1165,"one royal, Shitennou",Reply20H_NQF,"25,30-26,30",-994,3255,24
+1,old19979_1165,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"25,30-24,31",-1023,4253,22
+1,old19979_1165,"one royal, Shitennou",Top10H_NQ,"25,30-24,31",-1029,19379,52
+1,old19979_1165,"one royal, Shitennou",Top10H_NQ+jump,"25,30-24,31",-1029,19379,53
+1,full21014_695,"one royal, no Shitennou",Reply20H_NQF,"3,35-3,34",2030,16860,62
+1,full21014_695,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"3,35-3,34",2030,43885,151
+1,full21014_695,"one royal, no Shitennou",Top10H_NQ,"26,31-26,32",2030,28059,84
+1,full21014_695,"one royal, no Shitennou",Top10H_NQ+jump,"26,31-26,32",2030,28059,85
+1,full20920_405,"spare royals, Shitennou",Reply20H_NQF,"18,12-29,12",391,28698,313
+1,full20920_405,"spare royals, Shitennou",Reply20H_NQF+jump+hunt,"18,12-29,12",391,28188,289
+1,full20920_405,"spare royals, Shitennou",Top10H_NQ,"18,12-30,12",392,144725,2205
+1,full20920_405,"spare royals, Shitennou",Top10H_NQ+jump,"18,12-30,12",392,144075,2261
+1,old19127_2230,"one royal, no Shitennou",Reply20H_NQF,"24,14-26,14",-2042,14577,57
+1,old19127_2230,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"24,14-26,14",-2042,14577,63
+1,old19127_2230,"one royal, no Shitennou",Top10H_NQ,"12,7-23,18",-2081,31991,93
+1,old19127_2230,"one royal, no Shitennou",Top10H_NQ+jump,"12,7-23,18",-2081,31991,78
+1,old19165_800,"spare royals, no Shitennou",Reply20H_NQF,"3,25-3,14",2490,5112,14
+1,old19165_800,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"3,25-3,14",2490,5112,12
+1,old19165_800,"spare royals, no Shitennou",Top10H_NQ,"3,25-3,14",2490,8136,18
+1,old19165_800,"spare royals, no Shitennou",Top10H_NQ+jump,"3,25-3,14",2490,8136,19
+1,old20215_445,"one royal, no Shitennou",Reply20H_NQF,"21,31-28,24",2977,56901,219
+1,old20215_445,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"21,31-28,24",2977,128982,577
+1,old20215_445,"one royal, no Shitennou",Top10H_NQ,"21,31-28,24",2977,118094,627
+1,old20215_445,"one royal, no Shitennou",Top10H_NQ+jump,"21,31-28,24",2977,118094,438
+1,full20489_220,"one royal, no Shitennou",Reply20H_NQF,"32,18-33,18",-1314,8894,57
+1,full20489_220,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"32,18-33,18",-1314,19368,156
+1,full20489_220,"one royal, no Shitennou",Top10H_NQ,"32,18-33,18",-1314,26854,214
+1,full20489_220,"one royal, no Shitennou",Top10H_NQ+jump,"32,18-33,18",-1314,26854,231
+1,full20859_495,"one royal, Shitennou",Reply20H_NQF,"3,19-3,20",874,12704,56
+1,full20859_495,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"3,19-3,20",874,12704,52
+1,full20859_495,"one royal, Shitennou",Top10H_NQ,"3,19-3,20",874,40716,159
+1,full20859_495,"one royal, Shitennou",Top10H_NQ+jump,"3,19-3,20",874,40716,160
+1,old18752_75,"spare royals, no Shitennou",Reply20H_NQF,"20,32-6,18",-298,17854,118
+1,old18752_75,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"20,32-6,18",-298,17854,113
+1,old18752_75,"spare royals, no Shitennou",Top10H_NQ,"20,32-6,18",-690,43174,242
+1,old18752_75,"spare royals, no Shitennou",Top10H_NQ+jump,"20,32-6,18",-690,43174,245
+1,old20084_1695,"one royal, no Shitennou",Reply20H_NQF,"7,11-18,0",2394,25490,204
+1,old20084_1695,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"7,11-18,0",2394,27839,195
+1,old20084_1695,"one royal, no Shitennou",Top10H_NQ,"7,11-18,0",2394,30514,196
+1,old20084_1695,"one royal, no Shitennou",Top10H_NQ+jump,"7,11-18,0",2394,30514,196
+1,full20848_170,"spare royals, no Shitennou",Reply20H_NQF,"5,5-5,20",887,29064,155
+1,full20848_170,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"5,5-5,20",887,29064,140
+1,full20848_170,"spare royals, no Shitennou",Top10H_NQ,"5,5-5,20",955,48647,161
+1,full20848_170,"spare royals, no Shitennou",Top10H_NQ+jump,"5,5-5,20",955,48647,140
+1,old19179_320,"one royal, no Shitennou",Reply20H_NQF,"22,0-21,0",647,30831,157
+1,old19179_320,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"22,0-21,0",647,30831,154
+1,old19179_320,"one royal, no Shitennou",Top10H_NQ,"22,0-21,0",647,80867,330
+1,old19179_320,"one royal, no Shitennou",Top10H_NQ+jump,"22,0-21,0",647,80867,363
+1,old19150_1365,"one royal, no Shitennou",Reply20H_NQF,"0,31-0,0+",1113,4884,19
+1,old19150_1365,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"0,31-0,0+",1113,4884,16
+1,old19150_1365,"one royal, no Shitennou",Top10H_NQ,"0,31-9,31",1039,19361,81
+1,old19150_1365,"one royal, no Shitennou",Top10H_NQ+jump,"0,31-9,31",1039,19361,81
+1,old19648_320,"spare royals, Shitennou",Reply20H_NQF,"32,19-35,22",2041,26132,152
+1,old19648_320,"spare royals, Shitennou",Reply20H_NQF+jump+hunt,"32,19-35,22",2041,29759,165
+1,old19648_320,"spare royals, Shitennou",Top10H_NQ,"33,7-31,7",1880,167631,726
+1,old19648_320,"spare royals, Shitennou",Top10H_NQ+jump,"33,7-31,7",1880,167631,585
+1,full20884_605,"spare royals, Shitennou",Reply20H_NQF,"15,17-6,17",133,104376,1030
+1,full20884_605,"spare royals, Shitennou",Reply20H_NQF+jump+hunt,"15,17-6,17",133,104376,853
+1,full20884_605,"spare royals, Shitennou",Top10H_NQ,"15,17-6,17",133,172576,1496
+1,full20884_605,"spare royals, Shitennou",Top10H_NQ+jump,"15,17-6,17",133,172576,1486
+1,old19593_275,"spare royals, no Shitennou",Reply20H_NQF,"4,33-27,10+",-3943,14540,78
+1,old19593_275,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"4,33-27,10+",-3943,14540,71
+1,old19593_275,"spare royals, no Shitennou",Top10H_NQ,"35,27-35,26",-4479,69279,248
+1,old19593_275,"spare royals, no Shitennou",Top10H_NQ+jump,"35,27-35,26",-4479,69279,242
+1,old20229_295,"one royal, no Shitennou",Reply20H_NQF,"16,28-1,13",-1067,9097,67
+1,old20229_295,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"16,28-1,13",-1067,9097,65
+1,old20229_295,"one royal, no Shitennou",Top10H_NQ,"14,28-15,27",-1042,26591,155
+1,old20229_295,"one royal, no Shitennou",Top10H_NQ+jump,"14,28-15,27",-1042,26591,157
+1,old20004_540,"one royal, Shitennou",Reply20H_NQF,"35,22-17,22",-1441,9496,35
+1,old20004_540,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"35,22-17,22",-1441,9496,35
+1,old20004_540,"one royal, Shitennou",Top10H_NQ,"35,22-30,17",-1480,24100,122
+1,old20004_540,"one royal, Shitennou",Top10H_NQ+jump,"35,22-30,17",-1480,24100,128
+1,old18754_185,"spare royals, Shitennou",Reply20H_NQF,"31,33-11,13",1590,16813,92
+1,old18754_185,"spare royals, Shitennou",Reply20H_NQF+jump+hunt,"31,33-11,13",1590,16813,87
+1,old18754_185,"spare royals, Shitennou",Top10H_NQ,"31,33-11,13",1590,39778,188
+1,old18754_185,"spare royals, Shitennou",Top10H_NQ+jump,"31,33-11,13",1590,39778,190
+1,old19148_250,"spare royals, Shitennou",Reply20H_NQF,"24,22-13,33",-2345,15003,59
+1,old19148_250,"spare royals, Shitennou",Reply20H_NQF+jump+hunt,"24,22-13,33",-2345,15003,56
+1,old19148_250,"spare royals, Shitennou",Top10H_NQ,"24,22-13,33",-2318,67288,185
+1,old19148_250,"spare royals, Shitennou",Top10H_NQ+jump,"24,22-13,33",-2318,67288,195
+1,old18718_1660,"one royal, no Shitennou",Reply20H_NQF,"17,15-17,25",-1471,7391,28
+1,old18718_1660,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"17,1-16,1",-1480,24385,147
+1,old18718_1660,"one royal, no Shitennou",Top10H_NQ,"17,15-17,25",-1481,15684,94
+1,old18718_1660,"one royal, no Shitennou",Top10H_NQ+jump,"17,15-17,25",-1481,15684,95
+1,old20210_600,"one royal, Shitennou",Reply20H_NQF,"15,18-15,10",-549,141417,859
+1,old20210_600,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"15,18-15,10",-549,141417,983
+1,old20210_600,"one royal, Shitennou",Top10H_NQ,"15,18-15,10",-549,229860,1270
+1,old20210_600,"one royal, Shitennou",Top10H_NQ+jump,"15,18-15,10",-549,229860,1333
+1,old18822_1245,"one royal, Shitennou",Reply20H_NQF,"24,34-23,34",59,22489,167
+1,old18822_1245,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"24,34-23,34",59,22489,164
+1,old18822_1245,"one royal, Shitennou",Top10H_NQ,"19,35-19,34",58,28438,185
+1,old18822_1245,"one royal, Shitennou",Top10H_NQ+jump,"19,35-19,34",58,28438,151
+1,old18722_930,"one royal, no Shitennou",Reply20H_NQF,"23,25-25,23-20,18",-1138,9148,35
+1,old18722_930,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"23,25-25,23-20,18",-1136,9468,35
+1,old18722_930,"one royal, no Shitennou",Top10H_NQ,"23,25-25,23-20,18",-1136,22756,74
+1,old18722_930,"one royal, no Shitennou",Top10H_NQ+jump,"23,25-25,23-20,18",-1136,22756,71
+1,old18925_1520,"one royal, no Shitennou",Reply20H_NQF,"25,2-24,3",-116,46542,178
+1,old18925_1520,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"25,2-24,3",-116,46542,205
+1,old18925_1520,"one royal, no Shitennou",Top10H_NQ,"16,1-15,0",-120,61784,292
+1,old18925_1520,"one royal, no Shitennou",Top10H_NQ+jump,"16,1-15,0",-120,61784,285
+1,old19468_3415,"one royal, no Shitennou",Reply20H_NQF,"26,32-24,32",2866,2440,8
+1,old19468_3415,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"26,32-24,32",2866,2440,8
+1,old19468_3415,"one royal, no Shitennou",Top10H_NQ,"26,32-24,32",2690,41350,120
+1,old19468_3415,"one royal, no Shitennou",Top10H_NQ+jump,"26,32-24,32",2690,41350,118
+1,old19992_595,"one royal, Shitennou",Reply20H_NQF,"31,14-32,13",-1,5780,54
+1,old19992_595,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"31,14-32,13",-1,5780,49
+1,old19992_595,"one royal, Shitennou",Top10H_NQ,"31,14-32,13",-1,9972,95
+1,old19992_595,"one royal, Shitennou",Top10H_NQ+jump,"31,14-32,13",-1,9972,96
+1,old19277_750,"one royal, no Shitennou",Reply20H_NQF,"14,6-16,8",-819,640,6
+1,old19277_750,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"14,6-16,8",-819,2422,11
+1,old19277_750,"one royal, no Shitennou",Top10H_NQ,"14,6-16,8",-823,8580,112
+1,old19277_750,"one royal, no Shitennou",Top10H_NQ+jump,"14,6-16,8",-823,8580,112
+1,full20705_1210,"one royal, Shitennou",Reply20H_NQF,"9,15-8,15",2311,4910,27
+1,full20705_1210,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"9,15-8,15",2311,8389,44
+1,full20705_1210,"one royal, Shitennou",Top10H_NQ,"9,15-8,15",2311,7466,38
+1,full20705_1210,"one royal, Shitennou",Top10H_NQ+jump,"9,15-8,15",2311,7466,37
+1,old18835_165,"one royal, no Shitennou",Reply20H_NQF,"20,32-7,19",1043,19955,150
+1,old18835_165,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"31,19-33,17",832,76779,619
+1,old18835_165,"one royal, no Shitennou",Top10H_NQ,"15,32-29,18",913,65550,393
+1,old18835_165,"one royal, no Shitennou",Top10H_NQ+jump,"15,32-29,18",913,65550,439
+1,old18785_185,"spare royals, Shitennou",Reply20H_NQF,"8,26-3,21",-1068,39678,514
+1,old18785_185,"spare royals, Shitennou",Reply20H_NQF+jump+hunt,"8,26-3,21",-1068,40658,519
+1,old18785_185,"spare royals, Shitennou",Top10H_NQ,"9,31-9,8+",-1133,121229,1871
+1,old18785_185,"spare royals, Shitennou",Top10H_NQ+jump,"9,31-9,8+",-1133,121229,1641
+1,old20077_290,"one royal, no Shitennou",Reply20H_NQF,"23,27-23,18",886,47170,327
+1,old20077_290,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"23,27-23,18",915,76435,405
+1,old20077_290,"one royal, no Shitennou",Top10H_NQ,"23,27-23,18",988,46237,232
+1,old20077_290,"one royal, no Shitennou",Top10H_NQ+jump,"23,27-23,18",988,46237,230
+1,old19130_460,"spare royals, Shitennou",Reply20H_NQF,"34,35-17,18",1746,31127,296
+1,old19130_460,"spare royals, Shitennou",Reply20H_NQF+jump+hunt,"34,35-17,18",1746,32703,299
+1,old19130_460,"spare royals, Shitennou",Top10H_NQ,"34,35-17,18",1743,47391,633
+1,old19130_460,"spare royals, Shitennou",Top10H_NQ+jump,"34,35-17,18",1743,47391,632
+1,full21104_1050,"one royal, Shitennou",Reply20H_NQF,"24,12-26,10",-3508,2135,9
+1,full21104_1050,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"24,12-26,10",-3508,2135,9
+1,full21104_1050,"one royal, Shitennou",Top10H_NQ,"24,12-25,11",-3514,6034,28
+1,full21104_1050,"one royal, Shitennou",Top10H_NQ+jump,"24,12-25,11",-3514,6034,27
+1,old18707_400,"one royal, no Shitennou",Reply20H_NQF,"27,3-29,5",-2437,10872,71
+1,old18707_400,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"27,3-29,5",-2475,23518,129
+1,old18707_400,"one royal, no Shitennou",Top10H_NQ,"15,4-14,4",-2461,26471,201
+1,old18707_400,"one royal, no Shitennou",Top10H_NQ+jump,"15,4-14,4",-2461,26471,199
+1,old19180_555,"spare royals, no Shitennou",Reply20H_NQF,"30,12-19,12",1379,53741,303
+1,old19180_555,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"30,12-19,12",1379,53741,301
+1,old19180_555,"spare royals, no Shitennou",Top10H_NQ,"30,12-34,12",1409,84509,470
+1,old19180_555,"spare royals, no Shitennou",Top10H_NQ+jump,"30,12-34,12",1409,84509,478
+1,old18819_2890,"one royal, no Shitennou",Reply20H_NQF,"17,26-17,24",-580,30233,160
+1,old18819_2890,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"17,26-17,24",-580,42192,204
+1,old18819_2890,"one royal, no Shitennou",Top10H_NQ,"9,2-15,8",-601,43191,233
+1,old18819_2890,"one royal, no Shitennou",Top10H_NQ+jump,"9,2-15,8",-601,43191,229
+1,old19424_780,"one royal, Shitennou",Reply20H_NQF,"2,18-26,18",2596,17190,79
+1,old19424_780,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"2,18-26,18",2596,17190,85
+1,old19424_780,"one royal, Shitennou",Top10H_NQ,"20,5-21,6",2687,17219,79
+1,old19424_780,"one royal, Shitennou",Top10H_NQ+jump,"20,5-21,6",2687,17219,87
+1,old19313_4005,"one royal, no Shitennou",Reply20H_NQF,"17,34-16,33",-888,2681,10
+1,old19313_4005,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"17,34-16,33",-888,2681,10
+1,old19313_4005,"one royal, no Shitennou",Top10H_NQ,"17,34-15,34",-887,3303,12
+1,old19313_4005,"one royal, no Shitennou",Top10H_NQ+jump,"17,34-15,34",-887,3303,11
+1,old18905_335,"spare royals, no Shitennou",Reply20H_NQF,"25,28-25,26",839,27845,227
+1,old18905_335,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"25,28-25,26",839,27845,223
+1,old18905_335,"spare royals, no Shitennou",Top10H_NQ,"25,28-25,26",839,94612,547
+1,old18905_335,"spare royals, no Shitennou",Top10H_NQ+jump,"25,28-25,26",839,94612,541
+1,old18912_450,"one royal, no Shitennou",Reply20H_NQF,"11,24-14,21",789,8752,68
+1,old18912_450,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"11,24-13,26",1112,14303,92
+1,old18912_450,"one royal, no Shitennou",Top10H_NQ,"11,24-13,26",1099,27994,226
+1,old18912_450,"one royal, no Shitennou",Top10H_NQ+jump,"11,24-13,26",1099,27994,223
+1,old20027_1120,"one royal, Shitennou",Reply20H_NQF,"2,2-5,2",221,16067,98
+1,old20027_1120,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"2,2-5,2",221,16067,99
+1,old20027_1120,"one royal, Shitennou",Top10H_NQ,"2,2-5,2",221,14092,79
+1,old20027_1120,"one royal, Shitennou",Top10H_NQ+jump,"2,2-5,2",221,14096,81
+1,old18993_725,"one royal, no Shitennou",Reply20H_NQF,"14,26-26,14",-95,17418,111
+1,old18993_725,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"14,26-26,14",-95,31618,153
+1,old18993_725,"one royal, no Shitennou",Top10H_NQ,"14,26-26,14",-75,47893,210
+1,old18993_725,"one royal, no Shitennou",Top10H_NQ+jump,"14,26-26,14",-75,47893,219
+1,old18758_630,"one royal, no Shitennou",Reply20H_NQF,"9,5-9,7",696,5083,35
+1,old18758_630,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"9,5-9,7",696,5083,33
+1,old18758_630,"one royal, no Shitennou",Top10H_NQ,"9,5-9,7",725,11041,110
+1,old18758_630,"one royal, no Shitennou",Top10H_NQ+jump,"9,5-9,7",725,11041,110
+1,old18962_835,"one royal, no Shitennou",Reply20H_NQF,"22,15-30,23",-95,16199,131
+1,old18962_835,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"22,15-30,23",-95,17733,115
+1,old18962_835,"one royal, no Shitennou",Top10H_NQ,"22,15-30,23",-95,27644,209
+1,old18962_835,"one royal, no Shitennou",Top10H_NQ+jump,"22,15-30,23",-95,27644,206
+1,old19999_465,"one royal, no Shitennou",Reply20H_NQF,"25,34-25,35",-362,10819,75
+1,old19999_465,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"21,33-21,32",-368,44705,205
+1,old19999_465,"one royal, no Shitennou",Top10H_NQ,"25,34-25,35",-373,32963,215
+1,old19999_465,"one royal, no Shitennou",Top10H_NQ+jump,"25,34-25,35",-373,32963,215
+1,full20934_2600,"one royal, Shitennou",Reply20H_NQF,"17,2-15,2",-1964,872,4
+1,full20934_2600,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"17,2-15,2",-1964,872,4
+1,full20934_2600,"one royal, Shitennou",Top10H_NQ,"17,2-19,2",-1972,5798,17
+1,full20934_2600,"one royal, Shitennou",Top10H_NQ+jump,"17,2-19,2",-1972,5798,17
+1,old20004_130,"spare royals, Shitennou",Reply20H_NQF,"18,9-18,8",-444,9563,72
+1,old20004_130,"spare royals, Shitennou",Reply20H_NQF+jump+hunt,"18,9-18,8",-444,10070,70
+1,old20004_130,"spare royals, Shitennou",Top10H_NQ,"18,9-18,8",-741,75110,449
+1,old20004_130,"spare royals, Shitennou",Top10H_NQ+jump,"18,9-18,8",-741,75110,474
+1,old20095_905,"spare royals, Shitennou",Reply20H_NQF,"1,31-1,2+",1801,66066,527
+1,old20095_905,"spare royals, Shitennou",Reply20H_NQF+jump+hunt,"1,31-1,2+",1801,68706,519
+1,old20095_905,"spare royals, Shitennou",Top10H_NQ,"2,28-2,26",1847,99162,819
+1,old20095_905,"spare royals, Shitennou",Top10H_NQ+jump,"2,28-2,26",1851,105567,835
+1,old20208_1030,"spare royals, no Shitennou",Reply20H_NQF,"17,4-2,19",1268,7072,76
+1,old20208_1030,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"17,4-2,19",1268,7072,75
+1,old20208_1030,"spare royals, no Shitennou",Top10H_NQ,"17,4-2,19",1268,19944,223
+1,old20208_1030,"spare royals, no Shitennou",Top10H_NQ+jump,"17,4-2,19",1268,19944,218
+1,old19612_65,"one royal, no Shitennou",Reply20H_NQF,"31,33-11,13",588,24806,174
+1,old19612_65,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"20,32-6,18",565,54639,317
+1,old19612_65,"one royal, no Shitennou",Top10H_NQ,"20,32-6,18",565,69671,433
+1,old19612_65,"one royal, no Shitennou",Top10H_NQ+jump,"20,32-6,18",565,69671,433
+1,full20864_280,"one royal, no Shitennou",Reply20H_NQF,"32,23-15,23",-143,8273,41
+1,full20864_280,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"32,23-15,23",-143,18144,60
+1,full20864_280,"one royal, no Shitennou",Top10H_NQ,"11,1-12,1",-142,22633,92
+1,full20864_280,"one royal, no Shitennou",Top10H_NQ+jump,"11,1-12,1",-142,22633,89
+1,old19113_1425,"one royal, Shitennou",Reply20H_NQF,"30,32-29,32",-2057,1062,6
+1,old19113_1425,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"30,32-29,31",-2057,4502,16
+1,old19113_1425,"one royal, Shitennou",Top10H_NQ,"30,32-29,32",-2063,6974,33
+1,old19113_1425,"one royal, Shitennou",Top10H_NQ+jump,"30,32-29,32",-2063,6974,31
+1,old19569_320,"spare royals, no Shitennou",Reply20H_NQF,"31,2-19,14-16,11",-2524,35341,146
+1,old19569_320,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"31,2-19,14-16,11",-2524,35341,140
+1,old19569_320,"spare royals, no Shitennou",Top10H_NQ,"7,5-16,14",-2620,147148,780
+1,old19569_320,"spare royals, no Shitennou",Top10H_NQ+jump,"7,5-16,14",-2620,147148,761
+1,old19302_245,"spare royals, no Shitennou",Reply20H_NQF,"8,32-8,30",496,31716,180
+1,old19302_245,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"8,32-8,30",496,31716,178
+1,old19302_245,"spare royals, no Shitennou",Top10H_NQ,"8,32-8,30",496,79035,432
+1,old19302_245,"spare royals, no Shitennou",Top10H_NQ+jump,"8,32-8,30",496,79035,503
+1,old19001_210,"spare royals, no Shitennou",Reply20H_NQF,"24,10-24,15",1445,33529,319
+1,old19001_210,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"24,10-24,15",1445,33529,313
+1,old19001_210,"spare royals, no Shitennou",Top10H_NQ,"24,10-24,28",1445,104015,768
+1,old19001_210,"spare royals, no Shitennou",Top10H_NQ+jump,"24,10-24,28",1445,104015,774
+1,old20086_135,"spare royals, Shitennou",Reply20H_NQF,"1,32-33,0+",-1504,11663,153
+1,old20086_135,"spare royals, Shitennou",Reply20H_NQF+jump+hunt,"1,32-33,0+",-1504,11663,145
+1,old20086_135,"spare royals, Shitennou",Top10H_NQ,"1,32-33,0+",-1666,22536,297
+1,old20086_135,"spare royals, Shitennou",Top10H_NQ+jump,"1,32-33,0+",-1666,22536,293
+1,full20879_140,"spare royals, no Shitennou",Reply20H_NQF,"26,10-27,11",-1785,24032,122
+1,full20879_140,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"26,10-27,11",-1785,24032,116
+1,full20879_140,"spare royals, no Shitennou",Top10H_NQ,"30,9-30,29+",-1847,148910,569
+1,full20879_140,"spare royals, no Shitennou",Top10H_NQ+jump,"30,9-30,29+",-1847,148910,520
+1,old20045_440,"spare royals, Shitennou",Reply20H_NQF,"22,6-22,7",809,38790,280
+1,old20045_440,"spare royals, Shitennou",Reply20H_NQF+jump+hunt,"22,6-22,7",809,38790,277
+1,old20045_440,"spare royals, Shitennou",Top10H_NQ,"22,6-22,7",794,131095,1027
+1,old20045_440,"spare royals, Shitennou",Top10H_NQ+jump,"22,6-22,7",794,131046,1034
+1,full20933_75,"spare royals, no Shitennou",Reply20H_NQF,"33,16-20,3",3081,17308,103
+1,full20933_75,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"33,16-20,3",3081,17308,99
+1,full20933_75,"spare royals, no Shitennou",Top10H_NQ,"33,16-20,3",3081,32335,195
+1,full20933_75,"spare royals, no Shitennou",Top10H_NQ+jump,"33,16-20,3",3081,32335,195
+1,full20654_200,"spare royals, Shitennou",Reply20H_NQF,"35,11-35,17-13,17",-518,380995,1431
+1,full20654_200,"spare royals, Shitennou",Reply20H_NQF+jump+hunt,"35,11-35,17-13,17",-518,380995,1653
+1,full20654_200,"spare royals, Shitennou",Top10H_NQ,"13,9-13,25+",-654,909041,5014
+1,full20654_200,"spare royals, Shitennou",Top10H_NQ+jump,"13,9-13,25+",-654,909041,4587
+1,old19651_70,"spare royals, no Shitennou",Reply20H_NQF,"2,17-4,15",-260,18910,159
+1,old19651_70,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"2,17-4,15",-260,18910,151
+1,old19651_70,"spare royals, no Shitennou",Top10H_NQ,"14,3-14,4",-329,33458,289
+1,old19651_70,"spare royals, no Shitennou",Top10H_NQ+jump,"14,3-14,4",-329,33458,256
+1,old19951_385,"spare royals, no Shitennou",Reply20H_NQF,"20,31-1,12",446,28440,185
+1,old19951_385,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"20,31-1,12",446,28440,182
+1,old19951_385,"spare royals, no Shitennou",Top10H_NQ,"20,31-1,12",446,112386,539
+1,old19951_385,"spare royals, no Shitennou",Top10H_NQ+jump,"20,31-1,12",446,112386,543
+1,old20000_150,"spare royals, no Shitennou",Reply20H_NQF,"6,0-7,1-6,2",209,8345,43
+1,old20000_150,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"6,0-7,1-6,2",209,8345,35
+1,old20000_150,"spare royals, no Shitennou",Top10H_NQ,"6,0-7,1-6,2",209,15828,70
+1,old20000_150,"spare royals, no Shitennou",Top10H_NQ+jump,"6,0-7,1-6,2",209,15828,65
+1,old20036_385,"one royal, Shitennou",Reply20H_NQF,"12,12-12,13",335,13896,57
+1,old20036_385,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"12,12-12,13",335,13896,60
+1,old20036_385,"one royal, Shitennou",Top10H_NQ,"12,12-12,13",473,24905,99
+1,old20036_385,"one royal, Shitennou",Top10H_NQ+jump,"12,12-12,13",473,24905,101
+1,old19241_660,"one royal, Shitennou",Reply20H_NQF,"23,27-28,22",1952,15832,65
+1,old19241_660,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"32,21-32,34",2006,18501,94
+1,old19241_660,"one royal, Shitennou",Top10H_NQ,"32,21-32,23",2004,15735,65
+1,old19241_660,"one royal, Shitennou",Top10H_NQ+jump,"32,21-32,23",2004,15735,62
+1,old18870_2405,"one royal, no Shitennou",Reply20H_NQF,"2,34-0,34",154,4931,20
+1,old18870_2405,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"2,34-0,34",154,5337,20
+1,old18870_2405,"one royal, no Shitennou",Top10H_NQ,"2,34-0,34",154,5093,26
+1,old18870_2405,"one royal, no Shitennou",Top10H_NQ+jump,"2,34-0,34",154,5093,25
+1,old20058_80,"one royal, no Shitennou",Reply20H_NQF,"0,33-35,33",661,5184,32
+1,old20058_80,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"0,33-35,33",661,12875,70
+1,old20058_80,"one royal, no Shitennou",Top10H_NQ,"0,33-35,33",661,5632,35
+1,old20058_80,"one royal, no Shitennou",Top10H_NQ+jump,"0,33-35,33",661,5632,30
+1,old19209_220,"one royal, no Shitennou",Reply20H_NQF,"13,2-11,4",418,86540,411
+1,old19209_220,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"13,2-11,4",418,98372,494
+1,old19209_220,"one royal, no Shitennou",Top10H_NQ,"13,2-11,4",439,132862,698
+1,old19209_220,"one royal, no Shitennou",Top10H_NQ+jump,"13,2-11,4",439,132862,699
+1,old20230_2165,"one royal, no Shitennou",Reply20H_NQF,"16,5-29,18-26,21",-1959,31305,105
+1,old20230_2165,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"16,5-29,18-26,21",-1959,50687,173
+1,old20230_2165,"one royal, no Shitennou",Top10H_NQ,"7,35-6,34",-1961,50643,165
+1,old20230_2165,"one royal, no Shitennou",Top10H_NQ+jump,"7,35-6,34",-1961,50643,163
+1,full20777_65,"spare royals, no Shitennou",Reply20H_NQF,"29,17-29,21-18,21",-1483,323139,2055
+1,full20777_65,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"29,17-29,21-18,21",-1483,323139,2377
+1,full20777_65,"spare royals, no Shitennou",Top10H_NQ,"29,17-31,17-31,15",-1476,946228,4622
+1,full20777_65,"spare royals, no Shitennou",Top10H_NQ+jump,"29,17-31,17-31,15",-1476,946228,2899
+1,old19159_290,"one royal, no Shitennou",Reply20H_NQF,"16,6-17,5",-2252,24443,132
+1,old19159_290,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"16,6-17,5",-2252,24443,125
+1,old19159_290,"one royal, no Shitennou",Top10H_NQ,"20,2-17,5",-2203,107559,703
+1,old19159_290,"one royal, no Shitennou",Top10H_NQ+jump,"20,2-17,5",-2203,107560,726
+1,old19545_655,"one royal, no Shitennou",Reply20H_NQF,"14,18-14,12",-2004,9349,45
+1,old19545_655,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"14,18-14,12",-2004,23435,70
+1,old19545_655,"one royal, no Shitennou",Top10H_NQ,"14,18-14,12",-2004,28392,108
+1,old19545_655,"one royal, no Shitennou",Top10H_NQ+jump,"14,18-14,12",-2004,28392,106
+1,old19878_290,"one royal, no Shitennou",Reply20H_NQF,"14,7-19,7",-866,14239,37
+1,old19878_290,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"14,7-19,7",-866,23301,53
+1,old19878_290,"one royal, no Shitennou",Top10H_NQ,"21,7-21,6",-838,32173,90
+1,old19878_290,"one royal, no Shitennou",Top10H_NQ+jump,"21,7-21,6",-838,32173,72
+1,old18818_1835,"one royal, no Shitennou",Reply20H_NQF,"12,9-27,9",-29,11724,27
+1,old18818_1835,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"12,9-27,9",-29,11724,26
+1,old18818_1835,"one royal, no Shitennou",Top10H_NQ,"12,9-27,9",-29,20365,41
+1,old18818_1835,"one royal, no Shitennou",Top10H_NQ+jump,"12,9-27,9",-29,20365,41
+1,old19389_860,"one royal, Shitennou",Reply20H_NQF,"22,35-22,13",2659,7427,40
+1,old19389_860,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"22,35-22,13",2663,9911,50
+1,old19389_860,"one royal, Shitennou",Top10H_NQ,"22,35-22,13",2664,16746,144
+1,old19389_860,"one royal, Shitennou",Top10H_NQ+jump,"22,35-22,13",2664,19556,156
+1,old20149_155,"spare royals, no Shitennou",Reply20H_NQF,"9,28-9,26",-2266,39590,120
+1,old20149_155,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"9,28-9,26",-2266,39590,120
+1,old20149_155,"spare royals, no Shitennou",Top10H_NQ,"26,26-22,22",-2257,95017,509
+1,old20149_155,"spare royals, no Shitennou",Top10H_NQ+jump,"26,26-22,22",-2257,95017,475
+1,old20006_1170,"one royal, no Shitennou",Reply20H_NQF,"2,22-1,22",-1261,698,3
+1,old20006_1170,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"2,22-4,20",-1276,2825,10
+1,old20006_1170,"one royal, no Shitennou",Top10H_NQ,"2,22-4,22",-1295,8983,20
+1,old20006_1170,"one royal, no Shitennou",Top10H_NQ+jump,"2,22-4,22",-1295,8983,18
+1,old20181_215,"one royal, no Shitennou",Reply20H_NQF,"23,35-23,34",449,11779,130
+1,old20181_215,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"23,35-23,34",449,20566,212
+1,old20181_215,"one royal, no Shitennou",Top10H_NQ,"14,32-17,32",493,45622,263
+1,old20181_215,"one royal, no Shitennou",Top10H_NQ+jump,"14,32-17,32",493,45622,226
+1,old18983_160,"one royal, no Shitennou",Reply20H_NQF,"26,5-26,7",305,36757,188
+1,old18983_160,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"26,5-26,7",326,59092,377
+1,old18983_160,"one royal, no Shitennou",Top10H_NQ,"26,5-26,7",326,28730,176
+1,old18983_160,"one royal, no Shitennou",Top10H_NQ+jump,"26,5-26,7",326,28730,158
+1,old20200_610,"spare royals, no Shitennou",Reply20H_NQF,"25,27-25,20-4,20",2988,10353,35
+1,old20200_610,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"25,27-25,20-4,20",2988,10353,32
+1,old20200_610,"spare royals, no Shitennou",Top10H_NQ,"25,27-25,20-4,20",2988,13602,76
+1,old20200_610,"spare royals, no Shitennou",Top10H_NQ+jump,"25,27-25,20-4,20",2988,13602,77
+1,old20207_670,"one royal, Shitennou",Reply20H_NQF,"17,0-18,0",-1803,163,2
+1,old20207_670,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"17,0-18,0",-1803,1805,8
+1,old20207_670,"one royal, Shitennou",Top10H_NQ,"17,0-18,0",-1803,1805,7
+1,old20207_670,"one royal, Shitennou",Top10H_NQ+jump,"17,0-18,0",-1803,1805,7
+1,old20240_100,"spare royals, no Shitennou",Reply20H_NQF,"5,19-14,19",-367,55069,520
+1,old20240_100,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"5,19-14,19",-367,55069,478
+1,old20240_100,"spare royals, no Shitennou",Top10H_NQ,"12,11-4,19",-56,78611,391
+1,old20240_100,"spare royals, no Shitennou",Top10H_NQ+jump,"12,11-4,19",-56,78611,422
+1,full20857_100,"spare royals, no Shitennou",Reply20H_NQF,"18,17-18,9-23,9",-2070,58458,327
+1,full20857_100,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"18,17-18,9-23,9",-2070,58458,426
+1,full20857_100,"spare royals, no Shitennou",Top10H_NQ,"18,17-18,9-23,9",-2051,116969,618
+1,full20857_100,"spare royals, no Shitennou",Top10H_NQ+jump,"18,17-18,9-23,9",-2051,116969,414
+1,old19104_925,"one royal, Shitennou",Reply20H_NQF,"12,11-12,10",1459,5924,23
+1,old19104_925,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"12,11-12,10",1459,5886,22
+1,old19104_925,"one royal, Shitennou",Top10H_NQ,"12,11-12,10",1509,12860,51
+1,old19104_925,"one royal, Shitennou",Top10H_NQ+jump,"12,11-12,10",1509,12869,50
+1,old19989_330,"spare royals, Shitennou",Reply20H_NQF,"14,2-14,12",299,100096,361
+1,old19989_330,"spare royals, Shitennou",Reply20H_NQF+jump+hunt,"14,2-14,12",299,100096,371
+1,old19989_330,"spare royals, Shitennou",Top10H_NQ,"14,2-14,16",299,107603,437
+1,old19989_330,"spare royals, Shitennou",Top10H_NQ+jump,"14,2-14,16",299,107603,395
+1,old19537_350,"spare royals, no Shitennou",Reply20H_NQF,"15,2-13,4",1067,14463,55
+1,old19537_350,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"15,2-13,4",1067,14463,53
+1,old19537_350,"spare royals, no Shitennou",Top10H_NQ,"15,2-13,4",1067,67670,193
+1,old19537_350,"spare royals, no Shitennou",Top10H_NQ+jump,"15,2-13,4",1067,67670,222
+1,old18819_845,"one royal, Shitennou",Reply20H_NQF,"31,14-19,26",1671,7618,23
+1,old18819_845,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"31,14-19,26",1671,12738,36
+1,old18819_845,"one royal, Shitennou",Top10H_NQ,"31,14-19,26",1671,19616,54
+1,old18819_845,"one royal, Shitennou",Top10H_NQ+jump,"31,14-19,26",1671,19617,58
+1,old20017_405,"one royal, no Shitennou",Reply20H_NQF,"18,33-18,34",-652,3274,23
+1,old20017_405,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"18,33-18,34",-748,17603,70
+1,old20017_405,"one royal, no Shitennou",Top10H_NQ,"18,33-18,34",-748,9764,44
+1,old20017_405,"one royal, no Shitennou",Top10H_NQ+jump,"18,33-18,34",-748,9764,42
+1,old19057_1295,"one royal, Shitennou",Reply20H_NQF,"11,20-11,22",-686,37079,160
+1,old19057_1295,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"11,20-11,22",-686,37079,195
+1,old19057_1295,"one royal, Shitennou",Top10H_NQ,"11,20-11,22",-599,34262,132
+1,old19057_1295,"one royal, Shitennou",Top10H_NQ+jump,"11,20-11,22",-599,34262,205
+1,old20238_1195,"one royal, no Shitennou",Reply20H_NQF,"14,35-15,35",-1815,3990,18
+1,old20238_1195,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"14,35-15,35",-1815,10754,40
+1,old20238_1195,"one royal, no Shitennou",Top10H_NQ,"14,35-15,35",-1815,16765,60
+1,old20238_1195,"one royal, no Shitennou",Top10H_NQ+jump,"14,35-15,35",-1815,16765,59
+1,old18783_795,"one royal, no Shitennou",Reply20H_NQF,"15,30-15,27",1402,6062,31
+1,old18783_795,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"15,30-15,27",1409,9393,31
+1,old18783_795,"one royal, no Shitennou",Top10H_NQ,"15,30-15,27",1409,9882,37
+1,old18783_795,"one royal, no Shitennou",Top10H_NQ+jump,"15,30-15,27",1409,9882,36
+1,old20045_625,"one royal, no Shitennou",Reply20H_NQF,"26,35-26,33",1873,13775,56
+1,old20045_625,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"26,35-26,33",1873,22027,55
+1,old20045_625,"one royal, no Shitennou",Top10H_NQ,"26,35-26,33",1873,26965,74
+1,old20045_625,"one royal, no Shitennou",Top10H_NQ+jump,"26,35-26,33",1873,26965,69
+1,old20152_185,"one royal, no Shitennou",Reply20H_NQF,"30,30-30,31",-567,19266,60
+1,old20152_185,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"30,30-30,31",-607,32574,79
+1,old20152_185,"one royal, no Shitennou",Top10H_NQ,"30,30-30,31",-607,34458,100
+1,old20152_185,"one royal, no Shitennou",Top10H_NQ+jump,"30,30-30,31",-607,34458,103
+1,old20012_845,"one royal, no Shitennou",Reply20H_NQF,"14,5-30,5",1813,5183,13
+1,old20012_845,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"14,5-30,5",1813,5183,11
+1,old20012_845,"one royal, no Shitennou",Top10H_NQ,"14,5-30,5",1815,9944,34
+1,old20012_845,"one royal, no Shitennou",Top10H_NQ+jump,"14,5-30,5",1815,9944,33
+1,old18799_925,"one royal, no Shitennou",Reply20H_NQF,"31,15-26,20",-2813,4744,14
+1,old18799_925,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"31,15-26,20",-2813,13762,30
+1,old18799_925,"one royal, no Shitennou",Top10H_NQ,"31,15-31,20",-2815,14574,30
+1,old18799_925,"one royal, no Shitennou",Top10H_NQ+jump,"31,15-31,20",-2815,14574,33
+1,old19302_1220,"spare royals, Shitennou",Reply20H_NQF,"33,4-32,3",556,60710,271
+1,old19302_1220,"spare royals, Shitennou",Reply20H_NQF+jump+hunt,"33,4-32,3",556,60855,324
+1,old19302_1220,"spare royals, Shitennou",Top10H_NQ,"33,4-32,3",556,92483,450
+1,old19302_1220,"spare royals, Shitennou",Top10H_NQ+jump,"33,4-32,3",556,92204,433
+1,old19052_340,"spare royals, no Shitennou",Reply20H_NQF,"16,4-32,20",-1785,20182,97
+1,old19052_340,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"16,4-32,20",-1785,20182,93
+1,old19052_340,"spare royals, no Shitennou",Top10H_NQ,"16,4-32,20",-1785,57927,248
+1,old19052_340,"spare royals, no Shitennou",Top10H_NQ+jump,"16,4-32,20",-1785,57927,244
+1,old20163_1105,"one royal, no Shitennou",Reply20H_NQF,"4,31-1,31",-1299,17613,43
+1,old20163_1105,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"4,31-1,31",-1299,17613,45
+1,old20163_1105,"one royal, no Shitennou",Top10H_NQ,"4,31-1,31",-1299,29430,95
+1,old20163_1105,"one royal, no Shitennou",Top10H_NQ+jump,"4,31-1,31",-1299,29430,112
+1,old19537_970,"one royal, no Shitennou",Reply20H_NQF,"35,3-33,5",-537,4023,18
+1,old19537_970,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"31,12-34,15",-537,5030,19
+1,old19537_970,"one royal, no Shitennou",Top10H_NQ,"31,12-34,15",-537,5812,21
+1,old19537_970,"one royal, no Shitennou",Top10H_NQ+jump,"31,12-34,15",-537,5812,19
+1,old19152_290,"one royal, no Shitennou",Reply20H_NQF,"35,7-35,6",-1310,18360,48
+1,old19152_290,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"18,27-8,27",-1043,60395,172
+1,old19152_290,"one royal, no Shitennou",Top10H_NQ,"35,7-35,6",-1310,110510,479
+1,old19152_290,"one royal, no Shitennou",Top10H_NQ+jump,"35,7-35,6",-1310,110510,484
+1,old19938_1635,"one royal, Shitennou",Reply20H_NQF,"22,2-7,17",2591,6377,30
+1,old19938_1635,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"22,2-7,17",2591,8171,37
+1,old19938_1635,"one royal, Shitennou",Top10H_NQ,"9,31-9,9+",2586,11627,44
+1,old19938_1635,"one royal, Shitennou",Top10H_NQ+jump,"9,31-9,9+",2586,11154,43
+1,old19920_500,"one royal, no Shitennou",Reply20H_NQF,"32,6-33,6",-1622,9384,37
+1,old19920_500,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"32,6-33,6",-1622,10229,37
+1,old19920_500,"one royal, no Shitennou",Top10H_NQ,"32,6-33,6",-1622,9994,39
+1,old19920_500,"one royal, no Shitennou",Top10H_NQ+jump,"32,6-33,6",-1622,9994,38
+1,old19314_1480,"one royal, no Shitennou",Reply20H_NQF,"18,8-18,11",1815,14069,136
+1,old19314_1480,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"18,8-18,11",1815,14069,133
+1,old19314_1480,"one royal, no Shitennou",Top10H_NQ,"18,8-18,11",1815,20552,146
+1,old19314_1480,"one royal, no Shitennou",Top10H_NQ+jump,"18,8-18,11",1815,20552,143
+1,old19166_85,"one royal, no Shitennou",Reply20H_NQF,"22,28-13,19",-2215,47611,391
+1,old19166_85,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"22,28-13,19",-2215,95521,976
+1,old19166_85,"one royal, no Shitennou",Top10H_NQ,"22,28-13,19",-2215,106848,875
+1,old19166_85,"one royal, no Shitennou",Top10H_NQ+jump,"22,28-13,19",-2215,106848,878
+1,old19773_430,"spare royals, no Shitennou",Reply20H_NQF,"12,4-30,22",2372,31303,310
+1,old19773_430,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"12,4-30,22",2372,31303,304
+1,old19773_430,"spare royals, no Shitennou",Top10H_NQ,"12,4-30,22",2372,66253,509
+1,old19773_430,"spare royals, no Shitennou",Top10H_NQ+jump,"12,4-30,22",2372,66253,513
+1,full20937_205,"one royal, no Shitennou",Reply20H_NQF,"18,34-17,33",-1796,1783,26
+1,full20937_205,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"18,34-17,33",-1796,1783,22
+1,full20937_205,"one royal, no Shitennou",Top10H_NQ,"18,34-17,33",-1796,5950,58
+1,full20937_205,"one royal, no Shitennou",Top10H_NQ+jump,"18,34-17,33",-1796,5950,55
+1,old20000_885,"spare royals, Shitennou",Reply20H_NQF,"18,31-33,16",-4106,11054,250
+1,old20000_885,"spare royals, Shitennou",Reply20H_NQF+jump+hunt,"18,31-33,16",-4106,11054,243
+1,old20000_885,"spare royals, Shitennou",Top10H_NQ,"18,31-33,16",-4126,44338,881
+1,old20000_885,"spare royals, Shitennou",Top10H_NQ+jump,"18,31-33,16",-4126,44625,892
+1,old19313_2120,"spare royals, Shitennou",Reply20H_NQF,"33,4-35,6",2314,22218,349
+1,old19313_2120,"spare royals, Shitennou",Reply20H_NQF+jump+hunt,"33,4-35,6",2314,24032,404
+1,old19313_2120,"spare royals, Shitennou",Top10H_NQ,"33,4-35,6",2314,21559,303
+1,old19313_2120,"spare royals, Shitennou",Top10H_NQ+jump,"33,4-35,6",2314,21349,310
+1,old18745_585,"one royal, no Shitennou",Reply20H_NQF,"15,29-14,30",1625,2173,15
+1,old18745_585,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"15,29-14,30",1625,2173,14
+1,old18745_585,"one royal, no Shitennou",Top10H_NQ,"15,29-16,28",1613,7425,50
+1,old18745_585,"one royal, no Shitennou",Top10H_NQ+jump,"15,29-16,28",1613,7425,48
+1,old20221_490,"spare royals, no Shitennou",Reply20H_NQF,"5,5-5,13",101,13808,98
+1,old20221_490,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"5,5-5,13",101,13808,93
+1,old20221_490,"spare royals, no Shitennou",Top10H_NQ,"4,2-27,25+",20,61402,550
+1,old20221_490,"spare royals, no Shitennou",Top10H_NQ+jump,"4,2-27,25+",20,61402,550
+1,old19024_145,"spare royals, no Shitennou",Reply20H_NQF,"18,32-32,18",1664,14449,111
+1,old19024_145,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"18,32-32,18",1664,14449,100
+1,old19024_145,"spare royals, no Shitennou",Top10H_NQ,"18,32-32,18",1664,21182,151
+1,old19024_145,"spare royals, no Shitennou",Top10H_NQ+jump,"18,32-32,18",1664,21182,149
+1,full20892_645,"one royal, Shitennou",Reply20H_NQF,"5,31-0,31-0,35",-122,442,4
+1,full20892_645,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"5,31-0,31-0,35",-122,1410,8
+1,full20892_645,"one royal, Shitennou",Top10H_NQ,"5,31-0,31-0,35",-122,2584,16
+1,full20892_645,"one royal, Shitennou",Top10H_NQ+jump,"5,31-0,31-0,35",-122,2584,15
+1,old19603_285,"spare royals, Shitennou",Reply20H_NQF,"3,20-9,26",2511,41445,206
+1,old19603_285,"spare royals, Shitennou",Reply20H_NQF+jump+hunt,"3,20-9,26",2511,41445,203
+1,old19603_285,"spare royals, Shitennou",Top10H_NQ,"7,26-8,25",2504,182450,644
+1,old19603_285,"spare royals, Shitennou",Top10H_NQ+jump,"7,26-8,25",2504,182450,654
+1,old19961_715,"one royal, Shitennou",Reply20H_NQF,"20,34-20,35",-1595,1533,13
+1,old19961_715,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"20,34-19,34",-1597,3364,30
+1,old19961_715,"one royal, Shitennou",Top10H_NQ,"20,34-20,35",-1642,4168,31
+1,old19961_715,"one royal, Shitennou",Top10H_NQ+jump,"20,34-20,35",-1642,4168,30
+1,old20220_180,"spare royals, no Shitennou",Reply20H_NQF,"13,22-18,27+",-191,297193,1850
+1,old20220_180,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"13,22-18,27+",-191,297193,1487
+1,old20220_180,"spare royals, no Shitennou",Top10H_NQ,"13,22-18,27+",-291,363211,2634
+1,old20220_180,"spare royals, no Shitennou",Top10H_NQ+jump,"13,22-18,27+",-291,363211,2365
+1,old18959_2785,"one royal, no Shitennou",Reply20H_NQF,"27,27-27,25",616,2586,9
+1,old18959_2785,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"27,27-27,25",616,2586,8
+1,old18959_2785,"one royal, no Shitennou",Top10H_NQ,"27,27-27,25",642,3694,11
+1,old18959_2785,"one royal, no Shitennou",Top10H_NQ+jump,"27,27-27,25",642,3694,10
+1,old20121_125,"one royal, no Shitennou",Reply20H_NQF,"3,17-18,2+",-1047,24210,126
+1,old20121_125,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"3,17-18,2+",-1047,34897,154
+1,old20121_125,"one royal, no Shitennou",Top10H_NQ,"18,26-19,25",-1024,41993,195
+1,old20121_125,"one royal, no Shitennou",Top10H_NQ+jump,"18,26-19,25",-1024,41993,194
+1,old18901_1395,"spare royals, no Shitennou",Reply20H_NQF,"21,2-6,17",1256,8395,32
+1,old18901_1395,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"21,2-6,17",1256,8395,28
+1,old18901_1395,"spare royals, no Shitennou",Top10H_NQ,"21,2-6,17",1281,14768,41
+1,old18901_1395,"spare royals, no Shitennou",Top10H_NQ+jump,"21,2-6,17",1281,14768,39
+1,old20060_75,"one royal, no Shitennou",Reply20H_NQF,"27,26-26,26",-78,11465,112
+1,old20060_75,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"27,26-26,26",-78,41553,395
+1,old20060_75,"one royal, no Shitennou",Top10H_NQ,"27,26-26,26",-78,53931,311
+1,old20060_75,"one royal, no Shitennou",Top10H_NQ+jump,"27,26-26,26",-78,53351,408
+1,old20116_675,"one royal, no Shitennou",Reply20H_NQF,"2,26-3,26",-2557,23320,120
+1,old20116_675,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"2,26-3,26",-2557,60504,205
+1,old20116_675,"one royal, no Shitennou",Top10H_NQ,"2,26-3,26",-2557,72943,324
+1,old20116_675,"one royal, no Shitennou",Top10H_NQ+jump,"2,26-3,26",-2557,72943,344
+1,full20489_930,"one royal, Shitennou",Reply20H_NQF,"29,0-28,1",-2006,489,2
+1,full20489_930,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"29,0-28,1",-2006,1212,5
+1,full20489_930,"one royal, Shitennou",Top10H_NQ,"29,0-28,1",-2043,3404,10
+1,full20489_930,"one royal, Shitennou",Top10H_NQ+jump,"29,0-28,1",-2043,3404,10
+1,old20166_1085,"spare royals, Shitennou",Reply20H_NQF,"26,21-19,14",3078,32148,107
+1,old20166_1085,"spare royals, Shitennou",Reply20H_NQF+jump+hunt,"26,21-19,14",3078,32148,177
+1,old20166_1085,"spare royals, Shitennou",Top10H_NQ,"18,32-2,16",2956,46901,211
+1,old20166_1085,"spare royals, Shitennou",Top10H_NQ+jump,"18,32-2,16",2956,46901,198
+1,old19956_990,"one royal, no Shitennou",Reply20H_NQF,"33,19-35,21",-1254,15857,72
+1,old19956_990,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"33,19-35,21",-1254,15857,64
+1,old19956_990,"one royal, no Shitennou",Top10H_NQ,"8,4-10,6",-1273,16192,63
+1,old19956_990,"one royal, no Shitennou",Top10H_NQ+jump,"8,4-10,6",-1273,16192,62
+1,old19545_800,"one royal, Shitennou",Reply20H_NQF,"28,23-28,13-22,13",1000,476069,1380
+1,old19545_800,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"28,23-28,13-22,13",1000,476069,1317
+1,old19545_800,"one royal, Shitennou",Top10H_NQ,"28,23-17,23",1428,1726914,3359
+1,old19545_800,"one royal, Shitennou",Top10H_NQ+jump,"28,23-17,23",1428,1726911,3786
+1,old20038_755,"spare royals, no Shitennou",Reply20H_NQF,"18,27-22,23",-507,8787,34
+1,old20038_755,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"18,27-22,23",-507,8787,33
+1,old20038_755,"spare royals, no Shitennou",Top10H_NQ,"18,27-22,23",-541,12925,46
+1,old20038_755,"spare royals, no Shitennou",Top10H_NQ+jump,"18,27-22,23",-541,12925,45
+1,old20099_680,"one royal, Shitennou",Reply20H_NQF,"21,0-22,0",-1083,225,2
+1,old20099_680,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"21,0-22,0",-1083,225,2
+1,old20099_680,"one royal, Shitennou",Top10H_NQ,"21,0-22,0",-1142,4150,44
+1,old20099_680,"one royal, Shitennou",Top10H_NQ+jump,"21,0-22,0",-1142,4186,39
+1,old18914_570,"spare royals, Shitennou",Reply20H_NQF,"13,5-16,8",-43,29140,308
+1,old18914_570,"spare royals, Shitennou",Reply20H_NQF+jump+hunt,"13,5-16,8",-43,30574,293
+1,old18914_570,"spare royals, Shitennou",Top10H_NQ,"13,5-16,8",-97,102915,1011
+1,old18914_570,"spare royals, Shitennou",Top10H_NQ+jump,"13,5-16,8",-97,101619,988
+1,old18856_105,"spare royals, no Shitennou",Reply20H_NQF,"1,0-16,0",2300,5592,32
+1,old18856_105,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"1,0-16,0",2300,5592,27
+1,old18856_105,"spare royals, no Shitennou",Top10H_NQ,"1,0-16,0",2300,11503,53
+1,old18856_105,"spare royals, no Shitennou",Top10H_NQ+jump,"1,0-16,0",2300,11503,53
+1,old20179_375,"spare royals, Shitennou",Reply20H_NQF,"8,29-9,28",1641,8006,40
+1,old20179_375,"spare royals, Shitennou",Reply20H_NQF+jump+hunt,"8,29-9,28",1641,8006,39
+1,old20179_375,"spare royals, Shitennou",Top10H_NQ,"8,29-9,28",1641,22912,128
+1,old20179_375,"spare royals, Shitennou",Top10H_NQ+jump,"8,29-9,28",1641,22912,133
+1,old19266_90,"spare royals, no Shitennou",Reply20H_NQF,"6,0-7,1",800,35849,144
+1,old19266_90,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"6,0-7,1",800,35849,140
+1,old19266_90,"spare royals, no Shitennou",Top10H_NQ,"6,0-7,1",800,97585,447
+1,old19266_90,"spare royals, no Shitennou",Top10H_NQ+jump,"6,0-7,1",800,97585,451
+1,old20106_210,"spare royals, no Shitennou",Reply20H_NQF,"30,16-15,16",194,22010,156
+1,old20106_210,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"30,16-15,16",194,22010,150
+1,old20106_210,"spare royals, no Shitennou",Top10H_NQ,"30,16-15,16",194,61840,335
+1,old20106_210,"spare royals, no Shitennou",Top10H_NQ+jump,"30,16-15,16",194,61840,323
+1,old19137_400,"spare royals, Shitennou",Reply20H_NQF,"18,18-18,26",1803,24891,135
+1,old19137_400,"spare royals, Shitennou",Reply20H_NQF+jump+hunt,"18,18-18,26",1803,25388,134
+1,old19137_400,"spare royals, Shitennou",Top10H_NQ,"2,11-2,25+",2186,101079,295
+1,old19137_400,"spare royals, Shitennou",Top10H_NQ+jump,"2,11-2,25+",2186,101079,296
+1,old19672_395,"spare royals, no Shitennou",Reply20H_NQF,"29,31-29,29",-963,28174,431
+1,old19672_395,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"29,31-29,29",-963,28174,429
+1,old19672_395,"spare royals, no Shitennou",Top10H_NQ,"12,32-14,30",-976,126183,2556
+1,old19672_395,"spare royals, no Shitennou",Top10H_NQ+jump,"12,32-14,30",-976,126183,1737
+1,old19220_135,"one royal, no Shitennou",Reply20H_NQF,"9,26-8,25",-1011,12161,65
+1,old19220_135,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"9,26-8,25",-1011,25747,101
+1,old19220_135,"one royal, no Shitennou",Top10H_NQ,"9,26-8,25",-1011,33610,138
+1,old19220_135,"one royal, no Shitennou",Top10H_NQ+jump,"9,26-8,25",-1011,33610,163
+1,old20179_2600,"one royal, Shitennou",Reply20H_NQF,"26,6-26,35",-624,4923,20
+1,old20179_2600,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"26,6-26,35",-624,4923,19
+1,old20179_2600,"one royal, Shitennou",Top10H_NQ,"24,7-25,6",-634,8346,36
+1,old20179_2600,"one royal, Shitennou",Top10H_NQ+jump,"24,7-25,6",-634,8346,36
+1,old18749_230,"spare royals, no Shitennou",Reply20H_NQF,"15,3-6,12",1362,10732,53
+1,old18749_230,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"15,3-6,12",1362,10732,51
+1,old18749_230,"spare royals, no Shitennou",Top10H_NQ,"15,3-6,12",1172,28125,136
+1,old18749_230,"spare royals, no Shitennou",Top10H_NQ+jump,"15,3-6,12",1172,28125,133
+1,old19926_320,"one royal, no Shitennou",Reply20H_NQF,"23,2-0,25+",-1836,4285,21
+1,old19926_320,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"23,2-0,25+",-1842,10692,45
+1,old19926_320,"one royal, no Shitennou",Top10H_NQ,"9,5-8,6",-1813,15707,62
+1,old19926_320,"one royal, no Shitennou",Top10H_NQ+jump,"9,5-8,6",-1813,15707,60
+1,old19222_895,"spare royals, Shitennou",Reply20H_NQF,"6,31-6,29",273,27849,150
+1,old19222_895,"spare royals, Shitennou",Reply20H_NQF+jump+hunt,"6,31-6,29",273,27849,152
+1,old19222_895,"spare royals, Shitennou",Top10H_NQ,"6,31-6,29",273,113792,448
+1,old19222_895,"spare royals, Shitennou",Top10H_NQ+jump,"6,31-6,29",273,113792,442
+1,old18728_570,"one royal, no Shitennou",Reply20H_NQF,"28,6-28,8",1969,4824,16
+1,old18728_570,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"28,6-28,8",1969,14892,41
+1,old18728_570,"one royal, no Shitennou",Top10H_NQ,"28,6-28,8",1969,9464,26
+1,old18728_570,"one royal, no Shitennou",Top10H_NQ+jump,"28,6-28,8",1969,9464,25
+1,old20084_120,"spare royals, no Shitennou",Reply20H_NQF,"26,8-25,9",4,40516,275
+1,old20084_120,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"26,8-25,9",4,40516,265
+1,old20084_120,"spare royals, no Shitennou",Top10H_NQ,"26,8-25,9",4,157984,831
+1,old20084_120,"spare royals, no Shitennou",Top10H_NQ+jump,"26,8-25,9",4,157984,853
+1,old18866_815,"one royal, no Shitennou",Reply20H_NQF,"6,23-6,14-2,14",-405,12616,62
+1,old18866_815,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"6,23-6,14-2,14",-402,48272,146
+1,old18866_815,"one royal, no Shitennou",Top10H_NQ,"6,23-6,14-2,14",-405,37754,136
+1,old18866_815,"one royal, no Shitennou",Top10H_NQ+jump,"6,23-6,14-2,14",-405,37754,131
+1,old19093_425,"one royal, no Shitennou",Reply20H_NQF,"18,31-30,19",2844,27001,136
+1,old19093_425,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"27,29-27,27",2843,30212,173
+1,old19093_425,"one royal, no Shitennou",Top10H_NQ,"27,29-27,27",2843,31829,186
+1,old19093_425,"one royal, no Shitennou",Top10H_NQ+jump,"27,29-27,27",2843,31829,182
+1,old19044_835,"one royal, Shitennou",Reply20H_NQF,"14,35-15,34",-3016,533,5
+1,old19044_835,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"14,35-15,34",-3077,2223,21
+1,old19044_835,"one royal, Shitennou",Top10H_NQ,"14,35-15,34",-3077,1790,17
+1,old19044_835,"one royal, Shitennou",Top10H_NQ+jump,"14,35-15,34",-3077,1790,18
+1,old19656_575,"one royal, no Shitennou",Reply20H_NQF,"19,25-22,25",-2242,6240,32
+1,old19656_575,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"19,25-22,25",-2242,6240,28
+1,old19656_575,"one royal, no Shitennou",Top10H_NQ,"8,29-9,28",-2652,21423,104
+1,old19656_575,"one royal, no Shitennou",Top10H_NQ+jump,"8,29-9,28",-2652,21423,98
+1,old19183_1045,"one royal, Shitennou",Reply20H_NQF,"18,21-17,22",-1174,3751,31
+1,old19183_1045,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"18,21-17,22",-1174,3751,28
+1,old19183_1045,"one royal, Shitennou",Top10H_NQ,"18,21-17,22",-1696,8588,46
+1,old19183_1045,"one royal, Shitennou",Top10H_NQ+jump,"18,21-17,22",-1696,8588,48
+1,old19572_1140,"one royal, Shitennou",Reply20H_NQF,"32,5-32,4",-3542,2776,12
+1,old19572_1140,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"32,5-33,6",-3545,2922,18
+1,old19572_1140,"one royal, Shitennou",Top10H_NQ,"32,5-31,5",-3592,13249,83
+1,old19572_1140,"one royal, Shitennou",Top10H_NQ+jump,"32,5-31,5",-3592,11299,76
+1,old19244_175,"one royal, no Shitennou",Reply20H_NQF,"18,35-17,35",-901,5751,54
+1,old19244_175,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"18,35-17,35",-899,8964,92
+1,old19244_175,"one royal, no Shitennou",Top10H_NQ,"18,35-17,35",-908,27732,164
+1,old19244_175,"one royal, no Shitennou",Top10H_NQ+jump,"18,35-17,35",-908,27732,163
+1,old19202_60,"one royal, no Shitennou",Reply20H_NQF,"17,3-7,13",-174,22689,186
+1,old19202_60,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"30,2-31,2",-175,51692,407
+1,old19202_60,"one royal, no Shitennou",Top10H_NQ,"15,3-6,12",-199,90556,590
+1,old19202_60,"one royal, no Shitennou",Top10H_NQ+jump,"15,3-6,12",-199,90556,556
+1,old19011_695,"one royal, no Shitennou",Reply20H_NQF,"19,17-18,18",2629,6393,26
+1,old19011_695,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"2,26-2,25",2647,15858,72
+1,old19011_695,"one royal, no Shitennou",Top10H_NQ,"2,26-2,25",2647,54472,269
+1,old19011_695,"one royal, no Shitennou",Top10H_NQ+jump,"2,26-2,25",2647,54472,308
+1,full20664_125,"one royal, no Shitennou",Reply20H_NQF,"17,28-17,28-18,27-21,24",1444,29122,123
+1,full20664_125,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"17,28-17,28-18,27-21,24",1444,45289,184
+1,full20664_125,"one royal, no Shitennou",Top10H_NQ,"17,28-17,28-18,27-21,24",1444,135782,524
+1,full20664_125,"one royal, no Shitennou",Top10H_NQ+jump,"17,28-17,28-18,27-21,24",1444,135782,492
+1,old19234_730,"one royal, Shitennou",Reply20H_NQF,"1,14-1,26",1822,35746,178
+1,old19234_730,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"1,14-1,34",1860,23850,125
+1,old19234_730,"one royal, Shitennou",Top10H_NQ,"1,14-11,24",1826,49990,265
+1,old19234_730,"one royal, Shitennou",Top10H_NQ+jump,"1,14-11,24",1826,50026,265
+1,full20978_1830,"one royal, no Shitennou",Reply20H_NQF,"23,20-17,14",-95,7573,23
+1,full20978_1830,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"23,20-17,14",-95,10220,27
+1,full20978_1830,"one royal, no Shitennou",Top10H_NQ,"23,20-17,14",-95,11032,25
+1,full20978_1830,"one royal, no Shitennou",Top10H_NQ+jump,"23,20-17,14",-95,11032,24
+1,old20115_630,"one royal, Shitennou",Reply20H_NQF,"16,4-17,4",-967,1382,7
+1,old20115_630,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"16,4-17,4",-967,1382,7
+1,old20115_630,"one royal, Shitennou",Top10H_NQ,"16,4-14,2",-995,10151,44
+1,old20115_630,"one royal, Shitennou",Top10H_NQ+jump,"16,4-14,2",-995,11058,131
+1,old20157_2480,"one royal, no Shitennou",Reply20H_NQF,"9,17-17,25",-1487,5102,13
+1,old20157_2480,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"9,17-17,25",-1487,4927,12
+1,old20157_2480,"one royal, no Shitennou",Top10H_NQ,"9,17-17,25",-1488,18277,43
+1,old20157_2480,"one royal, no Shitennou",Top10H_NQ+jump,"9,17-17,25",-1488,18277,44
+1,old19561_1105,"one royal, Shitennou",Reply20H_NQF,"19,24-19,26",2396,17322,71
+1,old19561_1105,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"19,24-19,26",2396,17322,75
+1,old19561_1105,"one royal, Shitennou",Top10H_NQ,"19,24-18,25",2378,26285,118
+1,old19561_1105,"one royal, Shitennou",Top10H_NQ+jump,"19,24-18,25",2378,26285,142
+1,full20884_1860,"one royal, Shitennou",Reply20H_NQF,"5,1-5,3",-2415,4538,15
+1,full20884_1860,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"5,1-5,3",-2415,4530,13
+1,full20884_1860,"one royal, Shitennou",Top10H_NQ,"5,1-5,3",-2415,4179,12
+1,full20884_1860,"one royal, Shitennou",Top10H_NQ+jump,"5,1-5,3",-2415,4092,13
+1,old20219_355,"spare royals, no Shitennou",Reply20H_NQF,"31,33-1,3",-429,146368,678
+1,old20219_355,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"31,33-1,3",-429,146368,591
+1,old20219_355,"spare royals, no Shitennou",Top10H_NQ,"19,28-21,26",-287,242257,688
+1,old20219_355,"spare royals, no Shitennou",Top10H_NQ+jump,"19,28-21,26",-287,242257,720
+1,old18708_380,"one royal, no Shitennou",Reply20H_NQF,"9,14-9,23",154,8037,64
+1,old18708_380,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"9,14-9,23",305,29385,192
+1,old18708_380,"one royal, no Shitennou",Top10H_NQ,"23,3-21,1",-121,15342,107
+1,old18708_380,"one royal, no Shitennou",Top10H_NQ+jump,"23,3-21,1",-121,15342,119
+1,old20223_985,"spare royals, Shitennou",Reply20H_NQF,"18,31-17,30",2820,21832,218
+1,old20223_985,"spare royals, Shitennou",Reply20H_NQF+jump+hunt,"18,31-17,30",2820,22713,248
+1,old20223_985,"spare royals, Shitennou",Top10H_NQ,"21,32-21,26",2792,66990,1008
+1,old20223_985,"spare royals, Shitennou",Top10H_NQ+jump,"21,32-21,26",2792,66990,1016
+1,full20671_170,"spare royals, no Shitennou",Reply20H_NQF,"33,0-15,18",-108,22681,123
+1,full20671_170,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"33,0-15,18",-108,22681,108
+1,full20671_170,"spare royals, no Shitennou",Top10H_NQ,"33,0-15,18",88,31666,114
+1,full20671_170,"spare royals, no Shitennou",Top10H_NQ+jump,"33,0-15,18",88,31666,112
+1,full20511_1045,"one royal, Shitennou",Reply20H_NQF,"19,8-25,2",-388,9253,43
+1,full20511_1045,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"19,8-25,2",-363,13371,59
+1,full20511_1045,"one royal, Shitennou",Top10H_NQ,"19,8-25,2",-363,19434,109
+1,full20511_1045,"one royal, Shitennou",Top10H_NQ+jump,"19,8-25,2",-363,19434,134
+1,full20498_305,"one royal, Shitennou",Reply20H_NQF,"1,0-10,0",1096,7879,56
+1,full20498_305,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"1,0-10,0",1096,7879,46
+1,full20498_305,"one royal, Shitennou",Top10H_NQ,"1,0-10,0",1096,31025,213
+1,full20498_305,"one royal, Shitennou",Top10H_NQ+jump,"1,0-10,0",1096,31025,188
+1,old20087_800,"one royal, no Shitennou",Reply20H_NQF,"29,12-29,21-22,21",-1073,33404,95
+1,old20087_800,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"29,12-29,21-22,21",-1073,57220,124
+1,old20087_800,"one royal, no Shitennou",Top10H_NQ,"29,12-29,21-22,21",-1073,81941,211
+1,old20087_800,"one royal, no Shitennou",Top10H_NQ+jump,"29,12-29,21-22,21",-1073,81941,211
+1,old20217_125,"spare royals, no Shitennou",Reply20H_NQF,"34,18-35,18",640,63758,307
+1,old20217_125,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"34,18-35,18",640,63758,293
+1,old20217_125,"spare royals, no Shitennou",Top10H_NQ,"34,18-35,18",640,87269,398
+1,old20217_125,"spare royals, no Shitennou",Top10H_NQ+jump,"34,18-35,18",640,87269,554
+1,old19630_555,"one royal, Shitennou",Reply20H_NQF,"16,32-16,31",-2456,1084,14
+1,old19630_555,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"16,32-16,31",-2455,2052,24
+1,old19630_555,"one royal, Shitennou",Top10H_NQ,"16,32-15,33",-2503,3139,28
+1,old19630_555,"one royal, Shitennou",Top10H_NQ+jump,"16,32-15,33",-2503,3133,20
+1,old19281_1590,"one royal, no Shitennou",Reply20H_NQF,"29,2-29,1",1585,37905,139
+1,old19281_1590,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"29,2-29,1",1617,39418,140
+1,old19281_1590,"one royal, no Shitennou",Top10H_NQ,"28,6-27,7",1636,167094,486
+1,old19281_1590,"one royal, no Shitennou",Top10H_NQ+jump,"28,6-27,7",1636,167094,502
+1,old18996_265,"one royal, no Shitennou",Reply20H_NQF,"13,25-2,14",-776,16495,109
+1,old18996_265,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"13,25-2,14",-762,41334,326
+1,old18996_265,"one royal, no Shitennou",Top10H_NQ,"5,15-9,15",-652,72815,477
+1,old18996_265,"one royal, no Shitennou",Top10H_NQ+jump,"5,15-9,15",-652,72815,487
+1,old19938_990,"one royal, no Shitennou",Reply20H_NQF,"26,4-26,6",-1516,7882,29
+1,old19938_990,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"26,4-26,6",-1516,24069,57
+1,old19938_990,"one royal, no Shitennou",Top10H_NQ,"35,0-34,0",-1538,24921,65
+1,old19938_990,"one royal, no Shitennou",Top10H_NQ+jump,"35,0-34,0",-1538,24921,63
+1,old18786_540,"one royal, Shitennou",Reply20H_NQF,"17,0-19,0",-3096,1056,7
+1,old18786_540,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"17,0-19,0",-3096,1056,6
+1,old18786_540,"one royal, Shitennou",Top10H_NQ,"17,0-19,0",-3096,5289,21
+1,old18786_540,"one royal, Shitennou",Top10H_NQ+jump,"17,0-19,0",-3096,5289,21
+1,old18842_680,"spare royals, no Shitennou",Reply20H_NQF,"25,2-32,9",747,26059,157
+1,old18842_680,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"25,2-32,9",747,26059,152
+1,old18842_680,"spare royals, no Shitennou",Top10H_NQ,"13,28-32,9",711,42915,266
+1,old18842_680,"spare royals, no Shitennou",Top10H_NQ+jump,"13,28-32,9",711,42915,295
+1,old19310_305,"spare royals, no Shitennou",Reply20H_NQF,"4,18-16,30",961,46929,533
+1,old19310_305,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"4,18-16,30",961,46929,509
+1,old19310_305,"spare royals, no Shitennou",Top10H_NQ,"4,18-16,30",986,95389,621
+1,old19310_305,"spare royals, no Shitennou",Top10H_NQ+jump,"4,18-16,30",986,95389,619
+1,old19233_575,"one royal, no Shitennou",Reply20H_NQF,"31,5-17,19",1926,19812,68
+1,old19233_575,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"31,5-17,19",1926,25272,74
+1,old19233_575,"one royal, no Shitennou",Top10H_NQ,"31,5-17,19",1926,21634,85
+1,old19233_575,"one royal, no Shitennou",Top10H_NQ+jump,"31,5-17,19",1926,21634,84
+1,old19058_155,"spare royals, no Shitennou",Reply20H_NQF,"10,16-9,15",1537,12030,64
+1,old19058_155,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"10,16-9,15",1537,12030,57
+1,old19058_155,"spare royals, no Shitennou",Top10H_NQ,"33,13-20,13",1301,57973,266
+1,old19058_155,"spare royals, no Shitennou",Top10H_NQ+jump,"33,13-20,13",1301,57973,271
+1,old18896_225,"spare royals, no Shitennou",Reply20H_NQF,"4,16-4,18",1294,23957,189
+1,old18896_225,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"4,16-4,18",1294,23957,183
+1,old18896_225,"spare royals, no Shitennou",Top10H_NQ,"4,16-7,19",1176,43144,303
+1,old18896_225,"spare royals, no Shitennou",Top10H_NQ+jump,"4,16-7,19",1176,43144,302
+1,old19588_685,"one royal, Shitennou",Reply20H_NQF,"32,27-23,18",-3287,15693,133
+1,old19588_685,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"32,27-23,18",-3287,15693,136
+1,old19588_685,"one royal, Shitennou",Top10H_NQ,"21,23-22,22",-4149,65005,410
+1,old19588_685,"one royal, Shitennou",Top10H_NQ+jump,"21,23-22,22",-4149,65005,445
+1,old19569_485,"spare royals, Shitennou",Reply20H_NQF,"27,29-28,28",3031,15176,66
+1,old19569_485,"spare royals, Shitennou",Reply20H_NQF+jump+hunt,"27,29-28,28",3031,16020,65
+1,old19569_485,"spare royals, Shitennou",Top10H_NQ,"27,29-28,28",3018,162382,733
+1,old19569_485,"spare royals, Shitennou",Top10H_NQ+jump,"27,29-28,28",3018,162382,740
+1,old19149_530,"spare royals, Shitennou",Reply20H_NQF,"13,15-21,7",-2961,81594,427
+1,old19149_530,"spare royals, Shitennou",Reply20H_NQF+jump+hunt,"13,15-21,7",-2961,83790,441
+1,old19149_530,"spare royals, Shitennou",Top10H_NQ,"14,14-14,10",-2774,54921,285
+1,old19149_530,"spare royals, Shitennou",Top10H_NQ+jump,"14,14-14,10",-2774,54921,294
+1,old19432_680,"spare royals, Shitennou",Reply20H_NQF,"6,25-4,23",-411,38686,996
+1,old19432_680,"spare royals, Shitennou",Reply20H_NQF+jump+hunt,"6,25-4,23",-411,38686,991
+1,old19432_680,"spare royals, Shitennou",Top10H_NQ,"2,7-0,7",-440,82499,2046
+1,old19432_680,"spare royals, Shitennou",Top10H_NQ+jump,"2,7-0,7",-440,82499,1674
+1,full21086_630,"one royal, Shitennou",Reply20H_NQF,"29,4-30,3",1104,5153,31
+1,full21086_630,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"29,4-30,3",1104,5153,30
+1,full21086_630,"one royal, Shitennou",Top10H_NQ,"29,4-30,3",1125,16379,120
+1,full21086_630,"one royal, Shitennou",Top10H_NQ+jump,"29,4-30,3",1125,16379,115
+1,old18859_180,"spare royals, no Shitennou",Reply20H_NQF,"13,2-14,1",-294,31602,204
+1,old18859_180,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"13,2-14,1",-294,31602,205
+1,old18859_180,"spare royals, no Shitennou",Top10H_NQ,"13,2-14,1",-294,60792,394
+1,old18859_180,"spare royals, no Shitennou",Top10H_NQ+jump,"13,2-14,1",-294,60792,365
+1,old18945_190,"one royal, Shitennou",Reply20H_NQF,"34,9-8,35+",-380,11033,64
+1,old18945_190,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"6,9-6,8",-299,16216,102
+1,old18945_190,"one royal, Shitennou",Top10H_NQ,"6,9-6,8",-299,16442,79
+1,old18945_190,"one royal, Shitennou",Top10H_NQ+jump,"6,9-6,8",-299,16512,88
+1,old20047_730,"one royal, no Shitennou",Reply20H_NQF,"17,22-17,20-4,20",1071,35809,177
+1,old20047_730,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"17,22-17,20-4,20",1071,61949,247
+1,old20047_730,"one royal, no Shitennou",Top10H_NQ,"17,22-17,20-4,20",1071,59729,252
+1,old20047_730,"one royal, no Shitennou",Top10H_NQ+jump,"17,22-17,20-4,20",1071,59729,250
+1,old19231_350,"one royal, no Shitennou",Reply20H_NQF,"17,8-25,16",-1042,31815,138
+1,old19231_350,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"17,8-25,16",-1042,39937,159
+1,old19231_350,"one royal, no Shitennou",Top10H_NQ,"28,3-27,4",-1097,86060,356
+1,old19231_350,"one royal, no Shitennou",Top10H_NQ+jump,"28,3-27,4",-1097,86060,365
+1,old20100_475,"one royal, Shitennou",Reply20H_NQF,"14,31-18,27",-1902,9645,68
+1,old20100_475,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"14,31-18,27",-1902,9630,63
+1,old20100_475,"one royal, Shitennou",Top10H_NQ,"23,34-15,26",-1723,33758,178
+1,old20100_475,"one royal, Shitennou",Top10H_NQ+jump,"23,34-15,26",-1723,33758,182
+1,old19307_1170,"one royal, Shitennou",Reply20H_NQF,"14,27-16,29",3043,19490,115
+1,old19307_1170,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"22,25-10,13-9,14",3076,42471,185
+1,old19307_1170,"one royal, Shitennou",Top10H_NQ,"22,25-10,13-9,14",3074,18921,73
+1,old19307_1170,"one royal, Shitennou",Top10H_NQ+jump,"22,25-10,13-9,14",3074,18929,76
+1,old19085_805,"one royal, no Shitennou",Reply20H_NQF,"4,17-12,25",1732,69791,488
+1,old19085_805,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"4,17-12,25",1732,69791,486
+1,old19085_805,"one royal, no Shitennou",Top10H_NQ,"4,17-4,33",1821,94461,636
+1,old19085_805,"one royal, no Shitennou",Top10H_NQ+jump,"4,17-4,33",1821,94461,660
+1,old18713_95,"one royal, no Shitennou",Reply20H_NQF,"17,31-2,16",-2330,13967,105
+1,old18713_95,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"17,31-2,16",-2330,24286,162
+1,old18713_95,"one royal, no Shitennou",Top10H_NQ,"17,31-2,16",-2330,29744,194
+1,old18713_95,"one royal, no Shitennou",Top10H_NQ+jump,"17,31-2,16",-2330,29744,193
+1,old19141_105,"spare royals, no Shitennou",Reply20H_NQF,"20,32-29,23",-1469,29512,157
+1,old19141_105,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"20,32-29,23",-1469,29512,151
+1,old19141_105,"spare royals, no Shitennou",Top10H_NQ,"20,32-6,18",-1504,84736,459
+1,old19141_105,"spare royals, no Shitennou",Top10H_NQ+jump,"20,32-6,18",-1504,84736,485
+1,old18929_140,"spare royals, no Shitennou",Reply20H_NQF,"20,3-32,15",700,20433,175
+1,old18929_140,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"20,3-32,15",700,20433,164
+1,old18929_140,"spare royals, no Shitennou",Top10H_NQ,"23,9-23,8",419,71135,606
+1,old18929_140,"spare royals, no Shitennou",Top10H_NQ+jump,"23,9-23,8",419,71135,606
+1,old20042_2700,"one royal, no Shitennou",Reply20H_NQF,"28,5-28,4",-2326,2554,13
+1,old20042_2700,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"28,5-28,4",-2326,2570,13
+1,old20042_2700,"one royal, no Shitennou",Top10H_NQ,"28,5-28,4",-2326,3825,18
+1,old20042_2700,"one royal, no Shitennou",Top10H_NQ+jump,"28,5-28,4",-2326,3825,18
+1,full20742_1110,"one royal, Shitennou",Reply20H_NQF,"17,26-28,26",228,9716,57
+1,full20742_1110,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"17,26-28,26",228,9811,56
+1,full20742_1110,"one royal, Shitennou",Top10H_NQ,"17,26-28,26",233,50806,326
+1,full20742_1110,"one royal, Shitennou",Top10H_NQ+jump,"17,26-28,26",233,50806,333
+1,old19996_1200,"one royal, no Shitennou",Reply20H_NQF,"33,3-33,25+",-2338,9995,61
+1,old19996_1200,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"33,3-33,25+",-2338,11322,55
+1,old19996_1200,"one royal, no Shitennou",Top10H_NQ,"23,5-14,14",-2353,13714,93
+1,old19996_1200,"one royal, no Shitennou",Top10H_NQ+jump,"23,5-14,14",-2353,13714,90
+1,full20868_940,"one royal, Shitennou",Reply20H_NQF,"17,25-18,26",2163,9573,62
+1,full20868_940,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"17,25-18,26",1000000,26236,164
+1,full20868_940,"one royal, Shitennou",Top10H_NQ,"17,25-18,26",2163,22942,130
+1,full20868_940,"one royal, Shitennou",Top10H_NQ+jump,"17,25-18,26",1000000,23073,182
+1,old19640_560,"one royal, no Shitennou",Reply20H_NQF,"10,9-10,29+",1100,101929,1444
+1,old19640_560,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"10,9-10,29+",1100,101929,1323
+1,old19640_560,"one royal, no Shitennou",Top10H_NQ,"17,0-17,2",1074,69077,855
+1,old19640_560,"one royal, no Shitennou",Top10H_NQ+jump,"17,0-17,2",1074,69077,856
+1,old20001_1445,"one royal, no Shitennou",Reply20H_NQF,"5,33-5,11",-2268,13158,56
+1,old20001_1445,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"5,33-5,11",-2268,39739,130
+1,old20001_1445,"one royal, no Shitennou",Top10H_NQ,"5,33-5,8",-2290,25314,85
+1,old20001_1445,"one royal, no Shitennou",Top10H_NQ+jump,"5,33-5,8",-2290,25314,85
+1,old19651_475,"one royal, no Shitennou",Reply20H_NQF,"10,28-10,11",1097,34633,174
+1,old19651_475,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"10,28-10,11",1097,34633,172
+1,old19651_475,"one royal, no Shitennou",Top10H_NQ,"10,28-10,11",1043,237651,930
+1,old19651_475,"one royal, no Shitennou",Top10H_NQ+jump,"10,28-10,11",1043,237651,1046
+1,old18919_1540,"one royal, no Shitennou",Reply20H_NQF,"28,10-26,10",411,7455,28
+1,old18919_1540,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"16,0-17,1",418,12737,47
+1,old18919_1540,"one royal, no Shitennou",Top10H_NQ,"16,0-17,1",428,6669,24
+1,old18919_1540,"one royal, no Shitennou",Top10H_NQ+jump,"16,0-17,1",428,6669,23
+1,old20208_1830,"one royal, no Shitennou",Reply20H_NQF,"26,30-26,24",2352,4868,23
+1,old20208_1830,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"26,30-26,24",2352,4868,22
+1,old20208_1830,"one royal, no Shitennou",Top10H_NQ,"16,31-16,22",2356,8086,35
+1,old20208_1830,"one royal, no Shitennou",Top10H_NQ+jump,"16,31-16,22",2356,8086,34
+1,full21102_625,"spare royals, Shitennou",Reply20H_NQF,"6,26-6,20",-2825,28775,157
+1,full21102_625,"spare royals, Shitennou",Reply20H_NQF+jump+hunt,"6,26-6,20",-2825,28787,153
+1,full21102_625,"spare royals, Shitennou",Top10H_NQ,"22,28-21,29",-2810,90468,473
+1,full21102_625,"spare royals, Shitennou",Top10H_NQ+jump,"22,28-21,29",-2810,90468,474
+1,old19655_435,"one royal, no Shitennou",Reply20H_NQF,"29,23-35,17",2675,22683,207
+1,old19655_435,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"29,23-35,17",2675,54418,457
+1,old19655_435,"one royal, no Shitennou",Top10H_NQ,"1,26-0,25",2399,82071,580
+1,old19655_435,"one royal, no Shitennou",Top10H_NQ+jump,"1,26-0,25",2399,82071,582
+1,old19565_145,"one royal, no Shitennou",Reply20H_NQF,"7,31-20,18",-1455,9195,70
+1,old19565_145,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"7,31-20,18",-1455,11079,76
+1,old19565_145,"one royal, no Shitennou",Top10H_NQ,"7,31-20,18",-1455,19954,133
+1,old19565_145,"one royal, no Shitennou",Top10H_NQ+jump,"7,31-20,18",-1455,19954,130
+1,old19895_1605,"one royal, no Shitennou",Reply20H_NQF,"25,31-25,28",-803,29932,117
+1,old19895_1605,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"25,31-25,28",-803,31589,118
+1,old19895_1605,"one royal, no Shitennou",Top10H_NQ,"27,27-27,25",-809,30619,128
+1,old19895_1605,"one royal, no Shitennou",Top10H_NQ+jump,"27,27-27,25",-809,30619,127
+1,old18950_295,"spare royals, no Shitennou",Reply20H_NQF,"22,35-23,34",2000,7634,62
+1,old18950_295,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"22,35-23,34",2000,7634,58
+1,old18950_295,"spare royals, no Shitennou",Top10H_NQ,"22,35-23,34",1995,8502,55
+1,old18950_295,"spare royals, no Shitennou",Top10H_NQ+jump,"22,35-23,34",1995,8502,55
+1,old18876_330,"spare royals, Shitennou",Reply20H_NQF,"10,2-9,3",-4287,41913,257
+1,old18876_330,"spare royals, Shitennou",Reply20H_NQF+jump+hunt,"10,2-9,3",-4287,41121,256
+1,old18876_330,"spare royals, Shitennou",Top10H_NQ,"10,2-9,3",-4287,96250,526
+1,old18876_330,"spare royals, Shitennou",Top10H_NQ+jump,"10,2-9,3",-4287,94463,528
+1,full20671_1150,"one royal, no Shitennou",Reply20H_NQF,"21,11-24,8-18,2",2386,17828,76
+1,full20671_1150,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"21,11-24,8-18,2",2386,17828,72
+1,full20671_1150,"one royal, no Shitennou",Top10H_NQ,"4,17-5,18",2399,19711,85
+1,full20671_1150,"one royal, no Shitennou",Top10H_NQ+jump,"4,17-5,18",2399,19711,83
+1,old18722_280,"spare royals, no Shitennou",Reply20H_NQF,"18,7-18,7-21,10",-1632,8074,59
+1,old18722_280,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"18,7-18,7-21,10",-1632,8074,50
+1,old18722_280,"spare royals, no Shitennou",Top10H_NQ,"18,7-18,7-21,10",-1632,25552,103
+1,old18722_280,"spare royals, no Shitennou",Top10H_NQ+jump,"18,7-18,7-21,10",-1632,25552,99
+1,old19990_555,"one royal, Shitennou",Reply20H_NQF,"28,25-28,20-19,20",-2139,9385,127
+1,old19990_555,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"28,25-28,20-19,20",-1678,29949,857
+1,old19990_555,"one royal, Shitennou",Top10H_NQ,"28,25-28,20-19,20",-2139,101768,852
+1,old19990_555,"one royal, Shitennou",Top10H_NQ+jump,"28,25-28,20-19,20",-1678,105381,3113
+1,old19472_295,"spare royals, Shitennou",Reply20H_NQF,"35,26-34,25",1116,36195,292
+1,old19472_295,"spare royals, Shitennou",Reply20H_NQF+jump+hunt,"35,26-34,25",1116,36195,286
+1,old19472_295,"spare royals, Shitennou",Top10H_NQ,"35,26-34,25",1153,61619,401
+1,old19472_295,"spare royals, Shitennou",Top10H_NQ+jump,"35,26-34,25",1153,61619,401
+1,old19285_890,"one royal, Shitennou",Reply20H_NQF,"30,2-30,4",2430,7688,27
+1,old19285_890,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"30,2-30,4",2430,7688,27
+1,old19285_890,"one royal, Shitennou",Top10H_NQ,"30,2-30,4",2430,10680,37
+1,old19285_890,"one royal, Shitennou",Top10H_NQ+jump,"30,2-30,4",2430,10680,38
+1,old18768_95,"spare royals, no Shitennou",Reply20H_NQF,"18,28-20,29",-902,100187,395
+1,old18768_95,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"18,28-20,29",-902,100187,397
+1,old18768_95,"spare royals, no Shitennou",Top10H_NQ,"23,29-9,15",-929,287031,950
+1,old18768_95,"spare royals, no Shitennou",Top10H_NQ+jump,"23,29-9,15",-929,287031,951
+1,old19351_465,"one royal, no Shitennou",Reply20H_NQF,"3,9-13,19",-799,6385,30
+1,old19351_465,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"3,9-13,19",-799,22757,76
+1,old19351_465,"one royal, no Shitennou",Top10H_NQ,"3,9-13,19",-850,27602,99
+1,old19351_465,"one royal, no Shitennou",Top10H_NQ+jump,"3,9-13,19",-850,27602,97
+1,full21085_140,"spare royals, no Shitennou",Reply20H_NQF,"29,1-30,2",-1328,20969,120
+1,full21085_140,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"29,1-30,2",-1328,20969,115
+1,full21085_140,"spare royals, no Shitennou",Top10H_NQ,"13,27-15,27",-1395,59889,333
+1,full21085_140,"spare royals, no Shitennou",Top10H_NQ+jump,"13,27-15,27",-1395,59889,331
+1,old18722_1105,"one royal, Shitennou",Reply20H_NQF,"22,11-31,11",2355,5134,27
+1,old18722_1105,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"22,11-31,11",2355,5134,25
+1,old18722_1105,"one royal, Shitennou",Top10H_NQ,"22,11-31,11",2362,9497,62
+1,old18722_1105,"one royal, Shitennou",Top10H_NQ+jump,"22,11-31,11",2362,9499,65
+1,old19139_1370,"one royal, no Shitennou",Reply20H_NQF,"16,14-23,21",792,9596,44
+1,old19139_1370,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"16,14-23,21",792,24761,83
+1,old19139_1370,"one royal, no Shitennou",Top10H_NQ,"31,4-33,4",783,26267,153
+1,old19139_1370,"one royal, no Shitennou",Top10H_NQ+jump,"31,4-33,4",783,26267,154
+1,old19299_1720,"one royal, no Shitennou",Reply20H_NQF,"16,23-13,26",-2596,6458,23
+1,old19299_1720,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"16,23-13,26",-2596,6458,21
+1,old19299_1720,"one royal, no Shitennou",Top10H_NQ,"16,23-13,26",-2575,26876,86
+1,old19299_1720,"one royal, no Shitennou",Top10H_NQ+jump,"16,23-13,26",-2575,26876,86
+1,old20214_1710,"one royal, Shitennou",Reply20H_NQF,"16,7-15,6",2291,13570,123
+1,old20214_1710,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"16,7-15,6",2291,13570,124
+1,old20214_1710,"one royal, Shitennou",Top10H_NQ,"12,8-13,9",2292,49178,277
+1,old20214_1710,"one royal, Shitennou",Top10H_NQ+jump,"12,8-13,9",2292,49178,305
+1,old20093_230,"spare royals, Shitennou",Reply20H_NQF,"4,17-26,17",1313,55833,329
+1,old20093_230,"spare royals, Shitennou",Reply20H_NQF+jump+hunt,"4,17-26,17",1313,55833,291
+1,old20093_230,"spare royals, Shitennou",Top10H_NQ,"22,5-24,7",1184,254243,796
+1,old20093_230,"spare royals, Shitennou",Top10H_NQ+jump,"22,5-24,7",1184,254243,728
+1,old20218_445,"spare royals, Shitennou",Reply20H_NQF,"9,14-9,16-12,16",-698,258205,1636
+1,old20218_445,"spare royals, Shitennou",Reply20H_NQF+jump+hunt,"9,14-9,16-12,16",-698,258205,1504
+1,old20218_445,"spare royals, Shitennou",Top10H_NQ,"9,14-33,14-33,13",-755,508230,2745
+1,old20218_445,"spare royals, Shitennou",Top10H_NQ+jump,"9,14-33,14-33,13",-755,508230,3026
+1,old19943_1065,"one royal, no Shitennou",Reply20H_NQF,"14,28-14,25",52,4616,18
+1,old19943_1065,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"14,28-14,25",52,4616,16
+1,old19943_1065,"one royal, no Shitennou",Top10H_NQ,"14,28-14,25",52,5179,18
+1,old19943_1065,"one royal, no Shitennou",Top10H_NQ+jump,"14,28-14,25",52,5179,17
+1,old19218_2525,"one royal, no Shitennou",Reply20H_NQF,"1,1-0,0",390,3244,17
+1,old19218_2525,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"1,1-0,0",399,3247,17
+1,old19218_2525,"one royal, no Shitennou",Top10H_NQ,"1,1-1,31",393,4301,20
+1,old19218_2525,"one royal, no Shitennou",Top10H_NQ+jump,"1,1-1,31",393,4301,20
+1,old18905_440,"spare royals, Shitennou",Reply20H_NQF,"15,7-15,8",-468,26370,446
+1,old18905_440,"spare royals, Shitennou",Reply20H_NQF+jump+hunt,"15,7-15,8",-468,26370,444
+1,old18905_440,"spare royals, Shitennou",Top10H_NQ,"17,27-17,14",-477,113500,1989
+1,old18905_440,"spare royals, Shitennou",Top10H_NQ+jump,"17,27-17,14",-477,113443,2506
+1,old18781_495,"one royal, Shitennou",Reply20H_NQF,"17,35-18,35",507,999,9
+1,old18781_495,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"17,35-17,34",497,2947,26
+1,old18781_495,"one royal, Shitennou",Top10H_NQ,"17,35-17,34",-74,6608,37
+1,old18781_495,"one royal, Shitennou",Top10H_NQ+jump,"17,35-17,34",-74,6637,43
+1,old18908_945,"one royal, no Shitennou",Reply20H_NQF,"8,14-24,14",722,15921,80
+1,old18908_945,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"8,14-24,14",722,36062,169
+1,old18908_945,"one royal, no Shitennou",Top10H_NQ,"8,14-16,22",716,37838,163
+1,old18908_945,"one royal, no Shitennou",Top10H_NQ+jump,"8,14-16,22",716,37838,163
+1,old18758_465,"spare royals, Shitennou",Reply20H_NQF,"16,33-16,34",-25,9964,58
+1,old18758_465,"spare royals, Shitennou",Reply20H_NQF+jump+hunt,"16,33-16,34",-25,9964,54
+1,old18758_465,"spare royals, Shitennou",Top10H_NQ,"29,35-13,19",-10,12987,62
+1,old18758_465,"spare royals, Shitennou",Top10H_NQ+jump,"29,35-13,19",-10,12987,60
+1,old19184_420,"spare royals, Shitennou",Reply20H_NQF,"19,3-34,18",-1650,46061,1129
+1,old19184_420,"spare royals, Shitennou",Reply20H_NQF+jump+hunt,"19,3-34,18",-1650,46061,1133
+1,old19184_420,"spare royals, Shitennou",Top10H_NQ,"0,8-1,9",-1662,134885,2664
+1,old19184_420,"spare royals, Shitennou",Top10H_NQ+jump,"0,8-1,9",-1662,134885,1719
+1,old19353_1480,"one royal, Shitennou",Reply20H_NQF,"14,11-22,11-22,10",489,14859,57
+1,old19353_1480,"one royal, Shitennou",Reply20H_NQF+jump+hunt,"14,11-22,11-22,10",504,44487,162
+1,old19353_1480,"one royal, Shitennou",Top10H_NQ,"14,11-22,11-22,10",534,37435,183
+1,old19353_1480,"one royal, Shitennou",Top10H_NQ+jump,"14,11-22,11-22,10",534,37435,143
+1,full20582_90,"one royal, no Shitennou",Reply20H_NQF,"16,17-25,8",1300,41969,269
+1,full20582_90,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"16,17-25,8",1300,76116,459
+1,full20582_90,"one royal, no Shitennou",Top10H_NQ,"21,0-23,2",1338,122354,512
+1,full20582_90,"one royal, no Shitennou",Top10H_NQ+jump,"21,0-23,2",1338,122354,416
+1,old19157_290,"one royal, no Shitennou",Reply20H_NQF,"33,1-32,2",-2014,11981,40
+1,old19157_290,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"33,1-32,2",-2014,21929,63
+1,old19157_290,"one royal, no Shitennou",Top10H_NQ,"33,1-32,2",-2014,39196,106
+1,old19157_290,"one royal, no Shitennou",Top10H_NQ+jump,"33,1-32,2",-2014,39196,104
+1,old19588_130,"spare royals, no Shitennou",Reply20H_NQF,"17,3-33,19",458,7520,45
+1,old19588_130,"spare royals, no Shitennou",Reply20H_NQF+jump+hunt,"17,3-33,19",458,7520,43
+1,old19588_130,"spare royals, no Shitennou",Top10H_NQ,"17,3-33,19",458,19792,179
+1,old19588_130,"spare royals, no Shitennou",Top10H_NQ+jump,"17,3-33,19",458,19792,172
+1,old19190_350,"one royal, no Shitennou",Reply20H_NQF,"6,4-4,6",1550,9112,35
+1,old19190_350,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"17,7-16,8",1576,20528,60
+1,old19190_350,"one royal, no Shitennou",Top10H_NQ,"17,7-16,8",1576,10045,31
+1,old19190_350,"one royal, no Shitennou",Top10H_NQ+jump,"17,7-16,8",1576,10045,30
+1,old18843_170,"one royal, no Shitennou",Reply20H_NQF,"13,7-17,11",702,24282,83
+1,old18843_170,"one royal, no Shitennou",Reply20H_NQF+jump+hunt,"13,7-17,7",1204,44239,161
+1,old18843_170,"one royal, no Shitennou",Top10H_NQ,"13,7-17,7",1204,101151,303
+1,old18843_170,"one royal, no Shitennou",Top10H_NQ+jump,"13,7-17,7",1204,101151,373
+2,old19342_555,"one royal, no Shitennou",Reply20H_NQF,"22,30-24,28",-2097,9875,49
+2,old19342_555,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"22,30-24,28",-2097,9875,37
+2,old19342_555,"one royal, no Shitennou",Reply20H_NQF+jump+check,"22,30-24,28",-2097,9875,35
+2,old18987_840,"one royal, no Shitennou",Reply20H_NQF,"26,5-27,6",-298,7323,39
+2,old18987_840,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"26,5-27,6",-298,7323,36
+2,old18987_840,"one royal, no Shitennou",Reply20H_NQF+jump+check,"26,5-27,6",-298,7323,36
+2,old20107_215,"spare royals, no Shitennou",Reply20H_NQF,"31,33-11,13",222,50176,367
+2,old20107_215,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"31,33-11,13",222,50176,382
+2,old20107_215,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"31,33-11,13",222,50176,371
+2,full20706_885,"one royal, Shitennou",Reply20H_NQF,"12,28-15,25",-2425,2621,12
+2,full20706_885,"one royal, Shitennou",Reply20H_NQF+jump+armed,"12,28-15,25",-2425,5950,35
+2,full20706_885,"one royal, Shitennou",Reply20H_NQF+jump+check,"12,28-15,25",-2425,2675,19
+2,old19174_410,"spare royals, no Shitennou",Reply20H_NQF,"12,11-29,11",-2501,21689,79
+2,old19174_410,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"12,11-29,11",-2501,21689,76
+2,old19174_410,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"12,11-29,11",-2501,21689,74
+2,old19346_150,"one royal, no Shitennou",Reply20H_NQF,"18,7-17,8",-1352,16242,69
+2,old19346_150,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"18,7-17,8",-1352,16242,64
+2,old19346_150,"one royal, no Shitennou",Reply20H_NQF+jump+check,"18,7-17,8",-1352,16242,63
+2,old18805_215,"one royal, no Shitennou",Reply20H_NQF,"18,30-18,4+",-2510,44708,271
+2,old18805_215,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"18,30-18,4+",-2510,44708,270
+2,old18805_215,"one royal, no Shitennou",Reply20H_NQF+jump+check,"18,30-18,4+",-2510,44708,273
+2,old19462_105,"one royal, no Shitennou",Reply20H_NQF,"4,35-5,35",-2114,11765,75
+2,old19462_105,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"4,35-5,35",-2114,11765,65
+2,old19462_105,"one royal, no Shitennou",Reply20H_NQF+jump+check,"4,35-5,35",-2114,11765,65
+2,old19662_1160,"one royal, Shitennou",Reply20H_NQF,"12,6-12,5",402,8841,38
+2,old19662_1160,"one royal, Shitennou",Reply20H_NQF+jump+armed,"12,6-12,5",402,8841,36
+2,old19662_1160,"one royal, Shitennou",Reply20H_NQF+jump+check,"12,6-12,5",402,9225,44
+2,old19980_1240,"one royal, no Shitennou",Reply20H_NQF,"19,6-18,7",459,51431,109
+2,old19980_1240,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"19,6-18,7",459,51431,107
+2,old19980_1240,"one royal, no Shitennou",Reply20H_NQF+jump+check,"19,6-18,7",459,51431,106
+2,old19626_635,"one royal, no Shitennou",Reply20H_NQF,"11,32-12,31",-2088,3415,13
+2,old19626_635,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"11,32-12,31",-2088,3415,12
+2,old19626_635,"one royal, no Shitennou",Reply20H_NQF+jump+check,"11,32-12,31",-2088,3415,11
+2,old19527_400,"spare royals, Shitennou",Reply20H_NQF,"18,6-16,8",-1807,107008,1307
+2,old19527_400,"spare royals, Shitennou",Reply20H_NQF+jump+armed,"18,6-16,8",-1807,100402,1718
+2,old19527_400,"spare royals, Shitennou",Reply20H_NQF+jump+check,"18,6-16,8",-1807,100402,1777
+2,old19028_160,"spare royals, Shitennou",Reply20H_NQF,"35,16-13,16",1653,32509,241
+2,old19028_160,"spare royals, Shitennou",Reply20H_NQF+jump+armed,"35,16-13,16",1653,32509,236
+2,old19028_160,"spare royals, Shitennou",Reply20H_NQF+jump+check,"35,16-13,16",1653,32509,234
+2,old19261_1290,"one royal, no Shitennou",Reply20H_NQF,"23,2-21,4",-20,10231,73
+2,old19261_1290,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"23,2-21,4",-20,10231,67
+2,old19261_1290,"one royal, no Shitennou",Reply20H_NQF+jump+check,"23,2-21,4",-20,10231,66
+2,full20778_690,"one royal, Shitennou",Reply20H_NQF,"12,18-12,21",-2814,8645,53
+2,full20778_690,"one royal, Shitennou",Reply20H_NQF+jump+armed,"12,18-12,21",-2814,8651,56
+2,full20778_690,"one royal, Shitennou",Reply20H_NQF+jump+check,"12,18-12,21",-2814,8818,61
+2,old18946_950,"spare royals, Shitennou",Reply20H_NQF,"31,23-31,29",2474,14335,81
+2,old18946_950,"spare royals, Shitennou",Reply20H_NQF+jump+armed,"31,23-31,29",2474,14358,78
+2,old18946_950,"spare royals, Shitennou",Reply20H_NQF+jump+check,"31,23-31,29",2474,14358,79
+2,old20172_70,"spare royals, no Shitennou",Reply20H_NQF,"3,18-3,16",1389,31167,185
+2,old20172_70,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"3,18-3,16",1389,31167,152
+2,old20172_70,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"3,18-3,16",1389,31167,151
+2,old18954_1035,"one royal, Shitennou",Reply20H_NQF,"10,32-8,30",1930,827,10
+2,old18954_1035,"one royal, Shitennou",Reply20H_NQF+jump+armed,"10,32-8,30",1930,827,9
+2,old18954_1035,"one royal, Shitennou",Reply20H_NQF+jump+check,"10,32-8,30",1913,998,14
+2,old19620_900,"one royal, Shitennou",Reply20H_NQF,"28,15-28,25+",-4184,5147,23
+2,old19620_900,"one royal, Shitennou",Reply20H_NQF+jump+armed,"28,15-28,25+",-4184,5147,22
+2,old19620_900,"one royal, Shitennou",Reply20H_NQF+jump+check,"28,15-28,25+",-4181,6288,37
+2,old19075_605,"one royal, no Shitennou",Reply20H_NQF,"18,28-16,28",1553,5409,23
+2,old19075_605,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"18,28-16,28",1553,5409,21
+2,old19075_605,"one royal, no Shitennou",Reply20H_NQF+jump+check,"18,28-16,28",1553,5409,20
+2,old19343_315,"spare royals, no Shitennou",Reply20H_NQF,"30,10-34,14-20,28",-573,92200,382
+2,old19343_315,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"30,10-34,14-20,28",-573,92200,394
+2,old19343_315,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"30,10-34,14-20,28",-573,92200,389
+2,old19173_360,"spare royals, Shitennou",Reply20H_NQF,"9,27-9,14",-2938,6565,31
+2,old19173_360,"spare royals, Shitennou",Reply20H_NQF+jump+armed,"9,27-9,14",-2938,6565,28
+2,old19173_360,"spare royals, Shitennou",Reply20H_NQF+jump+check,"9,27-9,14",-2938,6565,29
+2,old18963_160,"one royal, no Shitennou",Reply20H_NQF,"7,25-17,15+",70,10069,72
+2,old18963_160,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"7,25-17,15+",70,10069,66
+2,old18963_160,"one royal, no Shitennou",Reply20H_NQF+jump+check,"7,25-17,15+",70,10069,66
+2,old18963_2600,"one royal, Shitennou",Reply20H_NQF,"13,6-12,7",-929,1338,9
+2,old18963_2600,"one royal, Shitennou",Reply20H_NQF+jump+armed,"13,6-12,7",-929,1338,10
+2,old18963_2600,"one royal, Shitennou",Reply20H_NQF+jump+check,"13,6-12,7",-929,1659,13
+2,full20976_440,"spare royals, Shitennou",Reply20H_NQF,"19,1-18,2",469,74045,1166
+2,full20976_440,"spare royals, Shitennou",Reply20H_NQF+jump+armed,"19,1-18,2",469,74055,1086
+2,full20976_440,"spare royals, Shitennou",Reply20H_NQF+jump+check,"19,1-18,2",469,74055,1086
+2,full20439_75,"spare royals, no Shitennou",Reply20H_NQF,"20,35-21,35",-931,10798,72
+2,full20439_75,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"20,35-21,35",-931,10798,66
+2,full20439_75,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"20,35-21,35",-931,10798,64
+2,old19079_3580,"one royal, no Shitennou",Reply20H_NQF,"13,7-13,9",2078,3311,12
+2,old19079_3580,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"13,7-13,9",2078,3311,10
+2,old19079_3580,"one royal, no Shitennou",Reply20H_NQF+jump+check,"13,7-13,9",2078,3311,10
+2,old20007_310,"one royal, no Shitennou",Reply20H_NQF,"4,20-23,20-23,8",2461,85642,374
+2,old20007_310,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"4,20-23,20-23,8",2461,85642,439
+2,old20007_310,"one royal, no Shitennou",Reply20H_NQF+jump+check,"4,20-23,20-23,8",2461,85642,472
+2,old19010_455,"one royal, no Shitennou",Reply20H_NQF,"15,29-15,26",-2684,6845,50
+2,old19010_455,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"15,29-15,26",-2684,6845,47
+2,old19010_455,"one royal, no Shitennou",Reply20H_NQF+jump+check,"15,29-15,26",-2684,6845,48
+2,old20051_765,"one royal, no Shitennou",Reply20H_NQF,"18,35-18,34",-2783,3264,26
+2,old20051_765,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"18,35-18,34",-2783,3264,24
+2,old20051_765,"one royal, no Shitennou",Reply20H_NQF+jump+check,"18,35-18,34",-2783,3264,24
+2,old20183_1015,"spare royals, no Shitennou",Reply20H_NQF,"5,19-5,27",-2751,7836,51
+2,old20183_1015,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"5,19-5,27",-2751,7836,44
+2,old20183_1015,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"5,19-5,27",-2751,7836,44
+2,old19327_175,"spare royals, no Shitennou",Reply20H_NQF,"29,31-31,29",-44,14401,176
+2,old19327_175,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"29,31-31,29",-44,14401,164
+2,old19327_175,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"29,31-31,29",-44,14401,165
+2,old19297_1335,"one royal, Shitennou",Reply20H_NQF,"23,35-22,35",-1456,420,4
+2,old19297_1335,"one royal, Shitennou",Reply20H_NQF+jump+armed,"23,35-22,35",-1472,4874,71
+2,old19297_1335,"one royal, Shitennou",Reply20H_NQF+jump+check,"23,35-24,35",-1447,685,11
+2,old19086_1305,"one royal, no Shitennou",Reply20H_NQF,"26,29-26,17-18,17",2245,21310,129
+2,old19086_1305,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"26,29-26,17-18,17",2245,21310,118
+2,old19086_1305,"one royal, no Shitennou",Reply20H_NQF+jump+check,"26,29-26,17-18,17",2245,21310,106
+2,full20877_430,"one royal, no Shitennou",Reply20H_NQF,"20,24-18,24-18,18",2195,91750,469
+2,full20877_430,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"20,24-18,24-18,18",2195,91752,466
+2,full20877_430,"one royal, no Shitennou",Reply20H_NQF+jump+check,"20,24-18,24-18,18",2195,91752,464
+2,old19222_1270,"one royal, no Shitennou",Reply20H_NQF,"19,19-34,19-34,4",195,14267,117
+2,old19222_1270,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"19,19-34,19-34,4",195,14267,115
+2,old19222_1270,"one royal, no Shitennou",Reply20H_NQF+jump+check,"19,19-34,19-34,4",195,14267,114
+2,old19160_760,"one royal, Shitennou",Reply20H_NQF,"2,8-2,29+",-1198,4636,26
+2,old19160_760,"one royal, Shitennou",Reply20H_NQF+jump+armed,"2,8-2,29+",-1198,4636,25
+2,old19160_760,"one royal, Shitennou",Reply20H_NQF+jump+check,"2,8-2,28+",-1275,4090,27
+2,old19338_775,"one royal, Shitennou",Reply20H_NQF,"8,9-18,9",593,4780,22
+2,old19338_775,"one royal, Shitennou",Reply20H_NQF+jump+armed,"8,9-18,9",626,10463,45
+2,old19338_775,"one royal, Shitennou",Reply20H_NQF+jump+check,"8,9-18,9",593,4932,26
+2,old19360_1370,"one royal, no Shitennou",Reply20H_NQF,"29,29-35,35",-105,21458,122
+2,old19360_1370,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"29,29-35,35",-105,21458,118
+2,old19360_1370,"one royal, no Shitennou",Reply20H_NQF+jump+check,"29,29-35,35",-105,21458,96
+2,old20021_370,"one royal, no Shitennou",Reply20H_NQF,"14,13-15,14",-884,3543,15
+2,old20021_370,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"14,13-15,14",-884,3543,13
+2,old20021_370,"one royal, no Shitennou",Reply20H_NQF+jump+check,"14,13-15,14",-884,3543,13
+2,old19644_435,"spare royals, Shitennou",Reply20H_NQF,"24,27-26,28",-3539,67699,604
+2,old19644_435,"spare royals, Shitennou",Reply20H_NQF+jump+armed,"24,27-26,28",-3539,67699,640
+2,old19644_435,"spare royals, Shitennou",Reply20H_NQF+jump+check,"24,27-26,28",-3539,67699,625
+2,old20059_245,"one royal, no Shitennou",Reply20H_NQF,"30,24-28,24",414,5540,23
+2,old20059_245,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"30,24-28,24",414,5540,20
+2,old20059_245,"one royal, no Shitennou",Reply20H_NQF+jump+check,"30,24-28,24",414,5540,20
+2,old18715_315,"spare royals, no Shitennou",Reply20H_NQF,"9,28-8,27-10,25",-2076,9440,48
+2,old18715_315,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"9,28-8,27-10,25",-2076,9440,48
+2,old18715_315,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"9,28-8,27-10,25",-2076,9440,41
+2,old19647_750,"one royal, no Shitennou",Reply20H_NQF,"15,15-13,17",-975,12946,72
+2,old19647_750,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"15,15-13,17",-975,12957,73
+2,old19647_750,"one royal, no Shitennou",Reply20H_NQF+jump+check,"15,15-13,17",-975,12957,68
+2,old18883_145,"spare royals, no Shitennou",Reply20H_NQF,"20,32-18,30",2256,64447,492
+2,old18883_145,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"20,32-18,30",2256,64447,523
+2,old18883_145,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"20,32-18,30",2256,64447,522
+2,old19155_160,"spare royals, no Shitennou",Reply20H_NQF,"23,10-23,11",2350,76350,700
+2,old19155_160,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"23,10-23,11",2350,76350,487
+2,old19155_160,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"23,10-23,11",2350,76350,505
+2,old19154_925,"one royal, Shitennou",Reply20H_NQF,"24,25-23,26",-1630,3877,40
+2,old19154_925,"one royal, Shitennou",Reply20H_NQF+jump+armed,"24,25-23,26",-1630,3877,38
+2,old19154_925,"one royal, Shitennou",Reply20H_NQF+jump+check,"24,25-23,26",-1630,3877,37
+2,full21004_160,"spare royals, no Shitennou",Reply20H_NQF,"14,27-14,13",1985,14771,64
+2,full21004_160,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"14,27-14,13",1985,14771,59
+2,full21004_160,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"14,27-14,13",1985,14771,56
+2,old19979_1165,"one royal, Shitennou",Reply20H_NQF,"25,30-26,30",-994,3255,27
+2,old19979_1165,"one royal, Shitennou",Reply20H_NQF+jump+armed,"25,30-24,31",-1023,4253,26
+2,old19979_1165,"one royal, Shitennou",Reply20H_NQF+jump+check,"25,30-24,30",-983,2242,13
+2,full21014_695,"one royal, no Shitennou",Reply20H_NQF,"3,35-3,34",2030,16860,51
+2,full21014_695,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"3,35-3,34",2030,16860,49
+2,full21014_695,"one royal, no Shitennou",Reply20H_NQF+jump+check,"3,35-3,34",2030,16860,50
+2,full20920_405,"spare royals, Shitennou",Reply20H_NQF,"18,12-29,12",391,28698,269
+2,full20920_405,"spare royals, Shitennou",Reply20H_NQF+jump+armed,"18,12-29,12",391,28188,229
+2,full20920_405,"spare royals, Shitennou",Reply20H_NQF+jump+check,"18,12-29,12",391,28188,222
+2,old19127_2230,"one royal, no Shitennou",Reply20H_NQF,"24,14-26,14",-2042,14577,52
+2,old19127_2230,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"24,14-26,14",-2042,14577,43
+2,old19127_2230,"one royal, no Shitennou",Reply20H_NQF+jump+check,"24,14-26,14",-2042,14577,40
+2,old19165_800,"spare royals, no Shitennou",Reply20H_NQF,"3,25-3,14",2490,5112,13
+2,old19165_800,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"3,25-3,14",2490,5112,12
+2,old19165_800,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"3,25-3,14",2490,5112,18
+2,old20215_445,"one royal, no Shitennou",Reply20H_NQF,"21,31-28,24",2977,56901,235
+2,old20215_445,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"21,31-28,24",2977,56901,221
+2,old20215_445,"one royal, no Shitennou",Reply20H_NQF+jump+check,"21,31-28,24",2977,56901,199
+2,full20489_220,"one royal, no Shitennou",Reply20H_NQF,"32,18-33,18",-1314,8894,51
+2,full20489_220,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"32,18-33,18",-1314,8894,47
+2,full20489_220,"one royal, no Shitennou",Reply20H_NQF+jump+check,"32,18-33,18",-1314,8894,47
+2,full20859_495,"one royal, Shitennou",Reply20H_NQF,"3,19-3,20",874,12704,46
+2,full20859_495,"one royal, Shitennou",Reply20H_NQF+jump+armed,"3,19-3,20",874,12704,41
+2,full20859_495,"one royal, Shitennou",Reply20H_NQF+jump+check,"3,19-3,20",874,12701,45
+2,old18752_75,"spare royals, no Shitennou",Reply20H_NQF,"20,32-6,18",-298,17854,93
+2,old18752_75,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"20,32-6,18",-298,17854,95
+2,old18752_75,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"20,32-6,18",-298,17854,86
+2,old20084_1695,"one royal, no Shitennou",Reply20H_NQF,"7,11-18,0",2394,25490,141
+2,old20084_1695,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"7,11-18,0",2394,25490,155
+2,old20084_1695,"one royal, no Shitennou",Reply20H_NQF+jump+check,"7,11-18,0",2394,25490,161
+2,full20848_170,"spare royals, no Shitennou",Reply20H_NQF,"5,5-5,20",887,29064,121
+2,full20848_170,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"5,5-5,20",887,29064,112
+2,full20848_170,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"5,5-5,20",887,29064,110
+2,old19179_320,"one royal, no Shitennou",Reply20H_NQF,"22,0-21,0",647,30831,159
+2,old19179_320,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"22,0-21,0",647,30831,150
+2,old19179_320,"one royal, no Shitennou",Reply20H_NQF+jump+check,"22,0-21,0",647,30831,149
+2,old19150_1365,"one royal, no Shitennou",Reply20H_NQF,"0,31-0,0+",1113,4884,12
+2,old19150_1365,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"0,31-0,0+",1113,4884,11
+2,old19150_1365,"one royal, no Shitennou",Reply20H_NQF+jump+check,"0,31-0,0+",1113,4884,11
+2,old19648_320,"spare royals, Shitennou",Reply20H_NQF,"32,19-35,22",2041,26132,112
+2,old19648_320,"spare royals, Shitennou",Reply20H_NQF+jump+armed,"32,19-35,22",2041,26132,97
+2,old19648_320,"spare royals, Shitennou",Reply20H_NQF+jump+check,"32,19-35,22",2041,26132,98
+2,full20884_605,"spare royals, Shitennou",Reply20H_NQF,"15,17-6,17",133,104376,1018
+2,full20884_605,"spare royals, Shitennou",Reply20H_NQF+jump+armed,"15,17-6,17",133,104376,1023
+2,full20884_605,"spare royals, Shitennou",Reply20H_NQF+jump+check,"15,17-6,17",133,104376,1015
+2,old19593_275,"spare royals, no Shitennou",Reply20H_NQF,"4,33-27,10+",-3943,14540,75
+2,old19593_275,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"4,33-27,10+",-3943,14540,69
+2,old19593_275,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"4,33-27,10+",-3943,14540,68
+2,old20229_295,"one royal, no Shitennou",Reply20H_NQF,"16,28-1,13",-1067,9097,67
+2,old20229_295,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"16,28-1,13",-1067,9097,61
+2,old20229_295,"one royal, no Shitennou",Reply20H_NQF+jump+check,"16,28-1,13",-1067,9097,62
+2,old20004_540,"one royal, Shitennou",Reply20H_NQF,"35,22-17,22",-1441,9496,35
+2,old20004_540,"one royal, Shitennou",Reply20H_NQF+jump+armed,"35,22-17,22",-1441,9496,34
+2,old20004_540,"one royal, Shitennou",Reply20H_NQF+jump+check,"35,22-17,22",-1487,9525,35
+2,old18754_185,"spare royals, Shitennou",Reply20H_NQF,"31,33-11,13",1590,16813,90
+2,old18754_185,"spare royals, Shitennou",Reply20H_NQF+jump+armed,"31,33-11,13",1590,16813,86
+2,old18754_185,"spare royals, Shitennou",Reply20H_NQF+jump+check,"31,33-11,13",1590,16813,86
+2,old19148_250,"spare royals, Shitennou",Reply20H_NQF,"24,22-13,33",-2345,15003,57
+2,old19148_250,"spare royals, Shitennou",Reply20H_NQF+jump+armed,"24,22-13,33",-2345,15003,54
+2,old19148_250,"spare royals, Shitennou",Reply20H_NQF+jump+check,"24,22-13,33",-2345,15003,68
+2,old18718_1660,"one royal, no Shitennou",Reply20H_NQF,"17,15-17,25",-1471,7391,27
+2,old18718_1660,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"17,15-17,25",-1471,7391,25
+2,old18718_1660,"one royal, no Shitennou",Reply20H_NQF+jump+check,"17,15-17,25",-1471,7391,24
+2,old20210_600,"one royal, Shitennou",Reply20H_NQF,"15,18-15,10",-549,141417,750
+2,old20210_600,"one royal, Shitennou",Reply20H_NQF+jump+armed,"15,18-15,10",-549,141417,921
+2,old20210_600,"one royal, Shitennou",Reply20H_NQF+jump+check,"15,18-9,18",-547,150612,1029
+2,old18822_1245,"one royal, Shitennou",Reply20H_NQF,"24,34-23,34",59,22489,110
+2,old18822_1245,"one royal, Shitennou",Reply20H_NQF+jump+armed,"24,34-23,34",59,22489,100
+2,old18822_1245,"one royal, Shitennou",Reply20H_NQF+jump+check,"24,34-23,34",59,22489,100
+2,old18722_930,"one royal, no Shitennou",Reply20H_NQF,"23,25-25,23-20,18",-1138,9148,29
+2,old18722_930,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"23,25-25,23-20,18",-1138,9148,27
+2,old18722_930,"one royal, no Shitennou",Reply20H_NQF+jump+check,"23,25-25,23-20,18",-1138,9148,27
+2,old18925_1520,"one royal, no Shitennou",Reply20H_NQF,"25,2-24,3",-116,46542,127
+2,old18925_1520,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"25,2-24,3",-116,46542,125
+2,old18925_1520,"one royal, no Shitennou",Reply20H_NQF+jump+check,"25,2-24,3",-116,46542,115
+2,old19468_3415,"one royal, no Shitennou",Reply20H_NQF,"26,32-24,32",2866,2440,6
+2,old19468_3415,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"26,32-24,32",2866,2440,5
+2,old19468_3415,"one royal, no Shitennou",Reply20H_NQF+jump+check,"26,32-24,32",2866,2440,4
+2,old19992_595,"one royal, Shitennou",Reply20H_NQF,"31,14-32,13",-1,5780,28
+2,old19992_595,"one royal, Shitennou",Reply20H_NQF+jump+armed,"31,14-32,13",-1,5780,25
+2,old19992_595,"one royal, Shitennou",Reply20H_NQF+jump+check,"31,14-32,13",-1,5780,24
+2,old19277_750,"one royal, no Shitennou",Reply20H_NQF,"14,6-16,8",-819,640,3
+2,old19277_750,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"14,6-16,8",-819,640,2
+2,old19277_750,"one royal, no Shitennou",Reply20H_NQF+jump+check,"14,6-16,8",-819,640,2
+2,full20705_1210,"one royal, Shitennou",Reply20H_NQF,"9,15-8,15",2311,4910,14
+2,full20705_1210,"one royal, Shitennou",Reply20H_NQF+jump+armed,"9,15-8,15",2311,6915,19
+2,full20705_1210,"one royal, Shitennou",Reply20H_NQF+jump+check,"9,15-8,15",2311,4971,16
+2,old18835_165,"one royal, no Shitennou",Reply20H_NQF,"20,32-7,19",1043,19955,73
+2,old18835_165,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"20,32-7,19",1043,19955,70
+2,old18835_165,"one royal, no Shitennou",Reply20H_NQF+jump+check,"20,32-7,19",1043,19955,70
+2,old18785_185,"spare royals, Shitennou",Reply20H_NQF,"8,26-3,21",-1068,39678,303
+2,old18785_185,"spare royals, Shitennou",Reply20H_NQF+jump+armed,"8,26-3,21",-1068,39678,303
+2,old18785_185,"spare royals, Shitennou",Reply20H_NQF+jump+check,"8,26-3,21",-1068,39678,405
+2,old20077_290,"one royal, no Shitennou",Reply20H_NQF,"23,27-23,18",886,47170,270
+2,old20077_290,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"23,27-23,18",886,47170,271
+2,old20077_290,"one royal, no Shitennou",Reply20H_NQF+jump+check,"23,27-23,18",886,47170,261
+2,old19130_460,"spare royals, Shitennou",Reply20H_NQF,"34,35-17,18",1746,31127,244
+2,old19130_460,"spare royals, Shitennou",Reply20H_NQF+jump+armed,"34,35-17,18",1746,31127,299
+2,old19130_460,"spare royals, Shitennou",Reply20H_NQF+jump+check,"34,35-17,18",1746,31127,249
+2,full21104_1050,"one royal, Shitennou",Reply20H_NQF,"24,12-26,10",-3508,2135,8
+2,full21104_1050,"one royal, Shitennou",Reply20H_NQF+jump+armed,"24,12-26,10",-3508,2135,7
+2,full21104_1050,"one royal, Shitennou",Reply20H_NQF+jump+check,"24,12-24,11",-3506,1933,8
+2,old18707_400,"one royal, no Shitennou",Reply20H_NQF,"27,3-29,5",-2437,10872,76
+2,old18707_400,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"27,3-29,5",-2437,10872,59
+2,old18707_400,"one royal, no Shitennou",Reply20H_NQF+jump+check,"27,3-29,5",-2437,10872,58
+2,old19180_555,"spare royals, no Shitennou",Reply20H_NQF,"30,12-19,12",1379,53741,328
+2,old19180_555,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"30,12-19,12",1379,53741,254
+2,old19180_555,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"30,12-19,12",1379,53741,248
+2,old18819_2890,"one royal, no Shitennou",Reply20H_NQF,"17,26-17,24",-580,30233,83
+2,old18819_2890,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"17,26-17,24",-580,30233,81
+2,old18819_2890,"one royal, no Shitennou",Reply20H_NQF+jump+check,"17,26-17,24",-580,30233,92
+2,old19424_780,"one royal, Shitennou",Reply20H_NQF,"2,18-26,18",2596,17190,52
+2,old19424_780,"one royal, Shitennou",Reply20H_NQF+jump+armed,"2,18-26,18",2596,17190,54
+2,old19424_780,"one royal, Shitennou",Reply20H_NQF+jump+check,"20,5-21,6",2602,17145,66
+2,old19313_4005,"one royal, no Shitennou",Reply20H_NQF,"17,34-16,33",-888,2681,9
+2,old19313_4005,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"17,34-16,33",-888,2681,7
+2,old19313_4005,"one royal, no Shitennou",Reply20H_NQF+jump+check,"17,34-16,33",-888,2681,6
+2,old18905_335,"spare royals, no Shitennou",Reply20H_NQF,"25,28-25,26",839,27845,156
+2,old18905_335,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"25,28-25,26",839,27845,153
+2,old18905_335,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"25,28-25,26",839,27845,141
+2,old18912_450,"one royal, no Shitennou",Reply20H_NQF,"11,24-14,21",789,8752,50
+2,old18912_450,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"11,24-14,21",789,8752,44
+2,old18912_450,"one royal, no Shitennou",Reply20H_NQF+jump+check,"11,24-14,21",789,8752,41
+2,old20027_1120,"one royal, Shitennou",Reply20H_NQF,"2,2-5,2",221,16067,66
+2,old20027_1120,"one royal, Shitennou",Reply20H_NQF+jump+armed,"2,2-5,2",221,16067,66
+2,old20027_1120,"one royal, Shitennou",Reply20H_NQF+jump+check,"2,2-5,2",221,13404,61
+2,old18993_725,"one royal, no Shitennou",Reply20H_NQF,"14,26-26,14",-95,17418,71
+2,old18993_725,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"14,26-26,14",-95,17418,67
+2,old18993_725,"one royal, no Shitennou",Reply20H_NQF+jump+check,"14,26-26,14",-95,17418,65
+2,old18758_630,"one royal, no Shitennou",Reply20H_NQF,"9,5-9,7",696,5083,24
+2,old18758_630,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"9,5-9,7",696,5083,22
+2,old18758_630,"one royal, no Shitennou",Reply20H_NQF+jump+check,"9,5-9,7",696,5083,21
+2,old18962_835,"one royal, no Shitennou",Reply20H_NQF,"22,15-30,23",-95,16199,86
+2,old18962_835,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"22,15-30,23",-95,16199,92
+2,old18962_835,"one royal, no Shitennou",Reply20H_NQF+jump+check,"22,15-30,23",-95,16199,82
+2,old19999_465,"one royal, no Shitennou",Reply20H_NQF,"25,34-25,35",-362,10819,63
+2,old19999_465,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"25,34-25,35",-362,10819,58
+2,old19999_465,"one royal, no Shitennou",Reply20H_NQF+jump+check,"25,34-25,35",-362,10819,58
+2,full20934_2600,"one royal, Shitennou",Reply20H_NQF,"17,2-15,2",-1964,872,3
+2,full20934_2600,"one royal, Shitennou",Reply20H_NQF+jump+armed,"17,2-15,2",-1964,872,3
+2,full20934_2600,"one royal, Shitennou",Reply20H_NQF+jump+check,"17,2-19,2",-1968,875,3
+2,old20004_130,"spare royals, Shitennou",Reply20H_NQF,"18,9-18,8",-444,9563,62
+2,old20004_130,"spare royals, Shitennou",Reply20H_NQF+jump+armed,"18,9-18,8",-444,10070,60
+2,old20004_130,"spare royals, Shitennou",Reply20H_NQF+jump+check,"18,9-18,8",-444,10070,60
+2,old20095_905,"spare royals, Shitennou",Reply20H_NQF,"1,31-1,2+",1801,66066,442
+2,old20095_905,"spare royals, Shitennou",Reply20H_NQF+jump+armed,"1,31-1,2+",1801,66064,412
+2,old20095_905,"spare royals, Shitennou",Reply20H_NQF+jump+check,"1,31-1,2+",1801,66064,411
+2,old20208_1030,"spare royals, no Shitennou",Reply20H_NQF,"17,4-2,19",1268,7072,62
+2,old20208_1030,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"17,4-2,19",1268,7072,70
+2,old20208_1030,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"17,4-2,19",1268,7072,59
+2,old19612_65,"one royal, no Shitennou",Reply20H_NQF,"31,33-11,13",588,24806,160
+2,old19612_65,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"31,33-11,13",588,24806,148
+2,old19612_65,"one royal, no Shitennou",Reply20H_NQF+jump+check,"31,33-11,13",588,24806,141
+2,full20864_280,"one royal, no Shitennou",Reply20H_NQF,"32,23-15,23",-143,8273,36
+2,full20864_280,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"32,23-15,23",-143,8273,32
+2,full20864_280,"one royal, no Shitennou",Reply20H_NQF+jump+check,"32,23-15,23",-143,8273,31
+2,old19113_1425,"one royal, Shitennou",Reply20H_NQF,"30,32-29,32",-2057,1062,5
+2,old19113_1425,"one royal, Shitennou",Reply20H_NQF+jump+armed,"30,32-29,31",-2057,4502,14
+2,old19113_1425,"one royal, Shitennou",Reply20H_NQF+jump+check,"30,32-29,32",-2063,1226,7
+2,old19569_320,"spare royals, no Shitennou",Reply20H_NQF,"31,2-19,14-16,11",-2524,35341,125
+2,old19569_320,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"31,2-19,14-16,11",-2524,35341,124
+2,old19569_320,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"31,2-19,14-16,11",-2524,35341,124
+2,old19302_245,"spare royals, no Shitennou",Reply20H_NQF,"8,32-8,30",496,31716,149
+2,old19302_245,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"8,32-8,30",496,31716,154
+2,old19302_245,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"8,32-8,30",496,31716,165
+2,old19001_210,"spare royals, no Shitennou",Reply20H_NQF,"24,10-24,15",1445,33529,209
+2,old19001_210,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"24,10-24,15",1445,33529,203
+2,old19001_210,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"24,10-24,15",1445,33529,204
+2,old20086_135,"spare royals, Shitennou",Reply20H_NQF,"1,32-33,0+",-1504,11663,106
+2,old20086_135,"spare royals, Shitennou",Reply20H_NQF+jump+armed,"1,32-33,0+",-1504,11663,99
+2,old20086_135,"spare royals, Shitennou",Reply20H_NQF+jump+check,"1,32-33,0+",-1504,11663,96
+2,full20879_140,"spare royals, no Shitennou",Reply20H_NQF,"26,10-27,11",-1785,24032,85
+2,full20879_140,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"26,10-27,11",-1785,24032,83
+2,full20879_140,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"26,10-27,11",-1785,24032,96
+2,old20045_440,"spare royals, Shitennou",Reply20H_NQF,"22,6-22,7",809,38790,238
+2,old20045_440,"spare royals, Shitennou",Reply20H_NQF+jump+armed,"22,6-22,7",809,38790,246
+2,old20045_440,"spare royals, Shitennou",Reply20H_NQF+jump+check,"22,6-22,7",809,38790,233
+2,full20933_75,"spare royals, no Shitennou",Reply20H_NQF,"33,16-20,3",3081,17308,88
+2,full20933_75,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"33,16-20,3",3081,17308,82
+2,full20933_75,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"33,16-20,3",3081,17308,92
+2,full20654_200,"spare royals, Shitennou",Reply20H_NQF,"35,11-35,17-13,17",-518,380995,1258
+2,full20654_200,"spare royals, Shitennou",Reply20H_NQF+jump+armed,"35,11-35,17-13,17",-518,380995,1520
+2,full20654_200,"spare royals, Shitennou",Reply20H_NQF+jump+check,"35,11-35,17-13,17",-518,380995,893
+2,old19651_70,"spare royals, no Shitennou",Reply20H_NQF,"2,17-4,15",-260,18910,104
+2,old19651_70,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"2,17-4,15",-260,18910,97
+2,old19651_70,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"2,17-4,15",-260,18910,98
+2,old19951_385,"spare royals, no Shitennou",Reply20H_NQF,"20,31-1,12",446,28440,129
+2,old19951_385,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"20,31-1,12",446,28440,124
+2,old19951_385,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"20,31-1,12",446,28440,122
+2,old20000_150,"spare royals, no Shitennou",Reply20H_NQF,"6,0-7,1-6,2",209,8345,28
+2,old20000_150,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"6,0-7,1-6,2",209,8345,23
+2,old20000_150,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"6,0-7,1-6,2",209,8345,23
+2,old20036_385,"one royal, Shitennou",Reply20H_NQF,"12,12-12,13",335,13896,36
+2,old20036_385,"one royal, Shitennou",Reply20H_NQF+jump+armed,"12,12-12,13",335,13896,36
+2,old20036_385,"one royal, Shitennou",Reply20H_NQF+jump+check,"17,30-8,21",391,18171,71
+2,old19241_660,"one royal, Shitennou",Reply20H_NQF,"23,27-28,22",1952,15832,42
+2,old19241_660,"one royal, Shitennou",Reply20H_NQF+jump+armed,"32,21-32,34",2006,18501,59
+2,old19241_660,"one royal, Shitennou",Reply20H_NQF+jump+check,"32,21-34,21",2001,16724,69
+2,old18870_2405,"one royal, no Shitennou",Reply20H_NQF,"2,34-0,34",154,4931,13
+2,old18870_2405,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"2,34-0,34",154,4931,13
+2,old18870_2405,"one royal, no Shitennou",Reply20H_NQF+jump+check,"2,34-0,34",154,4931,13
+2,old20058_80,"one royal, no Shitennou",Reply20H_NQF,"0,33-35,33",661,5184,21
+2,old20058_80,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"0,33-35,33",661,5184,18
+2,old20058_80,"one royal, no Shitennou",Reply20H_NQF+jump+check,"0,33-35,33",661,5184,18
+2,old19209_220,"one royal, no Shitennou",Reply20H_NQF,"13,2-11,4",418,86540,265
+2,old19209_220,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"13,2-11,4",418,86540,266
+2,old19209_220,"one royal, no Shitennou",Reply20H_NQF+jump+check,"13,2-11,4",418,86540,399
+2,old20230_2165,"one royal, no Shitennou",Reply20H_NQF,"16,5-29,18-26,21",-1959,31305,115
+2,old20230_2165,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"16,5-29,18-26,21",-1959,31305,108
+2,old20230_2165,"one royal, no Shitennou",Reply20H_NQF+jump+check,"16,5-29,18-26,21",-1959,31305,108
+2,full20777_65,"spare royals, no Shitennou",Reply20H_NQF,"29,17-29,21-18,21",-1483,323139,2154
+2,full20777_65,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"29,17-29,21-18,21",-1483,323139,2436
+2,full20777_65,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"29,17-29,21-18,21",-1483,323139,2934
+2,old19159_290,"one royal, no Shitennou",Reply20H_NQF,"16,6-17,5",-2252,24443,274
+2,old19159_290,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"16,6-17,5",-2252,24443,270
+2,old19159_290,"one royal, no Shitennou",Reply20H_NQF+jump+check,"16,6-17,5",-2252,24443,272
+2,old19545_655,"one royal, no Shitennou",Reply20H_NQF,"14,18-14,12",-2004,9349,98
+2,old19545_655,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"14,18-14,12",-2004,9349,83
+2,old19545_655,"one royal, no Shitennou",Reply20H_NQF+jump+check,"14,18-14,12",-2004,9349,84
+2,old19878_290,"one royal, no Shitennou",Reply20H_NQF,"14,7-19,7",-866,14239,82
+2,old19878_290,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"14,7-19,7",-866,14239,75
+2,old19878_290,"one royal, no Shitennou",Reply20H_NQF+jump+check,"14,7-19,7",-866,14239,75
+2,old18818_1835,"one royal, no Shitennou",Reply20H_NQF,"12,9-27,9",-29,11724,64
+2,old18818_1835,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"12,9-27,9",-29,11724,58
+2,old18818_1835,"one royal, no Shitennou",Reply20H_NQF+jump+check,"12,9-27,9",-29,11724,58
+2,old19389_860,"one royal, Shitennou",Reply20H_NQF,"22,35-22,13",2659,7427,94
+2,old19389_860,"one royal, Shitennou",Reply20H_NQF+jump+armed,"22,35-22,13",2663,9911,113
+2,old19389_860,"one royal, Shitennou",Reply20H_NQF+jump+check,"22,35-22,13",2659,7510,77
+2,old20149_155,"spare royals, no Shitennou",Reply20H_NQF,"9,28-9,26",-2266,39590,207
+2,old20149_155,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"9,28-9,26",-2266,39590,208
+2,old20149_155,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"9,28-9,26",-2266,39590,208
+2,old20006_1170,"one royal, no Shitennou",Reply20H_NQF,"2,22-1,22",-1261,698,3
+2,old20006_1170,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"2,22-1,22",-1261,698,2
+2,old20006_1170,"one royal, no Shitennou",Reply20H_NQF+jump+check,"2,22-1,22",-1261,698,2
+2,old20181_215,"one royal, no Shitennou",Reply20H_NQF,"23,35-23,34",449,11779,133
+2,old20181_215,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"23,35-23,34",449,11779,125
+2,old20181_215,"one royal, no Shitennou",Reply20H_NQF+jump+check,"23,35-23,34",449,11779,124
+2,old18983_160,"one royal, no Shitennou",Reply20H_NQF,"26,5-26,7",305,36757,362
+2,old18983_160,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"26,5-26,7",305,36757,339
+2,old18983_160,"one royal, no Shitennou",Reply20H_NQF+jump+check,"26,5-26,7",305,36757,333
+2,old20200_610,"spare royals, no Shitennou",Reply20H_NQF,"25,27-25,20-4,20",2988,10353,60
+2,old20200_610,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"25,27-25,20-4,20",2988,10353,56
+2,old20200_610,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"25,27-25,20-4,20",2988,10353,56
+2,old20207_670,"one royal, Shitennou",Reply20H_NQF,"17,0-18,0",-1803,163,3
+2,old20207_670,"one royal, Shitennou",Reply20H_NQF+jump+armed,"17,0-18,0",-1803,1805,13
+2,old20207_670,"one royal, Shitennou",Reply20H_NQF+jump+check,"17,0-18,0",-1803,179,4
+2,old20240_100,"spare royals, no Shitennou",Reply20H_NQF,"5,19-14,19",-367,55069,598
+2,old20240_100,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"5,19-14,19",-367,55069,604
+2,old20240_100,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"5,19-14,19",-367,55069,596
+2,full20857_100,"spare royals, no Shitennou",Reply20H_NQF,"18,17-18,9-23,9",-2070,58458,383
+2,full20857_100,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"18,17-18,9-23,9",-2070,58458,490
+2,full20857_100,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"18,17-18,9-23,9",-2070,58458,307
+2,old19104_925,"one royal, Shitennou",Reply20H_NQF,"12,11-12,10",1459,5924,24
+2,old19104_925,"one royal, Shitennou",Reply20H_NQF+jump+armed,"12,11-12,10",1459,5886,21
+2,old19104_925,"one royal, Shitennou",Reply20H_NQF+jump+check,"12,11-12,10",1459,5948,24
+2,old19989_330,"spare royals, Shitennou",Reply20H_NQF,"14,2-14,12",299,100096,440
+2,old19989_330,"spare royals, Shitennou",Reply20H_NQF+jump+armed,"14,2-14,12",299,100096,490
+2,old19989_330,"spare royals, Shitennou",Reply20H_NQF+jump+check,"14,2-14,12",299,100096,496
+2,old19537_350,"spare royals, no Shitennou",Reply20H_NQF,"15,2-13,4",1067,14463,70
+2,old19537_350,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"15,2-13,4",1067,14463,65
+2,old19537_350,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"15,2-13,4",1067,14463,65
+2,old18819_845,"one royal, Shitennou",Reply20H_NQF,"31,14-19,26",1671,7618,24
+2,old18819_845,"one royal, Shitennou",Reply20H_NQF+jump+armed,"31,14-19,26",1671,12738,36
+2,old18819_845,"one royal, Shitennou",Reply20H_NQF+jump+check,"31,14-19,26",1671,7662,26
+2,old20017_405,"one royal, no Shitennou",Reply20H_NQF,"18,33-18,34",-652,3274,23
+2,old20017_405,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"18,33-18,34",-652,3274,18
+2,old20017_405,"one royal, no Shitennou",Reply20H_NQF+jump+check,"18,33-18,34",-652,3274,18
+2,old19057_1295,"one royal, Shitennou",Reply20H_NQF,"11,20-11,22",-686,37079,160
+2,old19057_1295,"one royal, Shitennou",Reply20H_NQF+jump+armed,"11,20-11,22",-686,37079,180
+2,old19057_1295,"one royal, Shitennou",Reply20H_NQF+jump+check,"22,9-30,17-26,21",-642,174112,1087
+2,old20238_1195,"one royal, no Shitennou",Reply20H_NQF,"14,35-15,35",-1815,3990,9
+2,old20238_1195,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"14,35-15,35",-1815,3990,8
+2,old20238_1195,"one royal, no Shitennou",Reply20H_NQF+jump+check,"14,35-15,35",-1815,3990,8
+2,old18783_795,"one royal, no Shitennou",Reply20H_NQF,"15,30-15,27",1402,6062,17
+2,old18783_795,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"15,30-15,27",1402,6062,15
+2,old18783_795,"one royal, no Shitennou",Reply20H_NQF+jump+check,"15,30-15,27",1402,6062,16
+2,old20045_625,"one royal, no Shitennou",Reply20H_NQF,"26,35-26,33",1873,13775,67
+2,old20045_625,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"26,35-26,33",1873,13775,66
+2,old20045_625,"one royal, no Shitennou",Reply20H_NQF+jump+check,"26,35-26,33",1873,13775,75
+2,old20152_185,"one royal, no Shitennou",Reply20H_NQF,"30,30-30,31",-567,19266,87
+2,old20152_185,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"30,30-30,31",-567,19266,110
+2,old20152_185,"one royal, no Shitennou",Reply20H_NQF+jump+check,"30,30-30,31",-567,19266,75
+2,old20012_845,"one royal, no Shitennou",Reply20H_NQF,"14,5-30,5",1813,5183,16
+2,old20012_845,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"14,5-30,5",1813,5183,14
+2,old20012_845,"one royal, no Shitennou",Reply20H_NQF+jump+check,"14,5-30,5",1813,5183,14
+2,old18799_925,"one royal, no Shitennou",Reply20H_NQF,"31,15-26,20",-2813,4744,17
+2,old18799_925,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"31,15-26,20",-2813,4744,15
+2,old18799_925,"one royal, no Shitennou",Reply20H_NQF+jump+check,"31,15-26,20",-2813,4744,15
+2,old19302_1220,"spare royals, Shitennou",Reply20H_NQF,"33,4-32,3",556,60710,325
+2,old19302_1220,"spare royals, Shitennou",Reply20H_NQF+jump+armed,"33,4-32,3",556,60855,296
+2,old19302_1220,"spare royals, Shitennou",Reply20H_NQF+jump+check,"33,4-32,3",556,60855,347
+2,old19052_340,"spare royals, no Shitennou",Reply20H_NQF,"16,4-32,20",-1785,20182,141
+2,old19052_340,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"16,4-32,20",-1785,20182,160
+2,old19052_340,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"16,4-32,20",-1785,20182,129
+2,old20163_1105,"one royal, no Shitennou",Reply20H_NQF,"4,31-1,31",-1299,17613,64
+2,old20163_1105,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"4,31-1,31",-1299,17613,61
+2,old20163_1105,"one royal, no Shitennou",Reply20H_NQF+jump+check,"4,31-1,31",-1299,17613,61
+2,old19537_970,"one royal, no Shitennou",Reply20H_NQF,"35,3-33,5",-537,4023,17
+2,old19537_970,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"35,3-33,5",-537,4023,16
+2,old19537_970,"one royal, no Shitennou",Reply20H_NQF+jump+check,"35,3-33,5",-537,4023,15
+2,old19152_290,"one royal, no Shitennou",Reply20H_NQF,"35,7-35,6",-1310,18360,87
+2,old19152_290,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"35,7-35,6",-1310,18360,84
+2,old19152_290,"one royal, no Shitennou",Reply20H_NQF+jump+check,"35,7-35,6",-1310,18360,84
+2,old19938_1635,"one royal, Shitennou",Reply20H_NQF,"22,2-7,17",2591,6377,38
+2,old19938_1635,"one royal, Shitennou",Reply20H_NQF+jump+armed,"22,2-7,17",2591,8171,47
+2,old19938_1635,"one royal, Shitennou",Reply20H_NQF+jump+check,"22,2-7,17",2591,6065,36
+2,old19920_500,"one royal, no Shitennou",Reply20H_NQF,"32,6-33,6",-1622,9384,47
+2,old19920_500,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"32,6-33,6",-1622,9384,44
+2,old19920_500,"one royal, no Shitennou",Reply20H_NQF+jump+check,"32,6-33,6",-1622,9384,44
+2,old19314_1480,"one royal, no Shitennou",Reply20H_NQF,"18,8-18,11",1815,14069,180
+2,old19314_1480,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"18,8-18,11",1815,14069,174
+2,old19314_1480,"one royal, no Shitennou",Reply20H_NQF+jump+check,"18,8-18,11",1815,14069,175
+2,old19166_85,"one royal, no Shitennou",Reply20H_NQF,"22,28-13,19",-2215,47611,517
+2,old19166_85,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"22,28-13,19",-2215,47611,510
+2,old19166_85,"one royal, no Shitennou",Reply20H_NQF+jump+check,"22,28-13,19",-2215,47611,511
+2,old19773_430,"spare royals, no Shitennou",Reply20H_NQF,"12,4-30,22",2372,31303,301
+2,old19773_430,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"12,4-30,22",2372,31303,296
+2,old19773_430,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"12,4-30,22",2372,31303,297
+2,full20937_205,"one royal, no Shitennou",Reply20H_NQF,"18,34-17,33",-1796,1783,26
+2,full20937_205,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"18,34-17,33",-1796,1783,21
+2,full20937_205,"one royal, no Shitennou",Reply20H_NQF+jump+check,"18,34-17,33",-1796,1783,22
+2,old20000_885,"spare royals, Shitennou",Reply20H_NQF,"18,31-33,16",-4106,11054,243
+2,old20000_885,"spare royals, Shitennou",Reply20H_NQF+jump+armed,"18,31-33,16",-4106,11054,239
+2,old20000_885,"spare royals, Shitennou",Reply20H_NQF+jump+check,"18,31-33,16",-4106,11054,238
+2,old19313_2120,"spare royals, Shitennou",Reply20H_NQF,"33,4-35,6",2314,22218,346
+2,old19313_2120,"spare royals, Shitennou",Reply20H_NQF+jump+armed,"33,4-35,6",2314,21579,352
+2,old19313_2120,"spare royals, Shitennou",Reply20H_NQF+jump+check,"33,4-35,6",2314,22074,303
+2,old18745_585,"one royal, no Shitennou",Reply20H_NQF,"15,29-14,30",1625,2173,12
+2,old18745_585,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"15,29-14,30",1625,2173,11
+2,old18745_585,"one royal, no Shitennou",Reply20H_NQF+jump+check,"15,29-14,30",1625,2173,11
+2,old20221_490,"spare royals, no Shitennou",Reply20H_NQF,"5,5-5,13",101,13808,73
+2,old20221_490,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"5,5-5,13",101,13808,70
+2,old20221_490,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"5,5-5,13",101,13808,70
+2,old19024_145,"spare royals, no Shitennou",Reply20H_NQF,"18,32-32,18",1664,14449,84
+2,old19024_145,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"18,32-32,18",1664,14449,79
+2,old19024_145,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"18,32-32,18",1664,14449,79
+2,full20892_645,"one royal, Shitennou",Reply20H_NQF,"5,31-0,31-0,35",-122,442,3
+2,full20892_645,"one royal, Shitennou",Reply20H_NQF+jump+armed,"5,31-0,31-0,35",-122,442,2
+2,full20892_645,"one royal, Shitennou",Reply20H_NQF+jump+check,"5,31-0,31-0,35",-122,442,2
+2,old19603_285,"spare royals, Shitennou",Reply20H_NQF,"3,20-9,26",2511,41445,157
+2,old19603_285,"spare royals, Shitennou",Reply20H_NQF+jump+armed,"3,20-9,26",2511,41445,154
+2,old19603_285,"spare royals, Shitennou",Reply20H_NQF+jump+check,"3,20-9,26",2511,41445,153
+2,old19961_715,"one royal, Shitennou",Reply20H_NQF,"20,34-20,35",-1595,1533,10
+2,old19961_715,"one royal, Shitennou",Reply20H_NQF+jump+armed,"20,34-19,34",-1597,3364,24
+2,old19961_715,"one royal, Shitennou",Reply20H_NQF+jump+check,"20,34-21,34",-1598,2522,17
+2,old20220_180,"spare royals, no Shitennou",Reply20H_NQF,"13,22-18,27+",-191,297193,1148
+2,old20220_180,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"13,22-18,27+",-191,297193,874
+2,old20220_180,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"13,22-18,27+",-191,297193,1136
+2,old18959_2785,"one royal, no Shitennou",Reply20H_NQF,"27,27-27,25",616,2586,7
+2,old18959_2785,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"27,27-27,25",616,2586,7
+2,old18959_2785,"one royal, no Shitennou",Reply20H_NQF+jump+check,"27,27-27,25",616,2586,6
+2,old20121_125,"one royal, no Shitennou",Reply20H_NQF,"3,17-18,2+",-1047,24210,106
+2,old20121_125,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"3,17-18,2+",-1047,24210,103
+2,old20121_125,"one royal, no Shitennou",Reply20H_NQF+jump+check,"3,17-18,2+",-1047,24210,112
+2,old18901_1395,"spare royals, no Shitennou",Reply20H_NQF,"21,2-6,17",1256,8395,26
+2,old18901_1395,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"21,2-6,17",1256,8395,26
+2,old18901_1395,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"21,2-6,17",1256,8395,25
+2,old20060_75,"one royal, no Shitennou",Reply20H_NQF,"27,26-26,26",-78,11465,94
+2,old20060_75,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"27,26-26,26",-78,11312,266
+2,old20060_75,"one royal, no Shitennou",Reply20H_NQF+jump+check,"27,26-26,26",-78,11312,239
+2,old20116_675,"one royal, no Shitennou",Reply20H_NQF,"2,26-3,26",-2557,23320,123
+2,old20116_675,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"2,26-3,26",-2557,23320,119
+2,old20116_675,"one royal, no Shitennou",Reply20H_NQF+jump+check,"2,26-3,26",-2557,23320,168
+2,full20489_930,"one royal, Shitennou",Reply20H_NQF,"29,0-28,1",-2006,489,4
+2,full20489_930,"one royal, Shitennou",Reply20H_NQF+jump+armed,"29,0-28,1",-2006,1212,10
+2,full20489_930,"one royal, Shitennou",Reply20H_NQF+jump+check,"29,0-29,1",-2023,984,9
+2,old20166_1085,"spare royals, Shitennou",Reply20H_NQF,"26,21-19,14",3078,32148,178
+2,old20166_1085,"spare royals, Shitennou",Reply20H_NQF+jump+armed,"26,21-19,14",3078,32148,135
+2,old20166_1085,"spare royals, Shitennou",Reply20H_NQF+jump+check,"26,21-19,14",3078,32148,133
+2,old19956_990,"one royal, no Shitennou",Reply20H_NQF,"33,19-35,21",-1254,15857,62
+2,old19956_990,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"33,19-35,21",-1254,15857,57
+2,old19956_990,"one royal, no Shitennou",Reply20H_NQF+jump+check,"33,19-35,21",-1254,15857,58
+2,old19545_800,"one royal, Shitennou",Reply20H_NQF,"28,23-28,13-22,13",1000,476069,1543
+2,old19545_800,"one royal, Shitennou",Reply20H_NQF+jump+armed,"28,23-28,13-22,13",1000,476069,2396
+2,old19545_800,"one royal, Shitennou",Reply20H_NQF+jump+check,"28,23-28,13-22,13",1000,476245,2635
+2,old20038_755,"spare royals, no Shitennou",Reply20H_NQF,"18,27-22,23",-507,8787,57
+2,old20038_755,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"18,27-22,23",-507,8787,51
+2,old20038_755,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"18,27-22,23",-507,8787,51
+2,old20099_680,"one royal, Shitennou",Reply20H_NQF,"21,0-22,0",-1083,225,4
+2,old20099_680,"one royal, Shitennou",Reply20H_NQF+jump+armed,"21,0-22,0",-1083,225,3
+2,old20099_680,"one royal, Shitennou",Reply20H_NQF+jump+check,"21,0-22,0",-1142,266,5
+2,old18914_570,"spare royals, Shitennou",Reply20H_NQF,"13,5-16,8",-43,29140,501
+2,old18914_570,"spare royals, Shitennou",Reply20H_NQF+jump+armed,"13,5-16,8",-43,29140,497
+2,old18914_570,"spare royals, Shitennou",Reply20H_NQF+jump+check,"13,5-16,8",-43,29140,495
+2,old18856_105,"spare royals, no Shitennou",Reply20H_NQF,"1,0-16,0",2300,5592,55
+2,old18856_105,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"1,0-16,0",2300,5592,46
+2,old18856_105,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"1,0-16,0",2300,5592,45
+2,old20179_375,"spare royals, Shitennou",Reply20H_NQF,"8,29-9,28",1641,8006,70
+2,old20179_375,"spare royals, Shitennou",Reply20H_NQF+jump+armed,"8,29-9,28",1641,8006,67
+2,old20179_375,"spare royals, Shitennou",Reply20H_NQF+jump+check,"8,29-9,28",1641,8006,67
+2,old19266_90,"spare royals, no Shitennou",Reply20H_NQF,"6,0-7,1",800,35849,239
+2,old19266_90,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"6,0-7,1",800,35849,229
+2,old19266_90,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"6,0-7,1",800,35849,187
+2,old20106_210,"spare royals, no Shitennou",Reply20H_NQF,"30,16-15,16",194,22010,193
+2,old20106_210,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"30,16-15,16",194,22010,187
+2,old20106_210,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"30,16-15,16",194,22010,187
+2,old19137_400,"spare royals, Shitennou",Reply20H_NQF,"18,18-18,26",1803,24891,176
+2,old19137_400,"spare royals, Shitennou",Reply20H_NQF+jump+armed,"18,18-18,26",1803,24891,171
+2,old19137_400,"spare royals, Shitennou",Reply20H_NQF+jump+check,"18,18-18,26",1803,24891,173
+2,old19672_395,"spare royals, no Shitennou",Reply20H_NQF,"29,31-29,29",-963,28174,570
+2,old19672_395,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"29,31-29,29",-963,28174,742
+2,old19672_395,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"29,31-29,29",-963,28174,658
+2,old19220_135,"one royal, no Shitennou",Reply20H_NQF,"9,26-8,25",-1011,12161,105
+2,old19220_135,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"9,26-8,25",-1011,12161,98
+2,old19220_135,"one royal, no Shitennou",Reply20H_NQF+jump+check,"9,26-8,25",-1011,12161,97
+2,old20179_2600,"one royal, Shitennou",Reply20H_NQF,"26,6-26,35",-624,4923,25
+2,old20179_2600,"one royal, Shitennou",Reply20H_NQF+jump+armed,"26,6-26,35",-624,4923,25
+2,old20179_2600,"one royal, Shitennou",Reply20H_NQF+jump+check,"26,6-26,35",-624,4979,27
+2,old18749_230,"spare royals, no Shitennou",Reply20H_NQF,"15,3-6,12",1362,10732,69
+2,old18749_230,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"15,3-6,12",1362,10732,62
+2,old18749_230,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"15,3-6,12",1362,10732,62
+2,old19926_320,"one royal, no Shitennou",Reply20H_NQF,"23,2-0,25+",-1836,4285,27
+2,old19926_320,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"23,2-0,25+",-1836,4285,24
+2,old19926_320,"one royal, no Shitennou",Reply20H_NQF+jump+check,"23,2-0,25+",-1836,4285,24
+2,old19222_895,"spare royals, Shitennou",Reply20H_NQF,"6,31-6,29",273,27849,199
+2,old19222_895,"spare royals, Shitennou",Reply20H_NQF+jump+armed,"6,31-6,29",273,27849,195
+2,old19222_895,"spare royals, Shitennou",Reply20H_NQF+jump+check,"6,31-6,29",273,27849,212
+2,old18728_570,"one royal, no Shitennou",Reply20H_NQF,"28,6-28,8",1969,4824,21
+2,old18728_570,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"28,6-28,8",1969,4824,19
+2,old18728_570,"one royal, no Shitennou",Reply20H_NQF+jump+check,"28,6-28,8",1969,4824,18
+2,old20084_120,"spare royals, no Shitennou",Reply20H_NQF,"26,8-25,9",4,40516,415
+2,old20084_120,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"26,8-25,9",4,40516,322
+2,old20084_120,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"26,8-25,9",4,40516,290
+2,old18866_815,"one royal, no Shitennou",Reply20H_NQF,"6,23-6,14-2,14",-405,12616,69
+2,old18866_815,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"6,23-6,14-2,14",-405,12616,64
+2,old18866_815,"one royal, no Shitennou",Reply20H_NQF+jump+check,"6,23-6,14-2,14",-405,12616,56
+2,old19093_425,"one royal, no Shitennou",Reply20H_NQF,"18,31-30,19",2844,27001,122
+2,old19093_425,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"18,31-30,19",2844,27001,115
+2,old19093_425,"one royal, no Shitennou",Reply20H_NQF+jump+check,"18,31-30,19",2844,27001,114
+2,old19044_835,"one royal, Shitennou",Reply20H_NQF,"14,35-15,34",-3016,533,4
+2,old19044_835,"one royal, Shitennou",Reply20H_NQF+jump+armed,"14,35-15,34",-3077,2223,13
+2,old19044_835,"one royal, Shitennou",Reply20H_NQF+jump+check,"14,35-15,34",-3077,733,5
+2,old19656_575,"one royal, no Shitennou",Reply20H_NQF,"19,25-22,25",-2242,6240,20
+2,old19656_575,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"19,25-22,25",-2242,6240,21
+2,old19656_575,"one royal, no Shitennou",Reply20H_NQF+jump+check,"19,25-22,25",-2242,6240,17
+2,old19183_1045,"one royal, Shitennou",Reply20H_NQF,"18,21-17,22",-1174,3751,19
+2,old19183_1045,"one royal, Shitennou",Reply20H_NQF+jump+armed,"18,21-17,22",-1174,3751,18
+2,old19183_1045,"one royal, Shitennou",Reply20H_NQF+jump+check,"18,21-17,22",-1174,4533,24
+2,old19572_1140,"one royal, Shitennou",Reply20H_NQF,"32,5-32,4",-3542,2776,12
+2,old19572_1140,"one royal, Shitennou",Reply20H_NQF+jump+armed,"32,5-33,6",-3545,2922,17
+2,old19572_1140,"one royal, Shitennou",Reply20H_NQF+jump+check,"32,5-31,5",-3549,3137,18
+2,old19244_175,"one royal, no Shitennou",Reply20H_NQF,"18,35-17,35",-901,5751,58
+2,old19244_175,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"18,35-17,35",-901,5751,60
+2,old19244_175,"one royal, no Shitennou",Reply20H_NQF+jump+check,"18,35-17,35",-901,5751,48
+2,old19202_60,"one royal, no Shitennou",Reply20H_NQF,"17,3-7,13",-174,22689,183
+2,old19202_60,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"17,3-7,13",-174,22689,181
+2,old19202_60,"one royal, no Shitennou",Reply20H_NQF+jump+check,"17,3-7,13",-174,22689,177
+2,old19011_695,"one royal, no Shitennou",Reply20H_NQF,"19,17-18,18",2629,6393,26
+2,old19011_695,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"19,17-18,18",2629,6393,25
+2,old19011_695,"one royal, no Shitennou",Reply20H_NQF+jump+check,"19,17-18,18",2629,6393,26
+2,full20664_125,"one royal, no Shitennou",Reply20H_NQF,"17,28-17,28-18,27-21,24",1444,29122,122
+2,full20664_125,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"17,28-17,28-18,27-21,24",1444,29122,119
+2,full20664_125,"one royal, no Shitennou",Reply20H_NQF+jump+check,"17,28-17,28-18,27-21,24",1444,29122,119
+2,old19234_730,"one royal, Shitennou",Reply20H_NQF,"1,14-1,26",1822,35746,185
+2,old19234_730,"one royal, Shitennou",Reply20H_NQF+jump+armed,"1,14-1,34",1860,23850,126
+2,old19234_730,"one royal, Shitennou",Reply20H_NQF+jump+check,"1,14-1,26",1822,37284,200
+2,full20978_1830,"one royal, no Shitennou",Reply20H_NQF,"23,20-17,14",-95,7573,28
+2,full20978_1830,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"23,20-17,14",-95,7573,26
+2,full20978_1830,"one royal, no Shitennou",Reply20H_NQF+jump+check,"23,20-17,14",-95,7573,26
+2,old20115_630,"one royal, Shitennou",Reply20H_NQF,"16,4-17,4",-967,1382,8
+2,old20115_630,"one royal, Shitennou",Reply20H_NQF+jump+armed,"16,4-17,4",-967,1382,8
+2,old20115_630,"one royal, Shitennou",Reply20H_NQF+jump+check,"16,4-17,4",-992,2051,44
+2,old20157_2480,"one royal, no Shitennou",Reply20H_NQF,"9,17-17,25",-1487,5102,16
+2,old20157_2480,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"9,17-17,25",-1487,5102,14
+2,old20157_2480,"one royal, no Shitennou",Reply20H_NQF+jump+check,"9,17-17,25",-1487,5102,14
+2,old19561_1105,"one royal, Shitennou",Reply20H_NQF,"19,24-19,26",2396,17322,93
+2,old19561_1105,"one royal, Shitennou",Reply20H_NQF+jump+armed,"19,24-19,26",2396,17322,96
+2,old19561_1105,"one royal, Shitennou",Reply20H_NQF+jump+check,"19,24-18,23",2394,28515,150
+2,full20884_1860,"one royal, Shitennou",Reply20H_NQF,"5,1-5,3",-2415,4538,12
+2,full20884_1860,"one royal, Shitennou",Reply20H_NQF+jump+armed,"5,1-5,3",-2415,4530,11
+2,full20884_1860,"one royal, Shitennou",Reply20H_NQF+jump+check,"5,1-5,3",-2415,4530,12
+2,old20219_355,"spare royals, no Shitennou",Reply20H_NQF,"31,33-1,3",-429,146368,597
+2,old20219_355,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"31,33-1,3",-429,146368,559
+2,old20219_355,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"31,33-1,3",-429,146368,569
+2,old18708_380,"one royal, no Shitennou",Reply20H_NQF,"9,14-9,23",154,8037,49
+2,old18708_380,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"9,14-9,23",154,8037,37
+2,old18708_380,"one royal, no Shitennou",Reply20H_NQF+jump+check,"9,14-9,23",154,8037,38
+2,old20223_985,"spare royals, Shitennou",Reply20H_NQF,"18,31-17,30",2820,21832,164
+2,old20223_985,"spare royals, Shitennou",Reply20H_NQF+jump+armed,"18,31-17,30",2820,21832,176
+2,old20223_985,"spare royals, Shitennou",Reply20H_NQF+jump+check,"18,31-17,30",2820,21832,178
+2,full20671_170,"spare royals, no Shitennou",Reply20H_NQF,"33,0-15,18",-108,22681,107
+2,full20671_170,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"33,0-15,18",-108,22681,88
+2,full20671_170,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"33,0-15,18",-108,22681,83
+2,full20511_1045,"one royal, Shitennou",Reply20H_NQF,"19,8-25,2",-388,9253,46
+2,full20511_1045,"one royal, Shitennou",Reply20H_NQF+jump+armed,"19,8-25,2",-388,9253,44
+2,full20511_1045,"one royal, Shitennou",Reply20H_NQF+jump+check,"19,8-25,2",-363,8615,44
+2,full20498_305,"one royal, Shitennou",Reply20H_NQF,"1,0-10,0",1096,7879,57
+2,full20498_305,"one royal, Shitennou",Reply20H_NQF+jump+armed,"1,0-10,0",1096,7879,45
+2,full20498_305,"one royal, Shitennou",Reply20H_NQF+jump+check,"1,0-10,0",1096,8087,49
+2,old20087_800,"one royal, no Shitennou",Reply20H_NQF,"29,12-29,21-22,21",-1073,33404,93
+2,old20087_800,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"29,12-29,21-22,21",-1073,33404,88
+2,old20087_800,"one royal, no Shitennou",Reply20H_NQF+jump+check,"29,12-29,21-22,21",-1073,33404,88
+2,old20217_125,"spare royals, no Shitennou",Reply20H_NQF,"34,18-35,18",640,63758,276
+2,old20217_125,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"34,18-35,18",640,63758,278
+2,old20217_125,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"34,18-35,18",640,63758,270
+2,old19630_555,"one royal, Shitennou",Reply20H_NQF,"16,32-16,31",-2456,1084,9
+2,old19630_555,"one royal, Shitennou",Reply20H_NQF+jump+armed,"16,32-16,31",-2456,1955,16
+2,old19630_555,"one royal, Shitennou",Reply20H_NQF+jump+check,"16,32-16,31",-2456,1155,11
+2,old19281_1590,"one royal, no Shitennou",Reply20H_NQF,"29,2-29,1",1585,37905,138
+2,old19281_1590,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"29,2-29,1",1585,37905,134
+2,old19281_1590,"one royal, no Shitennou",Reply20H_NQF+jump+check,"29,2-29,1",1585,37905,132
+2,old18996_265,"one royal, no Shitennou",Reply20H_NQF,"13,25-2,14",-776,16495,127
+2,old18996_265,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"13,25-2,14",-776,16495,131
+2,old18996_265,"one royal, no Shitennou",Reply20H_NQF+jump+check,"13,25-2,14",-776,16495,168
+2,old19938_990,"one royal, no Shitennou",Reply20H_NQF,"26,4-26,6",-1516,7882,37
+2,old19938_990,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"26,4-26,6",-1516,7882,33
+2,old19938_990,"one royal, no Shitennou",Reply20H_NQF+jump+check,"26,4-26,6",-1516,7882,33
+2,old18786_540,"one royal, Shitennou",Reply20H_NQF,"17,0-19,0",-3096,1056,10
+2,old18786_540,"one royal, Shitennou",Reply20H_NQF+jump+armed,"17,0-19,0",-3096,1056,9
+2,old18786_540,"one royal, Shitennou",Reply20H_NQF+jump+check,"17,0-19,0",-3096,1078,11
+2,old18842_680,"spare royals, no Shitennou",Reply20H_NQF,"25,2-32,9",747,26059,220
+2,old18842_680,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"25,2-32,9",747,26059,208
+2,old18842_680,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"25,2-32,9",747,26059,208
+2,old19310_305,"spare royals, no Shitennou",Reply20H_NQF,"4,18-16,30",961,46929,439
+2,old19310_305,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"4,18-16,30",961,46929,273
+2,old19310_305,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"4,18-16,30",961,46929,348
+2,old19233_575,"one royal, no Shitennou",Reply20H_NQF,"31,5-17,19",1926,19812,59
+2,old19233_575,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"31,5-17,19",1926,19812,59
+2,old19233_575,"one royal, no Shitennou",Reply20H_NQF+jump+check,"31,5-17,19",1926,19812,55
+2,old19058_155,"spare royals, no Shitennou",Reply20H_NQF,"10,16-9,15",1537,12030,53
+2,old19058_155,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"10,16-9,15",1537,12030,53
+2,old19058_155,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"10,16-9,15",1537,12030,51
+2,old18896_225,"spare royals, no Shitennou",Reply20H_NQF,"4,16-4,18",1294,23957,162
+2,old18896_225,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"4,16-4,18",1294,23957,153
+2,old18896_225,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"4,16-4,18",1294,23957,151
+2,old19588_685,"one royal, Shitennou",Reply20H_NQF,"32,27-23,18",-3287,15693,111
+2,old19588_685,"one royal, Shitennou",Reply20H_NQF+jump+armed,"32,27-23,18",-3287,15693,113
+2,old19588_685,"one royal, Shitennou",Reply20H_NQF+jump+check,"32,27-23,18",-3287,15693,113
+2,old19569_485,"spare royals, Shitennou",Reply20H_NQF,"27,29-28,28",3031,15176,64
+2,old19569_485,"spare royals, Shitennou",Reply20H_NQF+jump+armed,"27,29-28,28",3031,15176,53
+2,old19569_485,"spare royals, Shitennou",Reply20H_NQF+jump+check,"27,29-28,28",3031,15176,53
+2,old19149_530,"spare royals, Shitennou",Reply20H_NQF,"13,15-21,7",-2961,81594,336
+2,old19149_530,"spare royals, Shitennou",Reply20H_NQF+jump+armed,"13,15-21,7",-2961,83790,302
+2,old19149_530,"spare royals, Shitennou",Reply20H_NQF+jump+check,"13,15-21,7",-2961,83790,374
+2,old19432_680,"spare royals, Shitennou",Reply20H_NQF,"6,25-4,23",-411,38686,584
+2,old19432_680,"spare royals, Shitennou",Reply20H_NQF+jump+armed,"6,25-4,23",-411,38686,640
+2,old19432_680,"spare royals, Shitennou",Reply20H_NQF+jump+check,"6,25-4,23",-411,38686,524
+2,full21086_630,"one royal, Shitennou",Reply20H_NQF,"29,4-30,3",1104,5153,21
+2,full21086_630,"one royal, Shitennou",Reply20H_NQF+jump+armed,"29,4-30,3",1104,5153,21
+2,full21086_630,"one royal, Shitennou",Reply20H_NQF+jump+check,"29,4-30,3",1104,5596,30
+2,old18859_180,"spare royals, no Shitennou",Reply20H_NQF,"13,2-14,1",-294,31602,130
+2,old18859_180,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"13,2-14,1",-294,31602,126
+2,old18859_180,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"13,2-14,1",-294,31602,124
+2,old18945_190,"one royal, Shitennou",Reply20H_NQF,"34,9-8,35+",-380,11033,41
+2,old18945_190,"one royal, Shitennou",Reply20H_NQF+jump+armed,"6,9-6,8",-299,16216,70
+2,old18945_190,"one royal, Shitennou",Reply20H_NQF+jump+check,"34,9-8,35+",-380,11430,66
+2,old20047_730,"one royal, no Shitennou",Reply20H_NQF,"17,22-17,20-4,20",1071,35809,114
+2,old20047_730,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"17,22-17,20-4,20",1071,35809,133
+2,old20047_730,"one royal, no Shitennou",Reply20H_NQF+jump+check,"17,22-17,20-4,20",1071,35809,149
+2,old19231_350,"one royal, no Shitennou",Reply20H_NQF,"17,8-25,16",-1042,31815,117
+2,old19231_350,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"17,8-25,16",-1042,31815,112
+2,old19231_350,"one royal, no Shitennou",Reply20H_NQF+jump+check,"17,8-25,16",-1042,31815,116
+2,old20100_475,"one royal, Shitennou",Reply20H_NQF,"14,31-18,27",-1902,9645,56
+2,old20100_475,"one royal, Shitennou",Reply20H_NQF+jump+armed,"14,31-18,27",-1902,9630,58
+2,old20100_475,"one royal, Shitennou",Reply20H_NQF+jump+check,"14,31-18,27",-1902,9720,59
+2,old19307_1170,"one royal, Shitennou",Reply20H_NQF,"14,27-16,29",3043,19490,98
+2,old19307_1170,"one royal, Shitennou",Reply20H_NQF+jump+armed,"22,25-10,13-9,14",3076,42471,152
+2,old19307_1170,"one royal, Shitennou",Reply20H_NQF+jump+check,"22,25-10,13-9,14",3076,11433,56
+2,old19085_805,"one royal, no Shitennou",Reply20H_NQF,"4,17-12,25",1732,69791,389
+2,old19085_805,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"4,17-12,25",1732,69791,401
+2,old19085_805,"one royal, no Shitennou",Reply20H_NQF+jump+check,"4,17-12,25",1732,69791,321
+2,old18713_95,"one royal, no Shitennou",Reply20H_NQF,"17,31-2,16",-2330,13967,72
+2,old18713_95,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"17,31-2,16",-2330,13967,61
+2,old18713_95,"one royal, no Shitennou",Reply20H_NQF+jump+check,"17,31-2,16",-2330,13967,61
+2,old19141_105,"spare royals, no Shitennou",Reply20H_NQF,"20,32-29,23",-1469,29512,102
+2,old19141_105,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"20,32-29,23",-1469,29512,97
+2,old19141_105,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"20,32-29,23",-1469,29512,100
+2,old18929_140,"spare royals, no Shitennou",Reply20H_NQF,"20,3-32,15",700,20433,92
+2,old18929_140,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"20,3-32,15",700,20433,91
+2,old18929_140,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"20,3-32,15",700,20433,92
+2,old20042_2700,"one royal, no Shitennou",Reply20H_NQF,"28,5-28,4",-2326,2554,9
+2,old20042_2700,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"28,5-28,4",-2326,2554,7
+2,old20042_2700,"one royal, no Shitennou",Reply20H_NQF+jump+check,"28,5-28,4",-2326,2554,7
+2,full20742_1110,"one royal, Shitennou",Reply20H_NQF,"17,26-28,26",228,9716,38
+2,full20742_1110,"one royal, Shitennou",Reply20H_NQF+jump+armed,"17,26-28,26",228,9811,29
+2,full20742_1110,"one royal, Shitennou",Reply20H_NQF+jump+check,"17,26-28,26",228,10485,35
+2,old19996_1200,"one royal, no Shitennou",Reply20H_NQF,"33,3-33,25+",-2338,9995,44
+2,old19996_1200,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"33,3-33,25+",-2338,9995,30
+2,old19996_1200,"one royal, no Shitennou",Reply20H_NQF+jump+check,"33,3-33,25+",-2338,9995,35
+2,full20868_940,"one royal, Shitennou",Reply20H_NQF,"17,25-18,26",2163,9573,36
+2,full20868_940,"one royal, Shitennou",Reply20H_NQF+jump+armed,"17,25-18,26",1000000,26236,85
+2,full20868_940,"one royal, Shitennou",Reply20H_NQF+jump+check,"17,25-18,26",1000000,10434,49
+2,old19640_560,"one royal, no Shitennou",Reply20H_NQF,"10,9-10,29+",1100,101929,1027
+2,old19640_560,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"10,9-10,29+",1100,101929,1222
+2,old19640_560,"one royal, no Shitennou",Reply20H_NQF+jump+check,"10,9-10,29+",1100,101929,967
+2,old20001_1445,"one royal, no Shitennou",Reply20H_NQF,"5,33-5,11",-2268,13158,46
+2,old20001_1445,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"5,33-5,11",-2268,13158,44
+2,old20001_1445,"one royal, no Shitennou",Reply20H_NQF+jump+check,"5,33-5,11",-2268,13158,31
+2,old19651_475,"one royal, no Shitennou",Reply20H_NQF,"10,28-10,11",1097,34633,162
+2,old19651_475,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"10,28-10,11",1097,34633,168
+2,old19651_475,"one royal, no Shitennou",Reply20H_NQF+jump+check,"10,28-10,11",1097,34633,167
+2,old18919_1540,"one royal, no Shitennou",Reply20H_NQF,"28,10-26,10",411,7455,24
+2,old18919_1540,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"28,10-26,10",411,7455,22
+2,old18919_1540,"one royal, no Shitennou",Reply20H_NQF+jump+check,"28,10-26,10",411,7455,21
+2,old20208_1830,"one royal, no Shitennou",Reply20H_NQF,"26,30-26,24",2352,4868,18
+2,old20208_1830,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"26,30-26,24",2352,4868,18
+2,old20208_1830,"one royal, no Shitennou",Reply20H_NQF+jump+check,"26,30-26,24",2352,4868,18
+2,full21102_625,"spare royals, Shitennou",Reply20H_NQF,"6,26-6,20",-2825,28775,120
+2,full21102_625,"spare royals, Shitennou",Reply20H_NQF+jump+armed,"6,26-6,20",-2825,28787,116
+2,full21102_625,"spare royals, Shitennou",Reply20H_NQF+jump+check,"6,26-6,20",-2825,28787,116
+2,old19655_435,"one royal, no Shitennou",Reply20H_NQF,"29,23-35,17",2675,22683,157
+2,old19655_435,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"29,23-35,17",2675,22683,151
+2,old19655_435,"one royal, no Shitennou",Reply20H_NQF+jump+check,"29,23-35,17",2675,22683,150
+2,old19565_145,"one royal, no Shitennou",Reply20H_NQF,"7,31-20,18",-1455,9195,53
+2,old19565_145,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"7,31-20,18",-1455,9195,48
+2,old19565_145,"one royal, no Shitennou",Reply20H_NQF+jump+check,"7,31-20,18",-1455,9195,48
+2,old19895_1605,"one royal, no Shitennou",Reply20H_NQF,"25,31-25,28",-803,29932,94
+2,old19895_1605,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"25,31-25,28",-803,29932,90
+2,old19895_1605,"one royal, no Shitennou",Reply20H_NQF+jump+check,"25,31-25,28",-803,29932,90
+2,old18950_295,"spare royals, no Shitennou",Reply20H_NQF,"22,35-23,34",2000,7634,50
+2,old18950_295,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"22,35-23,34",2000,7634,45
+2,old18950_295,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"22,35-23,34",2000,7634,45
+2,old18876_330,"spare royals, Shitennou",Reply20H_NQF,"10,2-9,3",-4287,41913,196
+2,old18876_330,"spare royals, Shitennou",Reply20H_NQF+jump+armed,"10,2-9,3",-4287,41121,193
+2,old18876_330,"spare royals, Shitennou",Reply20H_NQF+jump+check,"10,2-9,3",-4287,41121,194
+2,full20671_1150,"one royal, no Shitennou",Reply20H_NQF,"21,11-24,8-18,2",2386,17828,60
+2,full20671_1150,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"21,11-24,8-18,2",2386,17828,57
+2,full20671_1150,"one royal, no Shitennou",Reply20H_NQF+jump+check,"21,11-24,8-18,2",2386,17828,56
+2,old18722_280,"spare royals, no Shitennou",Reply20H_NQF,"18,7-18,7-21,10",-1632,8074,46
+2,old18722_280,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"18,7-18,7-21,10",-1632,8074,40
+2,old18722_280,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"18,7-18,7-21,10",-1632,8074,39
+2,old19990_555,"one royal, Shitennou",Reply20H_NQF,"28,25-28,20-19,20",-2139,9385,125
+2,old19990_555,"one royal, Shitennou",Reply20H_NQF+jump+armed,"28,25-28,20-19,20",-2139,9823,190
+2,old19990_555,"one royal, Shitennou",Reply20H_NQF+jump+check,"28,25-28,20-19,20",-2139,8312,177
+2,old19472_295,"spare royals, Shitennou",Reply20H_NQF,"35,26-34,25",1116,36195,263
+2,old19472_295,"spare royals, Shitennou",Reply20H_NQF+jump+armed,"35,26-34,25",1116,36195,246
+2,old19472_295,"spare royals, Shitennou",Reply20H_NQF+jump+check,"35,26-34,25",1116,36195,245
+2,old19285_890,"one royal, Shitennou",Reply20H_NQF,"30,2-30,4",2430,7688,23
+2,old19285_890,"one royal, Shitennou",Reply20H_NQF+jump+armed,"30,2-30,4",2430,7688,23
+2,old19285_890,"one royal, Shitennou",Reply20H_NQF+jump+check,"30,2-30,4",2430,7705,23
+2,old18768_95,"spare royals, no Shitennou",Reply20H_NQF,"18,28-20,29",-902,100187,338
+2,old18768_95,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"18,28-20,29",-902,100187,337
+2,old18768_95,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"18,28-20,29",-902,100187,335
+2,old19351_465,"one royal, no Shitennou",Reply20H_NQF,"3,9-13,19",-799,6385,27
+2,old19351_465,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"3,9-13,19",-799,6385,24
+2,old19351_465,"one royal, no Shitennou",Reply20H_NQF+jump+check,"3,9-13,19",-799,6385,24
+2,full21085_140,"spare royals, no Shitennou",Reply20H_NQF,"29,1-30,2",-1328,20969,100
+2,full21085_140,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"29,1-30,2",-1328,20969,97
+2,full21085_140,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"29,1-30,2",-1328,20969,97
+2,old18722_1105,"one royal, Shitennou",Reply20H_NQF,"22,11-31,11",2355,5134,23
+2,old18722_1105,"one royal, Shitennou",Reply20H_NQF+jump+armed,"22,11-31,11",2355,5134,22
+2,old18722_1105,"one royal, Shitennou",Reply20H_NQF+jump+check,"22,11-31,11",2355,5185,23
+2,old19139_1370,"one royal, no Shitennou",Reply20H_NQF,"16,14-23,21",792,9596,39
+2,old19139_1370,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"16,14-23,21",792,9596,37
+2,old19139_1370,"one royal, no Shitennou",Reply20H_NQF+jump+check,"16,14-23,21",792,9596,36
+2,old19299_1720,"one royal, no Shitennou",Reply20H_NQF,"16,23-13,26",-2596,6458,19
+2,old19299_1720,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"16,23-13,26",-2596,6458,19
+2,old19299_1720,"one royal, no Shitennou",Reply20H_NQF+jump+check,"16,23-13,26",-2596,6458,18
+2,old20214_1710,"one royal, Shitennou",Reply20H_NQF,"16,7-15,6",2291,13570,116
+2,old20214_1710,"one royal, Shitennou",Reply20H_NQF+jump+armed,"16,7-15,6",2291,13570,110
+2,old20214_1710,"one royal, Shitennou",Reply20H_NQF+jump+check,"16,7-15,6",2291,13841,110
+2,old20093_230,"spare royals, Shitennou",Reply20H_NQF,"4,17-26,17",1313,55833,275
+2,old20093_230,"spare royals, Shitennou",Reply20H_NQF+jump+armed,"4,17-26,17",1313,55833,293
+2,old20093_230,"spare royals, Shitennou",Reply20H_NQF+jump+check,"4,17-26,17",1313,55833,274
+2,old20218_445,"spare royals, Shitennou",Reply20H_NQF,"9,14-9,16-12,16",-698,258205,1497
+2,old20218_445,"spare royals, Shitennou",Reply20H_NQF+jump+armed,"9,14-9,16-12,16",-698,258205,1457
+2,old20218_445,"spare royals, Shitennou",Reply20H_NQF+jump+check,"9,14-9,16-12,16",-698,258205,1410
+2,old19943_1065,"one royal, no Shitennou",Reply20H_NQF,"14,28-14,25",52,4616,14
+2,old19943_1065,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"14,28-14,25",52,4616,12
+2,old19943_1065,"one royal, no Shitennou",Reply20H_NQF+jump+check,"14,28-14,25",52,4616,12
+2,old19218_2525,"one royal, no Shitennou",Reply20H_NQF,"1,1-0,0",390,3244,13
+2,old19218_2525,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"1,1-0,0",390,3244,14
+2,old19218_2525,"one royal, no Shitennou",Reply20H_NQF+jump+check,"1,1-0,0",390,3244,11
+2,old18905_440,"spare royals, Shitennou",Reply20H_NQF,"15,7-15,8",-468,26370,296
+2,old18905_440,"spare royals, Shitennou",Reply20H_NQF+jump+armed,"15,7-15,8",-468,26370,270
+2,old18905_440,"spare royals, Shitennou",Reply20H_NQF+jump+check,"15,7-15,8",-468,26370,272
+2,old18781_495,"one royal, Shitennou",Reply20H_NQF,"17,35-18,35",507,999,4
+2,old18781_495,"one royal, Shitennou",Reply20H_NQF+jump+armed,"17,35-17,34",497,2947,12
+2,old18781_495,"one royal, Shitennou",Reply20H_NQF+jump+check,"17,35-17,34",-74,1480,8
+2,old18908_945,"one royal, no Shitennou",Reply20H_NQF,"8,14-24,14",722,15921,41
+2,old18908_945,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"8,14-24,14",722,15921,44
+2,old18908_945,"one royal, no Shitennou",Reply20H_NQF+jump+check,"8,14-24,14",722,15921,40
+2,old18758_465,"spare royals, Shitennou",Reply20H_NQF,"16,33-16,34",-25,9964,29
+2,old18758_465,"spare royals, Shitennou",Reply20H_NQF+jump+armed,"16,33-16,34",-25,9964,27
+2,old18758_465,"spare royals, Shitennou",Reply20H_NQF+jump+check,"16,33-16,34",-25,9964,27
+2,old19184_420,"spare royals, Shitennou",Reply20H_NQF,"19,3-34,18",-1650,46061,598
+2,old19184_420,"spare royals, Shitennou",Reply20H_NQF+jump+armed,"19,3-34,18",-1650,46061,673
+2,old19184_420,"spare royals, Shitennou",Reply20H_NQF+jump+check,"19,3-34,18",-1650,46061,715
+2,old19353_1480,"one royal, Shitennou",Reply20H_NQF,"14,11-22,11-22,10",489,14859,55
+2,old19353_1480,"one royal, Shitennou",Reply20H_NQF+jump+armed,"14,11-22,11-22,10",504,33504,125
+2,old19353_1480,"one royal, Shitennou",Reply20H_NQF+jump+check,"14,11-22,11-22,10",489,14958,63
+2,full20582_90,"one royal, no Shitennou",Reply20H_NQF,"16,17-25,8",1300,41969,172
+2,full20582_90,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"16,17-25,8",1300,41969,167
+2,full20582_90,"one royal, no Shitennou",Reply20H_NQF+jump+check,"16,17-25,8",1300,41969,163
+2,old19157_290,"one royal, no Shitennou",Reply20H_NQF,"33,1-32,2",-2014,11981,53
+2,old19157_290,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"33,1-32,2",-2014,11981,65
+2,old19157_290,"one royal, no Shitennou",Reply20H_NQF+jump+check,"33,1-32,2",-2014,11981,66
+2,old19588_130,"spare royals, no Shitennou",Reply20H_NQF,"17,3-33,19",458,7520,83
+2,old19588_130,"spare royals, no Shitennou",Reply20H_NQF+jump+armed,"17,3-33,19",458,7520,78
+2,old19588_130,"spare royals, no Shitennou",Reply20H_NQF+jump+check,"17,3-33,19",458,7520,82
+2,old19190_350,"one royal, no Shitennou",Reply20H_NQF,"6,4-4,6",1550,9112,61
+2,old19190_350,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"6,4-4,6",1550,9112,56
+2,old19190_350,"one royal, no Shitennou",Reply20H_NQF+jump+check,"6,4-4,6",1550,9112,58
+2,old18843_170,"one royal, no Shitennou",Reply20H_NQF,"13,7-17,11",702,24282,164
+2,old18843_170,"one royal, no Shitennou",Reply20H_NQF+jump+armed,"13,7-17,11",702,24282,155
+2,old18843_170,"one royal, no Shitennou",Reply20H_NQF+jump+check,"13,7-17,11",702,24282,139
