@@ -167,6 +167,22 @@ def ready():
     print(len(d), pd.DataFrame({"b": fit.params, "se": fit.bse}).round(2).T.to_string())
 
 
+def leaf():
+    """What a depth-4 search sees beyond the leaf score, credits included, when one side or the other has something ready."""
+    import statsmodels.api as sm
+
+    d = pd.read_csv(HERE / "leaf.csv.xz")
+    d = d[(d.deep.abs() < 20000) & (d.one.abs() < 20000)]
+    for name in ("static", "base"):
+        print(f"{len(d)} boards, depth 4 less the {name} score: sd {(d.deep - d[name]).std():.0f}")
+    x = d[[c for c in d if c[:2] in ("m_", "h_")]].clip(upper=900).assign(pieces=d.pieces / 100)
+    y = (d.deep - d.base).clip(-1500, 1500)
+    fit = sm.OLS(y, sm.add_constant(x)).fit(cov_type="cluster", cov_kwds={"groups": d.slot})
+    table = pd.DataFrame(dict(b=fit.params, se=fit.bse, t=fit.tvalues, present=(x > 0).mean()))
+    print(f"R2 {fit.rsquared:.3f}")
+    print(table.sort_values("t", key=abs, ascending=False).head(10).round(2).to_string())
+
+
 def screen():
     """Random preferences on both sides: what one full dose is worth."""
     import statsmodels.api as sm
@@ -238,7 +254,7 @@ def learn():
         )
 
 
-SECTIONS = (lives, promotions, walkers, threats, branches, slow, regret, ready, screen, surgery, learn, matches)
+SECTIONS = (lives, promotions, walkers, threats, branches, slow, regret, ready, leaf, screen, surgery, learn, matches)
 if __name__ == "__main__":
     chosen = sys.argv[1:] or [s.__name__ for s in SECTIONS]
     for section in SECTIONS:
