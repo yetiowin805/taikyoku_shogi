@@ -276,6 +276,12 @@
       "git": "b4775834ac2a1dbe7c42ec4cf18192d1202f74a8",
       "kind": "logic",
       "summary": "Before the opt-in second look at a forced loss with the moves the root shortlist left out."
+    },
+    {
+      "id": "LOGIC_PRE_SAFE_PROMOTIONS",
+      "git": "5232c904599a22ed24101334b720402aa1eee1ab",
+      "kind": "logic",
+      "summary": "Before the opt-in quiescence rule that skips promotions the enemy simply takes back."
     }
   ]
 }

@@ -5,12 +5,14 @@ earlier proposals, including experiments that have since run.
 
 ## Current policy investigations
 
+[Why do small evaluation changes blow up the search tree?](../benchmarks/tree_blowups_20270101/README.md) At least 90% of
+quiescence moves are promotions, and most are simply taken back. **Ready to test:** the opt-in `safe_promotions` halves the
+tree and ends the depth-two stalls. Ready scored 53.0% ± 1.2 with it at 250 ms a move and 49.8% ± 1.5 at one second, so it needs the
+tournament clock. **Still open:** a proper exchange count for all captures in quiescence.
+It answers [why Major stalled at depth two](../benchmarks/policy_v6_qsearch/README.md).
+
 [Can we trust a mate score?](mate-verification.md) Slot 22127 shows a missed escape.
 Investigate quiet defenses and require a verifiable proof before reporting forced mate.
-
-[Why does Major stall at depth two?](../benchmarks/policy_v6_qsearch/README.md)
-Two replayable positions and 28 matched searches point to root retries as a possible cause
-of excessive quiescence work. Check whether the effect generalizes to Ready and its parent.
 
 [Where is the Elo in development and denial?](../benchmarks/development_denial_20261231/README.md) Mostly in seeing
 promotion threats sooner. **Ready to enter:** `weights.ready_promotion`, on top of ready captures, scored 57.2% ± 2.6 at 500 ms a move
