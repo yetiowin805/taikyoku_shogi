@@ -5,6 +5,10 @@ earlier proposals, including experiments that have since run.
 
 ## Current policy investigations
 
+[Why does Major stall at depth two?](../benchmarks/policy_v6_qsearch/README.md)
+Two replayable positions and 28 matched searches point to root retries as a possible cause
+of excessive quiescence work. Check whether the effect generalizes to Ready and its parent.
+
 [Where is the Elo in development and denial?](../benchmarks/development_denial_20261231/README.md) Mostly in seeing
 promotion threats sooner. **Ready to run:** credit for a ready promotion, on top of ready captures, scored 58.5% ± 1.7 at
 150 ms a move. An earlier version faded at 500 ms, so it needs the tournament clock. Better squares for pieces are worth little.
@@ -15,7 +19,7 @@ and five policy_v5 controls. Start here for range capturers, development and pro
 royal attacks, or quiet threat search.
 The [range capturer answer](../benchmarks/generals_20261231/README.md): the search is blind to captures that are ready
 where it stops. Counting them scored 62.1% ± 2.9 against the rank 1 agent at one second a move. It is an engine option, off by
-default, ready for a tournament. Leave the Great General's price and placement alone.
+default, now in policy_v6 trials. Leave the Great General's price and placement alone.
 
 [Royal escape routes and Shitennou attacks](../benchmarks/royal_escape_20261230/README.md)
 asks whether maintaining perpendicular exits is worth more than simply keeping
