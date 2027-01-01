@@ -1,10 +1,10 @@
 # Where is the Elo in development and denial?
 
-1 January 2027 · Offline study at `cfa65c7`, last match on #372 (`0f7288f`) · Adds one setting, off by default. No agent or tournament setting changes.
+1 January 2027 · Offline study at `cfa65c7`, last matches on #372 (`0f7288f`) · Adds one setting, off by default. No agent or tournament setting changes.
 Answers the development and denial brief in [#371](https://github.com/yetiowin805/taikyoku_shogi/pull/371).
 
-**Mostly in seeing promotion threats sooner, not in knowing better squares.** Crediting a promotion that is ready to play scored
-58.5% ± 1.7 over 244 fast games on top of the ready captures of #372, or +60 Elo (+36 to +83). It is now an opt-in setting. A slower check on holdout games is running.
+**Mostly in seeing promotion threats sooner, not in knowing better squares.** Crediting a promotion that is ready to play gained about 50 to 80 Elo on top of
+the ready captures of #372. It held at 500 ms a move from holdout games and on a phase-table agent. The setting is merged, off by default, and **ready to enter**.
 
 - **Our sense of where pieces belong is close to as good as it can cheaply get.** Thirteen preferences, tried together in 774 games, each came out within
   about 10 Elo of zero. Moving pieces by hand and playing on agrees.
@@ -20,7 +20,7 @@ Answers the development and denial brief in [#371](https://github.com/yetiowin80
 | Direction | Elo | How I know |
 |---|---:|---|
 | Ready captures at the leaf ([#372](https://github.com/yetiowin805/taikyoku_shogi/pull/372)) | about +85 | Measured by that study: 62.1% ± 2.9 at one second a move |
-| **Ready promotions on top of those** | about +60 at 150 ms | Measured here: 58.5% ± 1.7. Expect less with more time |
+| **Ready promotions on top of those** | about +50 to +80 | Measured here: 57.2% to 61.5% in three matches, up to 500 ms a move |
 | Ready promotions alone | 0 to +40 | Measured here at 500 ms: +16 ± 15 |
 | Perfect choices between promoting, denying and something else | about 30 at most | 41 to 67 points per decision, a few decisions a game¹. Seeing threats sooner can add more, because it also steers the moves before |
 | Better squares for any one kind of piece | under 15 | The screen below. Several real effects could add up to more |
@@ -33,12 +33,12 @@ Answers the development and denial brief in [#371](https://github.com/yetiowin80
 
 | Priority | What | Parent | Question |
 |---|---|---|---|
-| 1 | **Ready promotions: 50% for the side to move, 30% against it** | An agent that has `ready_capture` | Does it hold on the tournament clock? About 200 games, colors swapped |
+| 1 | **Ready promotions: 50% for the side to move, 30% against it** | An agent that has `ready_capture` | **Enter it.** Does it hold on the tournament clock? About 200 games, colors swapped |
 | 2 | A learned correction, [below](#could-we-learn-development-instead) | none yet | About 10 CPU-hours of continuations, then decide |
 | 3 | Halve the walking credit past the first few steps | The best agent | It looks twice too high after 60 plies, but the screen saw no gain from changing it. Low priority |
 
 I would not spend games on route-aware walking credit, more walking credit, bonuses for unblocking or advancing Free Kings, Vice Generals or Chariot Soldiers,
-or general advancement of any class.
+general advancement of any class, or credit for attacking a royal at the leaf.
 
 ## The matches
 
@@ -49,8 +49,12 @@ or general advancement of any class.
 | The same, both sides with mate detection | Rank 1 | Holdout | 500 ms | 82 | 52.6% ± 2.6 | +18 (−17 to +53) | 5, 4 |
 | Walkers keep 33% of their credit once cut off | Rank 1 | Study | 200 ms | 160 | 50.7% ± 2.1 | +5 (−23 to +33) | 8, 15 |
 | **Ready promotions, 50% to move and 30% against, plus ready captures** | Rank 1 plus ready captures | Study | 150 ms | 244 | **58.5% ± 1.7** | +60 (+36 to +83) | 29, 12 |
+| **The same** | The same | Holdout | 500 ms | 90 | **57.2% ± 2.6** | +50 (+15 to +87) | 10, 1 |
+| **The same, on phase tables**³ | Phase tables plus ready captures | Study | 300 ms | 120 | **61.5% ± 2.4** | +81 (+47 to +117) | 20, 3 |
+| Credits for attacked royals, 150 and 75 points | Phase tables plus both ready credits | Study | 200 ms | 160 | **43.5% ± 2.1** | −45 (−74 to −17) | 16, 21 |
 
 ² `pol5_6CmW10_Reply20H_NQF_Both_ExactDeep`.
+³ The equivalent of `pol5.1_R20_B_ED_Temp`, with tables I rebuilt from the evaluation study.
 
 Each start is turn 60 to 240 of a recorded game that its player scored within 500 points of level. Both colors are played.
 A game ends with a royal captured, a draw, a lead that has predicted the winner with 92% confidence for eight turns, or after 300 plies.
@@ -60,8 +64,9 @@ Unfinished games count as the leader's estimated winning chance. Match sizes wer
 and at 500 ms 4.0, and one more ply sees a ready promotion without help. Much of the early lead was also 29 last royals to 4, mostly from promoting
 beside them, and that did not repeat.
 
-**Will the new one fade too?** It may. Its fast score is close to the first version's fast score. Two things differ: it pays the opponent's threat less, because we may still
-stop it, and both players already see ready captures. The slower holdout match is the test that matters.
+**The new version held where the first faded.** Two things differ: it pays the opponent's threat less, because we may still stop it, and both players already see ready
+captures. I have not tested which matters. In the 500 ms match I replayed 18 games that my other work on the machine had slowed down. Nobody has tested it together with the
+conditional Shitennou and Chariot Soldier prices of [the royal study](../royal_gains_20270101/README.md), and the gains may overlap.
 
 **To enter it,** run `python3 deploy/policy_v6_agents.py RUN OUTPUT PARENT --ready promotions`, where PARENT already has ready captures. It writes the agent and a `pair.json` against its parent.
 
@@ -72,16 +77,16 @@ Every game then tests all sixteen. 774 games at 80 ms a move, from turns 8 to 15
 
 | Preference at full dose | Elo | | Preference at full dose | Elo |
 |---|---:|---|---|---:|
-| **40 points for having the move**³ | **+28 ± 8** | | Medium pieces defend ranks 8–13 | +6 ± 5 |
-| **Ready promotions at 50%**³ | +15 ± 9 | | Clear squares in front of leaders | +2 ± 5 |
+| **40 points for having the move**⁴ | **+28 ± 8** | | Medium pieces defend ranks 8–13 | +6 ± 5 |
+| **Ready promotions at 50%**⁴ | +15 ± 9 | | Clear squares in front of leaders | +2 ± 5 |
 | Advance small promoters | +8 ± 5 | | Light pieces leave home | +1 ± 5 |
 | Advance Chariot Soldiers | +7 ± 4 | | Centralize bigger pieces | +1 ± 4 |
 | Sliders leave home | +7 ± 5 | | 50% more walking credit | −1 ± 4 |
 | Vice Generals leave home | −1 ± 5 | | Free Kings leave home | −4 ± 4 |
 | Weigh enemy walkers 30% above, our own 30% below | −4 ± 5 | | Advance infantry | −5 ± 4 |
-| Promoted pieces go deeper | −5 ± 5 | | Cut-off walkers lose 67%³ | −15 ± 9 |
+| Promoted pieces go deeper | −5 ± 5 | | Cut-off walkers lose 67%⁴ | −15 ± 9 |
 
-³ On or off. The others compare a dose with the parent, estimated from a dose for and a dose against.
+⁴ On or off. The others compare a dose with the parent, estimated from a dose for and a dose against.
 
 With sixteen tries, one or two at twice their error are expected by chance. The bonus for having the move clears that at this speed, and matches the
 [evaluation study](../eval_direction_20261230/README.md). But #372 gave 70 points at 200 ms and scored 47.5% ± 2.1, so I would not rely on it alone.
@@ -215,6 +220,22 @@ It affects `best_take` and `approx` in [`features.rs`](../../src/search/policy_v
 The networks were trained on these numbers, so correcting the code alone would feed them inputs they have never seen. Relabel, retrain, then compare.
 This belongs to the search work. I did not measure its cost in strength.
 
+## What else does the leaf miss?
+
+I compared the leaf score, with both credits, to a depth-4 search on 1,786 boards from the study games. The typical gap is 210 points. Eleven simple facts about each side explain 17% of
+what is left, so the remaining threats are worth less than the two already credited.
+
+| At the leaf | The deeper search adds | Share of boards |
+|---|---:|---:|
+| A royal of the side to move is attacked | −150 ± 30 | 6% |
+| The side to move attacks a royal | +78 ± 20 | 4% |
+| Its best safe capture under 240 points, per point | +0.45 ± 0.11 | 67% |
+| The opponent's best safe capture, per point | −0.17 ± 0.07 | 76% |
+
+**Paying for attacks on royals lost games.** I added the first two rows to the leaf score, and it scored 43.5% ± 2.1. A likely reason is that a check is easy to give and easy to
+answer, so the agent chases it instead of anything lasting. I have not confirmed that. The lesson for a learned correction is that predicting a deeper search is not enough.
+Every term still has to win games.
+
 ## Could we learn development instead?
 
 **Yes, a little already.** I took 386 boards from the screen and 577 from the [evaluation study](../eval_direction_20261230/README.md), each played on twice. The two games from a board
@@ -254,8 +275,8 @@ Learning *which* promotions to deny is cheaper, since the effect arrives by ply 
 ## Reproduce
 
 `python3 tables.py` prints the tables from the files here, or name a section, such as `python3 tables.py matches`. It needs numpy, pandas and statsmodels, and scikit-learn for `learn`.
-To rebuild them, take `kit.py` from #371 and apply [`lab.patch`](lab.patch) to a disposable checkout of `0f7288f`, the head of #372. All but the last match
-and the ready-promotion fit ran the same probes on `cfa65c7`. It never belongs in a tournament build.
+To rebuild them, take `kit.py` from #371 and apply [`lab.patch`](lab.patch) to a disposable checkout of `0f7288f`, the head of #372. The matches with ready captures
+and the fits of the leaf score ran there. Everything else ran the same probes on `cfa65c7`. It never belongs in a tournament build.
 
 ```sh
 lab=$PWD/benchmarks/development_denial_20261231
@@ -292,7 +313,8 @@ done > safe.jsonl
 python3 "$lab/lab.py" front && python3 "$lab/lab.py" surgery
 $probe branches rank1.json games_study.jsonl rank1.json surgery.0.jsonl 50 100 1 > surgery.0.csv
 $probe choose cap.json games_study.jsonl c_deny.txt 4 0 > ready.csv     # mine: a sample of 720 threats and the turns after them
-python3 "$lab/lab.py" jobs cap_promo cap 150 240 study m3 jobs.jsonl
+python3 "$lab/lab.py" jobs cap_promo cap 150 240 study m3 jobs.jsonl     # then 500 60 holdout m4
+$probe leaf cap_promo.json games_study.jsonl boards.txt 4 > leaf.csv     # eight random turns a game
 ```
 
 `LAB_SHARD=0/4` to `3/4` splits any probe over four cores. The probes print search diagnostics to stderr. Timed searches vary, so expect the averages and not the exact games.
@@ -303,6 +325,7 @@ python3 "$lab/lab.py" jobs cap_promo cap 150 240 study m3 jobs.jsonl
 | `matches.csv`, `screen.csv.xz` | scratch game, game with random preferences (`_a` and `_b`) |
 | `surgery.csv.xz` | continuation of a changed board, `b` if Black's was changed |
 | `boards.csv.xz` | starting board: Black minus White counts, and Black's later lead in two games |
+| `leaf.csv.xz` | position: leaf score, depth-1 and depth-4 scores, and what each side has ready (`m_` to move, `h_` opponent) |
 | `ready.csv` | position searched to depth 4, with the best ready promotion of each side |
 | `threats.csv.xz` | turn on which the opponent could promote safely next |
 | `walkers.csv.xz`, `free_kings.csv.xz` | sampled piece, every ten turns |

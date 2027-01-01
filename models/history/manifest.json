@@ -279,7 +279,7 @@
     },
     {
       "id": "LOGIC_PRE_SAFE_PROMOTIONS",
-      "git": "e2e9b4f8be0edb21d96f87f43281e14cdf49070c",
+      "git": "5232c904599a22ed24101334b720402aa1eee1ab",
       "kind": "logic",
       "summary": "Before the opt-in quiescence rule that skips promotions the enemy simply takes back."
     }

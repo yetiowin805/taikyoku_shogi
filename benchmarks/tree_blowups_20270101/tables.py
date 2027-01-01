@@ -41,7 +41,7 @@ def searches(name, timed=False):
                 line += f"  largest {max(int(n['nodes']) for _, n in pairs)}"
             same, score = (sum(b[key] == n[key] for b, n in pairs) for key in ("move", "score"))
             print(f"{line}  same move {same}, score {score}")
-            kids = [(int(n["q_moves"]), int(n["q_promotions"])) for _, n in pairs if n["q_moves"]]
+            kids = [(int(n["q_moves"]), int(n["q_promotions"])) for _, n in pairs if n.get("q_moves")]
             if kids and version == "base":
                 print(
                     f"          promotions are {sum(p for _, p in kids) / sum(q for q, _ in kids):.0%} of capture moves"
@@ -93,7 +93,7 @@ def matches():
 
 
 if __name__ == "__main__":
-    for group in ("selected_depth2", "ordinary_depth3", "promotions_depth4"):
+    for group in ("selected_depth2", "ordinary_depth3", "ordinary_depth3_main", "promotions_depth4"):
         searches(group)
     for group in ("selected_clock", "ordinary_1s"):
         searches(group, timed=True)

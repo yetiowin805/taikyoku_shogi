@@ -1,7 +1,7 @@
 # Why do small evaluation changes blow up the search tree?
 
 1 January 2027 · Offline study answering the open question of
-[#379](https://github.com/yetiowin805/taikyoku_shogi/pull/379). Experiments ran on `4ebc944`. One finding became an opt-in
+[the depth-two note](../policy_v6_qsearch/README.md) (#379). Experiments ran on `4ebc944`. One finding became an opt-in
 engine setting, `safe_promotions`.
 
 ## Short answer
@@ -145,7 +145,8 @@ an expected score by 1 / (1 + e^(−lead / 1400)). `±` is one standard error ov
 - **One evaluator and a slow machine.** Everything uses 6Cm on a shared four-core container, which searches less deeply than the tournament.
 - **The 19 turns were selected** because Major stalled there. The ordinary positions are the estimate of the usual gain.
 - **Times were measured under load.** Compare them only within one run. Node counts are exact.
-- **Not combined** with the cheaper ready-capture code or the speedups in progress. They save some of the same work, so expect less than the product.
+- **The matches ran before the speedups of #380 and #385.** On `5232c90`, which has both, the rule saves as much as before on the 48 ordinary
+  positions: Ready 0.51× the nodes and 0.59× the time, the parent 0.51× and 0.74×. No match was played on that build.
 
 ## Reproduce
 

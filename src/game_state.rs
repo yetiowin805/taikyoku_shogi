@@ -10,7 +10,7 @@ use std::sync::{Arc, OnceLock};
 /// Stage B only needs Free Eagles and pieces with a TwoStep capability.
 /// Base-type variants keep the dynamic path because their movement identity
 /// need not match the displayed piece type.
-fn has_multi_leg_moves(piece: &Piece) -> bool {
+pub(crate) fn has_multi_leg_moves(piece: &Piece) -> bool {
     if piece.piece_type == PieceType::FreeEagle {
         return true;
     }
@@ -450,9 +450,7 @@ impl Move {
 /// Undo token for [`GameState::make_move_for_search`] / [`GameState::unmake_move_for_search`].
 #[derive(Debug, Clone)]
 pub struct SearchUndo {
-    final_to: Position,
-    original_mover: Piece,
-    removed: Vec<(Position, Piece)>,
+    board_mark: usize,
     prev_turn: Color,
     prev_draw: u32,
     prev_hash: u64,
@@ -644,6 +642,23 @@ impl GameState {
     }
 
     /// Prepare position-dependent caches on the search's private working copy.
+    /// A copy for looking a move ahead. It keeps the cache of a searched board.
+    pub(crate) fn clone_for_lookahead(&self) -> GameState {
+        let mut copy = GameState {
+            board: self.board.clone_with_cache(),
+            current_turn: self.current_turn,
+            move_history: Vec::new(),
+            turns_without_capture_or_promotion: self.turns_without_capture_or_promotion,
+            hash: self.hash,
+            rep_history: Vec::new(),
+            rep_prefix: None,
+            eval_inc: None,
+            nnue: None,
+        };
+        copy.reset_rep_history();
+        copy
+    }
+
     pub(crate) fn prepare_search(&mut self, victims: crate::board::VictimKinds) {
         self.board.prepare_search_cache();
         self.board.track_large_victims(victims);
@@ -1321,9 +1336,13 @@ impl GameState {
     /// Fill `out` with legal moves (clears first). Reuses `out`'s allocation.
     pub fn generate_legal_moves_mode_into(&self, mode: LegalMoveGen, out: &mut Vec<Move>) {
         out.clear();
-        self.generate_legal_moves_for_pieces_mode(
+        let known = matches!(mode, LegalMoveGen::CapturesOnly)
+            .then(|| self.board.known_captures())
+            .flatten();
+        self.generate_for_pieces(
             self.board.pieces_by_color(self.current_turn),
             mode,
+            known,
             out,
         );
     }
@@ -1342,11 +1361,29 @@ impl GameState {
         mode: LegalMoveGen,
         moves: &mut Vec<Move>,
     ) {
+        self.generate_for_pieces(pieces, mode, None, moves);
+    }
+
+    /// `known` lists captures of the board's own pieces, so a caller may pass
+    /// it only for a captures-only list of those.
+    fn generate_for_pieces(
+        &self,
+        pieces: &[Piece],
+        mode: LegalMoveGen,
+        known: Option<crate::board::KnownCaptures<'_>>,
+        moves: &mut Vec<Move>,
+    ) {
         #[cfg(feature = "search-profile")]
         let _prof = crate::profile_timers::gen_scope();
         let captures_only = matches!(mode, LegalMoveGen::CapturesOnly);
 
         for piece in pieces {
+            if let Some(landings) = known.as_ref().and_then(|known| known.of(piece)) {
+                for &target in landings {
+                    self.push_standard_moves(moves, piece, target);
+                }
+                continue;
+            }
             if matches!(mode, LegalMoveGen::QuietMultiLegOnly) && !has_multi_leg_moves(piece) {
                 continue;
             }
@@ -1882,9 +1919,13 @@ impl GameState {
         let prev_eval_inc = self.eval_inc.clone();
         let original_mover = self.board.get_piece(mv.from)?;
         let mut removed = Vec::new();
-        let final_to = self
-            .apply_move(mv, MoveMode::Search(&mut removed), RulesVersion::CURRENT)?
-            .final_to;
+        let board_mark = self.board.open_move();
+        let Some(AppliedMove { final_to, .. }) =
+            self.apply_move(mv, MoveMode::Search(&mut removed), RulesVersion::CURRENT)
+        else {
+            self.board.take_back(board_mark);
+            return None;
+        };
 
         // Incremental Zobrist: XOR out prior side/draw/mover/captures; XOR in
         // final piece + new side/draw. Path shape does not matter.
@@ -1924,9 +1965,7 @@ impl GameState {
             None
         };
         Some(SearchUndo {
-            final_to,
-            original_mover,
-            removed,
+            board_mark,
             prev_turn,
             prev_draw,
             prev_hash,
@@ -1951,11 +1990,7 @@ impl GameState {
                 self.nnue = None;
             }
         }
-        self.board.remove_piece(undo.final_to);
-        self.board.place_piece(undo.original_mover);
-        for (_pos, piece) in undo.removed {
-            self.board.place_piece(piece);
-        }
+        self.board.take_back(undo.board_mark);
         self.current_turn = undo.prev_turn;
         self.turns_without_capture_or_promotion = undo.prev_draw;
         self.hash = undo.prev_hash;
