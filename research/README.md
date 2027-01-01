@@ -1,6 +1,8 @@
 # Open research questions
 
-Start here for unfinished work. The [archive](archive/README.md) preserves
+[Policy v7 research kit](../benchmarks/policy_seven_20270101/README.md) · [Four coordinated investigations](../benchmarks/policy_seven_20270101/BRIEF.md). Start here for the newer games, controls and the safe-promotions comparison.
+
+The [archive](archive/README.md) preserves
 earlier proposals, including experiments that have since run.
 
 ## Current policy investigations
