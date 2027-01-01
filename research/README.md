@@ -36,6 +36,10 @@ nothing once safe squares are counted. The new search rules target quiet Shitenn
 They scored 53.6% ± 0.9 at 800 ms a move from positions where a last royal first meets one, worth about 8 Elo over
 whole games. The live cohort is `policy_v5.1`. The earlier report uses the provisional v6 name.
 
+[What are pieces worth once a side is on its last royal?](../benchmarks/royal_values_20270101/README.md) **Closed.** Removing pieces and
+replaying puts a Chariot Soldier at about 540 points there, against a price of 95. Two fuller sets of late values did not beat the 200-point
+Chariot Soldier price, so there is nothing new to test.
+
 [Where is the larger gain in royal play?](../benchmarks/royal_gains_20270101/README.md) **Ready to test.** In the fight to get a
 Shitennou, before one faces a last royal. Adding 200 points for each Chariot Soldier once the enemy is on its last royal, together with the
 price below, scored 58.2% ± 3.4 at 100 ms and 57.0% ± 3.7 at 300 ms in whole games.
