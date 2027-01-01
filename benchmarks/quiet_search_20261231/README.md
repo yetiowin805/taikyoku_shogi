@@ -1,25 +1,88 @@
-# Which quiet moves does the search miss?
+# Which quiet moves does the search miss, and what would fixing it be worth?
 
-31 December 2026 · Offline study at `cfa65c7`, answering question 4 of the
-[policy kit](https://github.com/yetiowin805/taikyoku_shogi/pull/371). No engine code, agents or tournament settings changed.
+31 December 2026 · Offline study answering question 4 of the
+[policy kit](../policy_four_20261231/quiet.md). Experiments ran on `cfa65c7`. One finding became an opt-in engine setting, `recheck_losses`.
 
 ## Short answer
 
-**The opponent's quiet replies are the blind spot, and more search is not the cheap way to fix it.** The deeper our best
-agent looks, the more its mistakes come from a reply that its shortlist left out. Every general search rule I tried
-broke even at best once it had to pay for its own time.
+**Another ply of search is worth more than any selection rule I could find.** Rank 1 with four times the thinking time scored
+60.8% [55, 67] against itself, and that bought one ply. Our agents do miss quiet replies, and the deeper they look the more that matters,
+but missing replies cost at most about 16 Elo. Sixteen search rules and a retrained policy won nothing at equal time.
 
-| | Direction | Verdict | Evidence |
-|---:|---|---|---|
-| 1 | [**Doubt a forced mate until every reply is tried**](#3-false-mates) | Test now | False wins fell from 24 to 6 of 34 positions. With `shitennou_mates` on, 40 of 42 real ones survived |
-| 2 | [**Teach the policy quiet refutations**](#the-training-round-i-would-run) | Best larger investment | 28% of the quiet replies that punished us rank outside the 20 we search, against 9% of captures |
-| 3 | [**Give the side to move credit for its best capture**](#2-the-odd-even-swing) | Do it in the evaluator | In the first 100 plies, depth 4 promises 212 points too much and depth 5 116 too little |
-| 4 | [**A longer list of opponent replies**](#4-what-i-tried) | Do not enter it yet | MATCHLINE |
-| 5 | [**Check the chosen move one ply deeper**](#4-what-i-tried) | Drop | 46.1% [44, 48] in 40 games at equal time |
+| | Direction | What it could be worth | Status |
+|---:|---|---:|---|
+| 1 | [**Make the search faster**](#1-what-a-ply-is-worth) | About 38 Elo for each doubling | Largest lever, and mostly engineering |
+| 2 | [**Recheck a forced loss before giving up**](#2-games-given-away) | **About 9 Elo** [4, 15] | Ready to test. Opt-in setting `recheck_losses` |
+| 3 | [**Spend the whole clock**](#1-what-a-ply-is-worth) | About 10 Elo | Cheap to test. The leaders finish with 30 of their 60 seconds unused |
+| 4 | [Find every quiet reply](#3-where-a-real-mistake-comes-from) | At most 16 Elo | A ceiling. Nothing I tried came close to it |
+| 5 | [Retrain the policy with better inputs](#5-can-the-policy-be-better) | Under 20 Elo by this route | Better on paper, not in games |
+| 6 | [Fix the defended-capture bug](#5-can-the-policy-be-better) | About 0 | Real, but retraining with the fix gained nothing |
+| 7 | [New search rules](#6-search-rules) | 0 or less | Drop |
 
+Of the first four rows, only row 1 was measured in games. It comes from 16 games of 80 plies, so the doubling could be worth 18 to 60. Rows 2 to 4 are estimates from recorded games and explained below.
 Brackets are 95% intervals from resampling whole pairings or starts. For scale, a Hook Mover is worth about 1,600 points.
 
-## 1. Where a real mistake comes from
+## 1. What a ply is worth
+
+| Rank 1 against itself, from 8 level starts | Mean depth | Games | Expected score | Ahead / behind by 300 |
+|---|---:|---:|---:|---:|
+| 4 s added a move, against 1 s | 5.10 / 4.00 | 16 | **60.8% [55, 67]** | 8 / 2 |
+
+Recorded games point the same way. In the study games a top-five agent's score collapses 573 times, as defined [below](#3-where-a-real-mistake-comes-from). Each collapse
+turned into lost expected score adds up to 18.6 points in 100 for every game one of them played. That is what an agent
+with no such mistakes could gain at most, about 135 Elo. Allowing for how often each cure reveals the collapse:
+
+| Cure | Ceiling, points in 100 | Elo |
+|---|---:|---:|
+| One more ply everywhere, after removing the odd-even swing at depth 4 | 7.1 | 50 |
+| Every legal reply at the same depth | 2.4 | 16 |
+
+**Where the time goes.** In two depth-5 searches the last two plies took most of the work, and the policy took a quarter. So even a
+free policy would be worth only about 1.3 times the speed. Limiting quiet moves to 15 in the last two plies gave 1.2 times.
+There is no single large saving left in the selection rules. The larger steps are cheaper capture generation and attack tests.
+
+**The clock is an easy part of this.** The median leader ends its game with 30 of its 60 seconds left, and a typical move takes 0.95 s early and 0.8 s late.
+Spending those 30 s over the first 120 moves would give each about 1.2 times the time. I did not play this, because it needs whole games to judge
+and is too small for the matches I can run here.
+
+## 2. Games given away
+
+**The leader sometimes believes a false forced loss and plays a move that really does lose.** From depth 3 the root searches a shortlist.
+If everything on it loses by force, the agent reports a lost game and plays one of those moves, though the saving move may simply not be on the list.
+
+The five leaders called their game lost 130 times in the 561 games. Asked again with one second, rank 1 repeats the claim on 109 of them. Searching the
+omitted root moves found a way out in 28. I checked 22 with a six-second search that has no shortlist. In 17 the move the leader plays does
+lose by force, and the new one does not:
+
+| Slot, ply | The leader plays, mated | With the recheck | Worth to the mover |
+|---|---|---|---:|
+| 21661, 574 | 25,12-25,0 | 25,12-17,20 | +3,668 |
+| **21592, 872** | 29,17-18,6 | 3,21-9,15 | +3,418 |
+| 21801, 66 | 2,33-2,34 | 2,27-1,27 | +2,308 |
+| 21679, 297 | 5,27-20,27 | 22,26-22,28 | +527 |
+| 21357, 306 | 16,6-16,5 | 18,34-19,34 | −35 |
+| 12 others | | | −516 to −6,676 |
+
+In 16 of the 17 the recorded game has the same losing move and ends within five plies. Turned into expected score, the saved positions are worth 1.3 points in 100 for
+each of the 474 games a leader played [0.6, 2.2], or about 9 Elo.
+
+`recheck_losses` repeats the depth once with every legal root move when the listed ones all lose by force. Otherwise it does nothing, so ordinary moves cost
+no time. On those 109 turns it took 1.35 s a move instead of 1.09 s. Of the other five I checked, the new move loses as well in four, and is the same move in one.
+
+**The same idea was tried in the [royal attack study](../royal_attack_20261231/README.md#the-defender)**, which saw it hold more positions and gain nothing in matches
+(49.4% ± 0.8) from starts just after a Shitennou promotes. Those starts rarely contain this mistake and the side that finds the move is usually far behind. Over whole games
+the gain is too small to see without about 5,000 of them, so judge it by the count of believed losses, not by rating.
+
+**Slot 21592 is this mistake, not a search bug.** After White's Tengu goes `16,10-26,20-29,17` at ply 870, Black's quiet Shitennou move
+`27,10-29,12` is reported as a forced win at depths 4 to 7. It is not one. With every reply allowed it is worth −3,779 to Black at depth 4. The defences
+start with the quiet Great General move `3,21-9,15`, which the policy ranks 372nd of 1,245. White, one of the leaders and far ahead, could not see them either. It
+believed the mate, played `29,17-18,6` and was mated three plies later. The mate score that vanished at greater depth in the mate-aware agent came from the same gap: another
+reply entered the list.
+
+**False wins are common too.** The leaders made 353 new claims of a forced win and took back 45 of them, 13%, on their next turn. A second rule, `mv`, doubts losses inside the tree as well.
+With one second it cut false wins from 24 to 6 of 34, but it also lost 7 of 39 real ones, and on ordinary positions it cost 0.8 points a move [0.2, 1.6]. I would leave it out.
+
+## 3. Where a real mistake comes from
 
 I took turns from recorded games where a top-five agent's score fell by 200 or more by its next turn, and 150 or more had
 left the board seven plies later. In the study games that is 573 of 51,077 turns. I searched 226 of them again, scoring the move
@@ -41,7 +104,7 @@ the game had reached. The table counts how many of those see at least half of th
 
 - **At depth 6, missing replies are the largest cause.** Half of those mistakes disappear when every reply is allowed.
 - **At depth 4 the table misleads.** One more ply reveals 90% of them, but it also "reveals" a fall in 19 of 38 ordinary
-  turns that stopped at 4, and in none of the 85 that stopped at 5 or 6. Most of this is a [swing in the score](#2-the-odd-even-swing).
+  turns that stopped at 4, and in none of the 85 that stopped at 5 or 6. Most of this is a [swing in the score](#4-the-odd-even-swing).
 - **Our own moves and the null move matter less.** The null-move check added with `NQ` seems to have done its job.
 
 **Quiet replies are the weak class.** Of the 226 turns, 161 were followed by an opponent who had already seen half of the gain. This is
@@ -54,7 +117,7 @@ where the policy ranks the reply they played:
 | Quiet, Full50 alone | 89 | 12% | 36% | 56% | 67% | 74% | 83% |
 
 This flatters the policy, because the replies were chosen by agents that use it. In 28 turns, opening the reply
-list lowered the score of the move we had played by half the fall. The best reply then ranked beyond 30 in 15 of them, and beyond 100 in 9:
+list lowered the score of the move we had played by half the fall. The best reply then ranked beyond 30 in 14 of them, and beyond 100 in 9:
 
 | Slot, ply, depth | Our move | Reply | Policy rank | Our score drops by |
 |---|---|---|---:|---:|
@@ -66,14 +129,14 @@ list lowered the score of the move we had played by half the fall. The best repl
 
 [All 28](results/omitted_replies.json). The opponent found the same reply in 13.
 
-## 2. The odd-even swing
+## 4. The odd-even swing
 
 | Leaders' recorded scores, plies 1–100 | Depth 3 | 4 | 5 | 6 |
 |---|---:|---:|---:|---:|
-| Search score minus the board now | −80 | +272 | −59 | +218 |
-| Search score minus the board seven plies later | −84 | **+212** | **−116** | +56 |
+| Search score minus the board now | +47 | +306 | −27 | +251 |
+| Search score minus the board seven plies later | −29 | **+219** | **−109** | +53 |
 
-The same comparison for plies 101–300 gives +85 at depth 4 and −39 at depth 5. After 300 it is under 20 everywhere.
+The same comparison for plies 101–300 gives +94 at depth 4 and −41 at depth 5. After 300 it stays within about 40.
 [Earlier work](../search_control_study_20261230/README.md#5-scores-swing-between-odd-and-even-depths-mostly-in-the-opening) found the swing at half
 this size in older agents. The static score at a quiet leaf ignores whatever the side to move could take next.
 
@@ -93,28 +156,48 @@ for odd depths and skips even ones gained nothing clear, +1.8 [−2.5, +6.4].
 The repair belongs in the evaluator. `policy_v5.1` already tests a tempo bonus (`Temp`), and the range capturer study is testing
 a credit for capturing slides at quiet leaves. Measure this table again on whichever wins.
 
-## 3. False mates
+## 5. Can the policy be better?
 
-**Slot 21592 is not a search bug.** After White's Tengu goes `16,10-26,20-29,17` at ply 870, Black's quiet Shitennou move
-`27,10-29,12` is reported as a forced win at depths 4 to 7. It is not one. With every reply allowed, the same move at depth 4 is worth
-−3,779 to Black. The defences start with the quiet Great General move `3,21-9,15`, which the policy ranks
-372nd of 1,245. White did not find one either, and lost five plies later. The mate score that vanished at greater depth in the mate-aware agent
-came from the same gap: another reply entered the list.
+**The defended-capture bug is real.** `is_position_attacked_by_color` answers no whenever the asking side's own piece stands on the square. The policy uses it to
+ask whether a piece is defended, so it has never seen one that is: in its training data, "the moving piece is defended" is true in 3% of rows. The development study found this.
 
-This is common. The five leaders made 353 new claims of a forced win in all splits, and took back 45 of them, 13%, on their next turn. The rule
-`mv` does one thing: when every listed move loses by force, it tries the omitted ones until one survives.
+**Do not fix it on its own.** Today's networks learned around it. With correct inputs and no retraining, the root list's misses double.
 
-| Positions, 1 second | Leader | Leader, `mv` | With `shitennou_mates` | With both |
+**Retraining with the fix gained nothing.** I labelled 3,164 positions with a depth-3 search of every legal move. Half are turns from games, and
+half come after a move the leader ranked in its top 25, which is what a search meets. Of them, 85 follow a real collapse. Then I trained the last
+network eight ways and tested on 260 positions from other pairings, labelled one ply deeper:
+
+| Inputs to the network | Misses at 10 moves | At 20 | Gain at 20 |
+|---|---:|---:|---:|
+| Leader, as it is | 17.6 | 10.3 | |
+| Leader, fix switched on without retraining | 32.5 | 20.1 | −9.8 [−15.1, −4.7] |
+| Retrained, same inputs | 13.7 | 9.4 | +0.9 [−1.0, +3.1] |
+| Retrained, sees defended pieces | 14.6 | 9.2 | +1.1 [−1.0, +3.5] |
+| **Retrained, with `probe`** | 14.1 | **8.1** | **+2.2 [+0.1, +4.7]** |
+| Retrained, with both | 13.6 | 8.4 | +1.9 [−0.3, +4.5] |
+| From zero, same inputs | 24.7 | 13.4 | |
+| From zero, sees defended pieces | 23.7 | 14.4 | |
+| From zero, with `probe` | 21.3 | 12.8 | |
+| From zero, with both | 20.7 | 11.3 | |
+
+"Points missed" is the gap between the best move and the best one on the list, capped at 300.
+
+**The useful inputs are the engine's own.** `probe` makes each candidate move, and records the change in the position score, the result of the capture search, and
+what the mover threatens if the opponent passes. It costs about as much as the capture counts the leader already uses.
+
+**It still did not win games:**
+
+| Match against rank 1, same clock | Mean depth, new / base | Games | Expected score | Ahead / behind by 300 |
 |---|---:|---:|---:|---:|
-| Claimed win, withdrawn in the game (34): still claims it | 24 | 6 | 21 | **8** |
-| Claimed win, kept in the game (50): still claims it | 39 | 32 | 42 | **40** |
-| Claimed loss, withdrawn (9): still claims it | 5 | 3 | 2 | 2 |
+| Retrained with `probe` | 4.43 / 4.25 | 44 | 48.3% [43.8, 52.7] | 13 / 19 |
+| The same, with faster settings | 4.33 / 4.20 | 40 | 48.4% [44.4, 52.4] | 13 / 18 |
 
-**Expect little Elo.** Most false wins come from a side already about 5,400 points ahead. The [royal study](../royal_safety_20261231/README.md#what-did-not-help)
-found the same rule saved few royals by itself. It never fires unless a whole list loses by force, so it is nearly free. On 219 ordinary and
-tactical positions it changed 3% of moves, for −0.8 points [−1.6, −0.2], so it does need the match below before it ships.
+The faster version also lists 15 replies, tries 15 quiet moves in the last two plies and uses the recheck. So a better list by a depth-3 teacher is not a better player. Two other
+facts agree. A depth-3 search of every legal root move chose no better than the leader's one second, +4.6 points [−8.4, +18.5] on 98 turns. And in the tournament, the five agents
+whose only change was a network trained on 50,000 positions instead of 4,000 average about 100 points below their parents, though those ratings are noisy. **More labels of this kind are not the
+way forward.**
 
-## 4. What I tried
+## 6. Search rules
 
 On 217 positions, 100 ordinary and 117 around a quiet move that prepared a large capture, I removed each kind of pruning at the depth the live clock had reached. Two longer
 searches with different pruning then judged every chosen move.
@@ -154,7 +237,7 @@ falls by more than 60 below the last score of the same parity. Given 0.56 s extr
 | Match against rank 1, same clock | Mean depth, new / base | Games | Expected score | Ahead / behind by 300 |
 |---|---:|---:|---:|---:|
 | `tail` | 4.17 / 4.26 | 40 | 50.1% [47, 54] | 13 / 16 |
-| MATCHROW2 |
+| `tail`, both with 2 s a move | 4.72 / 4.87 | 16 | 47.5% [42, 54] | 5 / 8 |
 | Final check | 3.88 / 4.24 | 40 | **46.1% [44, 48]** | 7 / 16 |
 | Both | 3.78 / 4.23 | 38 | 46.3% [44, 49] | 11 / 15 |
 
@@ -164,35 +247,26 @@ idea for every piece, and it did not pay.
 
 ## What to run
 
-| Priority | Entrant | Parent | Games |
-|---:|---|---|---:|
-| 1 | Rank 1 with `shitennou_mates` and `mv` | `pol5.1_R20_B_ED_M` | 100 from the opening as a safety check, then the [435 royal starts](../royal_safety_20261231/README.md#a-targeted-match) |
-| 2 | Rank 1 with a policy retrained as below | Rank 1 | 200 |
+| Priority | What | How |
+|---:|---|---|
+| 1 | Rank 1 with `recheck_losses` and `shitennou_mates` | 100 games from the opening as a safety check, then keep it in every new agent. Count believed losses that a slow search escapes |
+| 2 | Spend the bank faster, for example 1/40 of it a move instead of 1/100 | 400 games against the same agent |
+| 3 | Measure speed changes by games at 1, 2 and 4 seconds first | 100 games a pair would show whether a doubling is worth 20 or 60 Elo |
 
-I would not enter `tail` with today's policy, any threat-based reduction rule, the final check, or a parity clock.
+I would not enter the retrained policy, `tail`, any threat-based reduction rule, the final check, or a parity clock.
 
-### The training round I would run
+**Larger ideas, in the order I would try them**
 
-The policy learns from scored alternatives for the side to move. It sees few positions where a quiet reply decides something and it
-ranked that reply low. Those can be found cheaply:
-
-1. **Mine.** Take a played move from ordinary turns, never chosen by what happened later. Score it at depth 5 or 6 with today's reply list and with all legal replies.
-   Keep it if the score falls by 150 or more. That happened in 5 of 137 ordinary turns.
-2. **Label.** Search the position after the move with every reply allowed, and store the scores of the best reply, the policy's
-   top 30 and 30 random others. The reply that was missed is the positive, and the top 30 are the hard negatives.
-3. **Mix.** Add nine ordinary positions for each mined one, so the policy does not learn that quiet moves usually win.
-4. **Stop early.** Continue only if quiet replies in the top 20 rise from 72% to 85% on the holdout collapses, while captures stay above 90%.
-
-At about 6 s a turn for both searches, four cores check 2,400 turns an hour and find about 90 examples. Two nights give roughly 1,500. A second source is
-where the leaf disagrees: the big quiet moves missed above are often by Great, Vice and Bishop Generals. If the range capturer
-credit works, give the same quantity to the policy as an input.
-
-**Further out.** Let a small network choose how much depth a reply gets, trained on whether that reply was a refutation. Do this only after the round
-above, because a [similar rule](../tree_search_20261231/README.md#4-using-the-policy-more-inside-alphabeta) driven by today's policy gained nothing.
+1. **Speed as a project.** One ply is worth about 75 Elo and costs four to five times the nodes. Captures and attack tests near the leaves are the target. A change that keeps
+   every move and node count needs no strength test.
+2. **Teach the policy from results, not from shallow scores.** Play both the policy's first choice and its rivals on from the same position, and train on which one scored better. That
+   measures what the depth-3 teacher cannot see. Compare it on positions first: it must beat the leader's one-second move there, which my teacher did not.
+3. **Let a network set the depth of each reply**, trained on which replies changed the result of a deeper search. A [similar rule](../tree_search_20261231/README.md#4-using-the-policy-more-inside-alphabeta)
+   driven by today's policy gained nothing, so this needs the second idea first.
 
 ## Examples from the brief
 
-- **21592**, plies 870 and 871: a false mate, [explained above](#3-false-mates).
+- **21592**, plies 870 to 872: two false mates in a row, [explained above](#2-games-given-away).
 - **21545**, plies 152–156: Black could see it. At 153 the leader's fresh search prefers `21,9-21,12` and expects about −395 at depth 6. With 60 replies the
   score is −553 and the choice is `13,9-13,24`. The missing knowledge is what White has after the first sweep, two quiet moves further on.
 - **Setups in general.** I followed 1,850 quiet setups that ended up winning 150 or more. When the sweep came two plies later, the defender's score one turn
@@ -202,18 +276,21 @@ above, because a [similar rule](../tree_search_20261231/README.md#4-using-the-po
 ## Limits
 
 - **One evaluator.** Agents, judges and the final scoring share 6Cm and its prices. A quiet move that all of them undervalue is invisible here.
-- **Shallow judges.** They completed depth 5.0 and 4.2 on average. In 217 positions, eight times the thinking time did not look better to them (+0.5 [−7.7, +8.0]).
-- **Small matches.** 40 games can show a loss of four points in a hundred and cannot show a gain of two. Games stop after 80 plies.
+- **Shallow judges.** They completed depth 5.0 and 4.2 on average. In 217 positions, eight times the thinking time did not look better to them (+0.5 [−7.7, +8.0]),
+  though four times the time clearly won games. So the tables of points a move can miss a real gain, and the matches count for more.
+- **Small matches.** I planned more games for several rows and stopped early when a result looked settled or the machine restarted.
+  40 games can show a loss of four points in a hundred and cannot show a gain of two. Games stop after 80 plies.
 - **A slower machine.** On a four-core 2.1 GHz container, one second reaches 4.2 to 4.7 plies. The leaders reach about 5.1 in the tournament, where missing replies matter
-  more. MACHINELINE
+  more.
 - **Mistakes were selected by outcome.** The ordinary turns are the control. Their count of falls uses a fixed 150 instead of half of the fall.
-- **The holdout** was used for nothing except the count of false mate claims, which pools all splits. No candidate earned a confirmation run.
-- **Many versions.** I tried 17 on overlapping positions, so one interval that just excludes zero means little.
+- **The holdout** was used for nothing except the count of false mate claims, which pools all splits, and the losses in section 2, which do too. No candidate earned a confirmation run.
+- **Many versions.** I tried 16 rules on overlapping positions, so one interval that just excludes zero means little.
 
 ## Reproduce
 
-`python3 tables.py` prints the tables from [results](results), or name a section: `ablation`, `equal`, `collapses`, `replies`, `check`, `iterations`, `swing`, `claims`,
-`matches`. Standard library only. `swing` also needs the policy kit from #371 beside this folder.
+`python3 tables.py` prints the tables from [results](results), or name a section: `ablation`, `equal`, `collapses`, `replies`, `check`, `iterations`, `claims`,
+`losses`, `root`, `matches`. Standard library only. `lab.py` prints the rest from the policy kit: `swing`, `setups`, `budget` and `clock`, each followed by `study`.
+`policy.py train` repeats section 5 in about ten minutes and needs NumPy and PyTorch.
 
 [lab.patch](lab.patch) adds the switches and a bench, `quiet_lab`. With no switches set it chose the same move with the same node count as
 the unpatched engine in 12 of 12 depth-4 searches. Never use it in the tournament.

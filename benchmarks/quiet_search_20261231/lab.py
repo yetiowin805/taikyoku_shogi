@@ -3,6 +3,7 @@
 import argparse
 import collections
 import json
+import math
 import random
 import statistics
 import sys
@@ -36,9 +37,9 @@ def games(args):
         print(json.dumps(game))
 
 
-def collapses(args):
+def find_collapses(split):
     """Turns whose score fell 200+ by our next turn, with 150+ gone from the board seven plies later."""
-    for meta, moves, i, sign in leader_turns(args.split):
+    for meta, moves, i, sign in leader_turns(split):
         if i + 9 >= len(moves):
             continue
         said = sign * (moves[i].get("eval") or 0)
@@ -50,7 +51,54 @@ def collapses(args):
         fall = said - max(then, -3000)
         if fall >= 200 and now - later >= 150 and said - later >= 200:
             row = dict(game=f"slot{meta['slot']}", ply=i + 1, pair=meta["pair"], depth=completed(moves[i]))
-            print(json.dumps(dict(**row, fall=fall, said=said, static=now, later=later)))
+            yield dict(**row, fall=fall, said=said, static=now, later=later)
+
+
+def collapses(args):
+    """The same turns as tasks for quiet_lab."""
+    for row in find_collapses(args.split):
+        print(json.dumps(row))
+
+
+def budget(args):
+    """Expected score the top-five agents lose in collapses, per game they played, by depth reached."""
+
+    def expected(score):
+        return 1 / (1 + math.exp(-score / 1400))
+
+    meta = kit.index()
+    sides = sum(
+        (g[c] in meta["leaders"]) for g in meta["games"] if g["split"] == args.split for c in ("black", "white")
+    )
+    lost = collections.Counter()
+    for row in find_collapses(args.split):
+        lost[row["depth"]] += expected(row["said"]) - expected(row["said"] - row["fall"])
+    for depth, total in sorted(lost.items()):
+        print(f"depth {depth}: {100 * total / sides:.2f} points in 100 a game")
+    print(f"all: {100 * sum(lost.values()) / sides:.1f} over {sides} games played by one of them")
+
+
+def clock(args):
+    """Time the top-five agents used, and what was left of their 60 seconds at the end."""
+    leaders = set(kit.index()["leaders"])
+    used, left = collections.defaultdict(list), []
+    for meta, game in kit.games(args.split):
+        for color in ("Black", "White"):
+            if meta[color.lower()] in leaders:
+                turns = [
+                    t
+                    for m, t in zip(game["moves"], game["stats"]["clock"]["moves"], strict=True)
+                    if m["color"] == color
+                ]
+                left.append(turns[-1]["remaining_ms"] / 1000)
+                for i, turn in enumerate(turns):
+                    used[min(i // 100, 4)].append(turn["elapsed_ms"] / 1000)
+    low, middle, high = statistics.quantiles(left, n=4)
+    print(f"{len(left)} sides finished with {middle:.0f} s left, half of them between {low:.0f} and {high:.0f}")
+    for start, found in sorted(used.items()):
+        print(
+            f"own moves {100 * start + 1}+: mean {statistics.mean(found):.2f} s, median {statistics.median(found):.2f} s"
+        )
 
 
 def claims(args):
@@ -135,7 +183,16 @@ def setups(args):
 
 
 def main():
-    commands = dict(games=games, collapses=collapses, claims=claims, starts=starts, swing=swing, setups=setups)
+    commands = dict(
+        games=games,
+        collapses=collapses,
+        budget=budget,
+        clock=clock,
+        claims=claims,
+        starts=starts,
+        swing=swing,
+        setups=setups,
+    )
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=commands)
     parser.add_argument("split", choices=kit.SPLITS)

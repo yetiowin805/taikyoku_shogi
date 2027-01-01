@@ -12,6 +12,8 @@ from pathlib import Path
 RESULTS = Path(__file__).resolve().parent / "results"
 JUDGES = ("wide", "plain")
 MATE = 500_000
+# Times one of the five leaders played in the kit's 561 games.
+LEADER_SIDES = 474
 
 
 def rows(name):
@@ -103,6 +105,14 @@ def ablation():
             print(f"{version:9s} {len(both):4d} x{ratio:.2f}")
 
 
+def root():
+    compare(
+        "The best move of a full-width depth-3 search of every legal move, against one second",
+        "full_root",
+        "full_root_judged",
+    )
+
+
 def equal():
     compare("Same clock", "equal_time", "judged")
 
@@ -189,6 +199,28 @@ def claims():
             print(f"{claim}, {'withdrawn' if withdrawn else 'kept'} in the game: {len(group)} positions. {text}")
 
 
+def losses():
+    """Every turn on which a leader newly called its game lost, in all splits."""
+    table = by_position("losses")
+    lost = {k: d for k, d in table.items() if d["base"]["score"] <= -MATE}
+    print(f"\nThe leader, asked again, calls {len(lost)} of {len(table)} claimed losses lost")
+    for version in ("mr", "recheck", "mates", "mates_recheck"):
+        print(f"{version:14s} finds a way out in {sum(d[version]['score'] > -MATE for d in lost.values())}")
+    saved = []
+    for r in rows("losses_judged"):
+        truth = dict(zip(r["cands"], r["rows"][-1][1], strict=True))
+        d = lost.get((r["game"], r["ply"]))
+        if d and d["mr"]["move"] != d["base"]["move"] and truth.get(d["mr"]["move"], -MATE) > -MATE:
+            saved.append((truth[d["mr"]["move"]], r["game"], r["ply"], d["base"]["move"], d["mr"]["move"]))
+    for score, game, ply, old, new in sorted(saved, reverse=True):
+        print(f"  {game[4:]}, {ply}: {old} loses by force, {new} keeps {score:+,}")
+    worth = [1 / (1 + math.exp(-s[0] / 1400)) for s in saved] + [0] * (LEADER_SIDES - len(saved))
+    print(
+        f"{len(saved)} saved. Over {LEADER_SIDES} games played by a leader: {100 * statistics.mean(worth):.1f} points in 100"
+        f" {interval([100 * w for w in worth], range(len(worth)))}"
+    )
+
+
 def matches():
     print("\nMatches from level starts, both colors, 80 plies on a running clock")
     table = collections.defaultdict(lambda: collections.defaultdict(list))
@@ -215,12 +247,14 @@ def matches():
 
 SECTIONS = dict(
     ablation=ablation,
+    root=root,
     equal=equal,
     collapses=collapses,
     replies=replies,
     check=check,
     iterations=iterations,
     claims=claims,
+    losses=losses,
     matches=matches,
 )
 
