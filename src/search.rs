@@ -1031,7 +1031,11 @@ fn append_loud_promotions(state: &GameState, piece: &Piece, generated: &mut Vec<
 
 /// True if this piece can legally promote into a big type this turn. Exact for
 /// pieces that step or slide, conservative for the rest.
-fn piece_might_loud_promote(board: &crate::board::Board, piece: &Piece, shi: bool) -> bool {
+pub(crate) fn piece_might_loud_promote(
+    board: &crate::board::Board,
+    piece: &Piece,
+    shi: bool,
+) -> bool {
     if piece.is_promoted || !promotion_type(piece.piece_type, shi) {
         return false;
     }
