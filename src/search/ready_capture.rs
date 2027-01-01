@@ -73,6 +73,10 @@ impl ReadyCapture {
         let gain = |v: f32| (self.sweep * v.min(MOST)) as i32;
         let risk = |v: f32| (self.enemy_sweep * v.min(MOST)) as i32;
         let major = |v: f32| (self.major * v.min(MOST)) as i32;
+        let sweeps = |color, credit: f32| match credit > 0. {
+            true => self.lanes(state.get_board(), color, weights),
+            false => Vec::new(),
+        };
         // Each step narrows what the score can be, and stops once that settles the window. The
         // retake checks cost the most, so they come last.
         let high = score + gain(MOST) + major(MOST);
@@ -84,12 +88,12 @@ impl ReadyCapture {
             return low;
         }
         let (board, us) = (state.get_board(), state.get_current_turn());
-        let ours = self.lanes(board, us, weights);
+        let ours = sweeps(us, self.sweep);
         let high = score + gain(top(&ours));
         if high + major(MOST) <= alpha {
             return high + major(MOST);
         }
-        let theirs = self.lanes(board, us.opposite(), weights);
+        let theirs = sweeps(us.opposite(), self.enemy_sweep);
         let threat = risk(top(&theirs));
         if score - threat >= beta {
             return score - threat;
