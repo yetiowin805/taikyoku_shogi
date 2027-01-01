@@ -19,7 +19,7 @@ engine update. The rolling policy must be installed as described in
    `$RUN/analysis/speed-study.json` aside disables new study pairs immediately.
    Neither operation changes committed games.
 
-The policy waits for at least 31 other pairs, after 1+1 connectivity and before
+The policy waits for at least seven other pairs (one study pair in eight), after 1+1 connectivity and before
 basic coverage. This limits pair count, not CPU seconds. No credit accumulates
 during connectivity. All games use the coordinator's ordinary 1+1 openings and
 color swap. At selection the two agents must still share a fast SCC, be within

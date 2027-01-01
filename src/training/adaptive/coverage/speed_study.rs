@@ -18,7 +18,7 @@ struct Engine {
 
 fn due(total: usize, first: usize, last: Option<usize>) -> bool {
     // No catch-up bursts when connectivity or stale candidates blocked a pick.
-    total.saturating_sub(first.max(last.map_or(0, |i| i + 1))) >= 31
+    total.saturating_sub(first.max(last.map_or(0, |i| i + 1))) >= 7
 }
 
 pub(super) fn pick(
