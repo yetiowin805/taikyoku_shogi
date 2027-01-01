@@ -11,6 +11,10 @@ earlier proposals, including experiments that have since run.
 Chariot Soldier and the front line credit together scored 70.7% ± 3.3 against ready captures alone at one second a move. Safe promotions
 added more, 58.9% ± 4.5. **Ready to test:** that last combination, which the policy_v7 roster does not have. The report says what the roster should show.
 
+[When is a piece worth more?](../benchmarks/piece_context_20270101/README.md) A Great General is worth about twice as much on a full board as
+on an empty one, and the score does not know. **Negative:** writing that into the score made 46.0% ± 2.0. **Still open:** learning from
+the difference between two moves on the same board.
+
 [What have we overlooked?](../benchmarks/overlooked_ideas_20270101/README.md) **Answered: nothing worth a new agent.** Eleven forgotten or untried ideas, including scores kept
 between moves, corrections learned during the search, better moves from unfinished depths and a refit of the tables on fresh games. Openings prepared with long searches scored
 56.5% ± 3.7, but agents do not play from a book, so they are kept as information only.
@@ -84,16 +88,9 @@ Its [search question](../benchmarks/policy_next_20261230/search.md) has an
   - **Can an evaluator learn from fresh players?** Two unlike agents that continue the same recorded board
     agree on a long-term favourite, by about 300 points. The network sees none of it. Next: a pilot on 2,000
     boards.
-- **Should identical pieces share evaluation features after promotion?** The
-  [policy_v5.1 tables](../src/eval/phase_table.rs) give original Hook Movers and
-  those created by promotion different preferred ranks. Great Generals show
-  a similar split. Both pairs have identical moves and promotion rights, so
-  the fit may be picking up how the position arose. In the next material or
-  piece-square fit, compare separate and pooled entries on held-out openings
-  and opponents. Check whether the differences survive after accounting for
-  game phase and square occupancy. Keep separate entries where promotion
-  rights differ, as with Free Kings. Pool only evaluator inputs and preserve
-  promotion history in the game state.
+- **Should identical pieces share evaluation features after promotion?** [**Answered: yes, and they now can.**](../benchmarks/piece_context_20270101/README.md)
+  The policy_v5.1 tables and both move-choosing networks are refitted with one entry for each of the nine kinds that
+  move alike whether original or promoted. `deploy/shared_history_agents.py` builds agents with them. Map those kinds to one label in every later fit.
 - [Which material values survive a change of playing style?](material-outcomes.md)
   In [4,146 self-play games](../benchmarks/piece_prices_20261226/README.md) from randomly
   altered positions, most current prices held at 100 ms a move. The same test at 15 ms was
