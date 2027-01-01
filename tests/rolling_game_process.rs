@@ -36,7 +36,8 @@ impl Fixture {
         fs::write(&p, r#"#!/usr/bin/env python3
 import json,sys,time,pathlib,os
 r=json.load(open(sys.argv[2])); root=pathlib.Path(sys.argv[0]).parent; name=pathlib.Path(sys.argv[0]).name
-(root/(name+'.started')).write_text(str(os.getpid()))
+# Rename so that a waiting test never reads the file before the pid is in it.
+t=root/(name+'.starting'); t.write_text(str(os.getpid())); t.rename(root/(name+'.started'))
 while not (root/(name+'.release')).exists(): time.sleep(.01)
 if (root/(name+'.crash')).exists(): sys.exit(7)
 c=r['config']
