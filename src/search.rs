@@ -3823,7 +3823,9 @@ fn leaf_score(
     let score = evaluate_with_ply(state, weights, ctx.ply);
     match &weights.ready_capture {
         // The first iteration's scores order the root moves, where a bound would mislead.
-        Some(r) if score.abs() < weights.mate_score / 2 && ctx.search_depth <= 1 => {
+        Some(r)
+            if r.early_stops && score.abs() < weights.mate_score / 2 && ctx.search_depth <= 1 =>
+        {
             r.adjust(state, weights, score, i32::MIN, i32::MAX)
         }
         Some(r) if score.abs() < weights.mate_score / 2 => {
@@ -4030,7 +4032,7 @@ fn quiesce_impl(
     let stand_pat = leaf_score(state, weights, alpha, beta, ctx);
     // What a capture adds to. The credit for ready captures goes once one is played, and
     // `stand_pat` may be only a bound.
-    let before_capture = if weights.ready_capture.is_some() {
+    let before_capture = if weights.ready_capture.is_some_and(|r| r.early_stops) {
         stand_pat.min(evaluate_with_ply(state, weights, ctx.ply))
     } else {
         stand_pat

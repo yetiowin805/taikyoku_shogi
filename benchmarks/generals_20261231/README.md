@@ -80,6 +80,9 @@ Generals alone. I would enter `all` first.
 
 ### A cheaper version
 
+**Off by default.** `ready_capture.early_stops` turns on everything here that can change a move. Without it an agent plays as it did before the
+change: on 119 boards and seven settings, all 833 searches gave the same move, score and node count as `9cc0305`, in 11% to 27% less time.
+
 Added 1 January 2027. The credit now stops as soon as the search window is settled, and keeps each slide as one line instead of a list of
 squares. Quiescence also compares a capture with the score without the credit, since the credit goes once the capture is played.
 
@@ -124,6 +127,24 @@ So a learned correction from such facts has 3 or 4 points left to find. What rem
 
 **Two hanging majors at once** stood out: the side to move can save only one, and lost about 0.7 of the second. Charging for it changed the move on
 1 of 40 boards and cost 15% of the speed, so I dropped it without a match.
+
+### Two more attempts that gained nothing
+
+Each played the agent with the credit as it is. The 200 ms games start from study games, the one-second games from holdout games.
+
+| Change | Time | Games | Score | Mean depth, against the opponent |
+|---|---:|---:|---:|---:|
+| After a quiet move, no capture search for a hanging major or a promotion | 200 ms | 240 | 54.8% ± 1.2 | 3.30, 2.80 |
+| The same, with [`safe_promotions`](../tree_blowups_20270101/README.md) | 1,000 ms | 74 | **49.5% ± 1.4** | 4.64, 3.98 |
+| No cap on what one capture can earn, instead of 900 points | 200 ms | 240 | **49.6% ± 1.1** | 2.94, 2.93 |
+
+**More depth is not worth much when it comes from skipping captures.** The credit and the capture search at quiet leaves mostly find the same captures. Dropping the
+search makes the agent 1.7 times as fast at depth 3 and keeps 41 of 48 moves, and it won fast games. At one second it searched 0.66 plies deeper and
+won nothing. I stopped that match at 74 of 134 planned games, so a gain or loss of about 20 Elo is still possible.
+
+**A more accurate credit did not play better.** On 840 boards, 10% of them hold 72% of the credit's squared error, and sweeps worth more than 900 points are the largest
+part. Without the cap the credits explain 74% of the gap to a depth-4 search instead of 69%, counting gaps up to 3,000 points. It still gained nothing in games.
+I would stop improving the score at the leaf here.
 
 ## Why captures predict wins
 
