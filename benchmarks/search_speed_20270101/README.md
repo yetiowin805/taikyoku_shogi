@@ -56,9 +56,27 @@ measured speed. If it points to a shift above 50, add games to the same pairings
 
 A more direct test is one agent on the new engine against itself on the old. It has no old gap to subtract, and its expected shift is the full 17.
 
+## Second round: answering checks
+
+When a side is down to its last royal and that royal is attacked, the search must try every move that could save it. It listed all legal moves, often more than 1,000, and threw most away. It now
+looks up which squares block that attack and lists only moves that land there, take the attacker or move the royal. **Moves, scores and node counts are identical at all 60 positions for all three agents timed.**
+
+| Agent | Depth | Time, all 60 | Level positions | Decided positions | Fastest case |
+|---|---|---|---|---|---|
+| Leader | 5 | ×0.90 [0.85, 0.95] | ×0.95 [0.91, 0.99] | ×0.86 [0.77, 0.96] | ×0.31 |
+| policy_v2 `Reply20H` | 4 | ×0.89 [0.83, 0.95] | ×0.95 [0.89, 0.99] | ×0.83 [0.72, 0.94] | ×0.25 |
+| v10, no policy | 3 | ×0.92 [0.85, 0.98] | ×0.97 [0.89, 1.01] | ×0.87 [0.75, 0.99] | ×0.28 |
+
+**The average hides two kinds of position.** Most gain nothing: the median is ×0.99 for the leader. In 8 of 60, where a last royal is being hunted, the search takes 31% to 84% of the time. Level means a score
+within 1,800. The extra depth comes when a mate is near, but usually for a game already decided, so I would expect less than the 6 Elo that the average converts to. Every generation gains about the same.
+
+Main is `5232c90` and the candidate has the same engine source as this report's commit. The leader keeps the faster of two runs. `tables.py check_answers` prints the table.
+
 ## What did not help
 
 - **Keeping each piece's attacks from the root** to answer "is this square attacked?" gave the right answers but was 1% to 4% slower in two versions. Most checks end at the first attacker.
+- **Taking the static score of a leaf before looking for captures** saved about 10% of nodes but no measurable time, and changed one of 60 results, so I dropped it.
+- **In level games no single large cost is left.** After the two rounds the largest are quiescence's capture lists (17%), attack tests (13%) and making moves (12%), each spread over many small steps.
 
 ## Where to look next
 

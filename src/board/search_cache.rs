@@ -11,6 +11,25 @@ use std::sync::{Arc, OnceLock};
 
 const SQUARES: usize = 36 * 36;
 type Mask = [u64; 21];
+/// A set of board squares.
+#[derive(Clone)]
+pub(crate) struct SquareSet(Mask);
+
+impl SquareSet {
+    pub(crate) fn contains(&self, pos: Position) -> bool {
+        let index = pos.to_index();
+        self.0[index / 64] >> (index % 64) & 1 != 0
+    }
+
+    fn indices(&self) -> impl Iterator<Item = usize> + '_ {
+        self.0.iter().enumerate().flat_map(|(word, &bits)| {
+            let rest = |bits: u64| (bits != 0).then_some(bits);
+            std::iter::successors(rest(bits), move |bits| rest(bits & (bits - 1)))
+                .map(move |bits| word * 64 + bits.trailing_zeros() as usize)
+        })
+    }
+}
+
 type Entry<T> = OnceLock<Box<Recorded<T>>>;
 
 /// Copies of a working board share what was learned about the root. Each keeps
@@ -26,6 +45,16 @@ struct Root {
     targets: Vec<Entry<Vec<Position>>>,
     attacks: Vec<Entry<bool>>,
     captures: OnceLock<RootCaptures>,
+    reach: OnceLock<RootReach>,
+}
+
+/// For each square, the root pieces that can land on it or sweep over it, and
+/// those whose moves depend on it. Both are sets of origins.
+struct RootReach {
+    arrivals: Vec<Mask>,
+    readers: Vec<Mask>,
+    /// Multi-leg movers, which are not followed here.
+    unlisted: Mask,
 }
 
 /// Capturing landings of every root piece that moves in a single leg, and for
@@ -61,6 +90,7 @@ impl Board {
                 targets: (0..SQUARES).map(|_| OnceLock::new()).collect(),
                 attacks: (0..4 * SQUARES).map(|_| OnceLock::new()).collect(),
                 captures: OnceLock::new(),
+                reach: OnceLock::new(),
             }),
             changed: [0; 21],
         }));
@@ -76,6 +106,43 @@ impl Board {
 
     pub(crate) fn known_captures(&self) -> Option<KnownCaptures<'_>> {
         self.search_cache.as_ref().map(|cache| cache.captures())
+    }
+
+    /// The squares that `piece` looks at when it attacks `target`. While they
+    /// all stay as they are, so does the attack.
+    pub(crate) fn squares_behind_check(&self, piece: &Piece, target: Position) -> SquareSet {
+        let view = RecordingBoard::new(self, [0; 21]);
+        let attacks =
+            is_position_attacked_by_piece_iter(&view, target, std::iter::once(piece), true);
+        debug_assert!(attacks);
+        let found = view.record(());
+        SquareSet(if found.reusable {
+            found.reads
+        } else {
+            [u64::MAX; 21]
+        })
+    }
+
+    /// Origins of all pieces that may be able to land on one of these squares
+    /// or take what stands there. Some of them cannot.
+    pub(crate) fn pieces_reaching(
+        &self,
+        squares: &SquareSet,
+        others: &[Position],
+    ) -> Option<SquareSet> {
+        let cache = self.search_cache.as_ref()?;
+        let known = cache
+            .root
+            .reach
+            .get_or_init(|| RootReach::new(&cache.root.board));
+        let mut able = cache.readers_changed(&known.readers, known.unlisted);
+        let others = others.iter().map(Position::to_index);
+        for square in squares.indices().chain(others) {
+            for (a, b) in able.iter_mut().zip(&known.arrivals[square]) {
+                *a |= b;
+            }
+        }
+        Some(SquareSet(able))
     }
 
     /// Recompute the bit on every square write, including replacements,
@@ -110,21 +177,25 @@ impl SearchCache {
             .root
             .captures
             .get_or_init(|| RootCaptures::new(&self.root.board));
-        let mut stale = known.unlisted;
+        KnownCaptures {
+            landings: &known.landings,
+            stale: self.readers_changed(&known.readers, known.unlisted),
+        }
+    }
+
+    /// `stale` and every origin that depends on a square that has changed.
+    fn readers_changed(&self, readers: &[Mask], mut stale: Mask) -> Mask {
         for (word, &changed) in self.changed.iter().enumerate() {
             let mut rest = changed;
             while rest != 0 {
                 let square = word * 64 + rest.trailing_zeros() as usize;
                 rest &= rest - 1;
-                for (a, b) in stale.iter_mut().zip(&known.readers[square]) {
+                for (a, b) in stale.iter_mut().zip(&readers[square]) {
                     *a |= b;
                 }
             }
         }
-        KnownCaptures {
-            landings: &known.landings,
-            stale,
-        }
+        stale
     }
 
     fn targets(&self, piece: &Piece) -> Option<&[Position]> {
@@ -188,18 +259,70 @@ impl SearchCache {
     }
 }
 
+/// Whatever stands on a changed square is not the piece that was there.
+fn own_squares() -> Vec<Mask> {
+    (0..SQUARES)
+        .map(|square| {
+            let mut own = [0; 21];
+            own[square / 64] = 1 << (square % 64);
+            own
+        })
+        .collect()
+}
+
+/// Add an origin to the readers of every square that its answer depends on.
+fn add_reader(readers: &mut [Mask], reads: &Mask, origin: usize) {
+    for (i, &reads) in reads.iter().enumerate() {
+        let mut rest = reads;
+        while rest != 0 {
+            readers[i * 64 + rest.trailing_zeros() as usize][origin / 64] |= 1 << (origin % 64);
+            rest &= rest - 1;
+        }
+    }
+}
+
+impl RootReach {
+    fn new(root: &Board) -> Self {
+        let mut reach = Self {
+            arrivals: vec![[0; 21]; SQUARES],
+            readers: own_squares(),
+            unlisted: [0; 21],
+        };
+        for piece in root.squares.iter().flatten() {
+            let origin = piece.position.to_index();
+            let (word, bit) = (origin / 64, 1u64 << (origin % 64));
+            let config = MovementConfig::for_piece(piece);
+            let view = RecordingBoard::new(root, [0; 21]);
+            let multi_leg = crate::game_state::has_multi_leg_moves(piece);
+            let targets = if multi_leg {
+                Vec::new()
+            } else {
+                MovementGenerator::generate_targets(piece, &view, &config.capabilities)
+            };
+            let found = view.record(targets);
+            if multi_leg || !found.reusable {
+                reach.unlisted[word] |= bit;
+                continue;
+            }
+            add_reader(&mut reach.readers, &found.reads, origin);
+            for &to in &found.value {
+                reach.arrivals[to.to_index()][word] |= bit;
+                if MovementConfig::uses_capturing_range(piece, piece.position, to) {
+                    for over in crate::path_utils::path_positions(piece.position, to) {
+                        reach.arrivals[over.to_index()][word] |= bit;
+                    }
+                }
+            }
+        }
+        reach
+    }
+}
+
 impl RootCaptures {
     fn new(root: &Board) -> Self {
         let mut landings = vec![Box::default(); SQUARES];
         let mut unlisted = [0; 21];
-        // Whatever stands on a changed square is not the piece that was there.
-        let mut readers: Vec<Mask> = (0..SQUARES)
-            .map(|square| {
-                let mut own = [0; 21];
-                own[square / 64] = 1 << (square % 64);
-                own
-            })
-            .collect();
+        let mut readers = own_squares();
         for piece in root.squares.iter().flatten() {
             let square = piece.position.to_index();
             let (word, bit) = (square / 64, 1u64 << (square % 64));
@@ -220,12 +343,7 @@ impl RootCaptures {
                 unlisted[word] |= bit;
                 continue;
             }
-            for (i, mut rest) in found.reads.into_iter().enumerate() {
-                while rest != 0 {
-                    readers[i * 64 + rest.trailing_zeros() as usize][word] |= bit;
-                    rest &= rest - 1;
-                }
-            }
+            add_reader(&mut readers, &found.reads, square);
             landings[square] = found.value.into();
         }
         Self {

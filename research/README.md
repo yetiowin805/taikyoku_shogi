@@ -42,6 +42,7 @@ price below, scored 58.2% ± 3.4 at 100 ms and 57.0% ± 3.7 at 300 ms in whole g
 
 [How much faster can the policy search be?](../benchmarks/search_speed_20270101/README.md) **Done, pending an engine update.**
 The leader searches 36% more positions a second, worth about 17 Elo by conversion. Agents before policy_v3 gain almost nothing.
+A second round answers checks on a last royal up to three times faster with identical moves, for every generation. Level games gain little from it.
 
 [Which quiet moves does the search miss?](../benchmarks/quiet_search_20261231/README.md) **One setting ready to test.**
 Another ply is worth about 75 Elo, and finding every quiet reply at most 16. Sixteen search rules and a policy retrained with better

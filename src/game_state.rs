@@ -1347,6 +1347,51 @@ impl GameState {
         );
     }
 
+    /// Legal moves that could help, in the usual order: those that land on one
+    /// of `squares` or can take something on one of `marks`. Royals, pieces that
+    /// promote to one, and Free Eagles give all their moves.
+    pub(crate) fn generate_moves_helping(
+        &self,
+        marks: &[Position],
+        squares: &crate::board::SquareSet,
+    ) -> Vec<Move> {
+        let mut moves = Vec::new();
+        let able = self.board.pieces_reaching(squares, marks);
+        for piece in self.board.pieces_by_color(self.current_turn) {
+            let kind = piece.piece_type;
+            let pieces = std::slice::from_ref(piece);
+            if kind.is_royal() || kind.promotes_to().is_some_and(|kind| kind.is_royal()) {
+                self.generate_for_pieces(pieces, LegalMoveGen::All, None, &mut moves);
+            } else if able
+                .as_ref()
+                .is_none_or(|able| able.contains(piece.position))
+            {
+                let sweeps = crate::attack_utils::capturing_range_directions(piece) != 0;
+                let wanted = |via: Option<Position>, to: Position| {
+                    squares.contains(to)
+                        || marks.iter().any(|&mark| {
+                            mark == to
+                                || via == Some(mark)
+                                || (sweeps
+                                    && crate::search::square_on_capture_path(
+                                        piece.position,
+                                        to,
+                                        mark,
+                                    ))
+                        })
+                };
+                self.generate_wanted_for_pieces(
+                    pieces,
+                    LegalMoveGen::All,
+                    None,
+                    wanted,
+                    &mut moves,
+                );
+            }
+        }
+        moves
+    }
+
     /// Generate legal moves only for the specified pieces
     pub fn generate_legal_moves_for_pieces(&self, pieces: &[Piece]) -> Vec<Move> {
         let mut moves = Vec::new();
@@ -1371,6 +1416,19 @@ impl GameState {
         pieces: &[Piece],
         mode: LegalMoveGen,
         known: Option<crate::board::KnownCaptures<'_>>,
+        moves: &mut Vec<Move>,
+    ) {
+        self.generate_wanted_for_pieces(pieces, mode, known, |_, _| true, moves);
+    }
+
+    /// `wanted` takes the square between two legs, if any, and the landing. It
+    /// may leave out moves, except those of a Free Eagle.
+    fn generate_wanted_for_pieces(
+        &self,
+        pieces: &[Piece],
+        mode: LegalMoveGen,
+        known: Option<crate::board::KnownCaptures<'_>>,
+        wanted: impl Fn(Option<Position>, Position) -> bool,
         moves: &mut Vec<Move>,
     ) {
         #[cfg(feature = "search-profile")]
@@ -1458,6 +1516,9 @@ impl GameState {
                                 {
                                     continue;
                                 }
+                                if !wanted(None, *target) {
+                                    continue;
+                                }
                                 self.push_standard_moves(moves, piece, *target);
                                 self.mark_standard_route_seen(
                                     piece,
@@ -1503,6 +1564,9 @@ impl GameState {
                                     intermediate,
                                     second_captures_only,
                                     |target| {
+                                        if !wanted(Some(intermediate), target) {
+                                            return;
+                                        }
                                         if !capability.allows_two_step_continuation(
                                             &self.board,
                                             piece.position,
@@ -1564,7 +1628,9 @@ impl GameState {
                                     captures_only,
                                 );
                             for target in potential_targets {
-                                self.push_standard_moves(moves, piece, target);
+                                if wanted(None, target) {
+                                    self.push_standard_moves(moves, piece, target);
+                                }
                             }
                         }
                     }
@@ -1585,7 +1651,9 @@ impl GameState {
                     self.board.standard_targets(piece)
                 };
                 for &target in potential_targets.iter() {
-                    self.push_standard_moves(moves, piece, target);
+                    if wanted(None, target) {
+                        self.push_standard_moves(moves, piece, target);
+                    }
                 }
             }
         }

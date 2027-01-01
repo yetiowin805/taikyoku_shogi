@@ -131,7 +131,7 @@ pub(super) fn quiesce_move_looks_path_or_multileg(state: &GameState, mv: &Move) 
 /// Membership in the existing path iterator, excluding the origin. For an
 /// off-ray destination that iterator stops when either varying axis passes it;
 /// preserve that behavior rather than requiring a valid straight move here.
-pub(super) fn square_on_capture_path(from: Position, to: Position, square: Position) -> bool {
+pub(crate) fn square_on_capture_path(from: Position, to: Position, square: Position) -> bool {
     let file = i16::from(square.file()) - i16::from(from.file());
     let rank = i16::from(square.rank()) - i16::from(from.rank());
     let step = file.abs().max(rank.abs());
