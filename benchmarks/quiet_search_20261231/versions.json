@@ -1,0 +1,108 @@
+{
+  "ablation": [
+    {"name": "base", "model": "rank1", "sw": "", "ms": 10000, "plus": 0},
+    {"name": "rw", "model": "rank1", "sw": "rw=1", "ms": 10000, "plus": 0},
+    {"name": "rc", "model": "rank1", "sw": "rc=1", "ms": 10000, "plus": 0},
+    {"name": "rn", "model": "rank1", "sw": "rn=1", "ms": 10000, "plus": 0},
+    {"name": "pw", "model": "rank1", "sw": "pw=60", "ms": 10000, "plus": 0},
+    {"name": "ow", "model": "rank1", "sw": "ow=30,xw=60", "ms": 10000, "plus": 0},
+    {"name": "il", "model": "rank1", "sw": "il=1", "ms": 10000, "plus": 0},
+    {"name": "nn", "model": "rank1", "sw": "nn=1", "ms": 10000, "plus": 0},
+    {"name": "nf", "model": "rank1", "sw": "nf=1", "ms": 10000, "plus": 0},
+    {"name": "ng", "model": "rank1", "sw": "ng=1", "ms": 10000, "plus": 0},
+    {"name": "deep", "model": "rank1", "ms": 12000},
+    {"name": "plain", "model": "no_shortlist", "ms": 8000}
+  ],
+  "equal_time": [
+    {"name": "base", "model": "rank1", "sw": "", "bank": 35000},
+    {"name": "base2", "model": "rank1", "sw": "", "bank": 35000},
+    {"name": "pw60", "model": "rank1", "sw": "pw=60", "bank": 35000},
+    {"name": "pwall", "model": "rank1", "sw": "pw=3000", "bank": 35000},
+    {"name": "tail", "model": "rank1", "sw": "tl=150,tr=3,ts=2", "bank": 35000},
+    {"name": "tail6", "model": "rank1", "sw": "tl=60,tr=3,ts=6", "bank": 35000},
+    {"name": "rn", "model": "rank1", "sw": "rn=1", "bank": 35000},
+    {"name": "rk8", "model": "rank1", "sw": "rk=8", "bank": 35000},
+    {"name": "tg", "model": "rank1", "sw": "tg=150,at=7,kr=0", "bank": 35000},
+    {"name": "df", "model": "rank1", "sw": "df=150,at=7,kr=0", "bank": 35000},
+    {"name": "nb", "model": "rank1", "sw": "nb=60", "bank": 35000},
+    {"name": "nt", "model": "rank1", "sw": "nt=4", "bank": 35000},
+    {"name": "cx", "model": "rank1", "sw": "cx=6,cs=2", "bank": 35000},
+    {"name": "mv", "model": "rank1", "sw": "mv=1", "bank": 35000}
+  ],
+  "final_check": [
+    {"name": "base", "model": "rank1", "sw": "", "bank": 35000},
+    {"name": "vi60", "model": "rank1", "sw": "vi=60", "bank": 35000},
+    {"name": "vi60o", "model": "rank1", "sw": "vi=60,vo=1", "bank": 35000},
+    {"name": "ao", "model": "rank1", "sw": "ao=200,ae=40", "bank": 35000},
+    {"name": "tail", "model": "rank1", "sw": "tl=150,tr=3,ts=2", "bank": 35000},
+    {"name": "vitail", "model": "rank1", "sw": "vi=60,tl=150,tr=3,ts=2", "bank": 35000},
+    {"name": "base60", "model": "rank1", "ms": 2600}
+  ],
+  "collapses": [
+    {"name": "base", "model": "rank1", "plus": 2, "ms": 9000},
+    {"name": "pw60", "model": "rank1", "sw": "pw=60", "plus": 0, "ms": 9000},
+    {"name": "pwall", "model": "rank1", "sw": "pw=3000", "plus": 0, "ms": 9000},
+    {"name": "ow", "model": "rank1", "sw": "ow=30,xw=60", "plus": 0, "ms": 9000},
+    {"name": "il", "model": "rank1", "sw": "il=1", "plus": 0, "ms": 9000},
+    {"name": "nn", "model": "rank1", "sw": "nn=1", "plus": 0, "ms": 9000},
+    {"name": "nf", "model": "rank1", "sw": "nf=1", "plus": 0, "ms": 9000},
+    {"name": "hc", "model": "rank1", "sw": "hc=1", "plus": 0, "ms": 9000},
+    {"name": "ng", "model": "rank1", "sw": "ng=1", "plus": 0, "ms": 9000},
+    {"name": "cx", "model": "rank1", "sw": "cx=6,cs=2", "plus": 0, "ms": 9000},
+    {"name": "tail", "model": "rank1", "sw": "tl=150,tr=3,ts=2", "plus": 0, "ms": 9000},
+    {"name": "plain", "model": "no_shortlist", "plus": 0, "ms": 9000}
+  ],
+  "claims": [
+    {"name": "base", "model": "rank1", "sw": "", "bank": 35000},
+    {"name": "tail", "model": "rank1", "sw": "tl=150,tr=3,ts=2", "bank": 35000},
+    {"name": "mv", "model": "rank1", "sw": "mv=1", "bank": 35000},
+    {"name": "pwall", "model": "rank1", "sw": "pw=3000", "bank": 35000},
+    {"name": "mates", "model": "rank1_mates", "bank": 35000},
+    {"name": "mates_mv", "model": "rank1_mates", "sw": "mv=1", "bank": 35000}
+  ],
+  "losses": [
+    {"name": "base", "model": "rank1", "sw": "", "bank": 35000},
+    {"name": "recheck", "model": "rank1", "sw": "mv=1,mr=1", "bank": 35000},
+    {"name": "mates", "model": "rank1_mates", "sw": "", "bank": 35000},
+    {"name": "mates_recheck", "model": "rank1_mates", "sw": "mv=1,mr=1", "bank": 35000},
+    {"name": "mr", "model": "rank1", "sw": "mr=1", "bank": 35000}
+  ],
+  "losses_judge": [
+    {"name": "truth", "model": "no_shortlist_mates", "ms": 6000, "depth": 8}
+  ],
+  "judges": [
+    {"name": "wide", "model": "rank1_nq", "sw": "pw=60,ow=30,xw=60", "ms": 3000, "depth": 9},
+    {"name": "plain", "model": "no_shortlist", "ms": 3000, "depth": 9}
+  ],
+  "match_rules": [
+    {"name": "base", "model": "rank1"},
+    {"name": "adj", "model": "rank1_nq", "sw": "pw=60", "ms": 3000, "depth": 9},
+    {"name": "tail", "model": "rank1", "sw": "tl=150,tr=3,ts=2"},
+    {"name": "check", "model": "rank1", "sw": "vi=60,sb=60"},
+    {"name": "both", "model": "rank1", "sw": "vi=60,sb=60,tl=150,tr=3,ts=2"}
+  ],
+  "match_tail_two_seconds": [
+    {"name": "base", "model": "rank1", "inc": 2000},
+    {"name": "adj", "model": "rank1_nq", "sw": "pw=60", "ms": 3000, "depth": 9},
+    {"name": "tail2s", "model": "rank1", "inc": 2000, "sw": "tl=150,tr=3,ts=2"}
+  ],
+  "match_four_times": [
+    {"name": "base", "model": "rank1"},
+    {"name": "adj", "model": "rank1_nq", "sw": "pw=60", "ms": 3000, "depth": 9},
+    {"name": "time4", "model": "rank1", "inc": 4000}
+  ],
+  "match_policy": [
+    {"name": "base", "model": "rank1"},
+    {"name": "adj", "model": "rank1_nq", "sw": "pw=60", "ms": 3000, "depth": 9},
+    {"name": "new", "model": "retrained", "sw": "pr=2"},
+    {"name": "pack", "model": "retrained", "sw": "pr=2,xw=45,pw=15,qa=15,qb=15,mr=1"}
+  ],
+  "labels": [
+    {"name": "rank1", "model": "rank1", "sw": ""},
+    {"name": "b", "model": "rank1", "sw": "pw=60", "depth": 3, "wide": 60, "last": 20, "win": 200}
+  ],
+  "test_labels": [
+    {"name": "rank1", "model": "rank1", "sw": ""},
+    {"name": "b", "model": "rank1", "sw": "pw=60", "depth": 4, "wide": 60, "last": 20, "win": 200}
+  ]
+}

@@ -25,6 +25,11 @@ nothing once safe squares are counted. The new search rules target quiet Shitenn
 They scored 53.6% ± 0.9 at 800 ms a move from positions where a last royal first meets one, worth about 8 Elo over
 whole games. The live cohort is `policy_v5.1`. The earlier report uses the provisional v6 name.
 
+[Which quiet moves does the search miss?](../benchmarks/quiet_search_20261231/README.md) **One setting ready to test.**
+Another ply is worth about 75 Elo, and finding every quiet reply at most 16. Sixteen search rules and a policy retrained with better
+inputs gained nothing at equal time. The leaders throw away about 1 game in 30 by believing a false forced loss, and the opt-in
+`recheck_losses` saves about 9 Elo of that. The defended-capture bug in the policy's inputs is real but worth nothing to fix.
+
 [What is a Shitennou worth?](../benchmarks/royal_attack_20261231/README.md) **Ready to test.** About 1,200 points
 once the enemy is on its last royal and 300 before that, against a flat price of 600. Agents with the conditional price
 scored 57.1% ± 1.9 at 100 ms a move from 100 fresh starts. The price is an opt-in setting and costs no time. Rules for the
