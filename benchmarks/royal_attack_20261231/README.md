@@ -14,6 +14,9 @@ I mostly fixed the first and reduced the other two, yet every match came out clo
 
 All errors are standard errors.
 
+**Update, 1 January:** in [whole games](../royal_gains_20270101/README.md) this price alone came out even. Together with a higher price for
+Chariot Soldiers it gained about 50 Elo, so test the two together.
+
 ## Recommendations
 
 1. **Test the conditional price at 1+1.** `deploy/policy_v6_agents.py` builds it, see [below](#build-the-agents). Try two agents on the best mate-aware parent:
@@ -221,11 +224,11 @@ royal, and `spare` for each one while it has another. It works on v10 agents, wi
 policy_v5.1, though I have not played it with those tables. It moves the strategic score only, so exchanges and pruning still use 600.
 
 ```sh
-python3 deploy/policy_v6_agents.py RUN OUTPUT pol5_6CmW10_Reply20H_NQF_Both_ExactDeep --price 600 -300
+python3 deploy/policy_v6_agents.py RUN OUTPUT pol5_6CmW10_Reply20H_NQF_Both_ExactDeep --price 600 -300 200
 ```
 
 `RUN` is a tournament run whose `state.json` lists the parent. The trial also gets the mates if its parent lacks them, so name a mate-aware
-parent to test the price alone. The engine chose the same move, score and node count as the lab version in all 120 positions I tried at depth 3. For the cost I searched 60
+parent to test the prices alone. The third number is the later Chariot Soldier price. Use 0 for the agent studied here. The engine chose the same move, score and node count as the lab version in all 120 positions I tried at depth 3. For the cost I searched 60
 positions to depth 4 with the price at zero, six times, against the parent.
 
 ## Reproduce

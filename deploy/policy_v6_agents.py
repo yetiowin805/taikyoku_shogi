@@ -52,7 +52,8 @@ def cohort(models, parents, price=None):
             raise ValueError(f"Unexpected policy parent: {parent_id}")
         added = [] if policy.get("shitennou_mates") else ["Mates"]
         if price:
-            added.append("Price{}s{}".format(*price).replace("-", "m"))
+            last, spare, soldier = price
+            added.append(f"Price{last}s{spare}c{soldier}".replace("-", "m"))
         if not added or model["weights"].get("shitennou_price"):
             raise ValueError(f"{parent_id} already has these settings")
         nnue = model["weights"]["nnue"]
@@ -60,7 +61,7 @@ def cohort(models, parents, price=None):
         policy["shitennou_mates"] = True
         name = model["name"] = "_".join(["pol6", parent_id.split("_", 1)[1], *added])
         if price:
-            model["weights"]["shitennou_price"] = dict(zip(("last", "spare"), price, strict=True))
+            model["weights"]["shitennou_price"] = dict(last=last, spare=spare, soldier=soldier)
             model["weights"]["weight_seed"] = int(hashlib.sha256(name.encode()).hexdigest()[:12], 16)
         yield GENERATION, model
 
@@ -123,9 +124,10 @@ def main():
     parser.add_argument(
         "--price",
         type=int,
-        nargs=2,
-        metavar=("LAST", "SPARE"),
-        help="points for a Shitennou against a last royal, and for each one against a spare; tested at 600 -300",
+        nargs=3,
+        metavar=("LAST", "SPARE", "SOLDIER"),
+        help="points for a Shitennou against a last royal, for each one against a spare, "
+        "and for each Chariot Soldier against a last royal; tested at 600 -300 200",
     )
     parser.add_argument(
         "--ready", choices=(*READY, "promotions"), help="what to credit; tested on pol5's Both_ExactDeep"
