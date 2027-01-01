@@ -72,20 +72,17 @@ impl MoveFeed {
         Self::untested(state, weights, moves, ctx, hash_move, refutation, None)
     }
 
-    /// The answers to a check, given every legal move.
+    /// The answers to a check.
     pub(super) fn evasions(
         state: &GameState,
         weights: &EvalWeights,
-        mut moves: Vec<Move>,
         ctx: &SearchContext,
         hash_move: Option<MoveKey>,
     ) -> Self {
         let check = evasion::Check::find(state);
-        if let Some(check) = &check {
-            moves.retain(|mv| {
-                check.may_resolve(state, mv) || super::capture_takes_last_enemy_royal(state, mv)
-            });
-        }
+        let moves = check
+            .as_ref()
+            .map_or_else(|| state.generate_legal_moves(), |check| check.moves(state));
         Self::untested(state, weights, moves, ctx, hash_move, None, Some(check))
     }
 
@@ -284,7 +281,7 @@ mod tests {
                     prefer_tt_move(&mut want, hash);
                     let feed = if checked {
                         checks += 1;
-                        MoveFeed::evasions(state, &weights, all.clone(), ctx, hash)
+                        MoveFeed::evasions(state, &weights, ctx, hash)
                     } else {
                         policy_v3::prefer_refutation(&mut want, hash, ctx, ply);
                         let feed = MoveFeed::captures(state, &weights, all.clone(), ctx, hash);
