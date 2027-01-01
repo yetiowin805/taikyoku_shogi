@@ -17,10 +17,10 @@ Answers [the range capturer brief](../policy_four_20261231/generals.md). Adds on
 
 | Priority | Proposal | What it could be worth | Status |
 |---|---|---|---|
-| 1 | Enter the parent with [`ready_capture`](#the-engine-option) in the tournament | About 85 Elo from the one-second games below (95% range 45 to 130). The full 200 ms games say about 200, and the gain may shrink with more time | Built. Needs the merge and a 1+1 test |
-| 2 | Make the credit cheaper | It searches a third fewer positions a second (Great Generals alone: 5% fewer). Winning all of that back would be like 1.5 times the time, up to 60 Elo at fast controls | Not built. Finding attacked majors is most of the cost |
-| 3 | Learn the leaf correction from depth-4 scores | Two simple facts explain 42% of what deeper search adds. A small tree model with more captures and ready promotions reached 55% | Offline fit only. Needs a cheap way to compute the facts |
-| 4 | Price a Vice General near 400 | Unknown. Removing one costs its owner 376 ± 49 points after 60 plies, against a price of 577 | One setting, no match played |
+| 1 | Enter the parent with [`ready_capture`](#the-engine-option) in the tournament | About 85 Elo from the one-second games below (95% range 45 to 130). The full 200 ms games say about 200, and the gain may shrink with more time | Built, and in the tournament since 1 January |
+| Done | Make the credit cheaper | At most about 20 Elo: winning back all of the lost speed is half a doubling, and [a doubling is worth about 38 Elo](../quiet_search_20261231/README.md) at tournament time | [Built](#a-cheaper-version). No measurable gain in 240 fast games |
+| Stop | Learn the leaf correction from depth-4 scores | Almost nothing. The credits already capture [nearly all that such facts can explain](#is-there-more-to-learn-at-the-leaf) | Dropped |
+| Low | Price a Vice General near 400 | 51.4% ± 1.1 in 239 fast games: between a small loss and about 25 Elo | No clear gain. Not worth a tournament place yet |
 | Stop | A dearer Great General, a bonus for advancing, a guarded back rank term, a longer root shortlist for generals | None gained anything | Covered below |
 
 These Elo figures are rough. They turn a score into Elo directly, and the one-second games were mostly cut off and scored on material, which pulls scores toward 50%.
@@ -77,6 +77,50 @@ python3 deploy/policy_v6_agents.py RUN OUTPUT $parent --ready all       # or: --
 
 builds a trial of the rank 1 agent and a manifest that pairs it with its parent. `all` counts everything, and `generals` counts Great
 Generals alone. I would enter `all` first.
+
+### A cheaper version
+
+Added 1 January 2027. The credit now stops as soon as the search window is settled, and keeps each slide as one line instead of a list of
+squares. Quiescence also compares a capture with the score without the credit, since the credit goes once the capture is played.
+
+| Boards | Depth | Setting | Positions searched | Total time |
+|---|---:|---|---:|---:|
+| 88 logged boards | 3 | Option off | 2.84 million | 21.1 s |
+| | | Merged version | 2.93 million | 34.8 s |
+| | | **Cheaper version** | 2.56 million | **27.5 s** |
+| 36 logged boards | 4 | Merged version | 3.14 million | 46.2 s |
+| | | **Cheaper version** | 2.50 million | **35.6 s** |
+| 59 turns of [the two blowup games](../policy_v6_qsearch/README.md) | 2 | Majors only, merged | 1.68 million | 15.7 s |
+| | | **Majors only, cheaper** | 1.64 million | **7.8 s** |
+| | | `light` credits, merged | 1.09 million | 10.4 s |
+| | | **`light` credits, cheaper** | 1.05 million | **10.7 s** |
+| | | `all`, merged | 1.14 million | 12.3 s |
+| | | **`all`, cheaper** | 1.06 million | **11.3 s** |
+
+These are single runs on a shared machine with other matches running, so small time differences mean nothing. It played the same move on 75 of the 88 boards and 31 of the 36. At 200 ms a move it scored **51.2% ± 1.3** against the merged version over 240 games.
+That rules out a large loss and is too few games to show a gain this small.
+
+**An early stop can spoil the next depth.** My first version returned limits everywhere. In the first iteration those scores order the root moves, and at
+slot 22081, ply 72, the spoiled order took 66,003 positions at depth 2 instead of 13,721. The first iteration now gets exact scores,
+and that turn takes 12,157. The blowups of the majors-only setting remain. They have another cause.
+
+### Is there more to learn at the leaf?
+
+I compared the static score with the option's own depth-4 search again, on 415 logged boards and on 404 boards after one more random move, which
+looks more like where a search stops. Both come from about 229 games.
+
+| Share of the difference explained | Logged boards | After a random move |
+|---|---:|---:|
+| The three credits, as set | 53% | 72% |
+| The same three, refitted | 54% | 72% |
+| With 20 more facts: second and smaller captures, safe promotions, threats to royals, the enemy's majors | 56% | 76% |
+| A small tree model with all of them | 50% | 74% |
+| A depth-2 search | 80% | 91% |
+
+So a learned correction from such facts has 3 or 4 points left to find. What remains needs search. This judge uses the credits itself, which favors them.
+
+**Two hanging majors at once** stood out: the side to move can save only one, and lost about 0.7 of the second. Charging for it changed the move on
+1 of 40 boards and cost 15% of the speed, so I dropped it without a match.
 
 ## Why captures predict wins
 
@@ -143,7 +187,7 @@ I tried the one signal that held up as a bonus: 8% of the enemy value on each ge
 It may be worth more early and when the enemy has none (1,035 ± 57 against 894 ± 83 after 60 plies). Neither difference is clear.
 
 **A Vice General may cost too much.** The same test on 331 boards gave 516 ± 22 points after 8 plies and only 376 ± 49 after 60, against
-a price of 577. Unlike the Great General, its value fades. A price near 400 is worth one match.
+a price of 577. Unlike the Great General, its value fades. But a price of 400 scored 51.4% ± 1.1 over 239 games against the same agent with the usual price.
 
 **Decline the trade.** Of 1,770 Great Generals taken after moving, 1,376 fell to the reply to their own move, after a
 median last sweep of 1,322 points. That is mostly deliberate. I replayed 245 such trades worth 500 to 1,700 points, once as
@@ -226,7 +270,7 @@ The number of games was fixed before the start. I looked at the score twice on t
   that shows only in the mating phase would be invisible. Material was counted with the general at 855, which is slightly unfair
   to the dearer price: its extra generals would add about 140 points a game to a lead of −44.
 - **One family of players.** The recorded games, the replays and the judge of the missed moves share prices and most of the search.
-- **Vice Generals** were only tested by [taking them away](#what-is-a-general-worth), at about depth 2. I played no match with a lower price.
+- **Vice Generals** were tested by [taking them away](#what-is-a-general-worth), at about depth 2, and in one short match at a lower price.
   In the records, 70% of the 511 lost were taken where they stood, most often by a Great General.
 - **Many comparisons.** I looked at about 27 facts about each general. Treat a lone t of 2 or 3 as a lead.
 - The coefficient of 8% came from the placement test. The match boards were not used there, but some come from the same games.
@@ -274,6 +318,9 @@ tail -n +2 "$lab/vice_arms.csv" | cut -d, -f1,2 | uniq | tr , ' ' > vice.txt
 LAB_PIECE=vice $probe garms net.json games.jsonl vice.txt fast.json 60 60 0 > vice_arms.csv
 ```
 
+[`speed.patch`](speed.patch) adds the tools of the cheaper version to a checkout of this revision: `cmp` times models on given boards, `duel` plays two
+checkpoints against each other, and `facts` writes `leaf_facts.csv`. `weights.ready_old` in a checkpoint selects the version merged in #372.
+
 The replays stop when you stop them. I played the first 325 boards of `arms.txt` and 261 of `trades.txt`, a few minutes at a time
 on four cores. Timed searches vary, so expect the averages and not the exact games.
 
@@ -284,6 +331,8 @@ on four cores. Timed searches vary, so expect the averages and not the exact gam
 | `trades.csv.xz` | recorded trade, played or declined. `l` is the lead without Great Generals, `g` their difference |
 | `matches.csv` | match game |
 | `ready.csv` | board with its score at once and at depth 4, and each side's best captures by kind |
+| `ready_speed.csv` | search of the merged and the cheaper credit |
+| `leaf_facts.csv.xz` | board with its static and searched scores, and 14 facts about each side |
 | `vice_arms.csv` | board played on with a Vice General left or removed |
 | `ready_matches.csv` | match game of the ready capture study. `shared` marks games played while another match ran |
 | `overlook.csv`, `root_width.csv`, `recheck.csv` | turn checked for a better general move, the longer shortlist, and longer searches |
