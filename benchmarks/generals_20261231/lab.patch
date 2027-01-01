@@ -17,10 +17,10 @@ index 880b24d..dbdcfdd 100644
  lto = false
 diff --git a/src/bin/value_lab.rs b/src/bin/value_lab.rs
 new file mode 100644
-index 0000000..650b601
+index 0000000..0954f6a
 --- /dev/null
 +++ b/src/bin/value_lab.rs
-@@ -0,0 +1,1810 @@
+@@ -0,0 +1,1813 @@
 +//! Offline probes for `benchmarks/eval_direction_20261230` and `generals_20261231`. Not for tournament use.
 +//!
 +//! GAMES holds one game record per line, POSITIONS holds `slot turn` lines. A turn
@@ -853,6 +853,9 @@ index 0000000..650b601
 +    depth: Option<u32>,
 +    /// Stop here and score by the lead's calibrated win chance.
 +    cap: u32,
++    /// Play on however large the lead is.
++    #[serde(default)]
++    to_the_end: bool,
 +}
 +/// Same stopping rule as `eval_next_steps_20261230`: a lead that has predicted the winner
 +/// with 92% confidence for eight turns, or the job's cap.
@@ -891,7 +894,7 @@ index 0000000..650b601
 +            if let Some(winner) = s.get_winner() {
 +                break (f32::from(u8::from(winner == Color::Black)), "royal");
 +            }
-+            if decided >= 8 {
++            if decided >= 8 && !job.to_the_end {
 +                break (expected, "lead");
 +            }
 +            if plies >= job.cap {

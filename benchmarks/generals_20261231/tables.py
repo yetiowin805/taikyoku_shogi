@@ -315,6 +315,16 @@ def ready():
         print(f"  {name}: {share:.0%} explained. {parts}")
 
 
+def vice():
+    """What its owner loses when a Vice General is taken off the board."""
+    d = pd.read_csv(HERE / "vice_arms.csv")
+    for low, high in ((0, 999), (20, 50), (51, 300)):
+        part = d[d.turn.between(low, high)].pivot(index=["slot", "turn"], columns="arm")
+        for horizon in (8, 16, 32, 60):
+            loss = (part[f"d{horizon}"].stay - part[f"d{horizon}"].gone).dropna()
+            print(f"  plies {low}-{high}, after {horizon}: {loss.mean():.0f} +- {loss.sem():.0f}, {len(loss)} boards")
+
+
 def ready_matches():
     d = pd.read_csv(HERE / "ready_matches.csv")
     for (name, shared), games in d.groupby(["series", "shared"], sort=False):
@@ -343,6 +353,7 @@ def main():
         "overlook",
         "ready",
         "ready_matches",
+        "vice",
     ]
     moves = events() if {"winners", "ledger"} & set(wanted) else None
     for name in wanted:

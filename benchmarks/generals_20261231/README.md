@@ -9,7 +9,7 @@ Answers [the range capturer brief](../policy_four_20261231/generals.md). Adds on
   ends up worth about 0.85 points more for every point of the best sweep the side to move has ready.
 - **Counting those sweeps makes Great Generals more effective.** With Great Generals alone the agent scored 56.0% ± 1.8 at 200 ms.
 - **The same blind spot covers every capture of a major piece.** Counting those too scored **65.3% ± 1.5** in fast games and
-  **62.1% ± 2.9** at one second a move.
+  **62.1% ± 2.9** at one second a move. Played until a royal fell, it won 49 games and lost 13.
 - **Pricing or placing generals differently gained nothing.** A general's price is about right, and infiltration makes it busier
   without helping its side.
 
@@ -17,12 +17,13 @@ Answers [the range capturer brief](../policy_four_20261231/generals.md). Adds on
 
 | Priority | Proposal | What it could be worth | Status |
 |---|---|---|---|
-| 1 | Enter the parent with [`ready_capture`](#the-engine-option) in the tournament | About 85 Elo at one second in the games below (95% range 45 to 130) | Built. Needs the merge and a 1+1 test |
-| 2 | Make the credit cheaper | It searches about 40% fewer positions a second. Winning all of that back would be like 1.6 times the time, up to 70 Elo at fast controls | Not built. Finding attacked majors is most of the cost |
+| 1 | Enter the parent with [`ready_capture`](#the-engine-option) in the tournament | About 85 Elo from the one-second games below (95% range 45 to 130). The full 200 ms games say about 200, and the gain may shrink with more time | Built. Needs the merge and a 1+1 test |
+| 2 | Make the credit cheaper | It searches a third fewer positions a second (Great Generals alone: 5% fewer). Winning all of that back would be like 1.5 times the time, up to 60 Elo at fast controls | Not built. Finding attacked majors is most of the cost |
 | 3 | Learn the leaf correction from depth-4 scores | Two simple facts explain 42% of what deeper search adds. A small tree model with more captures and ready promotions reached 55% | Offline fit only. Needs a cheap way to compute the facts |
+| 4 | Price a Vice General near 400 | Unknown. Removing one costs its owner 376 ± 49 points after 60 plies, against a price of 577 | One setting, no match played |
 | Stop | A dearer Great General, a bonus for advancing, a guarded back rank term, a longer root shortlist for generals | None gained anything | Covered below |
 
-These Elo figures are rough. They turn a score into Elo directly, and most of these games were cut off and scored on material.
+These Elo figures are rough. They turn a score into Elo directly, and the one-second games were mostly cut off and scored on material, which pulls scores toward 50%.
 
 ## Captures that are ready
 
@@ -51,7 +52,12 @@ I then added such a credit to the score at the end of the search, and played eac
 | | 1,000 ms | 50 | **62.1% ± 2.9** | 3.68, 4.01 |
 | Control: 70 points for having the move | 200 ms | 42 | 47.5% ± 2.1 | 2.63, 2.64 |
 
-Full-length games at 200 ms are still running.
+Longer games confirm it. These ran at 200 ms a move from fresh starting positions.
+
+| All sweeps, and our captures of majors | Games | Score | How they ended |
+|---|---:|---:|---|
+| Until a lead had predicted the winner with 92% confidence for eight turns | 91 | 75.9% ± 3.6 | Stopped early, 160 were planned |
+| Until a royal fell or the game was drawn | 68 | **76.2% ± 4.5** | 49 wins, 13 losses, 4 draws, 2 unfinished after 2,000 plies |
 
 **The gain is in attack.** Fearing the enemy's sweeps alone made the agent worse. It is not just a bonus for having the move, because
 the control gained nothing.
@@ -65,11 +71,12 @@ reply to the agent's choice was a sweep or slide by a range capturer worth 30 or
 gave the same moves, scores and node counts on 12 boards, for both trials below.
 
 ```sh
-python3 deploy/policy_v6_agents.py RUN OUTPUT --ready
+parent=pol5_6CmW10_Reply20H_NQF_Both_ExactDeep
+python3 deploy/policy_v6_agents.py RUN OUTPUT $parent --ready all       # or: --ready generals
 ```
 
-builds two trials of the rank 1 agent, each with a manifest that pairs it with its parent. `Ready` counts everything. `ReadyGG` counts Great
-Generals alone. I would enter `Ready` first.
+builds a trial of the rank 1 agent and a manifest that pairs it with its parent. `all` counts everything, and `generals` counts Great
+Generals alone. I would enter `all` first.
 
 ## Why captures predict wins
 
@@ -134,6 +141,9 @@ I tried the one signal that held up as a bonus: 8% of the enemy value on each ge
 | Plies 301 to 450 | 890 ± 21 | 930 ± 42 | 962 ± 60 | 796 ± 114 |
 
 It may be worth more early and when the enemy has none (1,035 ± 57 against 894 ± 83 after 60 plies). Neither difference is clear.
+
+**A Vice General may cost too much.** The same test on 331 boards gave 516 ± 22 points after 8 plies and only 376 ± 49 after 60, against
+a price of 577. Unlike the Great General, its value fades. A price near 400 is worth one match.
 
 **Decline the trade.** Of 1,770 Great Generals taken after moving, 1,376 fell to the reply to their own move, after a
 median last sweep of 1,322 points. That is mostly deliberate. I replayed 245 such trades worth 500 to 1,700 points, once as
@@ -216,11 +226,11 @@ The number of games was fixed before the start. I looked at the score twice on t
   that shows only in the mating phase would be invisible. Material was counted with the general at 855, which is slightly unfair
   to the dearer price: its extra generals would add about 140 points a game to a lead of −44.
 - **One family of players.** The recorded games, the replays and the judge of the missed moves share prices and most of the search.
-- **Vice Generals** get no experiment of their own. In the records, 70% of the 511 lost were taken where they stood, most often by
-  a Great General. How they get to promote belongs to the development study.
+- **Vice Generals** were only tested by [taking them away](#what-is-a-general-worth), at about depth 2. I played no match with a lower price.
+  In the records, 70% of the 511 lost were taken where they stood, most often by a Great General.
 - **Many comparisons.** I looked at about 27 facts about each general. Treat a lone t of 2 or 3 as a lead.
 - The coefficient of 8% came from the placement test. The match boards were not used there, but some come from the same games.
-- `±` is one standard error, `t` an estimate divided by it, both clustered by game or start. About six hours on 4 cores.
+- `±` is one standard error, `t` an estimate divided by it, both clustered by game or start. About seven hours on 4 cores.
 
 ## Reproduce
 
@@ -259,7 +269,9 @@ python3 "$lab/lab.py" jobs both.json 190
 python3 "$lab/lab.py" jobs generals.json 80 --fresh --skip 140    # also attack, defense, ready and tempo
 python3 "$lab/lab.py" jobs generals.json 60 --fresh --skip 80 --ms 1000
 python3 "$lab/lab.py" jobs ready.json 60 --fresh --skip 220 --ms 1000
-python3 "$lab/lab.py" jobs ready.json 80 --fresh --cap 600
+python3 "$lab/lab.py" jobs ready.json 80 --fresh --cap 600                   # the last 34 starts with --cap 2000 --to-the-end
+tail -n +2 "$lab/vice_arms.csv" | cut -d, -f1,2 | uniq | tr , ' ' > vice.txt
+LAB_PIECE=vice $probe garms net.json games.jsonl vice.txt fast.json 60 60 0 > vice_arms.csv
 ```
 
 The replays stop when you stop them. I played the first 325 boards of `arms.txt` and 261 of `trades.txt`, a few minutes at a time
@@ -272,5 +284,6 @@ on four cores. Timed searches vary, so expect the averages and not the exact gam
 | `trades.csv.xz` | recorded trade, played or declined. `l` is the lead without Great Generals, `g` their difference |
 | `matches.csv` | match game |
 | `ready.csv` | board with its score at once and at depth 4, and each side's best captures by kind |
+| `vice_arms.csv` | board played on with a Vice General left or removed |
 | `ready_matches.csv` | match game of the ready capture study. `shared` marks games played while another match ran |
 | `overlook.csv`, `root_width.csv`, `recheck.csv` | turn checked for a better general move, the longer shortlist, and longer searches |
