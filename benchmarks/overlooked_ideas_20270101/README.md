@@ -1,4 +1,4 @@
-# What have we overlooked? Ten forgotten or untried ideas
+# What have we overlooked? Eleven forgotten or untried ideas
 
 1 January 2027 · Offline study on `e6ca14a`. One idea became an opt-in engine setting, `opening_book`. Every test below is my own, on a four-core machine that is slower than the tournament's.
 
@@ -14,13 +14,14 @@ stored book scored 56.5% ± 3.7 over 160 games at one second a move. That is pro
 | 1 | [Opening book](#1-the-opening-is-where-more-thinking-pays) | 58.6% ± 3.9 while being built, 55.1% ± 3.9 once frozen | **Enter it with a parent** |
 | 2 | [Lookup tables instead of the network](#2-which-evaluator) | 53.8% ± 2.5 | Slight preference for the tables |
 | 3 | [Average of both evaluators](#2-which-evaluator) | 53.8% ± 3.6 | No better than the tables |
-| 4 | [15 quiet moves one ply from the end](#3-forgotten-search-ideas) | 51.3% ± 2.2 | Drop |
-| 5 | [Search memory kept between moves](#3-forgotten-search-ideas) | 49.2% ± 1.6 | Drop |
-| 6 | [Corrections learned during the search](#3-forgotten-search-ideas) | 49.4% to 49.7%, each ± 1.6 | Drop |
-| 7 | [Passing only when far ahead](#3-forgotten-search-ideas) | 49.0% ± 2.1 | Drop |
-| 8 | [Keep a better move from an unfinished depth](#3-forgotten-search-ideas) | −6 ± 7 points a move, 46.8% ± 4.4 | Drop |
-| 9 | [Wider or leaner move lists in the opening](#1-the-opening-is-where-more-thinking-pays) | −17 to +4 points a move | Drop |
-| 10 | [Three times the time in the opening](#1-the-opening-is-where-more-thinking-pays) | +8 ± 9 points a move | The clock cannot pay for it |
+| 4 | [Refit the tables on fresh games between equals](#refitting-the-tables) | 50.1% ± 2.2, placement alone 50.8% ± 2.5 | Drop. Better predictions, no better play |
+| 5 | [15 quiet moves one ply from the end](#3-forgotten-search-ideas) | 51.3% ± 2.2 | Drop |
+| 6 | [Search memory kept between moves](#3-forgotten-search-ideas) | 49.2% ± 1.6 | Drop |
+| 7 | [Corrections learned during the search](#3-forgotten-search-ideas) | 49.4% to 49.7%, each ± 1.6 | Drop |
+| 8 | [Passing only when far ahead](#3-forgotten-search-ideas) | 49.0% ± 2.1 | Drop |
+| 9 | [Keep a better move from an unfinished depth](#3-forgotten-search-ideas) | −6 ± 7 points a move, 46.8% ± 4.4 | Drop |
+| 10 | [Wider or leaner move lists in the opening](#1-the-opening-is-where-more-thinking-pays) | −17 to +4 points a move | Drop |
+| 11 | [Three times the time in the opening](#1-the-opening-is-where-more-thinking-pays) | +8 ± 9 points a move | The clock cannot pay for it |
 
 Scores are for the changed agent at equal time unless the table says otherwise. `±` is one standard error over pairs of color-reversed games or over pairings.
 "Points a move" is how much better a four-second search rates the move chosen, within 600 points. For scale, a Hook Mover is worth about 1,600.
@@ -88,6 +89,20 @@ Two evaluators compete in the tournament, and nobody had matched them with all t
 The tables may be a little better, and averaging adds nothing on top. Their earlier 60.6% came against an agent without the new credits, so most of that lead is gone.
 Build new agents on the tables if you have to choose, but do not expect much from it.
 
+### Refitting the tables
+
+**The tables can be made to predict much better, and it wins nothing.** They were fitted to recorded games between unequal and older agents. I played on from 922 boards, twice each, with two current agents at 50 ms a move for 100 plies. On about half the sides I
+first moved a few pieces at random. Then I fitted corrections for the count, rank and file of each kind of piece.
+
+| | Explains on unseen games | Against the current tables, 50 pairs at 300 ms |
+|---|---:|---:|
+| Everything | 5.6% of what the search misses, slope 0.96 ± 0.09 | 50.1% ± 2.2 |
+| Placement only, prices left alone | 3.1%, slope 0.93 ± 0.11 | 50.8% ± 2.5 |
+
+The two games from one board agree with a correlation of 0.40, so 5.6% is about a seventh of what there is to find. The [earlier pilot](https://github.com/yetiowin805/taikyoku_shogi/pull/393) reached about 2% of it with eleven simple counts and advised stopping.
+This is the stronger version of that advice. The fit wants a Great General worth 110 more and a Flying General 63 more, and the agent then gives up 74 ± 32 points of ordinary material in the first ten plies. A piece that goes with winning
+is not always a piece worth paying for. I would not spend more on tables that add up pieces one at a time.
+
 ## 3. Forgotten search ideas
 
 | Idea | Where it came from | Result |
@@ -131,7 +146,7 @@ What is left barely follows the square the last piece landed on (correlation 0.1
 ## Reproduce
 
 `python3 tables.py` prints the tables from [`results/`](results), or name a section such as `python3 tables.py choices`. It needs numpy and pandas.
-[`lab.patch`](lab.patch) holds the switches and the two programs that played the games, against `e6ca14a`. It never belongs in a tournament build.
+[`lab.patch`](lab.patch) holds the switches and the programs that played the games, against `e6ca14a`. It never belongs in a tournament build.
 [`lab.py`](lab.py) writes the agents, games and job lists those programs read. To make an agent with a book, use the example in the main code:
 
 ```sh
@@ -144,5 +159,6 @@ cargo run --release --example build_opening_book -- PARENT/model.json OUT/model.
 | `choices.csv` | a position and setting, with the move chosen and the four-second score of that move |
 | `leaves.csv` | a sampled leaf, searched again on its own for one and two plies |
 | `book_lines.csv` | a book game, how many of side A's moves came from the store, and its first 30 plies |
+| `continuations.bin.xz` | a board on the way through a continuation. Unpack it with `xz -dk` and read it with [`fit_table.py`](fit_table.py), which also writes the refitted tables |
 | `jobs.jsonl.xz` | a game to play, with its run and switches |
 | `book.tsv` | a line from the standard position and the move the book plays there |
