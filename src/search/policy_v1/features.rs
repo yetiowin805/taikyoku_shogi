@@ -145,7 +145,8 @@ pub(super) fn features(st: &GameState, w: &EvalWeights, mvs: &[Move], path: &[St
     let mut buf = vec![];
     let mut def = Def::new();
     let val = |p: Position| b.get_piece(p).map_or(0.0, |q| material_piece_value(&q, w));
-    let opp = st.with_opponent_turn();
+    let mut opp = st.clone_for_lookahead();
+    opp.set_current_turn(him);
     let om = opp.generate_legal_moves_mode(LegalMoveGen::All);
     let mut cnt = vec![[0u8; 2]; 1296];
     let mut mn = vec![[f32::MAX; 2]; 1296];
@@ -308,6 +309,7 @@ impl Feat {
     pub(super) fn enrich(&mut self, st: &GameState, w: &EvalWeights, all: &[Move], keep: &[usize]) {
         let b = st.get_board();
         let him = st.get_current_turn().opposite();
+        let mut reach = Vec::new();
         for &i in keep {
             let m = &all[i];
             let mut p = b.get_piece(m.from).unwrap();
@@ -316,11 +318,16 @@ impl Feat {
             }
             p.position = m.to;
             let mut t2 = 0.0f32;
-            for q in MovementGenerator::generate_targets(
-                &p,
-                b,
-                &MovementConfig::for_piece(&p).capabilities,
-            ) {
+            // Only the best capture counts, so their order and repeats do not.
+            // The victim of this move is still on the board. A mover that can
+            // step away and back was trained to count it again, so ask for all
+            // of its landings.
+            let quiet_too = crate::game_state::has_multi_leg_moves(&p);
+            reach.clear();
+            for capability in &MovementConfig::for_piece(&p).capabilities {
+                MovementGenerator::append_landings(&p, b, capability, !quiet_too, &mut reach);
+            }
+            for &q in &reach {
                 if let Some(v) = b
                     .get_piece(q)
                     .filter(|v| v.color == him && !self.held[q.to_index()])
@@ -551,7 +558,7 @@ pub(super) fn exact(
     moves: &[Move],
     indices: &[usize],
 ) -> Vec<[f32; 10]> {
-    let mut pos = st.clone();
+    let mut pos = st.clone_for_lookahead();
     let mut buf = Vec::new();
     let mut def = Def::new();
     let mut gains = std::collections::HashMap::new();
@@ -560,14 +567,16 @@ pub(super) fn exact(
         let undo = pos
             .make_move_for_search_with_weights(moves[i].clone(), w)
             .expect("legal policy candidate");
-        for (side, row) in [&pos, &pos.with_opponent_turn()]
+        let reply = pos.get_current_turn();
+        for (side, row) in [reply, reply.opposite()]
             .into_iter()
             .zip(rows[i].chunks_exact_mut(5))
         {
-            let (gain, _, royal) = best_take(side, w, &mut buf, &mut def);
+            pos.set_current_turn(side);
+            let (gain, _, royal) = best_take(&pos, w, &mut buf, &mut def);
             gains.clear();
             for m in &buf {
-                let c = capture(side.get_board(), m, w);
+                let c = capture(pos.get_board(), m, w);
                 let e = gains.entry(m.to).or_insert(0f32);
                 *e = e.max(c.enemy - c.own);
             }
@@ -587,6 +596,7 @@ pub(super) fn exact(
                 f32::from(royal),
             ]);
         }
+        pos.set_current_turn(reply);
         pos.unmake_move_for_search(undo);
     }
     rows

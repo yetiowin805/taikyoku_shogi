@@ -245,6 +245,27 @@ def matches():
         )
 
 
+def playouts():
+    """Rank 1 against itself from the turns where the recheck changes the move. One side has the recheck."""
+
+    def expected(r):
+        if r["why"] == "cap":
+            return 1 / (1 + math.exp(-r["end"] / 1400))
+        return 0.5 if r["why"] == "draw" else float(r["end"] > 0)
+
+    starts = collections.defaultdict(dict)
+    for r in rows("recheck_playouts"):
+        # Black moves at odd plies. Keep the games by whether the mover has the recheck.
+        starts[r["game"], r["ply"]][r["black"] == (r["ply"] % 2 == 1)] = r
+    new = [expected(d[True]) for d in starts.values()]
+    old = [1 - expected(d[False]) for d in starts.values()]
+    print(f"\nPlayed on from {len(starts)} turns: mover scores {sum(new):.2f} with the recheck, {sum(old):.2f} without")
+    for name, has in (("with", True), ("without", False)):
+        print(f"  {name}: {sum(d[has]['why'] == 'won' for d in starts.values())} decided within 100 plies")
+    worth = [100 * (a - b) for a, b in zip(new, old, strict=True)] + [0] * (LEADER_SIDES - len(new))
+    print(f"  {statistics.mean(worth):.1f} points in 100 per leader game {interval(worth, range(len(worth)))}")
+
+
 SECTIONS = dict(
     ablation=ablation,
     root=root,
@@ -256,6 +277,7 @@ SECTIONS = dict(
     claims=claims,
     losses=losses,
     matches=matches,
+    playouts=playouts,
 )
 
 
