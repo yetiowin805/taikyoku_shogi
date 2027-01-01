@@ -157,7 +157,7 @@ def starts(count, skip=0, fresh=False):
     return first.iloc[skip : skip + count]
 
 
-def jobs(candidate, count, skip, fresh, ms, cap):
+def jobs(candidate, count, skip, fresh, ms, cap, to_the_end):
     d = starts(count, skip, fresh)
     want = dict(zip(d.slot, d.turn, strict=True))
     with open("jobs.jsonl", "w") as out:
@@ -172,7 +172,7 @@ def jobs(candidate, count, skip, fresh, ms, cap):
             }
             for black in (True, False):
                 job = dict(record=record, candidate=candidate, opponent="net.json", candidate_black=black)
-                out.write(json.dumps(job | dict(ms=ms, cap=cap)) + "\n")
+                out.write(json.dumps(job | dict(ms=ms, cap=cap, to_the_end=to_the_end)) + "\n")
 
 
 def main():
@@ -187,6 +187,7 @@ def main():
     match.add_argument("--fresh", action="store_true")
     match.add_argument("--ms", type=int, default=200)
     match.add_argument("--cap", type=int, default=120)
+    match.add_argument("--to-the-end", action="store_true", help="play on however large the lead is")
     arguments = vars(parser.parse_args())
     globals()[arguments.pop("action")](**arguments)
 
