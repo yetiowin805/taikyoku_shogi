@@ -1,0 +1,402 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 880b24d..b7a1695 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -50,3 +50,8 @@ required-features = ["royal-probes"]
+ [lints.clippy]
+ dbg_macro = "warn"
+ todo = "warn"
++
++[profile.lab]
++inherits = "release"
++lto = "thin"
++codegen-units = 8
+diff --git a/src/bin/ctx.rs b/src/bin/ctx.rs
+new file mode 100644
+index 0000000..1776f6d
+--- /dev/null
++++ b/src/bin/ctx.rs
+@@ -0,0 +1,201 @@
++//! Lab: context-dependent piece values. ctx match|replay|probe|dump JOBS GAMES THREADS
++use serde::Deserialize;
++use std::{collections::HashMap, io::Write, sync::atomic::{AtomicUsize, Ordering}};
++use taikyoku_shogi::{
++    alphabeta_player::AlphaBetaPlayer,
++    board_position::BoardPosition,
++    eval::{evaluate_with_ply, material_piece_value, EvalCheckpoint, EvalWeights},
++    game_state::GameState,
++    movement::{MovementConfig, MovementGenerator},
++    notation::move_encode,
++    piece::{Color, PieceType},
++    position::Position,
++    training::{record::{GameRecordV2, GameStart, RulesVersion}, worker::replay_to_ply},
++};
++#[derive(Deserialize, Clone)]
++struct Job {
++    slot: u32, ply: usize,
++    #[serde(default)] id: u64,
++    /// match: candidate and opponent. replay: Black and White.
++    #[serde(default)] a: String, #[serde(default)] b: String,
++    #[serde(default)] a_black: bool,
++    #[serde(default)] ms: u64, #[serde(default)] depth: u32, #[serde(default)] cap: u32,
++    #[serde(default)] tag: String, #[serde(default)] z: f32,
++    /// Squares emptied before play.
++    #[serde(default)] off: Vec<usize>,
++    /// replay: a move to play first, as `probe` prints it.
++    #[serde(default)] first: String,
++    /// probe: 2 takes up and puts back, and 1 also gives, every Great General, Hook Mover and so on with the other promotion history.
++    #[serde(default)] flip: u8,
++}
++const PAIRS: [(PieceType, PieceType); 9] = {
++    use PieceType::*;
++    [(King, CrownPrince), (GreatGeneral, FreeKing), (HookMover, Capricorn), (Tengu, Peacock), (GreatStandard, FrontStandard), (CeramicDove, Donkey), (KirinMaster, FireDragon), (PhoenixMaster, WaterDragon), (WoodenDove, GreatDove)]
++};
++const MAJORS: [PieceType; 14] = {
++    use PieceType::*;
++    [HookMover, Capricorn, GreatGeneral, FreeKing, Shitennou, ViceGeneral, FlyingCrocodile, Tengu, Peacock, FlyingGeneral, FierceDragon, BishopGeneral, ChariotSoldier, PrimordialDragon]
++};
++const SHOTS: [u32; 6] = [8, 16, 32, 60, 100, 150];
++fn player(path: &str) -> AlphaBetaPlayer {
++    AlphaBetaPlayer::from_checkpoint(EvalCheckpoint::load_path(path).unwrap()).unwrap()
++}
++fn root(r: &GameRecordV2, j: &Job) -> GameState {
++    let mut s = replay_to_ply(r, j.ply).unwrap();
++    if j.flip > 0 {
++        for c in [Color::Black, Color::White] {
++            for mut p in s.get_board().pieces_by_color(c).to_vec() {
++                let Some(&(_, base)) = PAIRS.iter().find(|x| x.0 == p.piece_type) else { continue };
++                s.remove_piece(p.position);
++                if j.flip == 1 {
++                    p.is_promoted = !p.is_promoted;
++                    p.base_piece_type = p.is_promoted.then_some(base);
++                }
++                s.place_piece(p);
++            }
++        }
++    }
++    for &q in &j.off { s.remove_piece(Position::new((q % 36) as u8, (q / 36) as u8).unwrap()).unwrap(); }
++    if !j.first.is_empty() {
++        let m = s.generate_legal_moves().into_iter().find(|m| move_encode(m) == j.first).expect("legal first move");
++        s.make_move(m);
++    }
++    let mut r = r.clone();
++    r.moves.clear(); r.result = None; r.rules_version = RulesVersion::CURRENT;
++    r.start = GameStart::Position { position: BoardPosition::from_state(&s) };
++    replay_to_ply(&r, 0).unwrap()
++}
++fn search(p: &AlphaBetaPlayer, s: &GameState, j: &Job) -> taikyoku_shogi::search::SearchResult {
++    let mut c = p.config().clone();
++    c.depth = if j.depth > 0 { j.depth } else { 12 };
++    c.max_time_ms = (j.ms > 0).then_some(j.ms);
++    c.collect_trace = false;
++    p.search(s, &c)
++}
++/// Material at fixed prices, royals, pieces.
++fn side(s: &GameState, c: Color, w: &EvalWeights) -> (f32, usize, usize) {
++    let v = s.get_board().pieces_by_color(c);
++    (v.iter().map(|x| material_piece_value(x, w)).sum(), v.iter().filter(|p| p.piece_type.is_royal()).count(), v.len())
++}
++fn lead(s: &GameState, w: &EvalWeights) -> (f32, usize) {
++    let (b, a) = (side(s, Color::Black, w), side(s, Color::White, w));
++    (b.0 - a.0 + 500. * (b.1 as f32 - a.1 as f32), b.2 + a.2)
++}
++fn shot(s: &GameState, w: &EvalWeights) -> serde_json::Value {
++    let (b, a) = (side(s, Color::Black, w), side(s, Color::White, w));
++    let n = |c| MAJORS.map(|t| s.get_board().pieces_by_color(c).iter().filter(|p| p.piece_type == t).count());
++    serde_json::json!([b.0.round(), a.0.round(), b.1, a.1, b.2, a.2, n(Color::Black), n(Color::White)])
++}
++fn main() {
++    let a: Vec<String> = std::env::args().collect();
++    let jobs: Vec<Job> = std::fs::read_to_string(&a[2]).unwrap().lines().map(|l| serde_json::from_str(l).unwrap()).collect();
++    let need: std::collections::HashSet<u32> = jobs.iter().map(|j| j.slot).collect();
++    let mut games = HashMap::new();
++    for l in std::fs::read_to_string(&a[3]).unwrap().lines() {
++        let (id, rest) = l.split_once('\t').unwrap();
++        let id: u32 = id.parse().unwrap();
++        if need.contains(&id) { games.insert(id, serde_json::from_str::<GameRecordV2>(rest).unwrap()); }
++    }
++    let judge = EvalCheckpoint::load_path("models/judge.json").unwrap().weights;
++    let next = AtomicUsize::new(0);
++    let mode = a[1].as_str();
++    if mode == "match" { println!("tag,slot,ply,a,b,ms,a_black,score,reason,plies,lead,da,db,na,nb,ra,rb"); }
++    if mode == "probe" { println!("tag,slot,ply,a,move,score,static,depth,nodes,us"); }
++    std::thread::scope(|scope| {
++        for _ in 0..a[4].parse::<usize>().unwrap() {
++            scope.spawn(|| {
++                let mut ps: HashMap<String, AlphaBetaPlayer> = HashMap::new();
++                loop {
++                    let Some(j) = jobs.get(next.fetch_add(1, Ordering::SeqCst)) else { break };
++                    if ps.len() > 6 { ps.retain(|k, _| *k == j.a || *k == j.b); }
++                    for n in [&j.a, &j.b] { if !n.is_empty() && !ps.contains_key(n) { ps.insert(n.clone(), player(&format!("models/{n}.json"))); } }
++                    let mut s = root(&games[&j.slot], j);
++                    let line = match mode {
++                        "match" => play(&mut s, j, [&ps[&j.a], &ps[&j.b]], &judge),
++                        "replay" => replay(s, j, [&ps[&j.a], &ps[&j.b]], &judge),
++                        "dump" => dump(&s, j),
++                        // Little-endian floats: slot, ply, moves, then 64 a move. Uses the recorded history.
++                        "rows" => {
++                            let h = replay_to_ply(&games[&j.slot], j.ply).unwrap();
++                            let v = taikyoku_shogi::search::policy_v1::lab_rows(&h, ps[&j.a].weights());
++                            let mut bytes: Vec<u8> = Vec::with_capacity(v.len() * 4 + 12);
++                            for x in [j.slot as f32, j.ply as f32, (v.len() / 64) as f32].iter().chain(&v) { bytes.extend(x.to_le_bytes()); }
++                            let mut o = std::io::stdout().lock();
++                            o.write_all(&bytes).unwrap(); o.flush().unwrap();
++                            continue;
++                        }
++                        _ => {
++                            let t = std::time::Instant::now();
++                            let f = search(&ps[&j.a], &s, j);
++                            let us = t.elapsed().as_micros();
++                            format!("{},{},{},{},\"{}\",{},{},{},{},{us}", j.tag, j.slot, j.ply, j.a, f.best_move.map_or(String::new(), |m| move_encode(&m)), f.score, f.static_eval, f.completed_depth, f.nodes)
++                        }
++                    };
++                    let mut o = std::io::stdout().lock();
++                    writeln!(o, "{line}").unwrap(); o.flush().unwrap();
++                }
++            });
++        }
++    });
++}
++/// Every piece: kind, square, White, promoted, destinations, attacked, and for majors the squares its slides reach.
++fn dump(s: &GameState, j: &Job) -> String {
++    let b = s.get_board();
++    let mut v = Vec::new();
++    for c in [Color::Black, Color::White] {
++        for p in b.pieces_by_color(c) {
++            let (mut n, mut hit) = (-1i32, false);
++            if MAJORS.contains(&p.piece_type) {
++                n = MovementGenerator::generate_targets(p, b, &MovementConfig::for_piece(p).capabilities).len() as i32;
++                hit = b.is_position_attacked_by_color(p.position, c.opposite());
++            }
++            v.push(serde_json::json!([p.piece_type as usize, p.position.to_index(), u8::from(c == Color::White), u8::from(p.is_promoted), n, u8::from(hit)]));
++        }
++    }
++    serde_json::json!({"slot": j.slot, "ply": j.ply, "black": s.get_current_turn() == Color::Black, "p": v}).to_string()
++}
++fn replay(mut s: GameState, j: &Job, ps: [&AlphaBetaPlayer; 2], judge: &EvalWeights) -> String {
++    let first = s.get_current_turn();
++    let stat = |p: &AlphaBetaPlayer| { let v = evaluate_with_ply(&s, p.weights(), 0); if first == Color::Black { v } else { -v } };
++    let fixed = [stat(ps[0]), stat(ps[1])];
++    let mut shots = vec![shot(&s, judge)];
++    let (mut d, mut n, mut plies) = (0, 0, 0);
++    let end = loop {
++        if let Some(c) = s.get_winner() { break if c == Color::Black { "B" } else { "W" }; }
++        if s.draw_reason().is_some() { break "D"; }
++        if plies >= j.cap { break ""; }
++        let c = s.get_current_turn();
++        let f = search(ps[usize::from(c == Color::White)], &s, j);
++        let Some(mv) = f.best_move else { break if c == Color::White { "B" } else { "W" } };
++        d += f.completed_depth; n += 1; plies += 1;
++        s.make_move(mv);
++        if SHOTS.contains(&plies) { shots.push(shot(&s, judge)); }
++    };
++    if !SHOTS.contains(&plies) { shots.push(shot(&s, judge)); }
++    serde_json::json!({"id": j.id, "slot": j.slot, "ply": j.ply, "tag": j.tag, "off": j.off, "a": j.a, "b": j.b, "ms": j.ms, "black": first == Color::Black,
++        "static": fixed, "end": end, "plies": plies, "depth": d as f32 / n.max(1) as f32, "shots": shots}).to_string()
++}
++fn play(s: &mut GameState, j: &Job, ps: [&AlphaBetaPlayer; 2], judge: &EvalWeights) -> String {
++    let (mut plies, mut decided) = (0u32, 0);
++    let (mut d, mut n, mut t) = ([0u32; 2], [0u64; 2], [0u32; 2]);
++    let (black, reason) = loop {
++        let (l, count) = lead(s, judge);
++        let z = 0.6714 * l / (count as f32 + 288.);
++        let e = 1. / (1. + (-z).exp());
++        decided = if z.abs() > if j.z > 0. { j.z } else { 2.5 } { decided + 1 } else { 0 };
++        if s.draw_reason().is_some() { break (0.5, "draw"); }
++        if let Some(c) = s.get_winner() { break (f32::from(u8::from(c == Color::Black)), "royal"); }
++        if decided >= 8 { break (e, "lead"); }
++        if plies >= j.cap { break (e, "cap"); }
++        let c = s.get_current_turn();
++        let i = usize::from((c == Color::Black) != j.a_black);
++        let f = search(ps[i], s, j);
++        let Some(mv) = f.best_move else { break (f32::from(u8::from(c == Color::White)), "nomove") };
++        d[i] += f.completed_depth; n[i] += f.nodes; t[i] += 1; plies += 1;
++        s.make_move(mv);
++    };
++    let (ca, cb) = if j.a_black { (Color::Black, Color::White) } else { (Color::White, Color::Black) };
++    let (x, y) = (side(s, ca, judge), side(s, cb, judge));
++    let f = |i: usize| (d[i] as f32 / t[i].max(1) as f32, n[i] as f32 / t[i].max(1) as f32);
++    format!("{},{},{},{},{},{},{},{:.3},{reason},{plies},{:.0},{:.2},{:.2},{:.0},{:.0},{},{}", j.tag, j.slot, j.ply, j.a, j.b, j.ms, u8::from(j.a_black), if j.a_black { black } else { 1. - black }, x.0 - y.0, f(0).0, f(1).0, f(0).1, f(1).1, x.1, y.1)
++}
+diff --git a/src/bin/kinds.rs b/src/bin/kinds.rs
+new file mode 100644
+index 0000000..7f95df3
+--- /dev/null
++++ b/src/bin/kinds.rs
+@@ -0,0 +1,7 @@
++//! Lab: every kind's moves, promotion and price-relevant facts.
++use taikyoku_shogi::{eval::{is_range_capturer, is_range_two_mover}, movement::MovementConfig, piece::PieceType};
++fn main() {
++    for &t in PieceType::ALL.iter() {
++        println!("{}\t{t:?}\t{}\t{}\t{}\t{}\t{:?}", t as usize, t.promotes_to().map_or("-".into(), |p| format!("{p:?}")), u8::from(is_range_capturer(t)), u8::from(is_range_two_mover(t)), u8::from(t.is_royal()), MovementConfig::for_piece_type(t).capabilities);
++    }
++}
+diff --git a/src/eval.rs b/src/eval.rs
+index c943d55..14edaeb 100644
+--- a/src/eval.rs
++++ b/src/eval.rs
+@@ -5,6 +5,7 @@ pub mod phase_table;
+ pub mod ready_promotion;
+ pub mod royal_probes;
+ pub mod shitennou_price;
++pub mod context;
+ pub mod v10;
+ pub mod v9;
+ 
+@@ -1080,6 +1081,9 @@ pub struct EvalWeights {
+     /// Royal attack study, #373: price a Shitennou by the enemy's royals. v10 agents only.
+     #[serde(default, skip_serializing_if = "Option::is_none")]
+     pub shitennou_price: Option<shitennou_price::ShitennouPrice>,
++    /// Lab: prices that depend on what else is on the board.
++    #[serde(default, skip_serializing_if = "Vec::is_empty")]
++    pub context: Vec<context::Rule>,
+     /// V9 experiments: optional strategic evaluator. The ordinary piece table stays tactical.
+     #[serde(default, skip_serializing_if = "Option::is_none")]
+     pub v9: Option<Box<v9::Model>>,
+@@ -1409,6 +1413,7 @@ impl EvalWeights {
+             ready_promotion: None,
+             formation: None,
+             shitennou_price: None,
++            context: Vec::new(),
+             policy_v1: None,
+             v8_hang: None,
+             v8_threat_floor: None,
+@@ -1602,6 +1607,7 @@ pub struct EvalInc {
+     royals: [u16; 2],
+     non_royals: [u16; 2],
+     priced: shitennou_price::Counts,
++    context: [[i16; 16]; 2],
+ }
+ 
+ fn neural_baseline_fresh(board: &Board, weights: &EvalWeights) -> f32 {
+@@ -1626,6 +1632,7 @@ impl EvalInc {
+             royals: [0; 2],
+             non_royals: [0; 2],
+             priced: Default::default(),
++            context: [[0; 16]; 2],
+         };
+         for color in [Color::Black, Color::White] {
+             for p in board.pieces_by_color(color) {
+@@ -1647,6 +1654,7 @@ impl EvalInc {
+             + weights
+                 .shitennou_price
+                 .map_or(0., |p| p.score(self.priced, self.royals))
++            + context::score(&weights.context, &self.context, self.royals, board)
+     }
+ 
+     pub fn matches(&self, weights: &EvalWeights) -> bool {
+@@ -1669,6 +1677,9 @@ impl EvalInc {
+             self.phase_table[i + 2] += late;
+         }
+         self.priced.add(piece.piece_type, i);
++        if let Some(k) = context::slot(piece.piece_type) {
++            self.context[i][k] += 1;
++        }
+         self.mat[i] += material_piece_value(piece, weights);
+         if self.positional {
+             self.pst[i] += rank_pst_excess(piece, weights);
+@@ -1696,6 +1707,9 @@ impl EvalInc {
+             self.phase_table[i + 2] -= late;
+         }
+         self.priced.sub(piece.piece_type, i);
++        if let Some(k) = context::slot(piece.piece_type) {
++            self.context[i][k] -= 1;
++        }
+         self.mat[i] -= material_piece_value(piece, weights);
+         if self.positional {
+             self.pst[i] -= rank_pst_excess(piece, weights);
+diff --git a/src/eval/context.rs b/src/eval/context.rs
+new file mode 100644
+index 0000000..4940e6e
+--- /dev/null
++++ b/src/eval/context.rs
+@@ -0,0 +1,65 @@
++//! Lab: points for a kind of piece that depend on what else is on the board.
++use crate::{board::Board, piece::{Color, PieceType}};
++use serde::{Deserialize, Serialize};
++
++pub const KINDS: [PieceType; 16] = {
++    use PieceType::*;
++    [HookMover, Capricorn, GreatGeneral, FreeKing, Shitennou, ViceGeneral, FlyingCrocodile, Tengu, Peacock, FlyingGeneral, FierceDragon, BishopGeneral, ChariotSoldier, PrimordialDragon, King, CrownPrince]
++};
++pub(super) fn slot(t: PieceType) -> Option<usize> {
++    use PieceType::*;
++    Some(match t {
++        HookMover => 0, Capricorn => 1, GreatGeneral => 2, FreeKing => 3, Shitennou => 4, ViceGeneral => 5,
++        FlyingCrocodile => 6, Tengu => 7, Peacock => 8, FlyingGeneral => 9, FierceDragon => 10, BishopGeneral => 11,
++        ChariotSoldier => 12, PrimordialDragon => 13, King => 14, CrownPrince => 15,
++        _ => return None,
++    })
++}
++/// What the points of a rule are multiplied by, for each piece of its kind.
++#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
++#[serde(rename_all = "snake_case")]
++pub enum When {
++    Always,
++    /// (pieces on the board - 500) / 150, within 1.5 either way.
++    Density,
++    /// Number of these the enemy has.
++    Enemy(PieceType),
++    /// One if the enemy has none of these.
++    Without(PieceType),
++    /// Number of these its own side has.
++    Own(PieceType),
++    /// The enemy, or its own side, is on its last royal.
++    EnemyLast,
++    OwnLast,
++    /// Not the first of its kind.
++    Second,
++}
++#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
++pub struct Rule { pub kind: PieceType, pub when: When, pub points: f32 }
++
++pub(super) fn score(rules: &[Rule], n: &[[i16; 16]; 2], royals: [u16; 2], board: &Board) -> f32 {
++    if rules.is_empty() { return 0.; }
++    let pieces = (board.pieces_by_color(Color::Black).len() + board.pieces_by_color(Color::White).len()) as f32;
++    let density = ((pieces - 500.) / 150.).clamp(-1.5, 1.5);
++    let mut sum = 0.;
++    for r in rules {
++        let k = slot(r.kind).unwrap();
++        for i in 0..2 {
++            let have = f32::from(n[i][k]);
++            if have == 0. { continue; }
++            let count = |side: usize, t| f32::from(n[side][slot(t).unwrap()]);
++            let x = match r.when {
++                When::Always => have,
++                When::Density => have * density,
++                When::Enemy(t) => have * count(1 - i, t),
++                When::Without(t) => if count(1 - i, t) == 0. { have } else { 0. },
++                When::Own(t) => have * count(i, t),
++                When::EnemyLast => if royals[1 - i] == 1 { have } else { 0. },
++                When::OwnLast => if royals[i] == 1 { have } else { 0. },
++                When::Second => have - 1.,
++            };
++            sum += if i == 0 { r.points * x } else { -r.points * x };
++        }
++    }
++    sum
++}
+diff --git a/src/search/policy_v1.rs b/src/search/policy_v1.rs
+index a76dd32..57cfc63 100644
+--- a/src/search/policy_v1.rs
++++ b/src/search/policy_v1.rs
+@@ -551,3 +551,19 @@ fn a_loss_is_rechecked_with_the_moves_the_shortlist_left_out() {
+     assert_eq!((defense.from, defense.to), (at(0, 34), at(1, 34)));
+     assert_ne!(given_up, defense);
+ }
++
++/// Lab: the 49 dense inputs, 5 ids and 10 exact inputs of every legal move, in order.
++pub fn lab_rows(st: &GameState, w: &EvalWeights) -> Vec<f32> {
++    let moves = st.generate_legal_moves();
++    let all: Vec<usize> = (0..moves.len()).collect();
++    let mut f = features::features(st, w, &moves, &features::from_history(st));
++    f.enrich(st, w, &moves, &all);
++    let extra = features::exact(st, w, &moves, &all);
++    let mut out = Vec::with_capacity(moves.len() * 64);
++    for i in all {
++        out.extend_from_slice(&f.dense[i * 49..][..49]);
++        out.extend(f.ids[i].iter().map(|&x| f32::from(x)));
++        out.extend_from_slice(&extra[i]);
++    }
++    out
++}
