@@ -159,25 +159,22 @@ impl ReadyCapture {
 
     /// Every capturing slide of `color` that wins at least `FLOOR` before any retake.
     fn lanes(&self, board: &Board, color: Color, weights: &EvalWeights) -> Vec<Lane> {
-        use Direction::*;
-        use PieceType::*;
-        let straight = &[N, E, S, W][..];
-        let diagonal = &[NE, SE, SW, NW][..];
         let mut found = Vec::new();
         let capturers = match self.early_stops {
             true => large(board, color, weights),
-            // Equal sweeps are checked in this order.
-            false => board.pieces_by_color(color).to_vec(),
+            // Equal sweeps are checked in the order of the piece list.
+            false => {
+                let mut capturers = large(board, color, weights);
+                capturers.retain(|p| !sweep_lines(p.piece_type)[0].is_empty());
+                capturers.sort_by_key(|p| board.slot_at(p.position));
+                capturers
+            }
         };
         for g in &capturers {
-            let lines = match g.piece_type {
-                GreatGeneral => [straight, diagonal],
-                _ if self.generals_only => continue,
-                ViceGeneral | BishopGeneral | FierceDragon => [diagonal, &[]],
-                FlyingGeneral | FlyingCrocodile => [straight, &[]],
-                _ => continue,
-            };
-            for &direction in lines.into_iter().flatten() {
+            if self.generals_only && g.piece_type != PieceType::GreatGeneral {
+                continue;
+            }
+            for &direction in sweep_lines(g.piece_type).into_iter().flatten() {
                 let mut lane = |sum: f32, next: u8, last: u8| {
                     if sum >= FLOOR && next <= last {
                         found.push(Lane {
@@ -211,6 +208,20 @@ impl ReadyCapture {
             }
         }
         found
+    }
+}
+
+/// The directions in which a piece captures everything on its way.
+fn sweep_lines(kind: PieceType) -> [&'static [Direction]; 2] {
+    use Direction::*;
+    use PieceType::*;
+    const STRAIGHT: &[Direction] = &[N, E, S, W];
+    const DIAGONAL: &[Direction] = &[NE, SE, SW, NW];
+    match kind {
+        GreatGeneral => [STRAIGHT, DIAGONAL],
+        ViceGeneral | BishopGeneral | FierceDragon => [DIAGONAL, &[]],
+        FlyingGeneral | FlyingCrocodile => [STRAIGHT, &[]],
+        _ => [&[], &[]],
     }
 }
 
@@ -275,8 +286,7 @@ fn best_sweep(
         let g = lane.capturer;
         let to = along(g.position, lane.direction, lane.next);
         lane.next += 1;
-        let after = simulate_move(board, &Move::new(g.position, to), &g);
-        let retaken = after.is_position_attacked_by_color(to, g.color.opposite());
+        let retaken = board.sweep_is_retaken(g.position, to, g.color.opposite());
         best = best.max(if retaken {
             lane.sum - material_piece_value(&g, weights)
         } else {

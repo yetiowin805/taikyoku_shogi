@@ -59,6 +59,10 @@ price below, scored 58.2% ± 3.4 at 100 ms and 57.0% ± 3.7 at 300 ms in whole g
 The leader searches 36% more positions a second, worth about 17 Elo by conversion. Agents before policy_v3 gain almost nothing.
 A second round answers checks on a last royal up to three times faster with identical moves, for every generation. Level games gain little from it.
 
+[Can quiet leaves be evaluated more cheaply?](../benchmarks/leaf_tests_20270101/README.md) **Done, pending an engine update.**
+The policy v7 leaders search about 12% more positions a second with identical moves. Storing answers between sibling moves
+saved nothing. Attack and mobility flags for a neural evaluator cost about 7 to 12 µs a quiet move.
+
 [Which quiet moves does the search miss?](../benchmarks/quiet_search_20261231/README.md) **One setting ready to test.**
 Another ply is worth about 75 Elo, and finding every quiet reply at most 16. Sixteen search rules and a policy retrained with better
 inputs gained nothing at equal time. The leaders throw away about 1 game in 30 by believing a false forced loss, and the opt-in
