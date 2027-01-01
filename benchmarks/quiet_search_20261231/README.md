@@ -12,7 +12,7 @@ but missing replies cost at most about 16 Elo. Sixteen search rules and a retrai
 | | Direction | What it could be worth | Status |
 |---:|---|---:|---|
 | 1 | [**Make the search faster**](#1-what-a-ply-is-worth) | About 38 Elo for each doubling | Largest lever, and mostly engineering |
-| 2 | [**Recheck a forced loss before giving up**](#2-games-given-away) | **About 9 Elo** [4, 15] | Ready to test. Opt-in setting `recheck_losses` |
+| 2 | [**Recheck a forced loss before giving up**](#2-games-given-away) | **About 5 Elo** [2, 9] | Ready to test. Opt-in setting `recheck_losses` |
 | 3 | [**Spend the whole clock**](#1-what-a-ply-is-worth) | About 10 Elo | Cheap to test. The leaders finish with 30 of their 60 seconds unused |
 | 4 | [Find every quiet reply](#3-where-a-real-mistake-comes-from) | At most 16 Elo | A ceiling. Nothing I tried came close to it |
 | 5 | [Retrain the policy with better inputs](#5-can-the-policy-be-better) | Under 20 Elo by this route | Better on paper, not in games |
@@ -65,6 +65,10 @@ lose by force, and the new one does not:
 
 In 16 of the 17 the recorded game has the same losing move and ends within five plies. Turned into expected score, the saved positions are worth 1.3 points in 100 for
 each of the 474 games a leader played [0.6, 2.2], or about 9 Elo.
+
+**Playing on halves that estimate.** I took all 28 turns where the recheck changes the move and let rank 1 play itself for up to 100 plies, with the recheck on one side and
+then on the other. Without it the mover was mated in 27 of 28, 18 of them within five plies and all within 14. With it the mover was still standing after 100 plies in 14, usually behind, and was
+mated in the other 14. That is a total score of 4.4 against 0.7, or **0.8 points in 100 a game [0.3, 1.4], about 5 Elo**. Slot 21592 is among those still lost.
 
 `recheck_losses` repeats the depth once with every legal root move when the listed ones all lose by force. Otherwise it does nothing, so ordinary moves cost
 no time. On those 109 turns it took 1.35 s a move instead of 1.09 s. Of the other five I checked, the new move loses as well in four, and is the same move in one.
@@ -289,7 +293,7 @@ I would not enter the retrained policy, `tail`, any threat-based reduction rule,
 ## Reproduce
 
 `python3 tables.py` prints the tables from [results](results), or name a section: `ablation`, `equal`, `collapses`, `replies`, `check`, `iterations`, `claims`,
-`losses`, `root`, `matches`. Standard library only. `lab.py` prints the rest from the policy kit: `swing`, `setups`, `budget` and `clock`, each followed by `study`.
+`losses`, `root`, `matches`, `playouts`. Standard library only. `lab.py` prints the rest from the policy kit: `swing`, `setups`, `budget` and `clock`, each followed by `study`.
 `policy.py train` repeats section 5 in about ten minutes and needs NumPy and PyTorch.
 
 [lab.patch](lab.patch) adds the switches and a bench, `quiet_lab`. With no switches set it chose the same move with the same node count as

@@ -34,10 +34,13 @@ whole games. The live cohort is `policy_v5.1`. The earlier report uses the provi
 Shitennou, before one faces a last royal. Adding 200 points for each Chariot Soldier once the enemy is on its last royal, together with the
 price below, scored 58.2% ± 3.4 at 100 ms and 57.0% ± 3.7 at 300 ms in whole games.
 
+[How much faster can the policy search be?](../benchmarks/search_speed_20270101/README.md) **Done, pending an engine update.**
+The leader searches 36% more positions a second, worth about 17 Elo by conversion. Agents before policy_v3 gain almost nothing.
+
 [Which quiet moves does the search miss?](../benchmarks/quiet_search_20261231/README.md) **One setting ready to test.**
 Another ply is worth about 75 Elo, and finding every quiet reply at most 16. Sixteen search rules and a policy retrained with better
 inputs gained nothing at equal time. The leaders throw away about 1 game in 30 by believing a false forced loss, and the opt-in
-`recheck_losses` saves about 9 Elo of that. The defended-capture bug in the policy's inputs is real but worth nothing to fix.
+`recheck_losses` is worth about 5 Elo. The defended-capture bug in the policy's inputs is real but worth nothing to fix.
 
 [What is a Shitennou worth?](../benchmarks/royal_attack_20261231/README.md) **Superseded as a test on its own.** About 1,200 points
 once the enemy is on its last royal and 300 before that, against a flat price of 600. Agents with the conditional price
@@ -161,6 +164,13 @@ Its [search question](../benchmarks/policy_next_20261230/search.md) has an
   and [engine updates](../deploy/ROLLING_ENGINES.md) already have separate
   mechanisms. Independent [worker supervision](archive/FUTURE_NOTES.md#let-tournament-games-survive-coordinator-restarts)
   matters when the coordinator itself must change.
+
+- **Have the December speedups changed who is stronger?** They [help generations very
+  differently](../benchmarks/search_speed_20270101/README.md#what-each-generation-gains), so ratings from before
+  them may be off between generations. Once they are live, manually queue games between agents of similar rating whose speed
+  changed by different amounts. Keep results from before and after the engine update apart.
+  The [plan](../benchmarks/search_speed_20270101/README.md#after-the-update-check-the-gaps-between-generations)
+  has pairings, a first batch of 200 games and what it can detect.
 
 ## Revisit if progress stalls
 

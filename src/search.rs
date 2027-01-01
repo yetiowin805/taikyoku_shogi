@@ -17,6 +17,7 @@ use crate::position::Position;
 mod evasion;
 mod experiments;
 mod jump_mate;
+mod move_feed;
 pub mod policy_v1;
 mod policy_v3;
 pub mod ready_capture;
@@ -25,6 +26,7 @@ mod v8x3;
 use crate::eval::{SearchDefaults, SearchExperiment, SearchTrial};
 use experiments::{ExperimentState, QuietEntry};
 use jump_mate::jump_mate;
+use move_feed::{CaptureOrder, MoveFeed};
 use serde::{Deserialize, Serialize};
 pub(crate) use v8x3::promotion_type;
 
@@ -1142,13 +1144,30 @@ fn move_order_score(
     state: &GameState,
     weights: &EvalWeights,
     mv: &Move,
-    opponent: Color,
     attack_cache: &mut LandingAttackCache,
     postfire_pathclear_hang: bool,
 ) -> i32 {
+    let order = capture_order(state, weights, mv);
+    if order.safe == order.exposed {
+        return order.safe;
+    }
+    let exposed = if postfire_pathclear_hang && quiesce_move_looks_path_or_multileg(state, mv) {
+        lands_exposed_after(state, mv)
+    } else {
+        capture_lands_exposed(state, mv, attack_cache)
+    };
+    if exposed {
+        order.exposed
+    } else {
+        order.safe
+    }
+}
+
+/// Order a capture by what it takes, before asking whether it can be retaken.
+fn capture_order(state: &GameState, weights: &EvalWeights, mv: &Move) -> CaptureOrder {
     let board = state.get_board();
     let Some(mover) = board.get_piece(mv.from) else {
-        return i32::MIN / 4;
+        return CaptureOrder::settled(i32::MIN / 4);
     };
     // An ordinary move to an empty square cannot capture unless it sweeps a ray.
     if !mv.is_two_step()
@@ -1156,44 +1175,49 @@ fn move_order_score(
         && board.is_empty(mv.to)
         && crate::attack_utils::capturing_range_directions(&mover) == 0
     {
-        return i32::MIN / 4;
+        return CaptureOrder::settled(i32::MIN / 4);
     }
     let captured_royals = captured_enemy_royal_count(state, mv);
     let enemy_royals = board.royal_count(mover.color.opposite()) as usize;
     if enemy_royals > 0 && captured_royals >= enemy_royals {
-        return LAST_ROYAL_ORDER;
+        return CaptureOrder::settled(LAST_ROYAL_ORDER);
     }
     let mover_value = material_piece_value(&mover, weights);
-    let (enemy, own, kind) = capture_exchange_kind(state, weights, mv);
+    let (enemy, own, _) = capture_exchange_kind(state, weights, mv);
     if enemy == 0.0 {
-        return i32::MIN / 4;
+        return CaptureOrder::settled(i32::MIN / 4);
     }
-
-    let mut gain = enemy - own;
-    let hanging = if captured_royals == 0 && net_below_hang_frac(enemy, own, mover_value) {
-        match kind {
-            CaptureKind::SimpleTake => {
-                landing_attacked_cached(state, mv.to, opponent, attack_cache)
-            }
-            CaptureKind::PathClear | CaptureKind::MultiLeg => {
-                // Same confirm-on-prune as [`capture_hangs_high_value_piece`].
-                if !postfire_pathclear_hang
-                    && !landing_attacked_cached(state, mv.to, opponent, attack_cache)
-                {
-                    false
-                } else {
-                    let vb = crate::move_simulation::simulate_move(board, mv, &mover);
-                    vb.is_position_attacked_by_color(mv.to, opponent)
-                }
-            }
+    let gain = enemy - own;
+    let score = |gain: f32| (gain * 1000.0 - mover_value).round() as i32;
+    let safe = score(gain);
+    if captured_royals == 0 && net_below_hang_frac(enemy, own, mover_value) {
+        CaptureOrder {
+            safe,
+            exposed: score(gain - mover_value),
         }
     } else {
-        false
-    };
-    if hanging {
-        gain -= mover_value;
+        CaptureOrder::settled(safe)
     }
-    (gain * 1000.0 - mover_value).round() as i32
+}
+
+/// Whether the opponent attacks the landing of a capture. The square is tested
+/// before the move, and again after it if the move may remove a defender.
+fn capture_lands_exposed(
+    state: &GameState,
+    mv: &Move,
+    attack_cache: &mut LandingAttackCache,
+) -> bool {
+    let opponent = state.get_current_turn().opposite();
+    landing_attacked_cached(state, mv.to, opponent, attack_cache)
+        && (!quiesce_move_looks_path_or_multileg(state, mv) || lands_exposed_after(state, mv))
+}
+
+fn lands_exposed_after(state: &GameState, mv: &Move) -> bool {
+    let board = state.get_board();
+    board.get_piece(mv.from).is_some_and(|mover| {
+        crate::move_simulation::simulate_move(board, mv, &mover)
+            .is_position_attacked_by_color(mv.to, state.get_current_turn().opposite())
+    })
 }
 
 /// Per-node landing-attack memo (36×36). Avoids a HashMap alloc on every order.
@@ -3258,15 +3282,11 @@ fn alphabeta_impl(
     // Last royal in check: search only evasions (including quiets). No staging,
     // no hang-skip of the saving capture.
     if in_check {
-        let mut evasions = moves_resolving_last_royal_check(state);
-        if evasions.is_empty() {
-            return -weights.mate_score;
-        }
-        order_moves_with_heuristics(state, weights, &mut evasions, ctx, ctx.ply, false, false);
-        prefer_tt_move(&mut evasions, tt_move);
+        let evasions = state.generate_legal_moves();
+        let evasions = MoveFeed::evasions(state, weights, evasions, ctx, tt_move);
         let parent_ply = ctx.ply;
         let (best, best_move_key, _, _, _) = search_move_list(
-            state, weights, depth, alpha, beta, is_pv, ctx, parent_ply, &evasions, 0, None, true,
+            state, weights, depth, alpha, beta, is_pv, ctx, parent_ply, evasions, 0, None, true,
             None,
         );
         if best == i32::MIN + 1 {
@@ -3344,7 +3364,7 @@ fn alphabeta_impl(
         is_pv,
         ctx,
         parent_ply,
-        &moves,
+        MoveFeed::sorted(moves),
         0,
         selector.and(tt_move),
         false,
@@ -3370,7 +3390,7 @@ fn alphabeta_impl(
                 is_pv,
                 ctx,
                 parent_ply,
-                &stage_b,
+                MoveFeed::sorted(stage_b),
                 stage_b_index,
                 None,
                 false,
@@ -3413,7 +3433,7 @@ fn search_move_list(
     is_pv: bool,
     ctx: &mut SearchContext,
     parent_ply: usize,
-    moves: &[Move],
+    mut moves: MoveFeed,
     move_index_base: usize,
     pinned: Option<MoveKey>,
     in_check: bool,
@@ -3431,13 +3451,17 @@ fn search_move_list(
         .policy_v1
         .as_ref()
         .filter(|p| !in_check && p.interior() && p.active(depth, ctx));
-    let saved = policy.map_or_else(Vec::new, |p| p.defenses(state, weights, moves));
+    let saved = policy.map_or_else(Vec::new, |p| p.defenses(state, weights, &moves.moves));
 
     let quiet_threats = std::cell::OnceCell::new();
-    for (i, mv) in moves.iter().enumerate() {
+    for i in 0.. {
         if ctx.timed_out() {
             break;
         }
+        let Some(at) = moves.next(state) else {
+            break;
+        };
+        let mv = &moves.moves[at];
         let mv_key = move_tt_key(mv);
         let is_capture = move_captures_enemy(state, mv);
         let is_loud_promo = loud_promo(state, mv, ctx.experiments.trial.shi_lmr());
@@ -3521,7 +3545,7 @@ fn search_move_list(
         let guard_landing = depth == 1
             && matches!(ctx.giveaway, Some(Giveaway::Frontier | Giveaway::Both))
             && !in_check
-            && (actually_searched > 0 || i + 1 < moves.len())
+            && (actually_searched > 0 || i + 1 < moves.moves.len())
             && risks_material(state, weights, mv, 240.);
         let Some(undo) = state.make_move_for_search_with_weights(mv.clone(), weights) else {
             continue;
@@ -3717,25 +3741,29 @@ fn search_leaf_evasions(
     alpha: i32,
     beta: i32,
     is_pv: bool,
-    mut evasions: Vec<Move>,
     ctx: &mut SearchContext,
 ) -> i32 {
-    if evasions.is_empty() {
-        return -weights.mate_score;
-    }
-    order_moves_with_heuristics(state, weights, &mut evasions, ctx, ctx.ply, false, false);
     let parent_ply = ctx.ply;
     // A royal with no flight and exactly one non-royal defense gets one extra
     // ply, once per path. Routine king flights do not trigger this extension.
     // Reuse the existing evasion list; no extra detection or static score tax.
     let saved = ctx.royal_extension_spent;
-    let extend = weights.last_royal_mode == crate::eval::LastRoyalMode::ScarceDefenses
-        && !saved
-        && evasions.len() == 1
-        && state
-            .get_board()
-            .get_piece(evasions[0].from)
-            .is_some_and(|p| !p.piece_type.is_royal());
+    let count_defenses =
+        weights.last_royal_mode == crate::eval::LastRoyalMode::ScarceDefenses && !saved;
+    let (evasions, extend) = if count_defenses {
+        let mut evasions = moves_resolving_last_royal_check(state);
+        let extend = evasions.len() == 1
+            && state
+                .get_board()
+                .get_piece(evasions[0].from)
+                .is_some_and(|p| !p.piece_type.is_royal());
+        order_moves_with_heuristics(state, weights, &mut evasions, ctx, ctx.ply, false, false);
+        (MoveFeed::sorted(evasions), extend)
+    } else {
+        let moves = state.generate_legal_moves();
+        let evasions = MoveFeed::evasions(state, weights, moves, ctx, None);
+        (evasions, false)
+    };
     if extend {
         ctx.royal_extension_spent = true;
         ctx.royal_extensions += 1;
@@ -3756,7 +3784,7 @@ fn search_leaf_evasions(
         is_pv,
         ctx,
         parent_ply,
-        &evasions,
+        evasions,
         0,
         None,
         true,
@@ -3807,8 +3835,8 @@ fn leaf_or_quiesce(
     ctx: &mut SearchContext,
 ) -> i32 {
     // Search all evasions, including quiet flights and hanging recaptures.
-    if let Some(evasions) = last_royal_evasions(state) {
-        return search_leaf_evasions(state, weights, alpha, beta, is_pv, evasions, ctx);
+    if stm_last_royal_in_check(state) {
+        return search_leaf_evasions(state, weights, alpha, beta, is_pv, ctx);
     }
 
     let q = leaf_quiescence_depth(ctx, is_pv);
@@ -3940,10 +3968,8 @@ fn quiesce_impl(
     }
     // Forced royal defense precedes TT, stand pat, and the qdepth-zero exit.
     // The normal leaf caller has already performed this exact check.
-    if !known_not_in_check {
-        if let Some(evasions) = last_royal_evasions(state) {
-            return search_leaf_evasions(state, weights, alpha, beta, true, evasions, ctx);
-        }
+    if !known_not_in_check && stm_last_royal_in_check(state) {
+        return search_leaf_evasions(state, weights, alpha, beta, true, ctx);
     }
 
     // Zero-budget q results are never stored, and the key includes the exact
@@ -4585,14 +4611,12 @@ impl SearchContext {
 }
 
 fn order_moves(state: &GameState, weights: &EvalWeights, moves: &mut [Move]) {
-    let opponent = state.get_current_turn().opposite();
     let mut attack_cache = LandingAttackCache::new();
     moves.sort_by_key(|mv| {
         std::cmp::Reverse(move_order_score(
             state,
             weights,
             mv,
-            opponent,
             &mut attack_cache,
             false,
         ))
@@ -4603,6 +4627,19 @@ fn order_moves(state: &GameState, weights: &EvalWeights, moves: &mut [Move]) {
 ///
 /// `postfire_pathclear_hang`: PathClear/MultiLeg hang uses post-fire directly when
 /// true (root); interior uses confirm-on-prune (cheap pre-move, sim only if needed).
+/// v8x5: bias only the quiet history key, below captures and killers.
+fn walk_order(state: &GameState, weights: &EvalWeights, mv: &Move) -> i32 {
+    use crate::eval::v10::Trial;
+    if weights.v10 != Some(Trial::OrderOnly) || mv.promoted || !state.get_board().is_empty(mv.to) {
+        return 0;
+    }
+    let Some(p) = state.get_board().get_piece(mv.from) else {
+        return 0;
+    };
+    Trial::OrderOnly.credit(&p, mv.to.rank(), weights)
+        - Trial::OrderOnly.credit(&p, mv.from.rank(), weights)
+}
+
 fn order_moves_with_heuristics(
     state: &GameState,
     weights: &EvalWeights,
@@ -4614,22 +4651,6 @@ fn order_moves_with_heuristics(
 ) {
     #[cfg(feature = "search-profile")]
     let _ord = crate::profile_timers::order_scope();
-    let opponent = state.get_current_turn().opposite();
-    // v8x5: bias only the quiet history key, below captures and killers.
-    let walk_order = |mv: &Move| {
-        use crate::eval::v10::Trial;
-        if weights.v10 != Some(Trial::OrderOnly)
-            || mv.promoted
-            || !state.get_board().is_empty(mv.to)
-        {
-            return 0;
-        }
-        let Some(p) = state.get_board().get_piece(mv.from) else {
-            return 0;
-        };
-        Trial::OrderOnly.credit(&p, mv.to.rank(), weights)
-            - Trial::OrderOnly.credit(&p, mv.from.rank(), weights)
-    };
     if captures_only_style {
         moves.sort_by_key(|mv| {
             let cap = mvv_lva_score(state, weights, mv)
@@ -4637,7 +4658,7 @@ fn order_moves_with_heuristics(
             let kr = killer_rank(ctx, ply, mv);
             let hist = history_score(ctx, mv)
                 .saturating_add(experiments::continuation_score(ctx, state, mv));
-            std::cmp::Reverse((cap, kr, hist.saturating_add(walk_order(mv))))
+            std::cmp::Reverse((cap, kr, hist.saturating_add(walk_order(state, weights, mv))))
         });
         return;
     }
@@ -4648,7 +4669,6 @@ fn order_moves_with_heuristics(
             state,
             weights,
             mv,
-            opponent,
             &mut attack_cache,
             postfire_pathclear_hang,
         )
@@ -4656,16 +4676,15 @@ fn order_moves_with_heuristics(
         let kr = killer_rank(ctx, ply, mv);
         let hist =
             history_score(ctx, mv).saturating_add(experiments::continuation_score(ctx, state, mv));
-        std::cmp::Reverse((cap, kr, hist.saturating_add(walk_order(mv))))
+        std::cmp::Reverse((cap, kr, hist.saturating_add(walk_order(state, weights, mv))))
     });
 }
 
 /// Test/helper: ordering score with a fresh per-call attack cache.
 #[cfg(test)]
 fn move_order_score_fresh(state: &GameState, weights: &EvalWeights, mv: &Move) -> i32 {
-    let opponent = state.get_current_turn().opposite();
     let mut cache = LandingAttackCache::new();
-    move_order_score(state, weights, mv, opponent, &mut cache, true)
+    move_order_score(state, weights, mv, &mut cache, true)
 }
 
 #[cfg(test)]

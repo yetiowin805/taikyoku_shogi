@@ -7,28 +7,75 @@ use crate::move_simulation::BoardLike;
 use crate::movement::{MovementConfig, MovementGenerator};
 use std::borrow::Cow;
 use std::cell::Cell;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 const SQUARES: usize = 36 * 36;
 type Mask = [u64; 21];
 type Entry<T> = OnceLock<Box<Recorded<T>>>;
 
+/// Copies of a working board share what was learned about the root. Each keeps
+/// its own record of the squares that differ from it.
+#[derive(Clone)]
 pub(super) struct SearchCache {
-    root: Board,
+    root: Arc<Root>,
     changed: Mask,
+}
+
+struct Root {
+    board: Board,
     targets: Vec<Entry<Vec<Position>>>,
     attacks: Vec<Entry<bool>>,
+    captures: OnceLock<RootCaptures>,
+}
+
+/// Capturing landings of every root piece that moves in a single leg, and for
+/// each square the origins of the pieces whose answer depends on it.
+struct RootCaptures {
+    landings: Vec<Box<[Position]>>,
+    /// Multi-leg movers, which have no list here.
+    unlisted: Mask,
+    readers: Vec<Mask>,
+}
+
+/// Root capture lists that still hold on the current board.
+pub(crate) struct KnownCaptures<'a> {
+    landings: &'a [Box<[Position]>],
+    stale: Mask,
+}
+
+impl KnownCaptures<'_> {
+    /// The capturing landings of a piece of the current board, or `None` if
+    /// they must be generated.
+    pub(crate) fn of(&self, piece: &Piece) -> Option<&[Position]> {
+        let index = piece.position.to_index();
+        (self.stale[index / 64] & (1u64 << (index % 64)) == 0).then(|| &*self.landings[index])
+    }
 }
 
 impl Board {
     /// Install only on the working copy. Board::clone drops any previous cache.
     pub(crate) fn prepare_search_cache(&mut self) {
         self.search_cache = Some(Box::new(SearchCache {
-            root: self.clone(),
+            root: Arc::new(Root {
+                board: self.clone(),
+                targets: (0..SQUARES).map(|_| OnceLock::new()).collect(),
+                attacks: (0..4 * SQUARES).map(|_| OnceLock::new()).collect(),
+                captures: OnceLock::new(),
+            }),
             changed: [0; 21],
-            targets: (0..SQUARES).map(|_| OnceLock::new()).collect(),
-            attacks: (0..4 * SQUARES).map(|_| OnceLock::new()).collect(),
         }));
+    }
+
+    /// A copy that keeps using the cache of the board it was made from.
+    pub(crate) fn clone_with_cache(&self) -> Board {
+        Board {
+            search_cache: self.search_cache.clone(),
+            ..self.clone()
+        }
+    }
+
+    pub(crate) fn known_captures(&self) -> Option<KnownCaptures<'_>> {
+        self.search_cache.as_ref().map(|cache| cache.captures())
     }
 
     /// Recompute the bit on every square write, including replacements,
@@ -37,7 +84,7 @@ impl Board {
         if let Some(cache) = self.search_cache.as_mut() {
             let bit = 1u64 << (square % 64);
             let word = &mut cache.changed[square / 64];
-            if self.squares[square] == cache.root.squares[square] {
+            if self.squares[square] == cache.root.board.squares[square] {
                 *word &= !bit;
             } else {
                 *word |= bit;
@@ -58,14 +105,36 @@ impl Board {
 }
 
 impl SearchCache {
+    fn captures(&self) -> KnownCaptures<'_> {
+        let known = self
+            .root
+            .captures
+            .get_or_init(|| RootCaptures::new(&self.root.board));
+        let mut stale = known.unlisted;
+        for (word, &changed) in self.changed.iter().enumerate() {
+            let mut rest = changed;
+            while rest != 0 {
+                let square = word * 64 + rest.trailing_zeros() as usize;
+                rest &= rest - 1;
+                for (a, b) in stale.iter_mut().zip(&known.readers[square]) {
+                    *a |= b;
+                }
+            }
+        }
+        KnownCaptures {
+            landings: &known.landings,
+            stale,
+        }
+    }
+
     fn targets(&self, piece: &Piece) -> Option<&[Position]> {
         let index = piece.position.to_index();
-        if self.root.squares[index] != Some(*piece) {
+        if self.root.board.squares[index] != Some(*piece) {
             return None;
         }
-        let entry = self.targets[index].get_or_init(|| {
+        let entry = self.root.targets[index].get_or_init(|| {
             let config = MovementConfig::for_piece(piece);
-            let view = RecordingBoard::new(&self.root, [0; 21]);
+            let view = RecordingBoard::new(&self.root.board, [0; 21]);
             let targets = MovementGenerator::generate_targets(piece, &view, &config.capabilities);
             view.record(targets)
         });
@@ -85,22 +154,22 @@ impl SearchCache {
         check: bool,
     ) -> Option<bool> {
         let index = (color as usize * 2 + usize::from(check)) * SQUARES + pos.to_index();
-        let entry = self.attacks[index].get_or_init(|| {
+        let entry = self.root.attacks[index].get_or_init(|| {
             // The initial iterator reads from the root's bitboards directly.
             // Cover all possible origins, including empty ones and removed
             // global movers, even if the scan stopped at the first attacker.
             let mut origins = crate::attack_utils::candidate_square_masks()[pos.to_index()];
             for (word, global) in origins
                 .iter_mut()
-                .zip(self.root.global_attackers_by_color(color))
+                .zip(self.root.board.global_attackers_by_color(color))
             {
                 *word |= global;
             }
-            let view = RecordingBoard::new(&self.root, origins);
+            let view = RecordingBoard::new(&self.root.board, origins);
             let answer = is_position_attacked_by_piece_iter(
                 &view,
                 pos,
-                self.root.candidates(pos, color),
+                self.root.board.candidates(pos, color),
                 check,
             );
             view.record(answer)
@@ -116,6 +185,54 @@ impl SearchCache {
                 bits | (changed & (read | new))
             });
         (entry.reusable && overlap == 0).then_some(entry.value)
+    }
+}
+
+impl RootCaptures {
+    fn new(root: &Board) -> Self {
+        let mut landings = vec![Box::default(); SQUARES];
+        let mut unlisted = [0; 21];
+        // Whatever stands on a changed square is not the piece that was there.
+        let mut readers: Vec<Mask> = (0..SQUARES)
+            .map(|square| {
+                let mut own = [0; 21];
+                own[square / 64] = 1 << (square % 64);
+                own
+            })
+            .collect();
+        for piece in root.squares.iter().flatten() {
+            let square = piece.position.to_index();
+            let (word, bit) = (square / 64, 1u64 << (square % 64));
+            if crate::game_state::has_multi_leg_moves(piece) {
+                unlisted[word] |= bit;
+                continue;
+            }
+            let config = MovementConfig::for_piece(piece);
+            let view = RecordingBoard::new(root, [0; 21]);
+            let targets = MovementGenerator::generate_targets_filtered(
+                piece,
+                &view,
+                &config.capabilities,
+                true,
+            );
+            let found = view.record(targets);
+            if !found.reusable {
+                unlisted[word] |= bit;
+                continue;
+            }
+            for (i, mut rest) in found.reads.into_iter().enumerate() {
+                while rest != 0 {
+                    readers[i * 64 + rest.trailing_zeros() as usize][word] |= bit;
+                    rest &= rest - 1;
+                }
+            }
+            landings[square] = found.value.into();
+        }
+        Self {
+            landings,
+            unlisted,
+            readers,
+        }
     }
 }
 
@@ -267,7 +384,7 @@ mod tests {
             for i in 0..SQUARES {
                 assert_eq!(
                     cache.changed[i / 64] & (1 << (i % 64)) != 0,
-                    board.squares[i] != cache.root.squares[i]
+                    board.squares[i] != cache.root.board.squares[i]
                 );
             }
             for color in [Color::White, Color::Black] {
@@ -290,10 +407,36 @@ mod tests {
                 crate::search::generate_loud_promotions(&state),
                 crate::search::generate_loud_promotions(&plain)
             );
-            assert_eq!(
-                state.generate_legal_moves_mode(LegalMoveGen::WithoutQuietMultiLeg),
-                plain.generate_legal_moves_mode(LegalMoveGen::WithoutQuietMultiLeg)
-            );
+            let mut ahead = state.clone_for_lookahead();
+            let mut passed = plain.clone();
+            for side in [
+                state.get_current_turn().opposite(),
+                state.get_current_turn(),
+            ] {
+                ahead.set_current_turn(side);
+                passed.set_current_turn(side);
+                for mode in [
+                    LegalMoveGen::WithoutQuietMultiLeg,
+                    LegalMoveGen::CapturesOnly,
+                ] {
+                    assert_eq!(
+                        ahead.generate_legal_moves_mode(mode),
+                        passed.generate_legal_moves_mode(mode),
+                        "step {step} {side:?} {mode:?}"
+                    );
+                }
+            }
+            // A probe leaves no trace, not even in the order of the pieces.
+            for mv in moves.iter().step_by(7) {
+                let undo = state.make_move_for_search(mv.clone()).unwrap();
+                state.unmake_move_for_search(undo);
+            }
+            for color in [Color::White, Color::Black] {
+                assert_eq!(
+                    state.get_board().pieces_by_color(color),
+                    plain.get_board().pieces_by_color(color)
+                );
+            }
             if step % 12 < 6 {
                 let choice = moves[rng.gen_range(0..moves.len())].clone();
                 path.push(state.make_move_for_search(choice).unwrap());
