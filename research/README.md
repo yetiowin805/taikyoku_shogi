@@ -5,6 +5,9 @@ earlier proposals, including experiments that have since run.
 
 ## Current policy investigations
 
+[Can we trust a mate score?](mate-verification.md) Slot 22127 shows a missed escape.
+Investigate quiet defenses and require a verifiable proof before reporting forced mate.
+
 [Why does Major stall at depth two?](../benchmarks/policy_v6_qsearch/README.md)
 Two replayable positions and 28 matched searches point to root retries as a possible cause
 of excessive quiescence work. Check whether the effect generalizes to Ready and its parent.
