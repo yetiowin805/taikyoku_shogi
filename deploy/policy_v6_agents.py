@@ -7,7 +7,9 @@ Each trial comes with pair.json, a tournament manifest of the trial and its pare
 --price adds the conditional Shitennou price of #373. Its parent may already have the mates,
 and then the pair tests the price alone.
 --ready adds only the credit for captures that are ready where the search stops, from
-benchmarks/generals_20261231, to any policy agent.
+benchmarks/generals_20261231, to any policy agent. --ready promotions adds the credit for
+promotions that are ready, from benchmarks/development_denial_20261231, to an agent that
+already has the one for captures.
 """
 
 import argparse
@@ -36,6 +38,8 @@ READY = {
     "generals": ("ReadyGG", {"sweep": 0.85, "enemy_sweep": 0.2, "major": 0.0, "generals_only": True}),
 }
 
+READY_PROMOTIONS = {"mine": 0.5, "his": 0.3}
+
 
 def cohort(models, parents, price=None):
     for parent_id in parents:
@@ -60,14 +64,18 @@ def cohort(models, parents, price=None):
 
 
 def ready_model(models, parent_id, counted, short=None):
-    name, setting = READY[counted]
+    promotions = counted == "promotions"
+    name, setting = ("Promo", READY_PROMOTIONS) if promotions else READY[counted]
     path = models[parent_id]
     model = json.loads(path.read_text())
     weights = model["weights"]
-    if model["name"] != parent_id or not weights.get("policy_v1") or weights.get("ready_capture"):
+    if model["name"] != parent_id or not weights.get("policy_v1"):
+        raise ValueError(f"Unexpected policy parent: {parent_id}")
+    # Ready promotions were tested on top of ready captures.
+    if bool(weights.get("ready_capture")) != promotions or weights.get("ready_promotion"):
         raise ValueError(f"Unexpected policy parent: {parent_id}")
     weights["nnue"]["file"] = str((path.parent / weights["nnue"]["file"]).resolve(strict=True))
-    weights["ready_capture"] = setting
+    weights["ready_promotion" if promotions else "ready_capture"] = setting
     model["name"] = f"pol6_{short or parent_id.split('_', 1)[1]}_{name}"
     return model
 
@@ -104,7 +112,9 @@ def main():
         metavar=("LAST", "SPARE"),
         help="points for a Shitennou against a last royal, and for each one against a spare; tested at 600 -300",
     )
-    parser.add_argument("--ready", choices=READY, help="captures to credit; tested on pol5's Both_ExactDeep")
+    parser.add_argument(
+        "--ready", choices=(*READY, "promotions"), help="what to credit; tested on pol5's Both_ExactDeep"
+    )
     parser.add_argument("--roster", action="store_true", help="generate the complete policy_v6 tournament cohort")
     args = parser.parse_args()
     if args.roster and (args.parents or args.price or args.ready):

@@ -5,6 +5,11 @@ earlier proposals, including experiments that have since run.
 
 ## Current policy investigations
 
+[Where is the Elo in development and denial?](../benchmarks/development_denial_20261231/README.md) Mostly in seeing
+promotion threats sooner. **Ready to run:** credit for a ready promotion, on top of ready captures, scored 58.5% ± 1.7 at
+150 ms a move. An earlier version faded at 500 ms, so it needs the tournament clock. Better squares for pieces are worth little.
+**Still open:** learning long-term value from continuations, where a small model already carries over between two sets of boards.
+
 [31 December offline kit](../benchmarks/policy_four_20261231/README.md) · 561 games, piece histories
 and five policy_v5 controls. Start here for range capturers, development and promotion denial,
 royal attacks, or quiet threat search.
