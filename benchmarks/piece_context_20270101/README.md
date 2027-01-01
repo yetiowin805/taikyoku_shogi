@@ -139,9 +139,11 @@ Mobility, being attacked and standing further up the board added nothing that th
 | Agent, against `pol7_FERTM_Ready_S12Q` | Starts | Games | Score | Royals captured |
 | --- | --- | --- | --- | --- |
 | Great General +230 for each 150 pieces | study | 240 | **46.0% ± 2.0** | 15 to 20 |
-| Eight weaker effects together, at about 60% of their measured size | study | – | still running | – |
+| Six weaker effects together, at about 60% of their measured size | study | 200 | 48.6% ± 2.0 | 15 to 16 |
 
-Each start is played with both colors, and the error is over pairs. Depth was equal (3.75 each), so cost is not the reason.
+Each start is played with both colors, and the error is over pairs. Depth was equal (3.75 each, and 3.78 to 3.74
+for the second agent), so cost is not the reason. The second agent leaves out the Chariot Soldier, the enemy range capturers and the crowding
+of the General; `CONTEXT` in `lab.py` has its exact points.
 
 To see why, I searched 1,200 crowded study boards to depth 3 with both agents. They chose differently on 214. Both
 choices were then played on twice by the unchanged agent. The dearer General's choices were no better:

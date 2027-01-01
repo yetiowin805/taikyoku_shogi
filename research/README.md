@@ -12,7 +12,7 @@ Chariot Soldier and the front line credit together scored 70.7% ± 3.3 against r
 added more, 58.9% ± 4.5. **Ready to test:** that last combination, which the policy_v7 roster does not have. The report says what the roster should show.
 
 [When is a piece worth more?](../benchmarks/piece_context_20270101/README.md) A Great General is worth about twice as much on a full board as
-on an empty one, and the score does not know. **Negative:** writing that into the score made 46.0% ± 2.0. **Still open:** learning from
+on an empty one, and the score does not know. **Negative:** writing that into the score made 46.0% ± 2.0, and six weaker effects together 48.6% ± 2.0. **Still open:** learning from
 the difference between two moves on the same board.
 
 [What have we overlooked?](../benchmarks/overlooked_ideas_20270101/README.md) **Answered: nothing worth a new agent.** Eleven forgotten or untried ideas, including scores kept
