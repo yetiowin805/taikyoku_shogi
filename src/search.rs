@@ -1031,7 +1031,11 @@ fn append_loud_promotions(state: &GameState, piece: &Piece, generated: &mut Vec<
 
 /// True if this piece can legally promote into a big type this turn. Exact for
 /// pieces that step or slide, conservative for the rest.
-fn piece_might_loud_promote(board: &crate::board::Board, piece: &Piece, shi: bool) -> bool {
+pub(crate) fn piece_might_loud_promote(
+    board: &crate::board::Board,
+    piece: &Piece,
+    shi: bool,
+) -> bool {
     if piece.is_promoted || !promotion_type(piece.piece_type, shi) {
         return false;
     }
@@ -2242,6 +2246,7 @@ pub fn search_with_progress(
     }
     let mut policy_defenses = Vec::new();
     let mut policy_cuts = policy_v1::RootCuts::default();
+    let mut unlisted = Vec::new();
     // Previous completed score of the same parity. Depth two compares
     // against stand pat, depth one has no room for a recapture.
     let mut horizons = [static_eval, MATE_SCORE_BAND - 1];
@@ -2287,6 +2292,9 @@ pub fn search_with_progress(
         // Score once on first reaching the policy horizon. Aspiration retries
         // and deeper iterations keep the shortlist and the incumbent.
         if let Some(policy) = root_policy.filter(|p| p.start_depth() == d && p.selects()) {
+            if policy.recheck_losses() {
+                unlisted.clone_from(&moves);
+            }
             policy_cuts = policy.select(
                 &pos,
                 weights,
@@ -2316,6 +2324,7 @@ pub fn search_with_progress(
         } else {
             i32::MAX
         };
+        let mut rechecking = false;
         loop {
             let (low, high) = aspiration_window(completed_score, width);
             let mut iter_best = moves[0].clone();
@@ -2622,6 +2631,10 @@ pub fn search_with_progress(
                     completed_best = iter_best;
                     completed_score = iter_score;
                     completed_depth = d;
+                } else if rechecking && iter_score > -MATE_SCORE_BAND {
+                    // Out of time, but one move already survives where every listed one lost.
+                    completed_best = iter_best;
+                    completed_score = iter_score;
                 }
                 break 'depths;
             }
@@ -2638,6 +2651,15 @@ pub fn search_with_progress(
                 } else {
                     width.saturating_mul(2)
                 };
+                continue;
+            }
+            // Every listed move loses by force. Repeat the depth once with every legal move.
+            if iter_score <= -MATE_SCORE_BAND && !unlisted.is_empty() {
+                unlisted.retain(|m| !moves.contains(m));
+                moves.append(&mut unlisted);
+                policy_cuts = policy_v1::RootCuts::default();
+                width = i32::MAX;
+                rechecking = true;
                 continue;
             }
 
