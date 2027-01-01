@@ -13,8 +13,8 @@ the 200-point price. All errors are standard errors.
 1. **Keep the Chariot Soldier price at 200 points, without the Shitennou part** when the agent has ready promotions. The
    study of combined agents found that the Shitennou part cancels the gain there.
 2. **Stop tuning piece prices for royal play.** Three attempts on top of the Chariot Soldier price have now come out even.
-3. **Look at how the first spare royal is lost.** Losing it costs about 20 games in 100, but
-   [pricing it higher](../royal_gains_20270101/README.md#the-matches) did not clearly help. That leaves seeing the loss coming and avoiding it, which I have not studied.
+3. **Do not try to make agents cling to the first spare royal.** They could hold it more often, but
+   [doing so showed no gain](#holding-the-first-spare-royal).
 
 ## What a piece is worth when you take it away
 
@@ -59,6 +59,24 @@ Both sides have ready captures, ready promotions and Shitennou mates. The oppone
 The second set blends the replays with a fit to recorded games. Separate late values lowered the log loss on 79 holdout games from 0.304 to 0.284,
 so they do predict results better. That did not turn into wins.
 
+## Holding the first spare royal
+
+Losing the spare costs about 20 games in 100, so I checked whether agents lose it by surprise. I took 118 recorded games where one side
+lost its spare first, and searched the loser's last turns for 700 ms with the 200-point agent and with a copy that values the spare 3,000 points higher.
+I call the royal holdable when that copy saw no loss within its search.
+
+| Plies before the capture | Holdable | The usual agent plays another move | Median cost of holding there |
+|---:|---:|---:|---:|
+| 1 | 50 of 118 | 21 | 395 |
+| 3 | 61 of 118 | 18 | 98 |
+| 9 | 78 of 118 | 13 | 48 |
+
+So on the last turn 68 of the 118 could not be saved, and in 29 more the usual agent's own move already saves it. I played out both choices wherever they differed
+one or three plies before. **Holding the royal scored 43.3% and letting it go 42.6%, a difference of 0.6 ± 4.9 games in 100** over 220 games from 29 recorded games.
+
+That fits with pricing the spare higher not helping. The royal is worth a lot, but where it can still be saved, saving it seems to cost about as much.
+The error is wide: a gain or loss of up to 10 games in 100 in these positions would fit too.
+
 ## Limits
 
 - **Speed.** The replays ran at 40 ms a move, so they measure pieces in quick play.
@@ -71,7 +89,8 @@ so they do predict results better. That did not turn into wins.
 `python3 benchmarks/royal_values_20270101/tables.py` rebuilds the numbers. It needs numpy and pandas.
 
 - `removals.jsonl.xz`: one row per replay. `slot` and `turn` give the position, `removed` the piece and its owner, and `royals` each side's royals, Black first.
+- `spare_choices.jsonl.xz`: both agents' move, score and depth before each loss. `spare_replays.jsonl.xz`: both choices played out at 40 to 60 ms.
 - `matches.jsonl.xz`: one row per game, in the same format as [the earlier matches](../royal_gains_20270101/README.md#reproduce).
 
 To play them, apply `lab.patch` to `5232c90` and build with `cargo build --profile lab --bin royal_lab`. An agent's `weights.late` lists pieces with their
-added points against a last royal, on its owner's last royal, and while the enemy has a spare.
+added points against a last royal, on its owner's last royal, and while the enemy has a spare. `weights.lab.spare` prices the spare royal.

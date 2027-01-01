@@ -117,7 +117,33 @@ def matches():
         print(f"  {name}: {value:.1f} ± {error:.1f} over {len(starts)} starts, royals {royal[1]}/{royal[0]}")
 
 
+def spare_royals():
+    """Could the first spare royal still be held, and does holding it help?"""
+    print("\nBefore the first spare royal is taken: the usual agent, and one that prices the spare 3,000 higher")
+    choices = rows("spare_choices.jsonl.xz")
+    for before in (1, 3, 5, 9, 15):
+        here = [r for r in choices if r["before"] == before]
+        held = [r for r in here if abs(r["guard"][1] - r["usual"][1]) <= 1500]
+        other = [r["usual"][1] - r["guard"][1] for r in held if r["usual"][0] != r["guard"][0]]
+        print(
+            f"  {before:2d} plies before: {len(held)} of {len(here)} can be held, the usual agent plays "
+            f"another move in {len(other)}, where holding costs a median of {np.median(other):.0f}"
+        )
+    games = rows("spare_replays.jsonl.xz")
+    slots = defaultdict(lambda: defaultdict(list))
+    for game in games:
+        slots[game["slot"]][game["choice"]].append(score(game))
+    hold = [np.mean(v["hold"]) for v in slots.values()]
+    let_go = [np.mean(v["let go"]) for v in slots.values()]
+    change, error = mean(np.array(hold) - np.array(let_go))
+    print(
+        f"  played out, {len(games)} games from {len(slots)} recorded games: hold {100 * np.mean(hold):.1f}, "
+        f"let go {100 * np.mean(let_go):.1f}, difference {change:.1f} ± {error:.1f}"
+    )
+
+
 if __name__ == "__main__":
     removals()
     fits()
     matches()
+    spare_royals()
