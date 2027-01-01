@@ -1607,3 +1607,203 @@ slot,ply,candidate,opponent,ms_per_move,candidate_black,score,reason,plies,lead,
 21826,227,promotions+formation+safe,safe,300,0,0.546,cap,500,669,4.1,4.12,29893,35822,1,2,0,1,2,0,7
 21394,152,captures+soldier+safe,soldier+formation+safe,300,1,0.702,cap,500,864,4.53,4.49,27902,33968,1,1,0,0,1,1,7
 21362,183,promotions+soldier+safe,promotions+soldier+formation+safe,300,0,0.5,draw,104,1281,4.54,3.73,30676,34047,1,2,0,1,2,1,7
+21279,83,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,0,0.017,lead,443,-3588,4.31,3.97,91197,112802,1,2,0,0,0,1,8
+21367,215,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,1,1.0,royal,284,1045,5.37,5.33,82053,76204,1,0,1,0,1,1,8
+21753,64,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,1,0.984,lead,966,3746,5.06,4.56,77504,94384,2,1,0,0,1,2,8
+21753,64,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,0,0.98,cap,1000,2581,4.94,4.16,76371,85676,1,1,0,0,0,0,8
+21279,83,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,1,0.959,cap,1000,2345,5.12,4.87,90192,96823,2,1,0,0,1,0,8
+21423,176,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,1,1.0,royal,243,-426,4.84,4.64,59616,79610,1,0,1,0,0,1,8
+21367,215,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,0,0.013,lead,541,-3381,5.63,5.41,78587,82762,1,2,0,1,1,0,8
+21363,152,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,1,0.0,royal,356,628,4.92,5.04,81025,81660,0,2,0,0,2,1,8
+21337,179,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,1,1.0,royal,654,3188,5.08,4.71,68649,88587,1,0,2,1,0,1,8
+21337,179,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,0,0.0,royal,720,-3338,5.03,4.92,74569,86784,0,2,0,0,1,0,8
+21775,127,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,0,0.5,draw,421,-348,4.91,4.6,54778,72180,2,2,0,0,2,1,8
+21363,152,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,0,0.0,royal,539,-2261,4.94,4.59,101607,107794,0,1,0,1,1,0,8
+21423,176,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,0,0.805,cap,1000,1669,5.01,4.91,60959,78001,1,1,1,0,1,1,8
+21775,127,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,1,0.952,cap,1000,2500,5.26,5.21,81633,86328,2,1,1,0,0,1,8
+21457,88,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,0,0.5,draw,394,-947,4.43,4.46,71873,76289,1,1,1,0,0,1,8
+21821,100,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,0,0.013,lead,926,-3665,5.4,5.55,100574,99698,2,1,0,1,0,1,8
+21821,100,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,1,0.582,cap,1000,348,5.42,5.26,107868,110965,1,1,0,0,1,0,8
+21457,88,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,1,0.945,cap,1000,2727,5.14,4.81,91833,96308,1,1,0,0,1,0,8
+21299,125,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,1,1.0,royal,652,1811,5.2,5.12,79725,86746,1,0,1,0,0,0,8
+21379,122,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,1,0.532,cap,1000,-352,5.0,4.99,93340,97272,2,1,0,0,1,2,8
+21299,125,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,0,0.016,lead,775,-3206,5.5,5.55,81841,88911,1,1,0,0,1,0,8
+21379,122,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,0,0.525,cap,1000,110,5.14,4.95,105031,105422,1,1,0,0,1,2,8
+21461,64,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,1,0.982,lead,630,3427,4.95,5.0,68982,70127,2,1,1,0,1,2,8
+21571,119,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,1,0.5,draw,848,-2166,5.06,4.96,74367,84283,1,1,1,0,0,0,8
+21461,64,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,0,0.005,lead,906,-4611,5.09,5.23,78455,80444,1,1,0,0,0,1,8
+21571,119,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,0,0.831,cap,1000,1053,5.39,5.32,81036,79418,2,1,1,0,0,1,8
+21556,133,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,0,0.017,lead,891,-3544,4.8,4.87,84568,87541,1,1,0,0,0,1,8
+21556,133,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,1,0.903,cap,1000,1884,4.45,4.34,74628,75788,2,1,1,0,0,0,8
+21424,205,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,1,1.0,royal,742,2011,5.06,4.83,68277,74536,2,0,0,0,0,0,8
+21604,81,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,1,0.0,royal,195,688,4.4,4.39,56961,66179,0,1,1,1,0,0,8
+21424,205,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,0,1.0,royal,883,1429,5.21,5.09,80202,83038,2,0,0,0,0,0,8
+21536,168,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,1,1.0,royal,519,1687,4.88,4.75,53762,52548,1,0,1,0,0,0,8
+21300,102,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,1,0.0,royal,442,-1061,4.84,4.97,74466,71514,0,1,0,0,0,0,8
+21536,168,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,0,0.983,lead,615,3660,4.49,4.25,90646,99410,1,2,1,0,0,0,8
+21604,81,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,0,0.86,cap,1000,1598,5.21,5.16,62585,63822,1,1,0,0,0,0,8
+21300,102,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,0,0.0,royal,689,-672,5.14,4.98,85884,85180,0,2,0,2,1,0,8
+21622,142,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,0,1.0,royal,116,931,4.28,4.16,79730,83106,1,0,1,0,0,0,8
+21622,142,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,1,1.0,royal,521,1685,5.48,5.36,87412,93973,1,0,0,0,0,0,8
+21830,219,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,1,0.607,cap,1000,296,4.79,4.49,83562,101126,1,1,0,0,0,1,8
+21830,219,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,0,0.614,cap,1000,-121,5.24,5.07,80615,85745,2,1,0,1,1,0,8
+21610,135,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,0,0.5,draw,268,1541,4.9,4.63,69978,78770,1,1,0,1,3,0,8
+21610,135,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,1,0.5,draw,476,-125,4.75,4.67,67275,77678,2,1,1,0,0,1,8
+21280,74,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,0,0.014,lead,246,-4047,4.31,4.52,56819,71329,2,2,0,0,0,1,8
+21280,74,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,1,0.986,lead,454,2967,4.89,4.42,65603,77191,2,1,0,0,1,0,8
+21474,77,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,0,1.0,royal,593,2266,5.2,5.23,87080,85712,1,0,1,0,0,0,8
+21474,77,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,1,0.5,draw,807,0,5.83,5.82,107241,106457,1,1,0,0,0,0,8
+21766,118,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,1,0.97,cap,1000,2611,5.17,5.08,77521,79698,2,1,1,0,0,1,8
+21766,118,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,0,0.141,cap,1000,-1365,4.83,4.69,75577,79619,1,2,0,0,0,1,8
+21367,132,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,0,0.016,lead,232,-2962,5.53,5.71,79184,77484,1,1,0,0,0,0,8
+21432,88,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,1,0.398,cap,1000,37,4.86,4.84,77929,80683,1,2,0,0,2,1,8
+21432,88,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,0,0.515,cap,1000,-432,4.82,4.65,70599,71378,2,1,0,0,1,1,8
+21367,132,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,1,0.672,cap,1000,561,5.13,5.02,95085,91703,1,1,0,0,0,0,8
+21821,87,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,1,0.523,cap,1000,582,5.16,5.01,91275,95255,1,2,0,0,0,0,8
+21821,87,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,0,0.015,lead,929,-4027,4.89,5.06,95582,96858,1,1,0,0,1,0,8
+21807,63,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,1,0.262,cap,1000,-1118,4.35,3.95,86250,104159,1,1,0,0,1,0,8
+21765,145,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,1,0.0,royal,103,-1819,5.18,5.38,81265,77028,0,2,0,1,1,0,8
+21379,177,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,1,1.0,royal,254,266,5.17,5.22,80845,85746,2,0,2,0,0,2,8
+21807,63,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,0,0.707,cap,1000,958,4.6,4.4,80084,89631,1,1,0,0,1,2,8
+21379,177,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,0,1.0,royal,523,955,5.28,5.01,74878,82316,1,0,1,0,1,1,8
+21337,202,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,0,0.986,lead,455,2841,5.12,4.92,79140,88178,1,1,0,0,1,0,8
+21765,145,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,0,0.965,cap,1000,2847,5.0,4.97,86427,88517,1,1,0,0,0,0,8
+21337,202,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,1,0.956,cap,1000,3414,5.07,4.73,83697,89625,1,2,0,0,0,1,8
+21363,144,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,1,0.0,royal,836,931,5.46,5.5,84882,84236,0,1,0,0,1,1,8
+21363,144,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,0,0.985,lead,821,3476,5.34,5.17,79925,83957,1,1,1,0,1,1,8
+21543,238,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,1,0.432,cap,1000,-277,4.7,4.44,73788,82363,1,1,0,0,0,1,8
+21787,79,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,1,0.986,lead,807,3878,4.43,3.99,71885,83476,2,1,0,0,1,0,8
+21543,238,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,0,0.011,lead,994,-3613,4.22,4.45,83832,80393,1,1,0,0,0,0,8
+21571,199,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,1,1.0,royal,460,484,3.81,2.33,66739,102761,1,0,1,0,0,1,8
+21787,79,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,0,0.489,cap,1000,-547,4.85,4.45,65751,70294,2,1,1,1,0,0,8
+21571,199,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,0,1.0,royal,915,2716,5.43,5.01,90554,106312,2,0,1,0,0,1,8
+21343,79,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,0,0.5,draw,133,3248,5.0,3.67,52599,71080,1,2,0,0,2,1,8
+21299,137,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,1,0.524,cap,1000,96,5.19,5.2,87009,93620,1,1,0,0,0,1,8
+21299,137,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,0,0.989,lead,872,3088,5.07,4.89,108850,106754,2,1,0,1,0,0,8
+21343,79,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,1,0.18,cap,1000,-703,4.33,4.43,104456,104636,1,2,0,0,0,0,8
+21457,70,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,0,0.983,lead,637,3296,4.91,4.54,72621,80501,1,1,1,0,1,1,8
+21457,70,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,1,1.0,royal,893,774,4.6,4.56,98343,101900,2,0,1,0,0,2,8
+21718,97,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,1,0.0,royal,835,-1657,5.06,4.99,91484,92665,0,2,0,0,0,1,8
+21604,207,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,0,0.5,draw,469,64,4.72,4.67,101441,108843,1,2,1,0,0,1,8
+21718,97,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,0,0.487,cap,1000,-551,3.81,3.4,72483,88601,2,1,0,0,1,0,8
+21604,207,captures+promotions+soldier+formation+safe,captures+promotions+soldier+formation,1000,1,0.778,cap,1000,554,5.22,5.14,94364,99886,2,1,0,0,0,0,8
+21385,129,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,1.0,royal,224,145,3.38,3.29,28869,27516,2,0,0,0,1,1,9
+21337,228,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.0,royal,227,-1630,3.21,3.37,21051,23949,0,2,0,0,1,0,9
+21337,228,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.824,cap,500,1281,3.26,3.27,22751,25480,2,1,0,0,2,1,9
+21385,129,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.892,cap,500,2058,3.14,3.14,23125,25788,1,1,0,0,1,1,9
+21473,166,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.5,draw,67,195,4.82,3.47,11763,16867,1,1,0,1,1,0,9
+21473,166,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,1.0,royal,217,202,3.67,3.59,22641,21642,2,0,1,0,0,1,9
+21793,122,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.715,cap,500,849,4.18,4.12,25975,25665,1,1,0,0,0,0,9
+21793,122,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.912,cap,500,2154,4.09,3.83,27422,26986,2,2,1,0,0,1,9
+21821,171,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,1.0,royal,57,1178,5.17,4.93,13081,14860,2,0,1,0,1,1,9
+21543,203,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.789,cap,500,1012,3.38,3.34,16574,18568,2,1,0,0,1,1,9
+21821,171,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.074,lead,394,-1987,3.82,3.92,23153,22758,1,2,0,0,1,1,9
+21543,203,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.024,lead,489,-3299,3.34,3.66,26607,22971,1,2,0,0,1,0,9
+21343,132,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.067,lead,127,-2954,2.58,2.76,14429,16281,2,2,1,0,0,1,9
+21457,64,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.868,cap,500,2339,3.24,3.18,19827,22707,2,2,0,0,2,2,9
+21343,132,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.939,lead,163,3545,2.52,2.51,18618,21107,1,2,0,0,1,1,9
+21457,64,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.06,lead,436,-2670,3.28,3.51,23217,23401,2,1,0,0,0,1,9
+21823,187,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.5,draw,274,1808,4.72,4.35,23655,25482,1,2,0,1,2,1,9
+21823,187,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,1.0,royal,199,206,4.96,5.06,21860,21944,2,0,1,0,1,2,9
+21775,150,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.473,cap,500,-140,2.75,2.72,20652,20339,2,2,0,0,1,2,9
+21775,150,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.343,cap,500,-786,2.21,2.57,23502,20186,2,2,0,0,2,2,9
+21379,89,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.347,cap,500,-750,3.76,3.76,25772,27142,2,2,0,0,2,1,9
+21379,89,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.391,cap,500,-53,3.87,3.92,26984,29550,1,2,0,0,2,2,9
+21831,135,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.233,cap,500,-847,4.37,4.38,27764,25536,1,2,0,0,2,2,9
+21831,135,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.741,cap,500,595,4.16,4.18,24091,24172,2,1,0,0,1,1,9
+21787,134,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.639,cap,500,547,2.58,2.52,22938,22402,2,2,1,0,1,0,9
+21273,123,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.633,cap,500,1123,3.49,3.53,24528,24944,1,2,0,0,2,1,9
+21273,123,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.074,lead,406,-2261,3.24,3.07,19168,24755,1,2,0,0,1,1,9
+21787,134,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.104,cap,500,-2444,1.28,1.48,20325,24716,2,2,0,0,1,1,9
+21571,127,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.056,lead,276,-2964,2.8,2.68,17922,18446,1,1,0,1,1,0,9
+21571,127,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.597,cap,500,459,2.32,2.49,19752,21574,1,1,0,1,1,1,9
+21830,94,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.492,cap,500,474,2.9,2.98,23721,24820,1,2,0,0,0,0,9
+21424,185,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.942,lead,391,1820,3.41,3.35,24548,25115,2,1,0,0,0,0,9
+21830,94,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.573,cap,500,340,1.23,1.41,16721,21529,2,2,0,0,1,1,9
+21424,185,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.357,cap,500,-367,4.25,4.25,29752,30165,1,1,1,0,1,0,9
+21432,61,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.5,draw,470,426,3.76,3.41,18889,21677,1,2,0,1,1,1,9
+21432,61,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.744,cap,500,1130,3.81,3.66,22998,24785,1,1,0,0,1,1,9
+21604,187,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.5,draw,24,349,5.67,8.67,39223,19712,1,1,0,0,2,2,9
+21386,199,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.858,cap,500,1906,3.56,3.48,26343,27479,1,1,0,0,1,1,9
+21386,199,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.5,draw,450,-730,3.62,3.76,22690,22379,1,1,1,0,0,1,9
+21604,187,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.447,cap,500,-231,3.56,3.56,26299,27561,1,1,0,0,2,1,9
+21548,79,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.071,lead,218,-2364,3.65,3.77,22470,22212,1,2,0,0,0,1,9
+21548,79,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.058,lead,167,-3086,2.68,2.98,19942,21057,2,2,0,0,1,2,9
+21514,60,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.132,cap,500,-1625,1.72,1.72,21191,22326,1,2,0,0,0,2,9
+21514,60,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.59,cap,500,434,1.18,1.24,23706,22889,2,2,0,0,2,2,9
+21280,158,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.437,cap,500,-284,3.95,3.99,33852,34201,2,2,0,0,0,1,9
+21280,158,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.716,cap,500,998,3.8,3.68,29916,27366,2,2,0,0,2,0,9
+21766,82,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.624,cap,500,602,4.0,3.99,23226,24521,2,2,0,0,1,2,9
+21766,82,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.728,cap,500,1136,3.57,3.56,24612,23810,2,2,0,0,2,2,9
+21421,111,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.067,lead,133,-1685,3.1,3.09,26748,27380,1,2,0,0,0,0,9
+21831,211,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.0,royal,337,-363,4.33,4.49,26131,23778,0,2,0,0,0,0,9
+21423,142,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,1.0,royal,233,779,2.85,2.46,17612,22534,1,0,0,0,2,2,9
+21421,111,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.0,royal,407,132,3.6,3.69,26651,26597,0,1,0,0,0,1,9
+21831,211,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.294,cap,500,-916,3.92,3.94,27249,25910,2,2,0,0,1,0,9
+21457,83,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.0,royal,408,-1286,2.88,3.15,24742,24165,0,1,0,0,1,2,9
+21423,142,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.373,cap,500,-628,1.28,1.29,21575,25252,1,1,0,0,2,1,9
+21457,83,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.729,cap,500,664,3.66,3.43,20921,23996,2,1,0,0,2,1,9
+21815,91,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.343,cap,500,-652,3.47,3.22,28201,30674,2,2,0,0,0,1,9
+21379,124,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,1.0,royal,307,-226,4.03,3.92,29228,30632,2,0,1,0,1,2,9
+21815,91,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.584,cap,500,367,3.29,3.45,30547,31155,2,2,0,0,1,1,9
+21775,208,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.583,cap,500,347,3.44,3.61,29412,31271,2,2,1,1,0,0,9
+21775,208,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.334,cap,500,-818,4.06,4.08,26594,26105,2,2,0,0,2,2,9
+21793,181,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,1.0,royal,333,446,4.3,4.24,26118,25767,2,0,0,0,0,1,9
+21379,124,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.402,cap,500,15,3.75,3.83,26355,26237,1,2,0,0,2,1,9
+21793,181,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.378,cap,500,28,4.56,4.41,22596,22984,1,2,0,1,0,0,9
+21337,156,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.613,cap,500,27,2.26,2.41,23065,25235,2,1,0,0,0,1,9
+21337,156,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.155,cap,500,-1394,3.88,3.84,31548,32277,1,2,0,1,2,1,9
+21787,97,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.074,lead,312,-2065,3.35,3.22,27105,33050,1,2,0,0,2,0,9
+21571,205,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.281,cap,500,-634,1.66,1.25,24647,23361,1,2,0,0,2,2,9
+21571,205,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.454,cap,500,-219,1.37,1.6,27634,25322,1,1,0,1,2,0,9
+21299,116,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.061,lead,198,-2772,3.3,3.67,28989,27083,2,2,0,0,1,1,9
+21543,207,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,1.0,royal,224,1310,3.26,2.76,29754,30843,1,0,0,0,1,1,9
+21787,97,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.115,cap,500,-2140,3.12,3.19,23324,25458,1,1,0,0,0,1,9
+21299,116,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.174,cap,500,-1999,4.11,4.21,27608,30268,2,1,0,0,0,0,9
+21753,64,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,1.0,royal,147,1802,2.77,2.73,18612,19683,2,0,0,0,1,2,9
+21555,142,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.062,lead,309,-1757,3.2,3.31,23598,24006,1,2,1,0,0,1,9
+21543,207,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.399,cap,500,-448,3.54,3.78,32814,26583,1,1,0,0,1,1,9
+21555,142,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.243,cap,500,-842,3.76,3.76,24941,27623,1,1,0,0,1,1,9
+21823,143,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.0,royal,337,400,4.36,4.46,23225,24521,0,2,0,1,2,1,9
+21753,64,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.189,cap,500,-1326,3.18,3.02,26688,29305,1,2,0,0,2,2,9
+21610,83,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.0,royal,291,-953,3.63,3.79,23789,23971,0,2,0,0,1,1,9
+21823,143,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.604,cap,500,-2,4.4,4.32,28085,28229,2,1,0,0,1,1,9
+21610,83,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.94,lead,276,3192,4.07,3.93,25376,26472,1,2,0,0,1,1,9
+21536,215,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.94,lead,260,2461,3.39,3.38,22736,22304,1,1,1,0,0,0,9
+21536,215,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.0,royal,469,-964,4.35,4.28,26780,26034,0,1,0,0,0,1,9
+21522,163,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,1.0,royal,438,722,3.98,3.84,27380,28877,2,0,0,0,0,0,9
+21830,61,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.434,cap,500,187,1.25,1.06,24014,23780,1,2,1,0,0,1,9
+21830,61,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.531,cap,500,154,1.1,1.09,21177,21800,2,2,0,0,2,1,9
+21522,163,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.0,royal,366,-1332,3.92,3.93,35611,35559,0,1,0,0,0,0,9
+21604,117,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.067,lead,123,-2364,3.98,4.1,26121,25639,1,2,0,0,0,1,9
+21604,117,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.306,cap,500,-827,2.58,2.74,27447,29348,1,1,0,1,2,0,9
+21766,170,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.359,cap,500,-355,4.07,4.05,28531,29007,1,1,0,0,1,0,9
+21766,170,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.729,cap,500,1031,4.19,4.17,30285,32444,1,1,0,0,1,1,9
+21432,153,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.853,cap,500,2024,3.92,3.92,28153,27142,1,1,0,0,2,1,9
+21432,153,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,1.0,royal,315,63,4.08,3.92,27911,28978,1,0,0,0,2,1,9
+21514,137,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.405,cap,500,-462,1.1,1.27,23149,23833,2,2,0,0,2,1,9
+21462,221,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.826,cap,500,1226,3.82,3.85,31317,31783,1,1,0,0,1,0,9
+21514,137,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.531,cap,500,146,1.78,1.19,25523,24638,2,2,0,0,2,2,9
+21462,221,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.786,cap,500,369,4.36,4.34,28810,27064,2,1,0,0,1,1,9
+21386,118,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.926,lead,450,2407,3.86,3.68,30097,32638,2,2,0,1,0,0,9
+21824,61,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,1.0,royal,317,1249,4.27,4.07,25473,25749,1,0,1,1,1,1,9
+21386,118,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.595,cap,500,338,3.86,3.92,33890,33643,1,1,0,0,1,0,9
+21556,216,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.0,royal,41,-1737,3.4,3.95,34085,35448,0,2,0,0,1,2,9
+21824,61,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.167,cap,500,-1081,3.92,3.99,34295,33627,1,2,0,0,1,1,9
+21299,155,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.93,lead,257,2311,4.45,4.3,29772,29386,1,1,0,0,1,1,9
+21556,216,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.495,cap,500,-522,3.44,3.24,32641,36271,2,1,0,0,2,1,9
+21299,155,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.053,lead,185,-2419,3.87,4.14,26288,25546,1,2,0,0,2,1,9
+21775,224,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.348,cap,500,-680,4.08,3.98,30432,29968,1,1,0,0,1,1,9
+21775,224,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.527,cap,500,122,3.47,3.36,30501,30995,2,2,0,0,1,1,9
+21543,124,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.074,lead,208,-2530,3.75,4.03,32670,29846,1,2,0,0,2,1,9
+21543,124,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.642,cap,500,670,3.9,3.63,29819,28909,2,2,0,0,1,1,9
+21571,173,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.262,cap,500,-1219,3.37,3.71,27831,29319,1,1,0,1,1,1,9
+21571,173,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.843,cap,500,1893,3.03,2.68,28168,27822,1,1,2,0,0,2,9
+21367,231,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,1.0,royal,74,781,6.0,5.49,19893,18935,2,0,1,0,1,1,9
+21379,198,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.457,cap,500,-200,3.89,3.97,37045,36517,2,2,0,0,1,0,9
+21343,139,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.946,lead,98,2581,4.02,3.67,26091,27256,2,1,0,0,1,1,9
+21367,231,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.0,royal,318,-167,4.26,4.36,33856,32650,0,2,0,1,1,1,9
+21343,139,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.069,lead,344,-2561,3.43,3.49,27142,28125,2,2,0,0,1,1,9
+21379,198,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.831,cap,500,1770,3.69,3.64,37181,36703,2,2,1,0,1,1,9
+21793,160,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,1,0.268,cap,500,-489,4.6,4.56,32860,31611,1,2,0,0,1,1,9
+21793,160,captures+promotions+soldier+formation+early stops,captures+promotions+soldier+formation,300,0,0.86,cap,500,1341,4.4,4.37,32446,32350,2,1,1,0,0,1,9

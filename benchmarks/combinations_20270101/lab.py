@@ -1,6 +1,6 @@
 """Rebuild the agents, games and jobs of the combination study, for the `combo` binary of lab.patch.
 
-Writes models/, games.tsv and round1.jobs to round8.jobs to the current directory. The network is the public
+Writes models/, games.tsv and round1.jobs to round9.jobs to the current directory. The network is the public
 6Cm.nnue. The phase tables come from eval_direction_20261230, through its `lab.py tables`. Then `combo match round1.jobs games.tsv 4`.
 """
 
@@ -56,6 +56,8 @@ def agent(name, network, tables):
             weights |= PARTS.get(part, {})
         if "safe" in parts:
             weights["policy_v1"]["safe_promotions"] = True
+        if "early stops" in parts:
+            weights["ready_capture"] = CAPTURES["ready_capture"] | {"early_stops": True}
     model["name"] = name
     weights["weight_seed"] = int(hashlib.sha256(name.encode()).hexdigest()[:12], 16)
     return model

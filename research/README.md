@@ -5,9 +5,9 @@ earlier proposals, including experiments that have since run.
 
 ## Current policy investigations
 
-[Do the new agent ideas add up?](../benchmarks/combinations_20270101/README.md) Yes. **Ready to test:** ready captures, ready promotions,
-a dearer Chariot Soldier and the front line credit together scored 70.7% ± 3.3 against ready captures alone at one second a move, and
-63.2% ± 3.5 on a phase-table parent at 300 ms. The front line credit matters most. The report ranks five agents by score and certainty.
+[Do the new agent ideas add up?](../benchmarks/combinations_20270101/README.md) Yes. Ready captures, ready promotions, a dearer
+Chariot Soldier and the front line credit together scored 70.7% ± 3.3 against ready captures alone at one second a move. Safe promotions
+added more, 58.9% ± 4.5. **Ready to test:** that last combination, which the policy_v7 roster does not have. The report says what the roster should show.
 
 [What have we overlooked?](../benchmarks/overlooked_ideas_20270101/README.md) **Answered: nothing worth a new agent.** Eleven forgotten or untried ideas, including scores kept
 between moves, corrections learned during the search, better moves from unfinished depths and a refit of the tables on fresh games. Openings prepared with long searches scored

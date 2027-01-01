@@ -1439,3 +1439,183 @@ slot,ply,agent,move,score,static,depth,nodes,us,engine
 21277,104,captures+promotions+soldier,"13,14-11,14-11,7",-432,-599,3,185602,2382148,round 4
 21539,162,captures+promotions+soldier+formation,"22,10-16,10",588,325,3,261503,2136294,round 4
 21539,162,captures+promotions+soldier,"22,10-16,10",847,572,3,286475,2630084,round 4
+21415,99,parent,"16,22-33,22",-893,-788,3,6873,64688,round 9
+21415,99,captures+promotions+soldier+formation+early stops,"16,22-33,22",-1007,-891,3,8073,92269,round 9
+21415,99,captures+promotions+soldier+formation,"16,22-33,22",-1007,-891,3,8229,94645,round 9
+21613,96,parent,"30,9-30,23",-1630,-1597,3,25436,136468,round 9
+21803,407,parent,"25,30-25,12",2373,2541,3,17214,81853,round 9
+21803,407,captures+promotions+soldier+formation,"8,28-9,28",2459,2616,3,28177,140258,round 9
+21613,96,captures+promotions+soldier+formation,"29,18-15,32",-1541,-1550,3,24887,207193,round 9
+21613,96,captures+promotions+soldier+formation+early stops,"29,18-15,32",-1541,-1550,3,27139,235031,round 9
+21449,304,parent,"25,19-22,22",2950,2903,3,8294,43855,round 9
+21803,407,captures+promotions+soldier+formation+early stops,"8,28-9,28",2459,2616,3,30201,149870,round 9
+21449,304,captures+promotions+soldier+formation,"25,19-27,17",3793,3803,3,21164,133618,round 9
+21449,304,captures+promotions+soldier+formation+early stops,"25,19-27,17",3793,3803,3,20824,131277,round 9
+21463,82,parent,"15,18-31,34+",-880,-925,3,33173,175987,round 9
+21365,471,captures+promotions+soldier+formation,"1,26-0,25",1542,1376,3,5856,47330,round 9
+21365,471,captures+promotions+soldier+formation+early stops,"1,26-0,25",1542,1376,3,5792,50112,round 9
+21365,471,parent,"21,33-20,33",1270,1239,3,30654,197924,round 9
+21437,220,parent,"9,7-10,8",459,578,3,13682,98558,round 9
+21463,82,captures+promotions+soldier+formation+early stops,"15,18-32,35+",-1099,-1288,3,29327,358306,round 9
+21703,94,parent,"19,5-20,5-20,0",-2984,-3071,3,6979,48144,round 9
+21437,220,captures+promotions+soldier+formation+early stops,"35,7-35,8",657,666,3,10662,148273,round 9
+21437,220,captures+promotions+soldier+formation,"35,7-35,8",657,666,3,12862,203579,round 9
+21703,94,captures+promotions+soldier+formation,"19,5-20,5-20,0",-2680,-2807,3,12873,121440,round 9
+21703,94,captures+promotions+soldier+formation+early stops,"19,5-20,5-20,0",-2680,-2807,3,11700,133469,round 9
+21463,82,captures+promotions+soldier+formation,"15,18-32,35+",-1201,-1288,3,45041,689918,round 9
+21445,61,parent,"6,20-6,0+",864,619,3,25551,163647,round 9
+21359,485,parent,"6,31-12,25",2418,2360,3,16546,87303,round 9
+21445,61,captures+promotions+soldier+formation,"6,20-6,0",1207,959,3,26956,258545,round 9
+21359,485,captures+promotions+soldier+formation,"6,31-12,25",2641,2582,3,19230,174026,round 9
+21445,61,captures+promotions+soldier+formation+early stops,"6,20-6,0",1207,959,3,26403,266157,round 9
+21399,52,parent,"13,18-13,35",116,-141,3,18321,89085,round 9
+21359,485,captures+promotions+soldier+formation+early stops,"6,31-12,25",2641,2582,3,19898,195701,round 9
+21741,220,parent,"6,19-18,19",4687,4196,3,8929,36849,round 9
+21741,220,captures+promotions+soldier+formation+early stops,"6,19-9,19",5243,4658,3,8737,48003,round 9
+21741,220,captures+promotions+soldier+formation,"6,19-9,19",5243,4658,3,10076,74215,round 9
+21369,580,parent,"11,15-19,23",1701,1628,3,11792,57918,round 9
+21369,580,captures+promotions+soldier+formation,"11,15-19,23",1821,1748,3,10322,80578,round 9
+21369,580,captures+promotions+soldier+formation+early stops,"11,15-19,23",1821,1748,3,10322,49359,round 9
+21399,52,captures+promotions+soldier+formation+early stops,"13,18-13,35",209,-228,3,17826,250314,round 9
+21789,286,captures+promotions+soldier+formation,"19,8-22,11",635,672,3,5789,38483,round 9
+21789,286,parent,"26,5-27,6",385,382,3,8379,61664,round 9
+21399,52,captures+promotions+soldier+formation,"13,18-13,35",209,-228,3,24305,315378,round 9
+21789,286,captures+promotions+soldier+formation+early stops,"19,8-22,11",635,672,3,5508,41566,round 9
+21377,43,parent,"22,34-22,35",220,360,3,12754,88030,round 9
+21657,305,parent,"24,25-24,24",-2512,-2434,3,20110,99564,round 9
+21377,43,captures+promotions+soldier+formation,"22,34-22,35",353,270,3,8528,90157,round 9
+21377,43,captures+promotions+soldier+formation+early stops,"22,34-22,35",353,270,3,7760,103761,round 9
+21489,442,parent,"14,10-17,13",92,76,3,5226,24705,round 9
+21489,442,captures+promotions+soldier+formation,"11,7-12,8",208,182,3,4965,31577,round 9
+21489,442,captures+promotions+soldier+formation+early stops,"11,7-12,8",208,182,3,4946,26977,round 9
+21581,134,parent,"17,30-14,27",639,736,3,27739,198218,round 9
+21581,134,captures+promotions+soldier+formation,"17,30-18,29-14,25",1078,927,3,19512,221764,round 9
+21455,248,parent,"27,9-26,9",-536,-568,3,26496,129296,round 9
+21581,134,captures+promotions+soldier+formation+early stops,"17,30-18,29-14,25",1078,927,3,19084,282682,round 9
+21455,248,captures+promotions+soldier+formation,"20,16-20,18",-515,-622,3,16585,167734,round 9
+21355,160,parent,"31,16-20,27+",-330,-588,3,17987,84278,round 9
+21455,248,captures+promotions+soldier+formation+early stops,"20,16-20,18",-515,-622,3,15534,157061,round 9
+21355,160,captures+promotions+soldier+formation,"31,16-20,27+",-824,-1082,3,11257,124198,round 9
+21355,160,captures+promotions+soldier+formation+early stops,"31,16-20,27+",-824,-1082,3,10559,130562,round 9
+21297,374,captures+promotions+soldier+formation,"6,0-1,5",-1338,-1224,3,7067,58022,round 9
+21297,374,parent,"6,0-1,5",-1011,-893,3,12043,101259,round 9
+21297,374,captures+promotions+soldier+formation+early stops,"6,0-1,5",-1338,-1224,3,6924,55963,round 9
+21657,305,captures+promotions+soldier+formation+early stops,"11,28-12,27",-2509,-2458,3,114717,1160931,round 9
+21657,305,captures+promotions+soldier+formation,"16,32-17,33",-2499,-2458,3,129829,1277598,round 9
+21361,382,parent,"12,18-7,23",1085,1052,3,7251,40768,round 9
+21361,382,captures+promotions+soldier+formation,"12,18-7,23",1100,1067,3,6869,40993,round 9
+21361,382,captures+promotions+soldier+formation+early stops,"12,18-7,23",1100,1067,3,6841,39462,round 9
+21589,107,parent,"18,28-18,30",-1007,-1074,3,31250,332102,round 9
+21645,370,parent,"11,9-11,10",2466,2438,3,7762,42933,round 9
+21645,370,captures+promotions+soldier+formation,"13,11-31,29+",3305,3252,3,16350,100159,round 9
+21589,107,captures+promotions+soldier+formation,"18,28-18,30",-1644,-1684,3,32499,389177,round 9
+21589,107,captures+promotions+soldier+formation+early stops,"18,28-18,30",-1644,-1684,3,28720,363613,round 9
+21645,370,captures+promotions+soldier+formation+early stops,"13,11-31,29+",3305,3252,3,16386,100934,round 9
+21471,261,parent,"15,14-7,22-2,17",-2385,-2365,3,14544,72153,round 9
+21471,261,captures+promotions+soldier+formation,"15,14-7,22-2,17",-2014,-2003,3,15186,96922,round 9
+21551,505,parent,"15,25-15,24",-1833,-1829,3,21293,89364,round 9
+21471,261,captures+promotions+soldier+formation+early stops,"15,14-7,22-2,17",-2014,-2003,3,15132,112955,round 9
+21631,97,parent,"14,26-13,26",-299,-383,3,14027,93021,round 9
+21551,505,captures+promotions+soldier+formation,"1,34-1,27",-1993,-1937,3,36479,155796,round 9
+21687,192,parent,"9,4-9,3",-1990,-1987,3,4520,32937,round 9
+21551,505,captures+promotions+soldier+formation+early stops,"1,34-1,27",-1993,-1937,3,35217,196795,round 9
+21687,192,captures+promotions+soldier+formation,"11,7-12,8",-1669,-1679,3,4380,51503,round 9
+21687,192,captures+promotions+soldier+formation+early stops,"11,7-12,8",-1669,-1679,3,4251,56221,round 9
+21453,201,parent,"22,0-0,22",-332,-507,3,27726,200449,round 9
+21631,97,captures+promotions+soldier+formation,"7,34-7,35",-320,-279,3,45000,545332,round 9
+21631,97,captures+promotions+soldier+formation+early stops,"7,34-7,35",-320,-279,3,44708,524841,round 9
+21453,201,captures+promotions+soldier+formation+early stops,"22,0-0,22",296,-27,3,23006,337282,round 9
+21773,306,parent,"13,5-16,8",429,446,3,52702,261108,round 9
+21321,403,parent,"19,34-18,35",-2248,-2472,3,13249,47770,round 9
+21321,403,captures+promotions+soldier+formation,"19,35-18,35",-2305,-2529,3,10717,45875,round 9
+21321,403,captures+promotions+soldier+formation+early stops,"19,35-18,35",-2305,-2529,3,10720,41676,round 9
+21827,476,parent,"27,25-31,21-12,2",626,546,3,11630,54077,round 9
+21827,476,captures+promotions+soldier+formation,"27,25-31,21-12,2",654,546,3,10076,46260,round 9
+21827,476,captures+promotions+soldier+formation+early stops,"27,25-31,21-12,2",654,546,3,10072,50659,round 9
+21601,125,parent,"20,28-20,27",1873,1840,3,23265,99955,round 9
+21453,201,captures+promotions+soldier+formation,"22,0-0,22",279,-27,3,70165,981213,round 9
+21601,125,captures+promotions+soldier+formation+early stops,"31,33-23,25",1442,1414,3,6810,70922,round 9
+21773,306,captures+promotions+soldier+formation,"5,12-32,12",352,273,3,59467,659064,round 9
+21601,125,captures+promotions+soldier+formation,"31,33-23,25",1406,1414,3,13674,135397,round 9
+21773,306,captures+promotions+soldier+formation+early stops,"5,12-32,12",352,273,3,61405,651671,round 9
+21697,205,parent,"19,10-26,17",-2837,-3144,3,19428,142862,round 9
+21413,192,parent,"10,11-10,13",3432,3342,3,7827,67993,round 9
+21697,205,captures+promotions+soldier+formation,"19,10-26,17",-2443,-2736,3,43803,389880,round 9
+21697,205,captures+promotions+soldier+formation+early stops,"19,10-26,17",-2443,-2736,3,41077,425434,round 9
+21481,185,parent,"2,34-1,34",116,279,3,27933,136390,round 9
+21413,192,captures+promotions+soldier+formation,"10,11-10,13",3461,3395,3,51927,387061,round 9
+21413,192,captures+promotions+soldier+formation+early stops,"10,11-10,13",3461,3395,3,51998,447004,round 9
+21443,56,parent,"23,3-23,2-22,1",923,872,3,14643,112929,round 9
+21443,56,captures+promotions+soldier+formation,"23,3-23,2-22,1",1164,938,3,23344,380743,round 9
+21397,427,parent,"21,20-21,17",2061,2034,3,6461,35519,round 9
+21443,56,captures+promotions+soldier+formation+early stops,"23,3-23,2-22,1",1164,938,3,21168,426067,round 9
+21397,427,captures+promotions+soldier+formation,"23,27-33,17",2101,2007,3,6401,42179,round 9
+21397,427,captures+promotions+soldier+formation+early stops,"23,27-33,17",2101,2007,3,6280,47575,round 9
+21519,470,parent,"10,11-6,11-6,17",725,725,3,34172,144088,round 9
+21519,470,captures+promotions+soldier+formation,"10,11-10,12-29,12",634,637,3,32457,197626,round 9
+21519,470,captures+promotions+soldier+formation+early stops,"10,11-10,12-29,12",634,637,3,32426,183330,round 9
+21341,525,parent,"12,32-12,31",-1007,-990,3,29394,110694,round 9
+21341,525,captures+promotions+soldier+formation,"12,32-12,27",-1031,-1083,3,15049,130603,round 9
+21341,525,captures+promotions+soldier+formation+early stops,"12,32-12,27",-1031,-1083,3,14503,151644,round 9
+21517,175,parent,"20,24-16,24",197,222,3,30773,172595,round 9
+21517,175,captures+promotions+soldier+formation,"19,26-19,12-7,12",116,45,3,12921,137568,round 9
+21481,185,captures+promotions+soldier+formation+early stops,"12,19-16,19",-40,119,3,104127,1303268,round 9
+21503,145,parent,"1,0-15,14",-2,109,3,21586,113446,round 9
+21517,175,captures+promotions+soldier+formation+early stops,"19,26-19,12-7,12",116,45,3,13382,141051,round 9
+21481,185,captures+promotions+soldier+formation,"12,19-16,19",-40,119,3,116593,1415747,round 9
+21759,105,parent,"11,26-1,16",-3128,-2734,3,29139,164678,round 9
+21503,145,captures+promotions+soldier+formation,"8,34-8,0+",544,355,3,22695,195682,round 9
+21503,145,captures+promotions+soldier+formation+early stops,"8,34-8,0+",544,355,3,21391,205504,round 9
+21759,105,captures+promotions+soldier+formation,"3,28-3,27",-2501,-2564,3,19498,192301,round 9
+21485,177,parent,"35,27-34,26",-1709,-1784,3,29903,125132,round 9
+21759,105,captures+promotions+soldier+formation+early stops,"3,28-3,27",-2501,-2564,3,18915,200846,round 9
+21579,316,parent,"33,28-27,22",59,-261,3,26725,113253,round 9
+21579,316,captures+promotions+soldier+formation,"33,28-25,20",-128,-231,3,9558,80534,round 9
+21371,173,parent,"6,29-5,30-6,31",789,771,3,4236,24145,round 9
+21371,173,captures+promotions+soldier+formation,"6,29-5,30-6,31",1037,975,3,4037,26454,round 9
+21579,316,captures+promotions+soldier+formation+early stops,"33,28-25,20",-128,-231,3,8752,83129,round 9
+21485,177,captures+promotions+soldier+formation,"28,22-2,22",-1764,-1734,3,39034,324900,round 9
+21371,173,captures+promotions+soldier+formation+early stops,"6,29-5,30-6,31",1037,975,3,4024,27095,round 9
+21485,177,captures+promotions+soldier+formation+early stops,"28,22-2,22",-1764,-1734,3,36852,321101,round 9
+21559,192,parent,"24,26-23,26",932,909,3,11573,68786,round 9
+21559,192,captures+promotions+soldier+formation,"24,26-23,26",908,771,3,9363,86563,round 9
+21333,409,parent,"26,8-26,20",-1771,-1626,3,51079,242142,round 9
+21403,273,parent,"16,23-1,23",460,466,3,11844,62730,round 9
+21559,192,captures+promotions+soldier+formation+early stops,"24,26-23,26",908,771,3,8891,94188,round 9
+21403,273,captures+promotions+soldier+formation,"16,23-1,23",857,732,3,9969,62149,round 9
+21333,409,captures+promotions+soldier+formation+early stops,"15,27-15,26",-1689,-1708,3,45357,372215,round 9
+21333,409,captures+promotions+soldier+formation,"15,27-15,26",-1689,-1708,3,48003,381867,round 9
+21403,273,captures+promotions+soldier+formation+early stops,"16,23-1,23",857,732,3,13600,92334,round 9
+21499,517,parent,"0,22-0,0",-43,-222,3,7092,47158,round 9
+21275,54,parent,"1,21-15,35",-929,-1185,3,11369,63532,round 9
+21499,517,captures+promotions+soldier+formation,"20,19-6,5+",-93,-248,3,16815,123034,round 9
+21275,54,captures+promotions+soldier+formation,"1,21-15,35",-1064,-1350,3,17251,114964,round 9
+21499,517,captures+promotions+soldier+formation+early stops,"20,19-6,5+",-93,-248,3,19719,141590,round 9
+21275,54,captures+promotions+soldier+formation+early stops,"1,21-15,35",-1064,-1350,3,16595,133531,round 9
+21375,361,parent,"10,24-20,14",-2048,-1882,3,35604,148703,round 9
+21553,117,parent,"13,35-33,15-27,9+",1591,2000,3,25754,109661,round 9
+21375,361,captures+promotions+soldier+formation,"10,24-20,14",-2325,-2178,3,46274,249537,round 9
+21375,361,captures+promotions+soldier+formation+early stops,"10,24-20,14",-2325,-2178,3,49264,265913,round 9
+21825,302,parent,"24,18-27,21",2370,2287,3,9814,60036,round 9
+21825,302,captures+promotions+soldier+formation,"24,18-27,21",2388,2275,3,8774,70275,round 9
+21825,302,captures+promotions+soldier+formation+early stops,"24,18-27,21",2388,2275,3,8818,71264,round 9
+21277,104,parent,"13,14-11,14-11,7",-434,-599,3,32305,183220,round 9
+21553,117,captures+promotions+soldier+formation,"6,29-5,28",1931,2026,3,38609,446254,round 9
+21553,117,captures+promotions+soldier+formation+early stops,"6,29-5,28",1931,2026,3,33850,450440,round 9
+21811,282,parent,"21,21-21,11",-2534,-2524,3,13022,62150,round 9
+21277,104,captures+promotions+soldier+formation,"13,14-11,14-11,7",-583,-720,3,22985,299772,round 9
+21811,282,captures+promotions+soldier+formation,"21,21-21,11",-2262,-2251,3,12585,74683,round 9
+21527,507,parent,"8,35-7,34",-142,-264,3,7325,34052,round 9
+21811,282,captures+promotions+soldier+formation+early stops,"21,21-21,11",-2262,-2251,3,13366,78013,round 9
+21527,507,captures+promotions+soldier+formation,"19,29-19,27",-176,-299,3,8767,49804,round 9
+21527,507,captures+promotions+soldier+formation+early stops,"19,29-19,27",-176,-299,3,8558,47894,round 9
+21277,104,captures+promotions+soldier+formation+early stops,"13,14-11,14-11,7",-583,-720,3,19493,253515,round 9
+21667,104,parent,"27,9-27,10",1708,1548,3,26312,157079,round 9
+21667,104,captures+promotions+soldier+formation,"27,9-27,10",1692,1592,3,12588,132128,round 9
+21667,104,captures+promotions+soldier+formation+early stops,"27,9-27,10",1692,1592,3,12084,140082,round 9
+21401,421,parent,"0,34-0,30",-81,-95,3,5095,30359,round 9
+21401,421,captures+promotions+soldier+formation,"24,28-23,27",-53,-132,3,5966,41588,round 9
+21401,421,captures+promotions+soldier+formation+early stops,"24,28-23,27",-53,-132,3,7670,51586,round 9
+21539,162,parent,"22,10-24,12",525,372,3,181167,713159,round 9
+21539,162,captures+promotions+soldier+formation+early stops,"22,10-16,10",588,325,3,266633,2345760,round 9
+21539,162,captures+promotions+soldier+formation,"22,10-16,10",588,325,3,261503,2362930,round 9
