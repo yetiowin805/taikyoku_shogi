@@ -6,8 +6,10 @@
 //! only as the first occupied square on one of its eight rays. An attack query
 //! therefore looks at up to eight line movers plus the few pieces that jump,
 //! capture along a path or move twice.
-use super::{Color, Piece, Position};
+use super::{is_position_attacked_by_piece_iter, Color, Piece, Position};
 use crate::attack_utils;
+use crate::game_state::Move;
+use crate::move_simulation::simulate_move;
 use crate::movement::direction::{Direction, DirectionSet};
 use crate::movement::{BlockingMode, MovementCapability, MovementConfig};
 use crate::piece::PieceType;
@@ -198,6 +200,18 @@ fn line_reach(piece: &Piece) -> Reach {
     reach_table().get(index).copied().flatten()
 }
 
+/// Whether a line mover that lies `distance` squares away in this direction, with nothing in
+/// between, can move here. False for every other piece.
+fn slides_back(piece: &Piece, direction: Direction, distance: u8) -> bool {
+    !attack_utils::needs_global_scan(piece)
+        && line_reach(piece).is_some_and(|reach| reach[direction as usize ^ 4] >= distance)
+}
+
+/// Whether a sweep between two aligned squares empties `square`.
+fn is_swept(from: Position, to: Position, square: Position) -> bool {
+    square == from || (square != to && crate::search::square_on_capture_path(from, to, square))
+}
+
 /// True if attacks by this piece are not covered by [`super::Board::line_attackers`].
 pub(super) fn needs_probe(piece: &Piece) -> bool {
     line_reach(piece).is_none() || attack_utils::needs_global_scan(piece)
@@ -211,7 +225,7 @@ impl super::Board {
     }
 
     /// Squares between `from` and the edge of the board.
-    pub(super) fn room(from: Position, direction: Direction) -> u8 {
+    pub(crate) fn room(from: Position, direction: Direction) -> u8 {
         let (df, dr) = direction.to_offset();
         let along = |delta: i8, at: u8| match delta {
             0 => u8::MAX,
@@ -332,6 +346,33 @@ impl super::Board {
             .filter_map(move |n| Some((n, self.squares[(origin + step * i32::from(n)) as usize]?)))
     }
 
+    /// Whether `by` can take a piece back after it captured everything from `from` to `to`, two
+    /// aligned squares. Simulates the capture only if a piece that is not a line mover may reach
+    /// `to`.
+    pub(crate) fn sweep_is_retaken(&self, from: Position, to: Position, by: Color) -> bool {
+        for direction in Direction::ALL {
+            let mut pieces = self.ray_pieces(to, direction);
+            let nearest = pieces.find(|(_, piece)| !is_swept(from, to, piece.position));
+            if nearest.is_some_and(|(distance, piece)| {
+                piece.color == by && slides_back(&piece, direction, distance)
+            }) {
+                return true;
+            }
+        }
+        let mut after = None;
+        self.probed_candidates(to, by)
+            .filter(|piece| !is_swept(from, to, piece.position))
+            .filter(|piece| attack_utils::should_check_piece_for_target_position(piece, to, false))
+            .any(|piece| {
+                let after = after.get_or_insert_with(|| {
+                    let mover = self.get_piece(from).expect("a piece sweeps");
+                    simulate_move(self, &Move::new(from, to), &mover)
+                });
+                let piece = std::iter::once(piece);
+                is_position_attacked_by_piece_iter(after, to, piece, false)
+            })
+    }
+
     /// Line movers of `color` that can step or slide onto `target`. The caller
     /// checks that `target` does not hold a piece of the same color.
     #[inline]
@@ -364,6 +405,7 @@ impl super::Board {
 mod tests {
     use super::super::{is_position_attacked_by_pieces, Board};
     use super::*;
+    use crate::move_simulation::BoardLike;
     use rand::{rngs::StdRng, Rng, SeedableRng};
 
     #[test]
@@ -452,6 +494,40 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// Every kind of capturer along every direction, among pieces of both colors.
+    #[test]
+    fn sweeps_are_retaken_exactly_when_the_board_after_them_says_so() {
+        let mut rng = StdRng::seed_from_u64(36);
+        let mut retaken = 0;
+        for density in [0.01, 0.06, 0.3] {
+            for _ in 0..40 {
+                let mut board = Board::random(&mut rng, density);
+                let from = Position::from_index(rng.gen_range(0..1296)).unwrap();
+                board.remove_piece(from);
+                let sweeper = Piece::new(PieceType::GreatGeneral, Color::Black, from);
+                board.place_piece(sweeper);
+                for direction in Direction::ALL {
+                    let (df, dr) = direction.to_offset();
+                    for distance in 1..=Board::room(from, direction) as i8 {
+                        let to = from.offset(df * distance, dr * distance).unwrap();
+                        if board.has_piece_of_color(to, Color::Black) {
+                            continue;
+                        }
+                        let after = simulate_move(&board, &Move::new(from, to), &sweeper);
+                        let expected = after.is_position_attacked_by_color(to, Color::White);
+                        assert_eq!(
+                            board.sweep_is_retaken(from, to, Color::White),
+                            expected,
+                            "{from:?} {to:?}"
+                        );
+                        retaken += usize::from(expected);
+                    }
+                }
+            }
+        }
+        assert!(retaken > 100);
     }
 
     /// Every piece form at every offset, alone and behind a blocker of each color.

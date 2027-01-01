@@ -92,6 +92,22 @@ impl Default for Board {
 }
 
 impl Board {
+    /// A board where about this share of the squares hold random pieces.
+    #[cfg(test)]
+    pub(crate) fn random(rng: &mut impl rand::Rng, density: f64) -> Board {
+        let mut board = Board::new();
+        for square in 0..1296 {
+            if rng.gen_bool(density) {
+                let kinds = crate::eval::ALL_PIECE_TYPES;
+                let kind = kinds[rng.gen_range(0..kinds.len())];
+                let color = [Color::Black, Color::White][rng.gen_range(0..2)];
+                let square = Position::from_index(square).expect("on the board");
+                board.place_piece(Piece::new(kind, color, square));
+            }
+        }
+        board
+    }
+
     pub fn new() -> Board {
         Board {
             search_cache: None,

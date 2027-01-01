@@ -128,6 +128,22 @@ impl MovementCapability {
                 && matches!(second.as_ref(), Self::Range { .. }))
     }
 
+    /// The directions of both legs if this is a slide that may turn once at an empty square.
+    pub(crate) fn turning_slide(&self) -> Option<[DirectionSet; 2]> {
+        let Self::TwoStep { first, second } = self else {
+            return None;
+        };
+        let slide = |leg: &Self| match leg {
+            Self::Range {
+                directions,
+                blocking: BlockingMode::NoJump,
+                ..
+            } => Some(*directions),
+            _ => None,
+        };
+        Some([slide(first)?, slide(second)?])
+    }
+
     /// Route restriction in addition to each leg's reach/blocker validation.
     /// Short two-movers retain their capture-and-continue / return abilities.
     pub(crate) fn allows_two_step_continuation<B: crate::move_simulation::BoardLike>(
