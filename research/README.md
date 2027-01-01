@@ -6,8 +6,8 @@ earlier proposals, including experiments that have since run.
 ## Current policy investigations
 
 [Do the new agent ideas add up?](../benchmarks/combinations_20270101/README.md) Mostly. **Ready to test:** ready captures, ready
-promotions and a dearer Chariot Soldier together scored 56.8% ± 3.0 against ready captures alone at 300 ms. Leave out the Shitennou
-price when ready promotions are on.
+promotions and a dearer Chariot Soldier together scored 56.8% ± 3.0 against ready captures alone at 300 ms. The front line
+credit of #393 on top of them scored 56.7% ± 2.5. Leave out the Shitennou price when ready promotions are on.
 
 [Why do small evaluation changes blow up the search tree?](../benchmarks/tree_blowups_20270101/README.md) At least 90% of
 quiescence moves are promotions, and most are simply taken back. **Ready to test:** the opt-in `safe_promotions` halves the

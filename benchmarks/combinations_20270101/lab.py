@@ -1,6 +1,6 @@
 """Rebuild the agents, games and jobs of the combination study, for the `combo` binary of lab.patch.
 
-Writes models/, games.tsv and round{1,2,3}.jobs to the current directory. The network is the public
+Writes models/, games.tsv and round{1,2,3,4}.jobs to the current directory. The network is the public
 6Cm.nnue. Then `combo match round1.jobs games.tsv 4`.
 """
 
@@ -20,6 +20,7 @@ import kit  # noqa: E402  The path above has to be set first.
 CAPTURES = {"ready_capture": {"sweep": 0.85, "enemy_sweep": 0.2, "major": 0.75, "generals_only": False}}
 PROMOTIONS = {"ready_promotion": {"mine": 0.5, "his": 0.3}}
 PRICE = {"shitennou_price": {"last": 600, "spare": -300, "soldier": 200}}
+FORMATION = {"formation": {"light_front": 30, "medium_front": 15, "medium_next": 12, "walk_cut": 0.5}}
 SOLDIER = {"shitennou_price": {"last": 0, "spare": 0, "soldier": 200}}
 
 
@@ -36,6 +37,7 @@ AGENTS = {
     "captures+promotions+price": CAPTURES | PROMOTIONS | PRICE,
     "captures+promotions+soldier": CAPTURES | PROMOTIONS | SOLDIER,
     "captures+promotions+soldier+safe": CAPTURES | PROMOTIONS | SOLDIER,
+    "captures+promotions+soldier+formation": CAPTURES | PROMOTIONS | SOLDIER | FORMATION,
     "captures+promotions, better of the two": CAPTURES | promotions(either=True),
     "captures+promotions+price, promotions priced": CAPTURES | PRICE | promotions(priced=True),
 }
