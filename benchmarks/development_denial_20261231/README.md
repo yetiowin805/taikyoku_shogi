@@ -65,7 +65,7 @@ and at 500 ms 4.0, and one more ply sees a ready promotion without help. Much of
 beside them, and that did not repeat.
 
 **The new version held where the first faded.** Two things differ: it pays the opponent's threat less, because we may still stop it, and both players already see ready
-captures. I have not tested which matters. In the 500 ms match I replayed 21 games that my other work on the machine had slowed down. Nobody has tested it together with the
+captures. I have not tested which matters. In the 500 ms match I replayed 18 games that my other work on the machine had slowed down. Nobody has tested it together with the
 conditional Shitennou and Chariot Soldier prices of [the royal study](../royal_gains_20270101/README.md), and the gains may overlap.
 
 **To enter it,** run `python3 deploy/policy_v6_agents.py RUN OUTPUT PARENT --ready promotions`, where PARENT already has ready captures. It writes the agent and a `pair.json` against its parent.
