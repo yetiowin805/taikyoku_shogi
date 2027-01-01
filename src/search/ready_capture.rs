@@ -35,10 +35,6 @@ pub struct ReadyCapture {
     pub major: f32,
     /// Count only Great Generals, not the five other pieces that capture everything on a line.
     pub generals_only: bool,
-    /// Experiment `quick_leaves_20270101`: let the credit stand in for quiescence after a quiet
-    /// move, which a large hanging piece or a promotion would otherwise start.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub quick_leaves: bool,
 }
 
 /// Landings of one slide between two blockers. All of them win `sum` points on the way.
@@ -344,7 +340,6 @@ mod tests {
         enemy_sweep: 0.5,
         major: 0.,
         generals_only: false,
-        quick_leaves: false,
     };
     fn state(b: &Board, us: Color) -> GameState {
         let mut s = GameState::new();
@@ -416,7 +411,6 @@ mod tests {
             enemy_sweep: 0.,
             major: 1.,
             generals_only: false,
-            quick_leaves: false,
         };
         let mut pieces = vec![
             (FreeKing, Color::Black, 5, 5),

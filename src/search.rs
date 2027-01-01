@@ -3853,23 +3853,21 @@ fn leaf_or_quiesce(
     // These read-only gates only decide whether to include captures. Try cheap
     // sufficient conditions first; quiesce still generates the same ordered
     // candidates. Promo discovery is needed here only for a promo-only entry.
-    let credited = weights.ready_capture.is_some_and(|r| r.quick_leaves);
     let capture_parent = ctx.last_ab_capture_enemy > 0.0;
     let include_caps = ctx.last_ab_capture_enemy >= capture_floor(weights)
         || (ctx.config.q_open_large_mover && ctx.last_ab_mover_large && capture_parent)
         || (ctx.config.q_open_any_capture && capture_parent)
         || (ctx.config.q_own_large_only && stm_has_dest_take_of_prev_large(state, ctx.last_ab_to))
-        || (!credited
-            && gate_memo(state, 1, || {
-                stm_has_large_hang_take(state, weights, QHangOpts::from_ctx(ctx))
-            }))
+        || gate_memo(state, 1, || {
+            stm_has_large_hang_take(state, weights, QHangOpts::from_ctx(ctx))
+        })
         || gate_memo(state, 2, || stm_has_royal_capture(state))
         || (ctx.experiments.policy.threat_q()
             && ctx.experiments.quiet_entry.is_some_and(|entry| {
                 experiments::quiet_leaf_has_major_capture(state, weights, entry)
             }));
     let shi_q = ctx.experiments.trial.shi_q();
-    if !include_caps && (credited || !gate_memo(state, 3, || has_loud_promotion(state, shi_q))) {
+    if !include_caps && !gate_memo(state, 3, || has_loud_promotion(state, shi_q)) {
         leaf_score(state, weights, alpha, beta, ctx)
     } else {
         ctx.phase = "quiesce";
