@@ -97,6 +97,9 @@ squares. Quiescence also compares a capture with the score without the credit, s
 | | | `all`, merged | 1.14 million | 12.3 s |
 | | | **`all`, cheaper** | 1.06 million | **11.3 s** |
 
+These times predate the general speedups of #380. With them, the cheaper version still reached depth 3 on the 88 boards 1.13 ± 0.02 times as fast as
+the merged one (32.7 s and 26.1 s in total, against 18.8 s with the option off). So the option still costs about 40% more time to depth 3, down from about 75%.
+
 These are single runs on a shared machine with other matches running, so small time differences mean nothing. It played the same move on 75 of the 88 boards and 31 of the 36. At 200 ms a move it scored **51.2% ± 1.3** against the merged version over 240 games.
 That rules out a large loss and is too few games to show a gain this small.
 
