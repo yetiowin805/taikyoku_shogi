@@ -1,10 +1,11 @@
 # Where is the Elo in development and denial?
 
-1 January 2027 · Offline study at `cfa65c7`, last matches on #372 (`0f7288f`) · Adds one setting, off by default. No agent or tournament setting changes.
+1 January 2027 · Offline study at `cfa65c7`, last matches on #372 (`0f7288f`) · Adds two settings, off by default. No agent or tournament setting changes.
 Answers the development and denial brief in [#371](https://github.com/yetiowin805/taikyoku_shogi/pull/371).
 
 **Mostly in seeing promotion threats sooner, not in knowing better squares.** Crediting a promotion that is ready to play gained about 50 to 80 Elo on top of
 the ready captures of #372. It held at 500 ms a move from holdout games and on a phase-table agent. The setting is merged, off by default, and **ready to enter**.
+A second setting, for an intact front line, is [probably a small gain](#the-second-round-the-front-line-and-less-walking).
 
 - **Our sense of where pieces belong is close to as good as it can cheaply get.** Thirteen preferences, tried together in 774 games, each came out within
   about 10 Elo of zero. Moving pieces by hand and playing on agrees.
@@ -12,8 +13,7 @@ the ready captures of #372. It held at 500 ms a move from holdout games and on a
 - **Denial is undervalued but rarely misplayed.** Stopping a ready promotion is worth 180 points more than our search says, yet the search
   usually stops it anyway. Perfect pricing would win about 40 points each time.
 - **My first candidate faded.** Crediting ready promotions scored 60.2% ± 2.4 at 200 ms a move, then 52.3% ± 2.2 at 500 ms from holdout games.
-- **Long-term value can be learned from continuations.** Simple counts fitted on one set of boards predicted later material on another.
-  They explain only 4 to 8% of what is there, so this is the ambitious option.
+- **Learning long-term value did not scale.** With twice the boards, simple counts explain about 2% of it on unseen games, far short of the 15% I had set for going on.
 
 ## How much each direction could be worth
 
@@ -25,7 +25,8 @@ the ready captures of #372. It held at 500 ms a move from holdout games and on a
 | Perfect choices between promoting, denying and something else | about 30 at most | 41 to 67 points per decision, a few decisions a game¹. Seeing threats sooner can add more, because it also steers the moves before |
 | Better squares for any one kind of piece | under 15 | The screen below. Several real effects could add up to more |
 | Stopping a quarter of enemy promotions at no cost | about 25 | They gain 690 points a side per scratch game¹ |
-| Long-term value nobody sees yet | unknown, possibly the largest | Worth 400 to 570 points (sd) per board, shared by both replays |
+| **An intact front line and half the walking credit** | 0 to +50 | Measured here at 300 ms from holdout games: +26 (−1 to +54) |
+| Long-term value nobody sees yet | unknown, and simple counts cannot reach it | Worth 400 to 570 points (sd) per board, shared by both replays |
 
 ¹ Uses 0.15 Elo per point of final lead on a board of 500 pieces, from the same formula that scores unfinished games. Treat it as an order of magnitude.
 
@@ -34,8 +35,7 @@ the ready captures of #372. It held at 500 ms a move from holdout games and on a
 | Priority | What | Parent | Question |
 |---|---|---|---|
 | 1 | **Ready promotions: 50% for the side to move, 30% against it** | An agent that has `ready_capture` | **Enter it.** Does it hold on the tournament clock? About 200 games, colors swapped |
-| 2 | A learned correction, [below](#could-we-learn-development-instead) | none yet | About 10 CPU-hours of continuations, then decide |
-| 3 | Halve the walking credit past the first few steps | The best agent | It looks twice too high after 60 plies, but the screen saw no gain from changing it. Low priority |
+| 2 | **The front line and half the walking credit** | An agent with both ready credits | Is it worth about 25 Elo? Put it in the next agent we build on ready promotions. A test of its own needs about 700 games to see 25 Elo |
 
 I would not spend games on route-aware walking credit, more walking credit, bonuses for unblocking or advancing Free Kings, Vice Generals or Chariot Soldiers,
 general advancement of any class, or credit for attacking a royal at the leaf.
@@ -51,6 +51,7 @@ general advancement of any class, or credit for attacking a royal at the leaf.
 | **Ready promotions, 50% to move and 30% against, plus ready captures** | Rank 1 plus ready captures | Study | 150 ms | 244 | **58.5% ± 1.7** | +60 (+36 to +83) | 29, 12 |
 | **The same** | The same | Holdout | 500 ms | 90 | **57.2% ± 2.6** | +50 (+15 to +87) | 10, 1 |
 | **The same, on phase tables**³ | Phase tables plus ready captures | Study | 300 ms | 120 | **61.5% ± 2.4** | +81 (+47 to +117) | 20, 3 |
+| **Front line credited, walking credit halved** | Phase tables plus both ready credits | Holdout | 300 ms | 200 | **53.8% ± 2.0** | +26 (−1 to +54) | 15, 12 |
 | Credits for attacked royals, 150 and 75 points | Phase tables plus both ready credits | Study | 200 ms | 160 | **43.5% ± 2.1** | −45 (−74 to −17) | 16, 21 |
 
 ² `pol5_6CmW10_Reply20H_NQF_Both_ExactDeep`.
@@ -110,6 +111,40 @@ both boards on for 100 plies. Half the difference is what the change is worth.
 - **The front line is real but small.** Light pieces 8 to 10 ranks from home predicted 38 to 57 extra points each in two separate sets of boards. Removing them showed
   about 15 ± 6. Most of the prediction was that sides with an intact front are doing well for other reasons. This is the one cheap form of early denial I found.
 - **The walking credit decays.** It is right for 30 plies and looks about twice too high after 60, perhaps because defenders catch up.
+
+## The second round: the front line, and less walking
+
+I repeated the screen on the stronger parent, phase tables with both ready credits, at 120 ms a move. This time I also varied the credits themselves.
+
+| 1,024 games, one dose against the parent⁵ | Elo | | | Elo |
+|---|---:|---|---|---:|
+| **12 points for each light or medium piece on ranks 8–13** | **+16 ± 4** | | Our ready promotion, ±25 points of share | +4 ± 4 |
+| **Walking credit, ±50%** | **−12 ± 4** | | Their ready promotion, ±20 | +1 ± 4 |
+| Our ready sweep, 51% or 100% instead of 85% | −8 ± 4 | | 24 points for having the move | −2 ± 4 |
+| Their ready sweep, ±20 | +7 ± 4 | | Advance infantry | −5 ± 4 |
+| Our other ready capture, ±25 | +4 ± 4 | | Sliders leave home | +3 ± 4 |
+
+**The merged credits are about the right size.** None moved by more than twice its error. Having the move, which looked best in the first screen, is worth nothing here.
+
+A third screen of 813 games split the front line up. Light pieces cost 12 to 60 points, medium ones 60 to 300, cheap ones less.
+
+| On, against off | Elo | | On, against off | Elo |
+|---|---:|---|---|---:|
+| **36 points for each light piece on ranks 8–10** | **+23 ± 9** | | 6 points for each cheap piece on ranks 8–10 | −13 ± 9 |
+| The same on ranks 11–13 | −9 ± 9 | | Full walking credit instead of 25% | −10 ± 9 |
+| 36 points for each medium piece on ranks 8–10 | +8 ± 10 | | Free Kings leave home, per dose⁵ | −3 ± 4 |
+| The same on ranks 11–13 | +10 ± 9 | | Vice Generals leave home, per dose⁵ | −4 ± 5 |
+
+⁵ Estimated from a dose for and a dose against, as above.
+
+**These agree with the boards I changed by hand.** There too, light pieces on the front line were worth about 15 points each, the walking credit looked twice too high, and
+sending leaders out early did not pay. Three kinds of evidence point the same way, which is why I trust the direction more than the size.
+
+**Then I fixed one setting and matched it on holdout games.** It pays 30 points for each light piece on ranks 8–10, 15 and 12 for medium pieces on ranks 8–10 and 11–13,
+and halves the walking credit. It scored 53.8% ± 2.0 at equal time and searched as deep as its parent. The interval just includes zero, so call it probable. It promotes less, 642 points
+a game against 735, and wins anyway. I did not test its parts separately.
+
+To build it, run `python3 deploy/policy_v6_agents.py RUN OUTPUT PARENT --formation`, where PARENT already has both ready credits.
 
 ## What each kind of move is worth
 
@@ -186,7 +221,7 @@ turn 150 to 400 promote 18% of the time, against 77% of those with a safe two-mo
 it is why I tested it. The gain was 21 ± 25 points after 16 plies and −35 ± 76 after 100. So the blocked ones mostly belong to sides that are cramped for other reasons. An
 [earlier study](../eval_direction_20261230/README.md#trapped-majors-a-good-story-that-failed) of trapped majors ended the same way.
 
-**The walking credit is about right.** On boards where the search was close to indifferent, one more step by a walker was worth nothing extra.
+**The walking credit is right for the next few moves.** On boards where the search was close to indifferent, one more step by a walker was worth nothing extra.
 [Earlier work](../eval_next_steps_20261230/README.md#the-refinements) found that 80% was too much and 20% about the same.
 
 **Which promotions last?** All 561 games. Net captures exclude the promoting move.
@@ -238,25 +273,24 @@ Every term still has to win games.
 
 ## Could we learn development instead?
 
-**Yes, a little already.** I took 386 boards from the screen and 577 from the [evaluation study](../eval_direction_20261230/README.md), each played on twice. The two games from a board
-agree on a later lead that our static score misses, with a standard deviation of 400 to 570 points. Eleven counts, such as the front line, rank totals and safe promotion squares, learned on
-one set predicted part of it on the other.
+**Not this way.** Every screen plays each starting board twice, so the two games show what lies in the board itself and not in luck. They agree on a later lead that our static score misses,
+with a standard deviation of 400 to 800 points. That is a lot of value. I asked how much of it eleven simple counts could learn, such as the front line, rank totals and safe promotion squares.
 
-| Fitted on | Tested on | Slope (1 is perfect, 0 is nothing) | Share of the shared part explained |
-|---|---|---:|---:|
-| 577 earlier boards | 386 new boards | 0.78 ± 0.34 | 8% |
-| 386 new boards | 577 earlier boards | 0.41 ± 0.13 | 4% |
+The first two sets of boards looked promising: 8% one way and 4% the other. The rule I set was to stop under 15% on held-out games. The later screens doubled the boards, so I could check
+without new continuations. These are five-fold tests that keep each recorded game on one side.
 
-The sets differ in agents, games and speed. Some of the shared part is ordinary tactics that a search would find.
+| Boards fitted on | Share of the shared part explained | Slope (1 is perfect, 0 is nothing) |
+|---:|---:|---:|
+| 250 | 0.0% | 0.26 ± 0.19 |
+| 500 | 0.9% | 0.46 ± 0.19 |
+| 1,000 | 1.3% | 0.52 ± 0.17 |
+| 1,504 | 2.3% | 0.64 ± 0.19 |
 
-**What I would do next:**
+There is a real signal, but it grows slowly. The earlier 4 and 8% were also scored more kindly: they let the prediction be rescaled after seeing the answers. **So I would not run the 10 CPU-hour version
+with these counts.** Small decision trees did no better.
 
-1. **Change boards, don't just observe them.** The front line looked three times better in observed games than when I changed it. Random changes to several groups of pieces at once give
-   cause, and every continuation tests all of them.
-2. **Label outcome minus search score**, at 32 and 100 plies. Keep both colors together and hold out whole games.
-3. **Start with about 7,000 continuations of 100 plies at 50 ms,** about 10 CPU-hours. The errors above would shrink by about three.
-4. **Stop if the model explains under 15% of the shared part on held-out games.** Otherwise fit a small network for interactions, such as a front line facing enemy walkers. The screen
-   suggests square-by-square tables are used up.
+**What could still work** is a network that sees the whole board, trained on outcome minus search score, because most of the value is in something the counts do not describe. That needs far more boards
+than the 7,000 I proposed, so the tournament's own games are the natural source. Better still are changes made by hand: the front line looked three times better in observed games than when I changed it.
 
 Learning *which* promotions to deny is cheaper, since the effect arrives by ply 16 with half the noise. But only about 40 points per decision are left there.
 
@@ -264,7 +298,7 @@ Learning *which* promotions to deny is cheaper, since the effect arrives by ply 
 
 - These games are shorter and faster than tournament games, and such matches [have overstated gains before](../eval_next_steps_20261230/README.md#two-rules). Mine did.
 - The screen runs at 80 ms, about two plies. A preference that only helps a deep search would not show.
-- I stopped the front-line test at 239 of 397 boards, the other changes at about half of 165 and the screen at 774 of 2,400 games, to free the machine. Results were visible when I did.
+- I stopped the front-line test at 239 of 397 boards, the other changes at about half of 165 and the screens at 774 and 1,024 of 2,400 and 813 of 1,600 games, to free the machine. Results were visible when I did.
 - `±` is one standard error, clustered by game for positions and by start for matches.
 - The agent chooses both moves of a pair. The favourite of 500 moves is overrated more than the favourite of five, which flatters the small class a little. The
   Chariot Soldier result goes the other way.
@@ -314,6 +348,11 @@ python3 "$lab/lab.py" front && python3 "$lab/lab.py" surgery
 $probe branches rank1.json games_study.jsonl rank1.json surgery.0.jsonl 50 100 1 > surgery.0.csv
 $probe choose cap.json games_study.jsonl c_deny.txt 4 0 > ready.csv     # mine: a sample of 720 threats and the turns after them
 python3 "$lab/lab.py" jobs cap_promo cap 150 240 study m3 jobs.jsonl     # then 500 60 holdout m4
+# the later screens and the formation match, where tab_promo is the phase-table agent with both ready credits
+for name in credits front formation; do
+  python3 "$lab/lab.py" rerun $name
+  $probe screen rank1.json $name.0.jsonl > $name.0.csv     # and .1 to .3
+done
 $probe leaf cap_promo.json games_study.jsonl boards.txt 4 > leaf.csv     # eight random turns a game
 ```
 
@@ -322,7 +361,7 @@ $probe leaf cap_promo.json games_study.jsonl boards.txt 4 > leaf.csv     # eight
 | File | One row per |
 |---|---|
 | `branches.csv.xz`, `branches_500ms.csv` | position played on from two moves, `_i` inside the class and `_o` outside |
-| `matches.csv`, `screen.csv.xz` | scratch game, game with random preferences (`_a` and `_b`) |
+| `matches.csv`, `screen.csv.xz`, `screen2.csv.xz` | scratch game, game with random preferences (`_a` and `_b`) |
 | `surgery.csv.xz` | continuation of a changed board, `b` if Black's was changed |
 | `boards.csv.xz` | starting board: Black minus White counts, and Black's later lead in two games |
 | `leaf.csv.xz` | position: leaf score, depth-1 and depth-4 scores, and what each side has ready (`m_` to move, `h_` opponent) |

@@ -5,6 +5,10 @@ earlier proposals, including experiments that have since run.
 
 ## Current policy investigations
 
+[Do the new agent ideas add up?](../benchmarks/combinations_20270101/README.md) Yes. **Ready to test:** ready captures, ready promotions,
+a dearer Chariot Soldier and the front line credit together scored 70.7% ± 3.3 against ready captures alone at one second a move, and
+63.2% ± 3.5 on a phase-table parent at 300 ms. The front line credit matters most. The report ranks five agents by score and certainty.
+
 [Why do small evaluation changes blow up the search tree?](../benchmarks/tree_blowups_20270101/README.md) At least 90% of
 quiescence moves are promotions, and most are simply taken back. **Ready to test:** the opt-in `safe_promotions` halves the
 tree and ends the depth-two stalls. Ready scored 53.0% ± 1.2 with it at 250 ms a move and 49.8% ± 1.5 at one second, so it needs the
@@ -17,8 +21,8 @@ Investigate quiet defenses and require a verifiable proof before reporting force
 [Where is the Elo in development and denial?](../benchmarks/development_denial_20261231/README.md) Mostly in seeing
 promotion threats sooner. **Ready to enter:** `weights.ready_promotion`, on top of ready captures, scored 57.2% ± 2.6 at 500 ms a move
 from holdout games and 61.5% ± 2.4 at 300 ms on a phase-table agent. Better squares for pieces are worth little, and credit for
-attacking a royal at the leaf lost games. **Still open:** learning long-term value from continuations, where a small model
-already carries over between two sets of boards.
+attacking a royal at the leaf lost games. **Probably a small gain:** `weights.formation`, which credits an intact front line and
+halves the walking credit, scored 53.8% ± 2.0. Learning long-term value from simple counts explained only 2% of it on unseen games.
 
 [31 December offline kit](../benchmarks/policy_four_20261231/README.md) · 561 games, piece histories
 and five policy_v5 controls. Start here for range capturers, development and promotion denial,
