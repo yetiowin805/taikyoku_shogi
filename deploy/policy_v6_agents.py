@@ -14,6 +14,8 @@ already has the one for captures.
 any policy agent, including one of this roster.
 --safe-promotions makes the capture search skip promotions that are simply taken back, from
 benchmarks/tree_blowups_20270101. It applies to any policy agent, including one of this roster.
+--quick builds a faster version of an agent with ready captures. It adds --safe-promotions and lets
+the credit stand in for the capture search after quiet moves, from benchmarks/quick_leaves_20270101.
 """
 
 import argparse
@@ -99,6 +101,15 @@ def switched_model(models, parent_id, setting, suffix):
     return model
 
 
+def quick_model(models, parent_id):
+    model = switched_model(models, parent_id, "safe_promotions", "Quick")
+    ready = model["weights"].get("ready_capture")
+    if not ready or ready.get("quick_leaves"):
+        raise ValueError(f"Unexpected policy parent: {parent_id}")
+    ready["quick_leaves"] = True
+    return model
+
+
 def tournament_roster(models):
     """Yield each parent ID with its trial so repeated bases keep the right pair manifest."""
     for short, parent in BASES.items():
@@ -137,12 +148,14 @@ def main():
     )
     parser.add_argument("--recheck", action="store_true", help="check a forced loss against every root move")
     parser.add_argument("--safe-promotions", action="store_true", help="skip promotions that are taken back")
+    parser.add_argument("--quick", action="store_true", help="speed up an agent with ready captures")
     parser.add_argument("--roster", action="store_true", help="generate the complete policy_v6 tournament cohort")
     args = parser.parse_args()
-    if args.roster and (args.parents or args.price or args.ready or args.recheck or args.safe_promotions):
+    settings = (args.ready, args.price, args.recheck, args.safe_promotions, args.quick)
+    if args.roster and (args.parents or any(settings)):
         parser.error("--roster selects its own parents and settings")
-    if sum(map(bool, (args.ready, args.price, args.recheck, args.safe_promotions))) > 1:
-        parser.error("--ready, --price, --recheck and --safe-promotions are separate trials")
+    if sum(map(bool, settings)) > 1:
+        parser.error("--ready, --price, --recheck, --safe-promotions and --quick are separate trials")
     entrants = json.loads((args.run / "state.json").read_text())["entrants"]
     models = {entry["id"]: Path(entry["model"]).resolve() for entry in entrants}
     parents = args.parents or PARENTS
@@ -154,6 +167,8 @@ def main():
         trials = [(GENERATION, switched_model(models, parent, "recheck_losses", "Recheck")) for parent in parents]
     elif args.safe_promotions:
         trials = [(GENERATION, switched_model(models, parent, "safe_promotions", "SafeP")) for parent in parents]
+    elif args.quick:
+        trials = [(GENERATION, quick_model(models, parent)) for parent in parents]
     else:
         trials = list(cohort(models, parents, args.price))
     write_cohort(args.output, trials, [GENERATION], indent=None)

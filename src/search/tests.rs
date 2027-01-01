@@ -1761,6 +1761,31 @@ fn quiet_parent_leaf_enters_q_for_large_hang_take() {
 }
 
 #[test]
+fn quick_leaves_trust_the_credit_except_for_a_royal() {
+    let credit = |quick_leaves| {
+        Some(ready_capture::ReadyCapture {
+            sweep: 0.5,
+            enemy_sweep: 0.,
+            major: 0.5,
+            generals_only: false,
+            quick_leaves,
+        })
+    };
+    let (hang, mut weights, _) = hung_gg_by_gold();
+    let stand = evaluate_with_ply(&hang, &weights, 0);
+    weights.ready_capture = credit(false);
+    assert!(probe_quiet_parent_leaf_or_quiesce(&hang, &weights, 2).1 > 0);
+    weights.ready_capture = credit(true);
+    let (score, q_nodes) = probe_quiet_parent_leaf_or_quiesce(&hang, &weights, 2);
+    assert_eq!(q_nodes, 0);
+    assert!(score > stand, "the credit still counts the hanging piece");
+
+    let (royal, mut weights, _) = hook_two_step_mates_king();
+    weights.ready_capture = credit(true);
+    assert!(probe_quiet_parent_leaf_or_quiesce(&royal, &weights, 2).1 > 0);
+}
+
+#[test]
 fn zero_q_budget_stand_pats_even_with_tactics_available() {
     let (hang, weights, _) = hung_gg_by_gold();
     let (royal, royal_weights, _) = hook_two_step_mates_king();
