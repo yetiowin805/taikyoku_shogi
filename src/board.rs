@@ -5,6 +5,7 @@ use crate::tengu_attack;
 
 mod lines;
 mod search_cache;
+pub(crate) use search_cache::KnownCaptures;
 
 /// One bit per square, plus padding.
 type Mask = [u64; 21];

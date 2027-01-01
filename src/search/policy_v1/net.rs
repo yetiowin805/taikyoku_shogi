@@ -96,26 +96,38 @@ impl Net {
         extra: &[f32],
     ) -> f32 {
         let mut a = [0f32; H];
-        a.copy_from_slice(&w.b1);
-        for (e, &id) in self.embeddings.iter().zip(&f.ids[i]) {
-            let row = &e[usize::from(id) * H..][..H];
-            for j in 0..H {
-                a[j] += row[j];
-            }
+        let ids = &f.ids[i];
+        let rows: [&[f32]; 5] = std::array::from_fn(|t| {
+            &self.embeddings[t][usize::from(ids[t]) * H..][..H]
+        });
+        let mut dx = [0f32; DENSE + 10];
+        let inputs = f.dense[i * DENSE..][..DENSE].iter().chain(extra);
+        let mut used = 0;
+        for (((d, value), mu), sd) in dx.iter_mut().zip(inputs).zip(&w.mu).zip(&w.sd) {
+            *d = (value - mu) / sd;
+            used += 1;
         }
-        let x = &f.dense[i * DENSE..][..DENSE];
-        for (k, (value, r)) in x
-            .iter()
-            .chain(extra)
-            .zip(self.cols.chunks_exact(H))
-            .enumerate()
-        {
-            let dx = (value - w.mu[k]) / w.sd[k];
-            if dx != 0. {
-                for j in 0..H {
-                    a[j] += dx * r[j];
+        // Finish 32 units at a time, so that their sums stay in registers. The
+        // order of additions for each unit decides its rounding, so keep it.
+        for (block, out) in a.chunks_exact_mut(32).enumerate() {
+            let at = block * 32;
+            let mut sum = [0f32; 32];
+            sum.copy_from_slice(&w.b1[at..][..32]);
+            for row in rows {
+                let row = &row[at..][..32];
+                for j in 0..32 {
+                    sum[j] += row[j];
                 }
             }
+            for (k, d) in dx[..used].iter().enumerate() {
+                if *d != 0. {
+                    let row = &self.cols[k * H + at..][..32];
+                    for j in 0..32 {
+                        sum[j] += d * row[j];
+                    }
+                }
+            }
+            out.copy_from_slice(&sum);
         }
         let mut b = [0f32; 32];
         for (v, row) in a.iter().zip(self.second.chunks_exact(32)) {
