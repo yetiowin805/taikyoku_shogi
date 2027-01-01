@@ -64,6 +64,17 @@ def screen():
         print(f"  {' and '.join(pair)} together, beyond their sum: {100 * b[-1]:+.1f} ± {100 * error[-1]:.1f}")
 
 
+def recheck():
+    """Boards agent 1 believed lost, one of the loser's last eight turns each. A second look sometimes finds a way out."""
+    lost = pd.read_csv(HERE / "recheck.csv")
+    out = lost[lost.score_recheck > -500_000]
+    played = out.dropna(subset="played_on_recheck")
+    print(
+        f"recheck: {len(lost)} boards believed lost in {lost.slot.nunique()} games, a way out on {len(out)} in {out.slot.nunique()} games; "
+        f"played on from {len(played)}: {100 * played.played_on_recheck.mean():.1f}% with it, {100 * played.played_on_plain.mean():.1f}% without"
+    )
+
+
 def cost():
     searches = pd.read_csv(HERE / "depth3.csv")
     for engine, rows in searches.groupby("engine"):
@@ -81,4 +92,5 @@ def cost():
 if __name__ == "__main__":
     matches()
     screen()
+    recheck()
     cost()
