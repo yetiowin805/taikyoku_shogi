@@ -22,6 +22,15 @@ The retirement renderer still owns its table; the navigation shows it only in
 Retirement. Historical brackets and the active-only sensitivity are in Archive.
 The old retirement URL fragment still works. Rebuilding does not download data.
 
+## Next three new pairs
+
+Refresh the preview by feeding the checkpoint to the active rolling policy's
+[preview-v1 command](../ROLLING_POLICY.md#preview-the-next-three-new-pairs).
+Use the digest selected at refresh and verify it has not changed before
+displaying the response. The command simulates the next three allocations
+on a private copy, including calibration when due. A missing preview should
+be shown as unavailable. A different scheduler build may be using old rules.
+
 ## Statistical environment
 
 Use a separate persistent environment (the frozen requirements were exercised

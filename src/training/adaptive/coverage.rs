@@ -527,7 +527,7 @@ pub(super) fn select(
         }
         let priority = |i: usize| elo(i) + sch.coverage_deviations[i];
         if c == 0 {
-            if let Some((a, b)) = speed_study::pick(s, &p.names, &ratings, &reserved) {
+            if let Some((a, b)) = speed_study::pick(s, p, &ratings, &reserved) {
                 return Ok(Some((a, b, "speed_study", false)));
             }
             let mut pool: Vec<_> = rank
