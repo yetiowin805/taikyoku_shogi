@@ -5,6 +5,10 @@ earlier proposals, including experiments that have since run.
 
 ## Current policy investigations
 
+[Do the new agent ideas add up?](../benchmarks/combinations_20270101/README.md) Yes. **Ready to test:** ready captures, ready promotions,
+a dearer Chariot Soldier and the front line credit together scored 70.7% ± 3.3 against ready captures alone at one second a move, and
+63.2% ± 3.5 on a phase-table parent at 300 ms. The front line credit matters most. The report ranks five agents by score and certainty.
+
 [What have we overlooked?](../benchmarks/overlooked_ideas_20270101/README.md) **Answered: nothing worth a new agent.** Eleven forgotten or untried ideas, including scores kept
 between moves, corrections learned during the search, better moves from unfinished depths and a refit of the tables on fresh games. Openings prepared with long searches scored
 56.5% ± 3.7, but agents do not play from a book, so they are kept as information only.
@@ -12,7 +16,8 @@ between moves, corrections learned during the search, better moves from unfinish
 [Why do small evaluation changes blow up the search tree?](../benchmarks/tree_blowups_20270101/README.md) At least 90% of
 quiescence moves are promotions, and most are simply taken back. **Ready to test:** the opt-in `safe_promotions` halves the
 tree and ends the depth-two stalls. Ready scored 53.0% ± 1.2 with it at 250 ms a move and 49.8% ± 1.5 at one second, so it needs the
-tournament clock. **Still open:** a proper exchange count for all captures in quiescence.
+tournament clock. A [follow-up](../benchmarks/search_limits_20270101/README.md) found little left in the search rules: an exchange
+count changes 4 moves in 100, and spending the clock early won short games but not the holdout. **Still open:** cheaper scores for quiet moves.
 It answers [why Major stalled at depth two](../benchmarks/policy_v6_qsearch/README.md).
 
 [Can we trust a mate score?](mate-verification.md) Slot 22127 shows a missed escape.
@@ -21,8 +26,8 @@ Investigate quiet defenses and require a verifiable proof before reporting force
 [Where is the Elo in development and denial?](../benchmarks/development_denial_20261231/README.md) Mostly in seeing
 promotion threats sooner. **Ready to enter:** `weights.ready_promotion`, on top of ready captures, scored 57.2% ± 2.6 at 500 ms a move
 from holdout games and 61.5% ± 2.4 at 300 ms on a phase-table agent. Better squares for pieces are worth little, and credit for
-attacking a royal at the leaf lost games. **Still open:** learning long-term value from continuations, where a small model
-already carries over between two sets of boards.
+attacking a royal at the leaf lost games. **Probably a small gain:** `weights.formation`, which credits an intact front line and
+halves the walking credit, scored 53.8% ± 2.0. Learning long-term value from simple counts explained only 2% of it on unseen games.
 
 [31 December offline kit](../benchmarks/policy_four_20261231/README.md) · 561 games, piece histories
 and five policy_v5 controls. Start here for range capturers, development and promotion denial,
@@ -40,12 +45,17 @@ nothing once safe squares are counted. The new search rules target quiet Shitenn
 They scored 53.6% ± 0.9 at 800 ms a move from positions where a last royal first meets one, worth about 8 Elo over
 whole games. The live cohort is `policy_v5.1`. The earlier report uses the provisional v6 name.
 
+[What are pieces worth once a side is on its last royal?](../benchmarks/royal_values_20270101/README.md) **Closed.** Removing pieces and
+replaying puts a Chariot Soldier at about 540 points there, against a price of 95. Two fuller sets of late values did not beat the 200-point
+Chariot Soldier price, so there is nothing new to test.
+
 [Where is the larger gain in royal play?](../benchmarks/royal_gains_20270101/README.md) **Ready to test.** In the fight to get a
 Shitennou, before one faces a last royal. Adding 200 points for each Chariot Soldier once the enemy is on its last royal, together with the
 price below, scored 58.2% ± 3.4 at 100 ms and 57.0% ± 3.7 at 300 ms in whole games.
 
 [How much faster can the policy search be?](../benchmarks/search_speed_20270101/README.md) **Done, pending an engine update.**
 The leader searches 36% more positions a second, worth about 17 Elo by conversion. Agents before policy_v3 gain almost nothing.
+A second round answers checks on a last royal up to three times faster with identical moves, for every generation. Level games gain little from it.
 
 [Which quiet moves does the search miss?](../benchmarks/quiet_search_20261231/README.md) **One setting ready to test.**
 Another ply is worth about 75 Elo, and finding every quiet reply at most 16. Sixteen search rules and a policy retrained with better

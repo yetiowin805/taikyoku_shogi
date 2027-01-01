@@ -133,7 +133,7 @@ an expected score by 1 / (1 + e^(−lead / 1400)). `±` is one standard error ov
 
 **Larger ideas, in the order I would try them**
 
-1. **A real exchange count for quiescence.** Value a capture by playing out the takes on its landing square. It would replace the
+1. **A real exchange count for quiescence.** ([Checked since](../search_limits_20270101/README.md): it changes 4 moves in 100 and is not worth building.) Value a capture by playing out the takes on its landing square. It would replace the
    separate hang, delta and exemption rules and cover the two cases above.
 2. **Do not open quiescence for a promotion that only loses.** The leaf still generates all of them to find out. This is a speedup
    with the same moves, and belongs with the speed study's work.

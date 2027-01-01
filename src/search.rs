@@ -39,14 +39,14 @@ use std::time::{Duration, Instant};
 mod candidates;
 mod captures;
 use candidates::Candidate;
+#[cfg(test)]
+use captures::captured_enemy_royal_count_full_walk;
 pub use captures::move_captures_enemy;
 use captures::{
     capture_exchange_kind, captured_enemy_royal_count, quiesce_move_looks_path_or_multileg,
     CaptureKind,
 };
-pub(crate) use captures::{capture_hits_square, capture_material_exchange};
-#[cfg(test)]
-use captures::{captured_enemy_royal_count_full_walk, square_on_capture_path};
+pub(crate) use captures::{capture_hits_square, capture_material_exchange, square_on_capture_path};
 
 /// Max root moves kept in the GUI tree (best + alternatives).
 pub const MAX_TREE_ROOT_CHILDREN: usize = 12;
@@ -3289,8 +3289,7 @@ fn alphabeta_impl(
     // Last royal in check: search only evasions (including quiets). No staging,
     // no hang-skip of the saving capture.
     if in_check {
-        let evasions = state.generate_legal_moves();
-        let evasions = MoveFeed::evasions(state, weights, evasions, ctx, tt_move);
+        let evasions = MoveFeed::evasions(state, weights, ctx, tt_move);
         let parent_ply = ctx.ply;
         let (best, best_move_key, _, _, _) = search_move_list(
             state, weights, depth, alpha, beta, is_pv, ctx, parent_ply, evasions, 0, None, true,
@@ -3767,8 +3766,7 @@ fn search_leaf_evasions(
         order_moves_with_heuristics(state, weights, &mut evasions, ctx, ctx.ply, false, false);
         (MoveFeed::sorted(evasions), extend)
     } else {
-        let moves = state.generate_legal_moves();
-        let evasions = MoveFeed::evasions(state, weights, moves, ctx, None);
+        let evasions = MoveFeed::evasions(state, weights, ctx, None);
         (evasions, false)
     };
     if extend {
@@ -3823,7 +3821,9 @@ fn leaf_score(
     let score = evaluate_with_ply(state, weights, ctx.ply);
     match &weights.ready_capture {
         // The first iteration's scores order the root moves, where a bound would mislead.
-        Some(r) if score.abs() < weights.mate_score / 2 && ctx.search_depth <= 1 => {
+        Some(r)
+            if r.early_stops && score.abs() < weights.mate_score / 2 && ctx.search_depth <= 1 =>
+        {
             r.adjust(state, weights, score, i32::MIN, i32::MAX)
         }
         Some(r) if score.abs() < weights.mate_score / 2 => {
@@ -4030,7 +4030,7 @@ fn quiesce_impl(
     let stand_pat = leaf_score(state, weights, alpha, beta, ctx);
     // What a capture adds to. The credit for ready captures goes once one is played, and
     // `stand_pat` may be only a bound.
-    let before_capture = if weights.ready_capture.is_some() {
+    let before_capture = if weights.ready_capture.is_some_and(|r| r.early_stops) {
         stand_pat.min(evaluate_with_ply(state, weights, ctx.ply))
     } else {
         stand_pat

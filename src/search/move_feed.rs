@@ -72,20 +72,17 @@ impl MoveFeed {
         Self::untested(state, weights, moves, ctx, hash_move, refutation, None)
     }
 
-    /// The answers to a check, given every legal move.
+    /// The answers to a check.
     pub(super) fn evasions(
         state: &GameState,
         weights: &EvalWeights,
-        mut moves: Vec<Move>,
         ctx: &SearchContext,
         hash_move: Option<MoveKey>,
     ) -> Self {
         let check = evasion::Check::find(state);
-        if let Some(check) = &check {
-            moves.retain(|mv| {
-                check.may_resolve(state, mv) || super::capture_takes_last_enemy_royal(state, mv)
-            });
-        }
+        let moves = check
+            .as_ref()
+            .map_or_else(|| state.generate_legal_moves(), |check| check.moves(state));
         Self::untested(state, weights, moves, ctx, hash_move, None, Some(check))
     }
 
@@ -239,7 +236,11 @@ mod tests {
             let mut state = GameState::new();
             let center = Position::new(18, 18).unwrap();
             state.place_piece(Piece::new(PieceType::King, Color::Black, center));
-            for _ in 0..70 {
+            for piece in 0..70 {
+                // The moves must not depend on what was learned before the last few pieces.
+                if piece == 60 {
+                    state.prepare_search(super::super::large_victim_kinds(&weights));
+                }
                 let at = Position::new(rng.gen_range(10..27), rng.gen_range(10..27)).unwrap();
                 let kinds = crate::eval::ALL_PIECE_TYPES;
                 let kind = kinds[rng.gen_range(0..kinds.len())];
@@ -271,11 +272,17 @@ mod tests {
                 (hash, refutation),
                 (hash, hash),
             ] {
+                let learned = &state;
                 with_quiesce_test_context(&state, &weights, 0, None, |state, ctx| {
+                    *state = learned.clone_for_lookahead();
+                    state.ensure_eval_inc(&weights);
                     ctx.control = Some(policy_v3::Control::Nqf);
                     ctx.refute = vec![refutation; ctx.ply + 1];
                     let mut want = if checked {
-                        moves_resolving_last_royal_check(state)
+                        let mut moves = all.clone();
+                        moves.retain(|mv| move_resolves_last_royal_check(state, mv, None));
+                        assert_eq!(moves, moves_resolving_last_royal_check(state));
+                        moves
                     } else {
                         all.clone()
                     };
@@ -284,7 +291,7 @@ mod tests {
                     prefer_tt_move(&mut want, hash);
                     let feed = if checked {
                         checks += 1;
-                        MoveFeed::evasions(state, &weights, all.clone(), ctx, hash)
+                        MoveFeed::evasions(state, &weights, ctx, hash)
                     } else {
                         policy_v3::prefer_refutation(&mut want, hash, ctx, ply);
                         let feed = MoveFeed::captures(state, &weights, all.clone(), ctx, hash);
