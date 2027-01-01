@@ -42,20 +42,10 @@ impl Formation {
 
     /// Points for one piece, given its full walking credit.
     pub(super) fn points(self, p: &Piece, credit: i32, weights: &EvalWeights) -> i32 {
-        use PieceType::*;
         if p.is_promoted {
             return 0;
         }
-        if matches!(
-            p.piece_type,
-            PoisonousSerpent
-                | FireGeneral
-                | WaterGeneral
-                | OldKite
-                | DrunkenElephant
-                | WesternBarbarian
-                | FierceEagle
-        ) {
+        if walks(p.piece_type) {
             return -(self.walk_cut * credit as f32).round() as i32;
         }
         let rank = if p.color == Color::Black {
@@ -74,6 +64,21 @@ impl Formation {
             _ => 0,
         })
     }
+}
+
+/// Pieces that earn credit for walking to their promotion.
+pub(super) fn walks(kind: PieceType) -> bool {
+    use PieceType::*;
+    matches!(
+        kind,
+        PoisonousSerpent
+            | FireGeneral
+            | WaterGeneral
+            | OldKite
+            | DrunkenElephant
+            | WesternBarbarian
+            | FierceEagle
+    )
 }
 
 #[cfg(test)]
