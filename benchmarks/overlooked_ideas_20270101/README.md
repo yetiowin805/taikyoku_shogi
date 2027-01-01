@@ -1,17 +1,17 @@
 # What have we overlooked? Eleven forgotten or untried ideas
 
-1 January 2027 · Offline study on `e6ca14a`. One idea became an opt-in engine setting, `opening_book`. Every test below is my own, on a four-core machine that is slower than the tournament's.
+1 January 2027 · Offline study on `e6ca14a`. No engine change. Every test below is my own, on a four-core machine that is slower than the tournament's.
 
 ## Short answer
 
-**One idea is worth a trial: an opening book.** Most tournament games start from the same position, and ten seconds of thought finds better opening moves than one. An agent that plays its first ten moves from a small
-stored book scored 56.5% ± 3.7 over 160 games at one second a move. That is promising and not yet certain, because those games share only 26 openings. The setting `weights.opening_book` is built and off by default.
+**Nothing here is worth a new agent.** The one thing that seemed to help was a store of opening moves prepared with ten seconds of thought: 56.5% ± 3.7 over 160 games at one second a move, from only 26 different openings.
+We decided that agents should play from their own search, so no agent uses it. What it shows about openings is [kept here as information](#what-long-searches-play).
 
 **Everything else gained nothing I could measure.** That includes several ideas older reports had marked as worth a try, so they can come off the list.
 
 | | Idea | Result | Verdict |
 |---:|---|---|---|
-| 1 | [Opening book](#1-the-opening-is-where-more-thinking-pays) | 58.6% ± 3.9 while being built, 55.1% ± 3.9 once frozen | **Enter it with a parent** |
+| 1 | [Opening book](#1-the-opening-is-where-more-thinking-pays) | 58.6% ± 3.9 while being built, 55.1% ± 3.9 once frozen | Information only, by choice |
 | 2 | [Lookup tables instead of the network](#2-which-evaluator) | 53.8% ± 2.5 | Slight preference for the tables |
 | 3 | [Average of both evaluators](#2-which-evaluator) | 53.8% ± 3.6 | No better than the tables |
 | 4 | [Refit the tables on fresh games between equals](#refitting-the-tables) | 50.1% ± 2.2, placement alone 50.8% ± 2.5 | Drop. Better predictions, no better play |
@@ -73,7 +73,23 @@ because only the opponent's moves branch.
 
 An earlier run with eight book moves scored 59.9% over 36 games, but those followed only seven lines. I stopped it and left it out of the total.
 
-**What it could be worth.** About two thirds of our games use the standard start. If the gain there is 5 points in 100, that is about 20 to 25 Elo over the tournament, and nothing if the gain is luck. It also needs a fresh book for each agent and each new group of opponents.
+### What long searches play
+
+These are the lines that came up most in the 160 games. The ten-second side is in bold, and the score is its own. The numbers are small and the lines share their first moves, so read them as a description and not as advice.
+
+| Ten seconds as | Line | Games | Score |
+|---|---|---:|---:|
+| Black | **15,3-29,17** 31,33-11,13 **29,17-12,34** 11,13-23,1 **20,3-6,17** 15,32-29,18 | 29 | 59% |
+| Black | **15,3-29,17** 20,32-6,18 **29,17-12,34** 6,18-23,1 **20,3-6,17** 15,32-29,18 | 40 | 49% |
+| Black | **15,3-29,17** 15,32-29,18 **29,17-12,34** 29,18-12,1 | 11 | 56% |
+| White | 18,3-32,17 **15,32-29,18** 32,17-19,30+ **19,31-19,30** 15,3-29,17 **29,18-29,17** | 46 | 67% |
+| White | 18,3-32,17 **15,32-29,18** 32,17-19,30+ **19,31-19,30** 15,3-2,16 **29,18-11,0** | 18 | 39% |
+| White | 18,3-32,17 **15,32-29,18** 32,17-18,31+ **19,32-18,31** | 15 | 64% |
+
+**Ten seconds changes the first move.** With ten seconds Black brought out a Fierce Dragon, 15,3-29,17, every time. With about one second the same agents brought out the Vice General, 18,3-32,17, in 103 of 104 games.
+In the recorded tournament games 220 of 365 start with a Fierce Dragon from either side and 117 with that Vice General move.
+
+[`book.tsv`](results/book.tsv) has all 175 positions and moves.
 
 **Wider or leaner opening searches do not help.** Nine settings of the move lists all landed between −17 and +4 points a move, all within two standard errors of zero.
 
@@ -128,11 +144,9 @@ What is left barely follows the square the last piece landed on (correlation 0.1
 
 ## What I would do next
 
-1. **Enter one agent with a book next to its parent.** `examples/build_opening_book.rs` makes the agent. Give it the parent, ten seconds a move, ten moves, and two or three leaders as opponents. Play the pair from the standard start, because the book does nothing
-   in shuffled ones.
-2. **Decide whether a book is fair.** It spends no time during the game, but hours can go into it beforehand. If the tournament should measure play from scratch, start more games from shuffled positions instead. That also stops games from repeating.
-3. **Ambitious: grow the book from the tournament itself.** After each round, give a minute to every early position where an agent's score later fell. The book would then learn from losses. This needs a place to run between rounds and a rule for which agents share it.
-4. **Use judged moves to screen search settings before playing games.** Judging 240 positions took four minutes and separates about 7 points a move. By the table above, eight times the time is worth 30 to 50. A 100-game match takes 40 minutes for a similar answer.
+1. **Start more games from shuffled positions.** 45% of standard games still share their line with another after 10 plies, so some tournament games partly repeat each other.
+2. **Compare new agents with the prepared lines.** Where an agent leaves them early and its score soon falls, the position shows something its search or evaluation misses. That improves play without storing moves.
+3. **Use judged moves to screen search settings before playing games.** Judging 240 positions took four minutes and separates about 7 points a move. By the table above, eight times the time is worth 30 to 50. A 100-game match takes 40 minutes for a similar answer.
    It cannot judge a change to the evaluation, because the judge uses the same one.
 
 ## Limits
@@ -147,11 +161,7 @@ What is left barely follows the square the last piece landed on (correlation 0.1
 
 `python3 tables.py` prints the tables from [`results/`](results), or name a section such as `python3 tables.py choices`. It needs numpy and pandas.
 [`lab.patch`](lab.patch) holds the switches and the programs that played the games, against `e6ca14a`. It never belongs in a tournament build.
-[`lab.py`](lab.py) writes the agents, games and job lists those programs read. To make an agent with a book, use the example in the main code:
-
-```sh
-cargo run --release --example build_opening_book -- PARENT/model.json OUT/model.json 10000 10 8 1000 LEADER1/model.json LEADER2/model.json
-```
+[`lab.py`](lab.py) writes the agents, games and job lists those programs read.
 
 | File | One row is |
 |---|---|
@@ -161,4 +171,4 @@ cargo run --release --example build_opening_book -- PARENT/model.json OUT/model.
 | `book_lines.csv` | a book game, how many of side A's moves came from the store, and its first 30 plies |
 | `continuations.bin.xz` | a board on the way through a continuation. Unpack it with `xz -dk` and read it with [`fit_table.py`](fit_table.py), which also writes the refitted tables |
 | `jobs.jsonl.xz` | a game to play, with its run and switches |
-| `book.tsv` | a line from the standard position and the move the book plays there |
+| `book.tsv` | a line from the standard position and the move ten seconds of thought chose there |

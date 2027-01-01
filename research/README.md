@@ -5,9 +5,9 @@ earlier proposals, including experiments that have since run.
 
 ## Current policy investigations
 
-[What have we overlooked?](../benchmarks/overlooked_ideas_20270101/README.md) **One setting ready to test.** `weights.opening_book` plays moves
-prepared before the game. It scored 56.5% ± 3.7 at one second a move from the standard start, over only 26 different openings. Ten other ideas gained nothing, including
-a refit of the tables on fresh games, scores kept between moves, corrections learned during the search and better moves from unfinished depths.
+[What have we overlooked?](../benchmarks/overlooked_ideas_20270101/README.md) **Answered: nothing worth a new agent.** Eleven forgotten or untried ideas, including scores kept
+between moves, corrections learned during the search, better moves from unfinished depths and a refit of the tables on fresh games. Openings prepared with long searches scored
+56.5% ± 3.7, but agents do not play from a book, so they are kept as information only.
 
 [Why do small evaluation changes blow up the search tree?](../benchmarks/tree_blowups_20270101/README.md) At least 90% of
 quiescence moves are promotions, and most are simply taken back. **Ready to test:** the opt-in `safe_promotions` halves the
