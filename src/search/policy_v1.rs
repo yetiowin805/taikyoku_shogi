@@ -114,6 +114,10 @@ struct Descriptor {
     /// moves the shortlist left out before believing it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     recheck_losses: bool,
+    /// Tree blowup study, benchmarks/tree_blowups_20270101. In quiescence, skip a promotion to a range
+    /// capturer or two-mover when the enemy can take it back and the promoter was worth more than it took.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    safe_promotions: bool,
     recipe: Recipe,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     first: Option<net::Weights>,
@@ -249,6 +253,10 @@ impl Policy {
 
     pub(super) fn recheck_losses(&self) -> bool {
         self.0.data.recheck_losses
+    }
+
+    pub(super) fn safe_promotions(&self) -> bool {
+        self.0.data.safe_promotions
     }
 
     fn recipe(&self) -> Recipe {
@@ -484,6 +492,7 @@ fn policy_descriptor_rejects_missing_or_incompatible_networks() {
         r#"{"recipe":"ThreatLMR"}"#,
         r#"{"shitennou_mates":true,"recipe":"ThreatLMR"}"#,
         r#"{"recheck_losses":true,"recipe":"ThreatLMR"}"#,
+        r#"{"safe_promotions":true,"recipe":"ThreatLMR"}"#,
     ] {
         assert_eq!(
             serde_json::to_string(&load(policy).unwrap()).unwrap(),
