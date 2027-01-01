@@ -19,7 +19,6 @@ ready captures already give.
 | 3 | Agent 1 + safe promotions | Agent 1 | +5.9 ± 2.5 points at 300 ms | **Medium.** Its own study found 49.8% ± 1.5 at 1 s. A one-second match is running |
 | 4 | Agent 1 without the soldier price | Agent 1 | −3.1 ± 2.6 points at 300 ms | **Open question.** Tests the weakest part |
 | 5 | Ready + promotions | Ready | 56.2% ± 2.9 at 100 ms | **Medium to high.** 57.3% ± 2.6 at 500 ms in its own study. Agent 1 makes it less useful |
-| 6 | Agent 1 with an opening book (#394) | Agent 1 | Not tried here | **Low to medium.** 56.5% ± 3.7 in its own study, from 26 openings |
 
 If there is room for only two, enter 1 and 3. Start from the live BED Ready agent for 1, and from the FERTM one for 2.
 They are the closest to what was tested, except that BED lacks the quiet mates of #366.
@@ -47,6 +46,7 @@ to agent 1. The engine must include #393, or it silently ignores the front line 
 | Idea | Why |
 |---|---|
 | The Shitennou part of the price, with ready promotions | 50.6% ± 2.5, see [the clash](#the-clash) |
+| An opening book (#394) | Ken does not want a book to affect play |
 | Spending more clock in the opening | 49.4% ± 2.3 over 80 holdout games in its own study |
 | Dropping the capture search at quiet leaves | 49.5% ± 1.4 at 1 s in its own study |
 | `recheck_losses`, as a separate entry | Worth an estimated 9 Elo, too little to see. It changed nothing in 60 ordinary positions and can be added later |

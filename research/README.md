@@ -7,7 +7,7 @@ earlier proposals, including experiments that have since run.
 
 [Do the new agent ideas add up?](../benchmarks/combinations_20270101/README.md) Yes. **Ready to test:** ready captures, ready promotions,
 a dearer Chariot Soldier and the front line credit together scored 70.7% ± 3.3 against ready captures alone at one second a move, and
-63.2% ± 3.5 on a phase-table parent at 300 ms. The front line credit matters most. The report ranks six agents by score and certainty.
+63.2% ± 3.5 on a phase-table parent at 300 ms. The front line credit matters most. The report ranks five agents by score and certainty.
 
 [Why do small evaluation changes blow up the search tree?](../benchmarks/tree_blowups_20270101/README.md) At least 90% of
 quiescence moves are promotions, and most are simply taken back. **Ready to test:** the opt-in `safe_promotions` halves the
