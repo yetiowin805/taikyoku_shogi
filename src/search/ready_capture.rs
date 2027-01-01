@@ -1,5 +1,5 @@
 //! Experiment `generals_20261231`: count captures that are ready where the search stops.
-use super::{attacked_memo, generate_captures_hitting_square};
+use super::{attacked_memo, capture_floor, generate_captures_hitting_square};
 use crate::{
     board::Board,
     eval::{material_piece_value, EvalWeights},
@@ -37,8 +37,16 @@ pub struct ReadyCapture {
     pub generals_only: bool,
 }
 
-/// Net points on the way, the capturer, and where it lands.
-type Landing = (f32, Piece, Position);
+/// Landings of one slide between two blockers. All of them win `sum` points on the way.
+struct Lane {
+    sum: f32,
+    capturer: Piece,
+    direction: Direction,
+    /// Distance of the next landing to check.
+    next: u8,
+    /// Distance of the last one.
+    last: u8,
+}
 
 impl ReadyCapture {
     pub(crate) fn check(&self) -> Result<(), String> {
@@ -64,47 +72,73 @@ impl ReadyCapture {
     ) -> i32 {
         let gain = |v: f32| (self.sweep * v.min(MOST)) as i32;
         let risk = |v: f32| (self.enemy_sweep * v.min(MOST)) as i32;
-        // Cheapest bounds first. Nearly every leaf stops before the retake checks.
-        let (board, us) = (state.get_board(), state.get_current_turn());
         let major = |v: f32| (self.major * v.min(MOST)) as i32;
-        let most = score + gain(MOST) + major(MOST);
-        if most <= alpha {
-            return most;
-        }
-        if score - risk(MOST) >= beta {
-            return score - risk(MOST);
-        }
-        let score = if self.major > 0. {
-            score + major(best_major(state, weights))
-        } else {
-            score
+        let sweeps = |color, credit: f32| match credit > 0. {
+            true => self.lanes(state.get_board(), color, weights),
+            false => Vec::new(),
         };
-        let top = |v: &[Landing]| v.iter().fold(0f32, |m, x| m.max(x.0));
-        let ours = self.landings(board, us, weights);
-        let high = score + gain(top(&ours));
+        // Each step narrows what the score can be, and stops once that settles the window. The
+        // retake checks cost the most, so they come last.
+        let high = score + gain(MOST) + major(MOST);
         if high <= alpha {
             return high;
         }
-        let theirs = self.landings(board, us.opposite(), weights);
-        let low = score - risk(top(&theirs));
+        let low = score - risk(MOST);
         if low >= beta {
             return low;
         }
-        let high = score + gain(best(board, ours, weights));
-        if high <= alpha {
-            return high;
+        let (board, us) = (state.get_board(), state.get_current_turn());
+        let ours = sweeps(us, self.sweep);
+        let high = score + gain(top(&ours));
+        if high + major(MOST) <= alpha {
+            return high + major(MOST);
         }
-        high - risk(best(board, theirs, weights))
+        let theirs = sweeps(us.opposite(), self.enemy_sweep);
+        let threat = risk(top(&theirs));
+        if score - threat >= beta {
+            return score - threat;
+        }
+        let mut score = score;
+        if self.major > 0. {
+            let (least, most) = best_major(state, weights, |least, most| {
+                high + major(most) <= alpha || score - threat + major(least) >= beta
+            });
+            if high + major(most) <= alpha {
+                return high + major(most);
+            }
+            score += major(least);
+            if score - threat >= beta {
+                return score - threat;
+            }
+        }
+        let (least, most) = best_sweep(board, ours, weights, |least, most| {
+            score + gain(most) <= alpha || score + gain(least) - threat >= beta
+        });
+        if score + gain(most) <= alpha {
+            return score + gain(most);
+        }
+        let score = score + gain(least);
+        if score - threat >= beta {
+            return score - threat;
+        }
+        let (least, most) = best_sweep(board, theirs, weights, |least, most| {
+            score - risk(least) <= alpha || score - risk(most) >= beta
+        });
+        if score - risk(least) <= alpha {
+            score - risk(least)
+        } else {
+            score - risk(most)
+        }
     }
 
     /// Every capturing slide of `color` that wins at least `FLOOR` before any retake.
-    fn landings(&self, board: &Board, color: Color, weights: &EvalWeights) -> Vec<Landing> {
+    fn lanes(&self, board: &Board, color: Color, weights: &EvalWeights) -> Vec<Lane> {
         use Direction::*;
         use PieceType::*;
         let straight = &[N, E, S, W][..];
         let diagonal = &[NE, SE, SW, NW][..];
         let mut found = Vec::new();
-        for g in board.pieces_by_color(color) {
+        for g in &large(board, color, weights) {
             let lines = match g.piece_type {
                 GreatGeneral => [straight, diagonal],
                 _ if self.generals_only => continue,
@@ -113,45 +147,64 @@ impl ReadyCapture {
                 _ => continue,
             };
             for &direction in lines.into_iter().flatten() {
-                let (dx, dy) = direction.to_offset();
-                let (mut at, mut sum) = (g.position, 0.);
-                loop {
-                    let next = board.blocker_distance(at, direction);
-                    let square = |k: i16| {
-                        let x = i16::from(at.file()) + i16::from(dx) * k;
-                        let y = i16::from(at.rank()) + i16::from(dy) * k;
-                        ((0..36).contains(&x) && (0..36).contains(&y))
-                            .then(|| Position::from_index((y * 36 + x) as usize))
-                            .flatten()
-                    };
-                    if sum >= FLOOR {
-                        let empty = (1..next.map_or(36, i16::from)).map_while(square);
-                        found.extend(empty.map(|to| (sum, *g, to)));
+                let mut lane = |sum: f32, next: u8, last: u8| {
+                    if sum >= FLOOR && next <= last {
+                        found.push(Lane {
+                            sum,
+                            capturer: *g,
+                            direction,
+                            next,
+                            last,
+                        });
                     }
-                    let Some((to, p)) = next
-                        .and_then(|d| square(i16::from(d)))
-                        .and_then(|to| Some((to, board.get_piece(to)?)))
-                    else {
-                        break;
-                    };
+                };
+                let (mut sum, mut next, mut open) = (0., 1, true);
+                for (distance, p) in board.ray_pieces(g.position, direction) {
+                    lane(sum, next, distance - 1);
                     if stops(g.piece_type, p.piece_type) {
+                        open = false;
                         break;
                     }
-                    at = to;
                     let value = material_piece_value(&p, weights);
                     if p.color == color {
                         sum -= value;
+                        next = distance + 1;
                     } else {
                         sum += value;
-                        if sum >= FLOOR {
-                            found.push((sum, *g, at));
-                        }
+                        next = distance;
                     }
+                }
+                if open {
+                    lane(sum, next, room(g.position, direction));
                 }
             }
         }
         found
     }
+}
+
+/// All pieces of `color` that are range capturers or worth `MAJOR`, and maybe others. The board
+/// tracks them during a search.
+fn large(board: &Board, color: Color, weights: &EvalWeights) -> Vec<Piece> {
+    match board.large_victims(color) {
+        Some(tracked) if capture_floor(weights) <= MAJOR => tracked.copied().collect(),
+        _ => board.pieces_by_color(color).to_vec(),
+    }
+}
+
+/// Squares from `from` to the edge.
+fn room(from: Position, direction: Direction) -> u8 {
+    let (dx, dy) = direction.to_offset();
+    let along = |at: u8, step: i8| match step {
+        0 => u8::MAX,
+        1 => 35 - at,
+        _ => at,
+    };
+    along(from.file(), dx).min(along(from.rank(), dy))
+}
+
+fn top(lanes: &[Lane]) -> f32 {
+    lanes.iter().fold(0f32, |m, x| m.max(x.sum))
 }
 
 /// Can `slider` neither pass nor take `other`? Mirrors the blocker sets in `movement::pieces`.
@@ -168,34 +221,56 @@ fn stops(slider: PieceType, other: PieceType) -> bool {
     }
 }
 
-/// The best sweep after subtracting the capturer wherever it could be retaken.
-fn best(board: &Board, mut found: Vec<Landing>, weights: &EvalWeights) -> f32 {
+/// The best sweep after subtracting the capturer wherever it could be retaken. Returns the least and
+/// the most it can be, which are equal unless `settled` stopped the checks early.
+fn best_sweep(
+    board: &Board,
+    mut lanes: Vec<Lane>,
+    weights: &EvalWeights,
+    settled: impl Fn(f32, f32) -> bool,
+) -> (f32, f32) {
     let mut best = 0f32;
     for _ in 0..CHECKS {
         // The first of the largest: a capture comes before the empty squares behind it.
-        let next = found
+        let next = lanes
             .iter_mut()
-            .reduce(|m, x| if x.0 > m.0 { x } else { m })
-            .filter(|x| x.0 > best);
-        let Some(landing) = next else { break };
-        let (sum, g, to) = *landing;
-        landing.0 = 0.;
+            .filter(|x| x.next <= x.last)
+            .reduce(|m, x| if x.sum > m.sum { x } else { m })
+            .filter(|x| x.sum > best);
+        let Some(lane) = next else { break };
+        if settled(best, lane.sum) {
+            return (best, lane.sum);
+        }
+        let g = lane.capturer;
+        let to = along(g.position, lane.direction, lane.next);
+        lane.next += 1;
         let after = simulate_move(board, &Move::new(g.position, to), &g);
         let retaken = after.is_position_attacked_by_color(to, g.color.opposite());
         best = best.max(if retaken {
-            sum - material_piece_value(&g, weights)
+            lane.sum - material_piece_value(&g, weights)
         } else {
-            sum
+            lane.sum
         });
     }
-    best
+    (best, best)
 }
 
-/// The side to move's best capture of a major piece, less the capturer if it is retaken.
-fn best_major(state: &GameState, weights: &EvalWeights) -> f32 {
+/// The square `distance` steps from `from`, which must be on the board.
+fn along(from: Position, direction: Direction, distance: u8) -> Position {
+    let (dx, dy) = direction.to_offset();
+    let step = |at: u8, d: i8| (at as i8 + d * distance as i8) as u8;
+    Position::new(step(from.file(), dx), step(from.rank(), dy)).expect("lanes end at the edge")
+}
+
+/// The side to move's best capture of a major piece, less the capturer if it is retaken. Returns
+/// the least and the most it can be, like `best_sweep`.
+fn best_major(
+    state: &GameState,
+    weights: &EvalWeights,
+    settled: impl Fn(f32, f32) -> bool,
+) -> (f32, f32) {
     let (board, us) = (state.get_board(), state.get_current_turn());
-    let mut targets: Vec<(f32, Position)> = board
-        .pieces_by_color(us.opposite())
+    let mut targets: Vec<(f32, Position)> = large(board, us.opposite(), weights)
         .iter()
         .filter(|p| !p.piece_type.is_royal())
         .map(|p| (material_piece_value(p, weights), p.position))
@@ -206,6 +281,9 @@ fn best_major(state: &GameState, weights: &EvalWeights) -> f32 {
     for (value, at) in targets {
         if value <= best {
             break;
+        }
+        if settled(best, value) {
+            return (best, value);
         }
         if !attacked_memo(state, at, us) {
             continue;
@@ -232,7 +310,7 @@ fn best_major(state: &GameState, weights: &EvalWeights) -> f32 {
             }
         }
     }
-    best
+    (best, best)
 }
 
 #[cfg(test)]
@@ -397,10 +475,10 @@ mod tests {
                     );
                     let w = weights();
                     let found: Vec<_> = CREDIT
-                        .landings(&b, Color::Black, &w)
-                        .into_iter()
-                        .filter(|x| x.1.position == g.position)
-                        .map(|x| x.2)
+                        .lanes(&b, Color::Black, &w)
+                        .iter()
+                        .filter(|x| x.capturer.position == g.position)
+                        .flat_map(|x| (x.next..=x.last).map(|k| along(g.position, x.direction, k)))
                         .collect();
                     assert!(
                         found.iter().all(|to| legal.contains(to)),

@@ -3888,3 +3888,56 @@ fn filtered_escapes_match_exhaustive_probes_in_order() {
         );
     }
 }
+
+/// Score of quiescence one ply deep, with and without `safe_promotions`.
+fn promotion_scores(pieces: &[(PieceType, Color, u8, u8)]) -> [i32; 2] {
+    let mut state = GameState::new();
+    for &(kind, color, file, rank) in pieces {
+        state.place_piece(Piece::new(kind, color, Position::new(file, rank).unwrap()));
+    }
+    state.set_current_turn(Color::Black);
+    let weights = EvalWeights::seed();
+    [false, true].map(|on| {
+        with_quiesce_test_context(&state, &weights, 1, None, |pos, ctx| {
+            ctx.safe_promotions = on;
+            let (low, high) = (i32::MIN + 1, i32::MAX - 1);
+            let stand = evaluate_with_ply(pos, &weights, ctx.ply);
+            quiesce(pos, &weights, 1, low, high, None, true, ctx) - stand
+        })
+    })
+}
+
+#[test]
+fn safe_promotions_drops_only_a_promotion_that_loses_the_promoter() {
+    use PieceType::{FreeKing, GoldGeneral, GreatGeneral, King, Pawn};
+    let royals = [(King, Color::Black, 20, 0), (King, Color::White, 30, 35)];
+    let with =
+        |more: &[(PieceType, Color, u8, u8)]| promotion_scores(&[&royals[..], more].concat());
+    // Our own Pawns close the Free King's diagonals, so it can only promote up its file.
+    let run = |target: PieceType, guard: bool| {
+        let mut pieces = vec![
+            (FreeKing, Color::Black, 5, 2),
+            (Pawn, Color::Black, 4, 3),
+            (Pawn, Color::Black, 6, 3),
+            (target, Color::White, 5, 25),
+        ];
+        if guard {
+            pieces.push((GoldGeneral, Color::White, 5, 26));
+        }
+        with(&pieces)
+    };
+    let [off, on] = run(Pawn, false);
+    assert!(off > 0);
+    assert_eq!(off, on, "nobody can take it back");
+
+    let [off, on] = run(Pawn, true);
+    assert!(off > 0, "one ply does not see the recapture");
+    assert_eq!(on, 0);
+
+    // What it takes is worth more than what it loses.
+    let weights = EvalWeights::seed();
+    assert!(weights.piece_value(GreatGeneral) > weights.piece_value(FreeKing));
+    let [off, on] = run(GreatGeneral, true);
+    assert!(off > 0);
+    assert_eq!(off, on);
+}

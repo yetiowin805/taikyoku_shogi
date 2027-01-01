@@ -39,10 +39,19 @@ pub(super) fn prefer_refutation(
     ctx: &SearchContext,
     ply: usize,
 ) {
+    put_refutation(moves, tt, refutation(ctx, ply));
+}
+
+/// The move that last cut a sibling, if this agent uses it.
+pub(super) fn refutation(ctx: &SearchContext, ply: usize) -> Option<MoveKey> {
     if !ctx.control.is_some_and(Control::uses_refutation) {
-        return;
+        return None;
     }
-    let Some(k) = ctx.refute.get(ply).copied().flatten() else {
+    ctx.refute.get(ply).copied().flatten()
+}
+
+pub(super) fn put_refutation(moves: &mut [Move], tt: Option<MoveKey>, refutation: Option<MoveKey>) {
+    let Some(k) = refutation else {
         return;
     };
     if tt == Some(k) {
@@ -77,11 +86,22 @@ pub(super) fn frontier_node(
             loud.push(m);
         }
     }
-    order_moves_with_heuristics(state, weights, &mut loud, ctx, ply, false, false);
-    prefer_tt_move(&mut loud, tt_move);
-    prefer_refutation(&mut loud, tt_move, ctx, ply);
+    let base = loud.len();
+    // A policy that protects defenses looks at the whole sorted list.
+    let wants_list = weights
+        .policy_v1
+        .as_ref()
+        .is_some_and(|p| p.active(depth, ctx) && !p.selects());
+    let loud = if wants_list {
+        order_moves_with_heuristics(state, weights, &mut loud, ctx, ply, false, false);
+        prefer_tt_move(&mut loud, tt_move);
+        prefer_refutation(&mut loud, tt_move, ctx, ply);
+        MoveFeed::sorted(loud)
+    } else {
+        MoveFeed::captures(state, weights, loud, ctx, tt_move)
+    };
     let (mut best, mut key, mut a, cut, _) = search_move_list(
-        state, weights, depth, alpha, beta, is_pv, ctx, ply, &loud, 0, None, false, None,
+        state, weights, depth, alpha, beta, is_pv, ctx, ply, loud, 0, None, false, None,
     );
     if cut || ctx.abort {
         return (best, key);
@@ -171,7 +191,7 @@ pub(super) fn frontier_node(
     if hopeless {
         best = best.max(front.pass);
     }
-    let base = loud.len();
+    let searched = base + quiets.len();
     let (b, k, a2, cut, _) = search_move_list(
         state,
         weights,
@@ -181,7 +201,7 @@ pub(super) fn frontier_node(
         is_pv,
         ctx,
         ply,
-        &quiets,
+        MoveFeed::sorted(quiets),
         base,
         tt_move,
         false,
@@ -209,8 +229,8 @@ pub(super) fn frontier_node(
             is_pv,
             ctx,
             ply,
-            &later,
-            base + quiets.len(),
+            MoveFeed::sorted(later),
+            searched,
             tt_move,
             false,
             Some(&front),

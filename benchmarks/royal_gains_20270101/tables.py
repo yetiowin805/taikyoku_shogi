@@ -1,5 +1,6 @@
-"""Rebuild the tables of the report. Needs numpy."""
+"""Rebuild the tables of the report. Needs numpy and pandas."""
 
+import importlib.util
 import json
 import lzma
 from collections import Counter, defaultdict
@@ -31,6 +32,32 @@ def line(games, spare=500):
     return f"{100 * x.mean():.1f} ± {100 * x.std(ddof=1) / len(x) ** 0.5:.1f} over {len(x)} starts"
 
 
+def late_prices():
+    """Results on the lead, with separate values for each major piece once a side is on its last royal."""
+    path = HERE.parent / "royal_attack_20261231" / "tables.py"
+    spec = importlib.util.spec_from_file_location("royal_attack", path)
+    study = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(study)
+    b, w = study.panel()
+    keep = (b.lead.abs() < 4000) & (b.turns - b.turn > 20)
+    b, w = b[keep], w[keep]
+    last_b, last_w = (b.royals == 1).to_numpy(float), (w.royals == 1).to_numpy(float)
+    lead = b.lead.to_numpy(float) / 1000
+    late = ((700 - b.n) / 500).clip(0, 1).to_numpy(float)
+    names = ["level", "lead", "spare royal", "lead, both on last", "to move"]
+    x = [np.ones(len(b)), lead, last_w - last_b, last_w * last_b * lead, b.to_move.to_numpy(float) * 2 - 1]
+    for kind in study.MAJORS:
+        ours, theirs = b[kind].to_numpy(float), w[kind].to_numpy(float)
+        names += [kind, f"{kind}, enemy on last royal", f"{kind}, own last royal", f"{kind}, thin board"]
+        x += [ours - theirs, ours * last_w - theirs * last_b, ours * last_b - theirs * last_w, (ours - theirs) * late]
+    y = b.result.map({"BlackWins": 1.0, "WhiteWins": 0.0}).fillna(0.5).to_numpy()
+    beta, error = study.fit(np.stack(x, 1), y, b.slot.to_numpy())
+    print("\nValue beyond the price once a side is on its last royal")
+    for name, value, err in zip(names, beta, error, strict=True):
+        if "last royal" in name:
+            print(f"  {name:36s}{1000 * value / beta[1]:7.0f} ± {1000 * err / beta[1]:.0f}")
+
+
 def main():
     matches = defaultdict(list)
     for game in rows("matches.jsonl.xz"):
@@ -55,6 +82,7 @@ def main():
     print(f"  median change in material {np.median([r['net'] for r in spares]):.0f}")
     print(f"  {len(close)} within 1,500 points: loser scored {np.mean([r['win'] for r in close]):.3f}, ", end="")
     print(f"the lead predicts {np.mean([1 / (1 + np.exp(-r['static'] / 1000)) for r in close]):.3f}")
+    late_prices()
 
 
 if __name__ == "__main__":

@@ -156,10 +156,10 @@ index f18a985..43b4559 100644
  pub mod session_api;
 diff --git a/src/royal_lab.rs b/src/royal_lab.rs
 new file mode 100644
-index 0000000..696d207
+index 0000000..7501e4d
 --- /dev/null
 +++ b/src/royal_lab.rs
-@@ -0,0 +1,536 @@
+@@ -0,0 +1,542 @@
 +//! Offline probes for the royal safety study. Never part of a tournament build.
 +use crate::board::Board;
 +use crate::game_state::GameState;
@@ -409,6 +409,8 @@ index 0000000..696d207
 +    pub threat_ext: u32,
 +    /// Try every quiet move at a frontier node where passing loses the last royal.
 +    pub frontier_open: bool,
++    /// Points per Hook Mover of either side once any side is on its last royal.
++    pub hook_last: i32,
 +    /// Points for a side that still has a spare royal.
 +    pub spare: i32,
 +    /// Never promote a Chariot Soldier where it can be taken at once, against a last royal.
@@ -635,7 +637,7 @@ index 0000000..696d207
 +/// Side-to-move score of the evaluation trials.
 +pub(crate) fn score(state: &GameState, weights: &crate::eval::EvalWeights, stm: Color) -> i32 {
 +    let lab = weights.lab;
-+    if lab.spare == 0 && lab.confined == 0 && lab.hunter == 0 && lab.mateable == 0 && lab.chariot_last == 0 && lab.sh_spare == 0 && lab.spare_sh == 0 && lab.spare_hook == 0 {
++    if lab.hook_last == 0 && lab.spare == 0 && lab.confined == 0 && lab.hunter == 0 && lab.mateable == 0 && lab.chariot_last == 0 && lab.sh_spare == 0 && lab.spare_sh == 0 && lab.spare_hook == 0 {
 +        return 0;
 +    }
 +    let Some(inc) = state.eval_inc() else {
@@ -645,6 +647,10 @@ index 0000000..696d207
 +    let mut total = 0;
 +    for defender in [Color::Black, Color::White] {
 +        let attacker = usize::from(defender == Color::Black);
++        if lab.hook_last != 0 && board.royal_count(Color::Black).min(board.royal_count(Color::White)) == 1 {
++            let hooks = lab.hook_last * i32::from(inc.hooks[1 - attacker]);
++            total += if defender == stm { hooks } else { -hooks };
++        }
 +        if lab.spare != 0 && board.royal_count(defender) > 1 {
 +            total += if defender == stm { lab.spare } else { -lab.spare };
 +        }

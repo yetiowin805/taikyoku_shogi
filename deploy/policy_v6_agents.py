@@ -12,7 +12,11 @@ promotions that are ready, from benchmarks/development_denial_20261231, to an ag
 already has the one for captures.
 --recheck adds only the second look at forced losses, from benchmarks/quiet_search_20261231, to
 any policy agent, including one of this roster.
---combine adds several of these at once, skipping those the parent already has.
+--safe-promotions makes the capture search skip promotions that are simply taken back, from
+benchmarks/tree_blowups_20270101. It applies to any policy agent, including one of this roster.
+--combine adds one tested setting and can be repeated. It skips those the parent already has.
+soldier is the Chariot Soldier part of --price, which combines better without the Shitennou part,
+see benchmarks/combinations_20270101.
 """
 
 import argparse
@@ -42,9 +46,7 @@ READY = {
 }
 
 READY_PROMOTIONS = {"mine": 0.5, "his": 0.3}
-# Last royal, spare royal and Chariot Soldier, as tested in benchmarks/royal_gains_20270101.
-PRICE = (600, -300, 200)
-COMBINABLE = ("captures", "promotions", "price", "recheck")
+COMBINABLE = ("captures", "promotions", "soldier", "recheck", "safe-promotions")
 
 
 def cohort(models, parents, price=None):
@@ -87,16 +89,17 @@ def ready_model(models, parent_id, counted, short=None):
     return model
 
 
-def recheck_model(models, parent_id):
+def switched_model(models, parent_id, setting, suffix):
+    """The parent with one of its policy's on-off settings turned on."""
     path = models[parent_id]
     model = json.loads(path.read_text())
     policy = model["weights"].get("policy_v1")
-    if model["name"] != parent_id or not policy or policy.get("recheck_losses"):
+    if model["name"] != parent_id or not policy or policy.get(setting):
         raise ValueError(f"Unexpected policy parent: {parent_id}")
     nnue = model["weights"]["nnue"]
     nnue["file"] = str((path.parent / nnue["file"]).resolve(strict=True))
-    policy["recheck_losses"] = True
-    model["name"] = f"pol6_{parent_id.split('_', 1)[1]}_Recheck"
+    policy[setting] = True
+    model["name"] = f"pol6_{parent_id.split('_', 1)[1]}_{suffix}"
     return model
 
 
@@ -107,15 +110,12 @@ def combined_model(models, parent_id, settings):
     policy = weights.get("policy_v1")
     if model["name"] != parent_id or not policy:
         raise ValueError(f"Unexpected policy parent: {parent_id}")
-    # The price was tested with the quiet mates.
-    settings = {*settings, *(["mates"] if "price" in settings else [])}
-    last, spare, soldier = PRICE
     places = {
         "captures": ("Ready", weights, "ready_capture", READY["all"][1]),
         "promotions": ("Promo", weights, "ready_promotion", READY_PROMOTIONS),
-        "mates": ("Mates", policy, "shitennou_mates", True),
-        "price": ("Price", weights, "shitennou_price", dict(last=last, spare=spare, soldier=soldier)),
+        "soldier": ("Soldier", weights, "shitennou_price", dict(last=0, spare=0, soldier=200)),
         "recheck": ("Recheck", policy, "recheck_losses", True),
+        "safe-promotions": ("SafeP", policy, "safe_promotions", True),
     }
     added = []
     for setting, (name, block, key, value) in places.items():
@@ -169,15 +169,17 @@ def main():
         "--ready", choices=(*READY, "promotions"), help="what to credit; tested on pol5's Both_ExactDeep"
     )
     parser.add_argument("--recheck", action="store_true", help="check a forced loss against every root move")
+    parser.add_argument("--safe-promotions", action="store_true", help="skip promotions that are taken back")
     parser.add_argument(
         "--combine", choices=COMBINABLE, action="append", help="add one tested setting; repeat for several"
     )
     parser.add_argument("--roster", action="store_true", help="generate the complete policy_v6 tournament cohort")
     args = parser.parse_args()
-    if args.roster and (args.parents or args.price or args.ready or args.recheck or args.combine):
+    single = (args.ready, args.price, args.recheck, args.safe_promotions, args.combine)
+    if args.roster and (args.parents or any(single)):
         parser.error("--roster selects its own parents and settings")
-    if sum(map(bool, (args.ready, args.price, args.recheck, args.combine))) > 1:
-        parser.error("--ready, --price and --recheck are separate trials; use --combine for several settings")
+    if sum(map(bool, single)) > 1:
+        parser.error("--ready, --price, --recheck and --safe-promotions are separate trials; use --combine for several")
     entrants = json.loads((args.run / "state.json").read_text())["entrants"]
     models = {entry["id"]: Path(entry["model"]).resolve() for entry in entrants}
     parents = args.parents or PARENTS
@@ -188,7 +190,9 @@ def main():
     elif args.combine:
         trials = [(GENERATION, combined_model(models, parent, args.combine)) for parent in parents]
     elif args.recheck:
-        trials = [(GENERATION, recheck_model(models, parent)) for parent in parents]
+        trials = [(GENERATION, switched_model(models, parent, "recheck_losses", "Recheck")) for parent in parents]
+    elif args.safe_promotions:
+        trials = [(GENERATION, switched_model(models, parent, "safe_promotions", "SafeP")) for parent in parents]
     else:
         trials = list(cohort(models, parents, args.price))
     write_cohort(args.output, trials, [GENERATION], indent=None)

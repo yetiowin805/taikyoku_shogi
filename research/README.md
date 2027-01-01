@@ -5,14 +5,20 @@ earlier proposals, including experiments that have since run.
 
 ## Current policy investigations
 
-[Why does Major stall at depth two?](../benchmarks/policy_v6_qsearch/README.md)
-Two replayable positions and 28 matched searches point to root retries as a possible cause
-of excessive quiescence work. Check whether the effect generalizes to Ready and its parent.
+[Why do small evaluation changes blow up the search tree?](../benchmarks/tree_blowups_20270101/README.md) At least 90% of
+quiescence moves are promotions, and most are simply taken back. **Ready to test:** the opt-in `safe_promotions` halves the
+tree and ends the depth-two stalls. Ready scored 53.0% ± 1.2 with it at 250 ms a move and 49.8% ± 1.5 at one second, so it needs the
+tournament clock. **Still open:** a proper exchange count for all captures in quiescence.
+It answers [why Major stalled at depth two](../benchmarks/policy_v6_qsearch/README.md).
+
+[Can we trust a mate score?](mate-verification.md) Slot 22127 shows a missed escape.
+Investigate quiet defenses and require a verifiable proof before reporting forced mate.
 
 [Where is the Elo in development and denial?](../benchmarks/development_denial_20261231/README.md) Mostly in seeing
-promotion threats sooner. **Ready to run:** credit for a ready promotion, on top of ready captures, scored 58.5% ± 1.7 at
-150 ms a move. An earlier version faded at 500 ms, so it needs the tournament clock. Better squares for pieces are worth little.
-**Still open:** learning long-term value from continuations, where a small model already carries over between two sets of boards.
+promotion threats sooner. **Ready to enter:** `weights.ready_promotion`, on top of ready captures, scored 57.2% ± 2.6 at 500 ms a move
+from holdout games and 61.5% ± 2.4 at 300 ms on a phase-table agent. Better squares for pieces are worth little, and credit for
+attacking a royal at the leaf lost games. **Still open:** learning long-term value from continuations, where a small model
+already carries over between two sets of boards.
 
 [31 December offline kit](../benchmarks/policy_four_20261231/README.md) · 561 games, piece histories
 and five policy_v5 controls. Start here for range capturers, development and promotion denial,
@@ -20,6 +26,7 @@ royal attacks, or quiet threat search.
 The [range capturer answer](../benchmarks/generals_20261231/README.md): the search is blind to captures that are ready
 where it stops. Counting them scored 62.1% ± 2.9 against the rank 1 agent at one second a move. It is an engine option, off by
 default, now in policy_v6 trials. Leave the Great General's price and placement alone.
+A cheaper version is built. A learned leaf correction has almost nothing left to find, and a cheaper Vice General showed no clear gain.
 
 [Royal escape routes and Shitennou attacks](../benchmarks/royal_escape_20261230/README.md)
 asks whether maintaining perpendicular exits is worth more than simply keeping
@@ -33,10 +40,13 @@ whole games. The live cohort is `policy_v5.1`. The earlier report uses the provi
 Shitennou, before one faces a last royal. Adding 200 points for each Chariot Soldier once the enemy is on its last royal, together with the
 price below, scored 58.2% ± 3.4 at 100 ms and 57.0% ± 3.7 at 300 ms in whole games.
 
+[How much faster can the policy search be?](../benchmarks/search_speed_20270101/README.md) **Done, pending an engine update.**
+The leader searches 36% more positions a second, worth about 17 Elo by conversion. Agents before policy_v3 gain almost nothing.
+
 [Which quiet moves does the search miss?](../benchmarks/quiet_search_20261231/README.md) **One setting ready to test.**
 Another ply is worth about 75 Elo, and finding every quiet reply at most 16. Sixteen search rules and a policy retrained with better
 inputs gained nothing at equal time. The leaders throw away about 1 game in 30 by believing a false forced loss, and the opt-in
-`recheck_losses` saves about 9 Elo of that. The defended-capture bug in the policy's inputs is real but worth nothing to fix.
+`recheck_losses` is worth about 5 Elo. The defended-capture bug in the policy's inputs is real but worth nothing to fix.
 
 [What is a Shitennou worth?](../benchmarks/royal_attack_20261231/README.md) **Superseded as a test on its own.** About 1,200 points
 once the enemy is on its last royal and 300 before that, against a flat price of 600. Agents with the conditional price
@@ -160,6 +170,13 @@ Its [search question](../benchmarks/policy_next_20261230/search.md) has an
   and [engine updates](../deploy/ROLLING_ENGINES.md) already have separate
   mechanisms. Independent [worker supervision](archive/FUTURE_NOTES.md#let-tournament-games-survive-coordinator-restarts)
   matters when the coordinator itself must change.
+
+- **Have the December speedups changed who is stronger?** They [help generations very
+  differently](../benchmarks/search_speed_20270101/README.md#what-each-generation-gains), so ratings from before
+  them may be off between generations. Once they are live, manually queue games between agents of similar rating whose speed
+  changed by different amounts. Keep results from before and after the engine update apart.
+  The [plan](../benchmarks/search_speed_20270101/README.md#after-the-update-check-the-gaps-between-generations)
+  has pairings, a first batch of 200 games and what it can detect.
 
 ## Revisit if progress stalls
 
