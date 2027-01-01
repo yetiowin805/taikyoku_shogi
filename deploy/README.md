@@ -1030,6 +1030,8 @@ The following widths count neural picks only.
 
 ### Adaptive standings email (optional)
 
+For Gmail, follow the [setup and test guide](GMAIL_DIGEST.md).
+
 The first email shows the current combined standings. Later emails compare
 against the last successful msmtp submission, including overnight games.
 An unchanged completed-game count skips delivery. A different run directory
