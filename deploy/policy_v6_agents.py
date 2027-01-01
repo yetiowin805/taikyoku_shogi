@@ -10,6 +10,8 @@ and then the pair tests the price alone.
 benchmarks/generals_20261231, to any policy agent. --ready promotions adds the credit for
 promotions that are ready, from benchmarks/development_denial_20261231, to an agent that
 already has the one for captures.
+--recheck adds only the second look at forced losses, from benchmarks/quiet_search_20261231, to
+any policy agent, including one of this roster.
 """
 
 import argparse
@@ -80,6 +82,19 @@ def ready_model(models, parent_id, counted, short=None):
     return model
 
 
+def recheck_model(models, parent_id):
+    path = models[parent_id]
+    model = json.loads(path.read_text())
+    policy = model["weights"].get("policy_v1")
+    if model["name"] != parent_id or not policy or policy.get("recheck_losses"):
+        raise ValueError(f"Unexpected policy parent: {parent_id}")
+    nnue = model["weights"]["nnue"]
+    nnue["file"] = str((path.parent / nnue["file"]).resolve(strict=True))
+    policy["recheck_losses"] = True
+    model["name"] = f"pol6_{parent_id.split('_', 1)[1]}_Recheck"
+    return model
+
+
 def tournament_roster(models):
     """Yield each parent ID with its trial so repeated bases keep the right pair manifest."""
     for short, parent in BASES.items():
@@ -115,12 +130,13 @@ def main():
     parser.add_argument(
         "--ready", choices=(*READY, "promotions"), help="what to credit; tested on pol5's Both_ExactDeep"
     )
+    parser.add_argument("--recheck", action="store_true", help="check a forced loss against every root move")
     parser.add_argument("--roster", action="store_true", help="generate the complete policy_v6 tournament cohort")
     args = parser.parse_args()
-    if args.roster and (args.parents or args.price or args.ready):
+    if args.roster and (args.parents or args.price or args.ready or args.recheck):
         parser.error("--roster selects its own parents and settings")
-    if args.ready and args.price:
-        parser.error("--ready and --price are separate trials")
+    if sum(map(bool, (args.ready, args.price, args.recheck))) > 1:
+        parser.error("--ready, --price and --recheck are separate trials")
     entrants = json.loads((args.run / "state.json").read_text())["entrants"]
     models = {entry["id"]: Path(entry["model"]).resolve() for entry in entrants}
     parents = args.parents or PARENTS
@@ -128,6 +144,8 @@ def main():
         parents, trials = zip(*tournament_roster(models), strict=True)
     elif args.ready:
         trials = [(GENERATION, ready_model(models, parent, args.ready)) for parent in parents]
+    elif args.recheck:
+        trials = [(GENERATION, recheck_model(models, parent)) for parent in parents]
     else:
         trials = list(cohort(models, parents, args.price))
     write_cohort(args.output, trials, [GENERATION], indent=None)
