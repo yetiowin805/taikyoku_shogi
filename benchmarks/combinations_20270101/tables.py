@@ -1,5 +1,6 @@
 """Print the match and cost tables of the combination study. Needs numpy and pandas."""
 
+from itertools import combinations
 from pathlib import Path
 
 import numpy as np
@@ -8,8 +9,12 @@ import pandas as pd
 HERE = Path(__file__).resolve().parent
 
 
+PARTS = ("captures", "promotions", "soldier", "formation", "safe")
+
+
 def matches():
     games = pd.read_csv(HERE / "matches.csv")
+    games = games[games["round"] != 7]
     for (ms, candidate, opponent), g in games.groupby(["ms_per_move", "candidate", "opponent"], sort=False):
         starts = g.groupby(["slot", "ply"]).score.agg(["mean", "size"])
         starts = starts[starts["size"] == 2]["mean"]
@@ -25,6 +30,38 @@ def matches():
     pairs = games[games.opponent == "captures+promotions"].groupby(["slot", "ply", "candidate"]).score.mean().unstack()
     gap = (pairs["captures+promotions+soldier"] - pairs["captures+promotions+price"]).dropna()
     print(f"soldier alone minus the full price, same starts: {100 * gap.mean():.1f} ± {100 * gap.sem():.1f}")
+
+
+def screen():
+    """What each part adds when both sides have a random set of parts, in points out of 100."""
+    games = pd.read_csv(HERE / "matches.csv")
+    games = games[games["round"] == 7]
+    starts = games.groupby(["slot", "ply", "candidate", "opponent"]).score.agg(["mean", "size"]).reset_index()
+    starts = starts[starts["size"] == 2]
+    has = {
+        (side, p): starts[side].map(lambda x, p=p: p in x.split("+"))
+        for side in ("candidate", "opponent")
+        for p in PARTS
+    }
+    edge = lambda *ps: np.prod([has["candidate", p] for p in ps], 0) - np.prod([has["opponent", p] for p in ps], 0)  # noqa: E731
+    groups = [np.flatnonzero(starts.slot == slot) for slot in starts.slot.unique()]
+
+    def fit(terms):
+        x, y = np.column_stack([edge(*t) for t in terms]).astype(float), starts["mean"].to_numpy() - 0.5
+        inverse = np.linalg.inv(x.T @ x)
+        b = inverse @ x.T @ y
+        e = y - x @ b
+        # Starts from the same recorded game are not independent.
+        middle = sum(np.outer(v, v) for v in (x[i].T @ e[i] for i in groups))
+        return b, np.sqrt(np.diag(inverse @ middle @ inverse) * len(y) / (len(y) - len(b)))
+
+    alone = [(p,) for p in PARTS]
+    print(f"random sets: {len(starts)} starts")
+    for p, b, error in zip(PARTS, *fit(alone), strict=True):
+        print(f"  {p}: {100 * b:+.1f} ± {100 * error:.1f}")
+    for pair in combinations(PARTS, 2):
+        b, error = fit([*alone, pair])
+        print(f"  {' and '.join(pair)} together, beyond their sum: {100 * b[-1]:+.1f} ± {100 * error[-1]:.1f}")
 
 
 def cost():
@@ -43,4 +80,5 @@ def cost():
 
 if __name__ == "__main__":
     matches()
+    screen()
     cost()

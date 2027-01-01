@@ -1,9 +1,9 @@
 diff --git a/src/bin/combo.rs b/src/bin/combo.rs
 new file mode 100644
-index 0000000..8ea775d
+index 0000000..36d4f87
 --- /dev/null
 +++ b/src/bin/combo.rs
-@@ -0,0 +1,96 @@
+@@ -0,0 +1,97 @@
 +//! Lab: matches and probes between checkpoints. combo match|probe JOBS GAMES THREADS
 +use serde::Deserialize;
 +use std::{collections::HashMap, io::Write, sync::atomic::{AtomicUsize, Ordering}, time::Instant};
@@ -17,7 +17,7 @@ index 0000000..8ea775d
 +    training::{record::{GameRecordV2, GameStart, RulesVersion}, worker::replay_to_ply},
 +};
 +#[derive(Deserialize, Clone)]
-+struct Job { slot: u32, ply: usize, a: String, #[serde(default)] b: String, #[serde(default)] a_black: bool, ms: u64, #[serde(default)] depth: u32, #[serde(default)] cap: u32, #[serde(default)] tag: String }
++struct Job { slot: u32, ply: usize, a: String, #[serde(default)] b: String, #[serde(default)] a_black: bool, ms: u64, #[serde(default)] depth: u32, #[serde(default)] cap: u32, #[serde(default)] tag: String, #[serde(default)] z: f32 }
 +fn player(path: &str) -> AlphaBetaPlayer {
 +    AlphaBetaPlayer::from_checkpoint(EvalCheckpoint::load_path(path).unwrap()).unwrap()
 +}
@@ -59,6 +59,7 @@ index 0000000..8ea775d
 +                let mut ps: HashMap<String, AlphaBetaPlayer> = HashMap::new();
 +                loop {
 +                    let Some(j) = jobs.get(next.fetch_add(1, Ordering::SeqCst)) else { break };
++                    if ps.len() > 3 { ps.retain(|k, _| *k == j.a || *k == j.b); }
 +                    for n in [&j.a, &j.b] { if !n.is_empty() && !ps.contains_key(n) { ps.insert(n.clone(), player(&format!("models/{n}.json"))); } }
 +                    let mut s = root(&games[&j.slot], j.ply);
 +                    let line = if matches { play(&mut s, j, [&ps[&j.a], &ps[&j.b]]) } else {
@@ -83,7 +84,7 @@ index 0000000..8ea775d
 +        let lead = b.0 - w.0 + 500. * (b.1 as f32 - w.1 as f32);
 +        let z = 0.6714 * lead / ((b.4 + w.4) as f32 + 288.);
 +        let e = 1. / (1. + (-z).exp());
-+        decided = if z.abs() > 2.5 { decided + 1 } else { 0 };
++        decided = if z.abs() > if j.z > 0. { j.z } else { 2.5 } { decided + 1 } else { 0 };
 +        if s.draw_reason().is_some() { break (0.5, "draw"); }
 +        if let Some(c) = s.get_winner() { break (f32::from(u8::from(c == Color::Black)), "royal"); }
 +        if decided >= 8 { break (e, "lead"); }

@@ -2,42 +2,72 @@
 
 1 January 2027 · Offline games on four cores · Combines the settings of #372, #375, #377, #378, #387 and #393
 
-**Mostly yes.** Ready captures, ready promotions and a dearer Chariot Soldier each still gain on top of the others.
-Together they scored **56.8% ± 3.0** against ready captures alone, at 300 ms a move from holdout starts.
+**Yes, and the gain is larger at one second a move.** Ready captures, ready promotions, a dearer Chariot Soldier and the front line credit
+scored **70.7% ± 3.3** against ready captures alone, over 100 games at one second from holdout starts. It took 38 last royals and lost 10.
 
-**The front line credit of #393 adds to that.** On top of all three it scored **56.7% ± 2.5** over 200 holdout games.
+**It does not depend on one parent.** On a parent with phase tables the same combination scored **63.2% ± 3.5** at 300 ms.
 
-**One pair clashes.** The Shitennou part of the royal price seems to cancel the Chariot Soldier's gain once ready promotions are on. Leave it out.
-
-These are rough. Most games were stopped early and scored on material, and none used the tournament clock.
+**The front line credit matters most of the new parts, and the Chariot Soldier price least.** Part of the soldier's gain seems to repeat what
+ready captures already give.
 
 ## Agents to consider
 
-In this order, each with the opponent it should be paired with.
+| | Agent | Opponent | Score here | How sure |
+|---:|---|---|---:|---|
+| 1 | **Ready + promotions + soldier + front line** | Ready | 70.7% ± 3.3 at 1 s | **High.** Two parents, holdout starts, mostly finished games |
+| 2 | The same four on a phase-table Ready agent | That agent | 63.2% ± 3.5 at 300 ms | **High** that it gains, less sure how much. Tables rebuilt here |
+| 3 | Agent 1 + safe promotions | Agent 1 | +5.9 ± 2.5 points at 300 ms | **Medium.** Its own study found 49.8% ± 1.5 at 1 s. A one-second match is running |
+| 4 | Agent 1 without the soldier price | Agent 1 | −3.1 ± 2.6 points at 300 ms | **Open question.** Tests the weakest part |
+| 5 | Ready + promotions | Ready | 56.2% ± 2.9 at 100 ms | **Medium to high.** 57.3% ± 2.6 at 500 ms in its own study. Agent 1 makes it less useful |
+| 6 | Agent 1 with an opening book (#394) | Agent 1 | Not tried here | **Low to medium.** 56.5% ± 3.7 in its own study, from 26 openings |
 
-| | Agent | Opponent | Why |
-|---:|---|---|---|
-| 1 | Ready + promotions + Chariot Soldier | Ready | The best combination here |
-| 2 | Agent 1 + front line | Agent 1 | The strongest stack I have tested. Needs #393 |
-| 3 | Ready + promotions | Ready | Shows which part works. The development study recommends it on its own |
-| 4 | Agent 1 + safe promotions | Agent 1 | A new agent, not a fix. 54.5% ± 3.6 here, but 49.8% ± 1.5 at one second in its own study |
+If there is room for only two, enter 1 and 3. Start from the live BED Ready agent for 1, and from the FERTM one for 2.
+They are the closest to what was tested, except that BED lacks the quiet mates of #366.
 
-Start from the live BED Ready agent. It is the closest to what was tested, but the agents here also had the quiet mates of #366.
-Ready promotions alone also held on a phase-table parent like BEDT. The Chariot Soldier price was never tried on one.
+**What would change the order:**
+
+- Agent 3 moves to the top if safe promotions hold at one second. If they come out level, drop it.
+- If agent 4 wins or draws level, remove the soldier price from every combination.
+- If agent 2 beats agent 1 head to head, build the next ones on phase tables.
 
 ```sh
 build="python3 deploy/policy_v6_agents.py RUN"
-$build OUTPUT1 READY --combine promotions --combine soldier
-$build OUTPUT3 READY --combine promotions
-# Once agent 1 is an entrant:
-$build OUTPUT2 AGENT1 --formation                  # from #393
-$build OUTPUT4 AGENT1 --combine safe-promotions
+new="--combine promotions --combine soldier --combine formation"
+$build OUTPUT1 READY $new                                  # 1, and 2 from a phase-table READY
+$build OUTPUT5 READY --combine promotions                  # 5
+$build OUTPUT3 AGENT1 --combine safe-promotions            # 3, once agent 1 is an entrant
+$build OUTPUT4 READY --combine promotions --combine formation  # 4, paired with READY
 ```
 
-`READY` is the live agent's ID. Settings it already has are skipped, and each `pair.json` pairs the new agent with its parent.
+`READY` is the live agent's ID. Settings it already has are skipped. Each `pair.json` pairs the new agent with its parent, so for 4 change the opponent
+to agent 1. The engine must include #393, or it silently ignores the front line credit.
 
-**Not for the list:** the full price of #378 together with ready promotions. `recheck_losses` can be combined, but its estimated
-9 Elo is too small to see here. I only checked that it changes nothing in ordinary positions.
+**Leave out:**
+
+| Idea | Why |
+|---|---|
+| The Shitennou part of the price, with ready promotions | 50.6% ± 2.5, see [the clash](#the-clash) |
+| Spending more clock in the opening | 49.4% ± 2.3 over 80 holdout games in its own study |
+| Dropping the capture search at quiet leaves | 49.5% ± 1.4 at 1 s in its own study |
+| `recheck_losses`, as a separate entry | Worth an estimated 9 Elo, too little to see. It changed nothing in 60 ordinary positions and can be added later |
+| `early_stops` of #388 | Made to keep old agents unchanged. Only a speed choice, not tested on its own here |
+
+## Which parts earn their place
+
+Both sides got a random set of the five parts, each present 70% of the time. 149 starts from study games, both colors, at 300 ms. Points are out of 100.
+
+| Part | Adds, with the others mixed in |
+|---|---:|
+| Front line | **+13.5 ± 2.3** |
+| Ready captures | **+11.9 ± 2.7** |
+| Safe promotions | +5.9 ± 2.5 |
+| Ready promotions | +5.7 ± 2.9 |
+| Soldier price | +3.1 ± 2.6 |
+
+**One pair overlaps.** Ready captures and the soldier price together are worth 13.1 ± 5.7 points less than their sum. That is the largest of ten pairs I
+checked, so one this size is not surprising by chance. No other pair stands out.
+
+The soldier price did better in the direct match below, 57.4% ± 2.2 at 100 ms. So it may be a gain that fades with time, or noise in either test.
 
 ## The matches
 
@@ -55,12 +85,12 @@ Chariot Soldiers. "Soldier" is the +200 alone. Errors are standard errors, and c
 | **Promotions + soldier** | **Captures** | 300 ms, holdout | 40 | **56.8% ± 3.0** | 21 / 7 |
 | Safe promotions | Captures + promotions + soldier | 300 ms, holdout | 40 | 54.5% ± 3.6 | 13 / 6 |
 | **Front line** | **Captures + promotions + soldier** | 300 ms, holdout | 100 | **56.7% ± 2.5** | 22 / 19 |
+| **Promotions + soldier + front line** | **Captures, on phase tables** | 300 ms, holdout | 50 | **63.2% ± 3.5** | 16 / 3 |
+| **Promotions + soldier + front line** | **Captures** | **1 s, holdout** | 50 | **70.7% ± 3.3** | 38 / 10 |
 
-**The front line credit won on material more than on royals.** In the 58 finished games it scored 52.6%. The unfinished ones, scored on
-material, gave 58.4%. The credit pays for light pieces at home, so check in full games that the lead turns into wins.
+**In its own 300 ms match, the front line credit won on material more than on royals.** In its 58 finished games it scored 52.6%. The unfinished ones, scored on
+material, gave 58.4%. The credit pays for light pieces at home, and the one-second games suggest the lead does turn into wins. I have not isolated it there.
 Its own study found 53.8% ± 2.0 on a phase-table parent without the soldier price.
-
-Front line and safe promotions have not been tried together.
 
 ## The clash
 
@@ -95,15 +125,19 @@ At 300 ms the combination reached 3.57 plies on average against 3.73 for ready c
 
 ## Limits
 
-- **Unfinished games.** 57% to 84% of games in each match stopped at 500 plies or at a settled lead. They score the leader's estimated winning chance, with 500 points for a spare royal.
-- **Time.** 300 ms is well short of a tournament move. Several ideas in the other studies faded by one second.
-- **Starts.** The 100 ms starts come from study games the ideas were developed on. The 40 holdout starts of round 3 come from 25 games, and the 100 of round 4, which are different turns, from 51. The two rounds share some games.
-- **Three engines.** Rounds 1 and 2 ran on `4ebc944` with #378. Round 3 ran on `e6ca14a`, where ready captures have the early stops of #385. #388 makes those
-  opt-in, so an agent built after it searches as in rounds 1 and 2. Round 4 ran on `33cff7d` (#393) with #388 merged, so with the early stops off.
+- **Unfinished games.** At 300 ms or less, 57% to 84% of games stopped at 500 plies or at a settled lead. They score the leader's estimated winning chance,
+  with 500 points for a spare royal. At one second I played up to 1,000 plies and asked for a clearer lead, and 43% were still unfinished.
+- **The clock.** One second for every move is close to the tournament's 60 s + 1 s, but it is not that clock.
+- **Ready, not the field.** Every match is between close relatives. A gain against a sibling can shrink against other agents.
+- **Starts.** All come from plies 60 to 240 of recorded games. The random sets and the 100 ms matches use study games, where the ideas were developed. The holdout matches
+  use different turns each time, but rounds share games, and the other studies used holdout games too.
+- **Stopping.** The random sets were planned for 500 games and cut to 300 for time, after I had seen part of the results.
+- **Engines.** Rounds 1 and 2 ran on `4ebc944` with #378, round 3 on `e6ca14a`, round 4 on `33cff7d` with #388, and rounds 5 to 8 on that plus #389. Only round 3 had the
+  early stops of #385.
 
 ## Reproduce
 
 `tables.py` prints every number from `matches.csv` (one row per game, `slot` and `ply` give the start) and `depth3.csv`.
 
-To replay, apply `lab.patch` at `de392d5` and build `combo`. For round 3, copy only its `src/bin/combo.rs` onto `e6ca14a`, and for round 4 onto `33cff7d` with #388. `lab.py` rebuilds the agents, games
+To replay, apply `lab.patch` at `de392d5` and build `combo`. For later rounds, copy only its `src/bin/combo.rs` onto the engine named above. `lab.py` rebuilds the agents, games
 and jobs. Then run `combo match round1.jobs games.tsv 4`. Timed searches will not repeat exactly.
