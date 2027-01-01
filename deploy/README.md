@@ -1027,3 +1027,49 @@ The following widths count neural picks only.
   and Reply20H gives that side 20 neural picks. Phase60H raises the
   minimum width from ten towards 100 as the board falls from 320 to
   160 pieces, then switches to ordering only at 160 or fewer.
+
+### Adaptive standings email (optional)
+
+The first email shows the current combined standings. Later emails compare
+against the last successful msmtp submission, including overnight games.
+An unchanged completed-game count skips delivery. A different run directory
+or a lower game count starts a fresh baseline. Use a separate checkpoint for
+each timer. Keep the checkpoint directory private and writable.
+
+The three newest generations follow scheduler registration order. Fast-ready
+counts use published exposure (20 qualifying fast games, the individual
+opponent target, four outside games and a positive score). Stage numbers
+identify priorities, not permanent milestones. New pair counts track
+allocations, not finished games. Forecasts run the active build's
+analysis/preview-<digest> against a separate read of state.json, so an
+intervening result can change them. Missing or failed previews leave the
+standings usable. The digest never claims live slots.
+
+Preview on the coordinator without sending or saving state:
+
+```sh
+cd /opt/taikyoku_shogi
+. /etc/taikyoku/coordinator.env
+nice -n 19 python3 deploy/tourney_digest.py "$RUN_DIR"
+```
+
+Install msmtp and configure a TLS-enabled relay for the service account
+(root by default, matching the coordinator). Keep SMTP credentials outside
+the repo in a restricted msmtp config or credential helper. Verify NOTIFY_TO
+in /etc/taikyoku/notify.env before enabling. Optionally set MSMTP_ACCOUNT
+(default: default) and DIGEST_FROM (the relay's verified sender) there.
+The service calls msmtp directly because notify.sh masks failures and can
+also send push notifications. A successful submission does not guarantee
+inbox delivery. Check the service journal for errors.
+
+```sh
+sudo cp deploy/systemd/taikyoku-tourney-digest.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now taikyoku-tourney-digest.timer
+```
+
+Default hours are 08:00 through 22:00 Pacific every two hours, with no
+missed-run catch-up. To customize, use systemctl edit on the timer.
+Under [Timer], clear OnCalendar= and add a second line such as
+`OnCalendar=*-*-* 09,12,15,18,21:00:00 America/Los_Angeles`.
+Restart the timer after editing. This timer is independent of the daily digest.

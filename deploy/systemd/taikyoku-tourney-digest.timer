@@ -1,0 +1,9 @@
+[Unit]
+Description=Taikyoku standings every two hours during Pacific daytime
+
+[Timer]
+OnCalendar=*-*-* 08,10,12,14,16,18,20,22:00:00 America/Los_Angeles
+Persistent=false
+
+[Install]
+WantedBy=timers.target
