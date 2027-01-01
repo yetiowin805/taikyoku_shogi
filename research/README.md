@@ -13,9 +13,10 @@ Two replayable positions and 28 matched searches point to root retries as a poss
 of excessive quiescence work. Check whether the effect generalizes to Ready and its parent.
 
 [Where is the Elo in development and denial?](../benchmarks/development_denial_20261231/README.md) Mostly in seeing
-promotion threats sooner. **Ready to run:** credit for a ready promotion, on top of ready captures, scored 58.5% ± 1.7 at
-150 ms a move. An earlier version faded at 500 ms, so it needs the tournament clock. Better squares for pieces are worth little.
-**Still open:** learning long-term value from continuations, where a small model already carries over between two sets of boards.
+promotion threats sooner. **Ready to enter:** `weights.ready_promotion`, on top of ready captures, scored 57.2% ± 2.6 at 500 ms a move
+from holdout games and 61.5% ± 2.4 at 300 ms on a phase-table agent. Better squares for pieces are worth little, and credit for
+attacking a royal at the leaf lost games. **Still open:** learning long-term value from continuations, where a small model
+already carries over between two sets of boards.
 
 [31 December offline kit](../benchmarks/policy_four_20261231/README.md) · 561 games, piece histories
 and five policy_v5 controls. Start here for range capturers, development and promotion denial,

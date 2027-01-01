@@ -615,10 +615,10 @@ index 0000000..dede57e
 +}
 diff --git a/src/dev_lab/play.rs b/src/dev_lab/play.rs
 new file mode 100644
-index 0000000..1dfc56c
+index 0000000..9b78a86
 --- /dev/null
 +++ b/src/dev_lab/play.rs
-@@ -0,0 +1,395 @@
+@@ -0,0 +1,398 @@
 +//! Searches, continuations and matches.
 +use super::*;
 +use crate::{
@@ -1007,6 +1007,9 @@ index 0000000..1dfc56c
 +        ),
 +        ["match", judge, jobs] => play(judge, jobs),
 +        ["ranks", judge, jobs] => taste::ranks(judge, jobs),
++        ["leaf", model, games, wanted, depth] => {
++            taste::leaf(model, games, &positions(wanted), int(depth) as u32)
++        }
 +        ["safe", judge, jobs] => taste::safe(judge, jobs),
 +        ["dump", judge, jobs] => taste::dump(judge, jobs),
 +        ["features", judge, jobs] => taste::features(judge, jobs),
@@ -1016,10 +1019,10 @@ index 0000000..1dfc56c
 +}
 diff --git a/src/dev_lab/taste.rs b/src/dev_lab/taste.rs
 new file mode 100644
-index 0000000..29a8342
+index 0000000..e470a2e
 --- /dev/null
 +++ b/src/dev_lab/taste.rs
-@@ -0,0 +1,392 @@
+@@ -0,0 +1,488 @@
 +//! Small, lasting preferences about where pieces stand, for the screening matches.
 +use super::*;
 +use crate::{
@@ -1412,33 +1415,140 @@ index 0000000..29a8342
 +        println!("{}", serde_json::json!({"start": r.game_id, "free": free}));
 +    }
 +}
++
++/// What a deeper search sees that the leaf score does not. Each feature is measured for the
++/// side to move (`m_`) and for its opponent (`h_`), as if that side could move now.
++pub(super) fn leaf(model: &str, path: &str, wanted: &Wanted, depth: u32) {
++    const NAMES: [&str; 11] = [
++        "take", "take2", "small", "loose", "promo", "promo2", "eat", "route2", "check", "last",
++        "room",
++    ];
++    let p = super::play::player(model);
++    let w = p.weights().clone();
++    print!("slot,ply,pieces,static,base,one,deep");
++    for side in ["m", "h"] {
++        for n in NAMES {
++            print!(",{side}_{n}");
++        }
++    }
++    println!();
++    for (slot, turn, s) in boards(path, wanted) {
++        let us = s.get_current_turn();
++        let flip = s.with_opponent_turn();
++        let fixed = crate::eval::evaluate_with_ply(&s, &w, 0);
++        let base = w
++            .ready_capture
++            .map_or(fixed, |r| r.adjust(&s, &w, fixed, -1_000_000, 1_000_000));
++        let one = super::play::search(&p, &s, 1, None).score;
++        let deep = super::play::search(&p, &s, depth, None).score;
++        let board = s.get_board();
++        let n = board.pieces_by_color(us).len() + board.pieces_by_color(us.opposite()).len();
++        let mut cells = String::new();
++        for (c, view) in [(us, &s), (us.opposite(), &flip)] {
++            let him = c.opposite();
++            let mut best: HashMap<Position, f32> = HashMap::new();
++            let mut eat = 0f32;
++            for mv in view.generate_legal_moves_mode(LegalMoveGen::CapturesOnly) {
++                let mover = board.get_piece(mv.from).unwrap();
++                let (won, lost) = crate::search::dev_exchange(view, &w, &mv);
++                let after = crate::move_simulation::simulate_move(board, &mv, &mover);
++                let risk = if after.is_position_attacked_by_color(mv.to, him) {
++                    material_piece_value(&mover, &w)
++                } else {
++                    0.
++                };
++                let net = won - lost - risk;
++                if mv.promoted {
++                    eat = eat.max(net + gain(&mover, &w));
++                }
++                if board.has_piece_of_color(mv.to, him) {
++                    let b = best.entry(mv.to).or_insert(0.);
++                    *b = b.max(net);
++                }
++            }
++            let royal = |q: Position| board.get_piece(q).is_some_and(|p| p.piece_type.is_royal());
++            let check = best.keys().any(|q| royal(*q)) as u8;
++            let mut nets: Vec<f32> = best
++                .iter()
++                .filter(|(q, _)| !royal(**q))
++                .map(|(_, v)| *v)
++                .filter(|v| *v > 0.)
++                .collect();
++            nets.sort_by(|a, b| b.total_cmp(a));
++            let nth = |i: usize| nets.get(i).copied().unwrap_or(0.);
++            let small = nets.iter().copied().find(|v| *v < 240.).unwrap_or(0.);
++            let mut foe = Attacks {
++                board,
++                by: him,
++                memo: vec![0; 1296],
++            };
++            let (mut pays, mut two) = (vec![], 0f32);
++            for p in board.loud_promoters(c) {
++                let g = gain(p, &w);
++                if g < 90. {
++                    continue;
++                }
++                let credit = w.v10.map_or(0, |t| t.credit(p, p.position.rank(), &w)) as f32;
++                match route(p, board, 2, |q| board.is_empty(q) && !foe.hit(q)) {
++                    1 => pays.push(g - credit),
++                    2 => two = two.max(g - credit),
++                    _ => {}
++                }
++            }
++            pays.sort_by(|a, b| b.total_cmp(a));
++            let pay = |i: usize| pays.get(i).copied().unwrap_or(0.);
++            let open = view.generate_legal_moves().len();
++            cells += &format!(
++                ",{:.0},{:.0},{small:.0},{:.0},{:.0},{:.0},{eat:.0},{two:.0},{check},{},{open}",
++                nth(0),
++                nth(1),
++                nets.iter().sum::<f32>(),
++                pay(0),
++                pay(1),
++                u8::from(board.single_royal(him).is_some()),
++            );
++        }
++        println!("{slot},{turn},{n},{fixed},{base},{one},{deep}{cells}");
++    }
++}
 diff --git a/src/eval.rs b/src/eval.rs
-index 931f4c9..3cf85b1 100644
+index 931f4c9..28fccfe 100644
 --- a/src/eval.rs
 +++ b/src/eval.rs
-@@ -1072,6 +1072,12 @@ pub struct EvalWeights {
+@@ -1,6 +1,7 @@
+ //! Static evaluation and versioned weight checkpoints for the alpha-beta agent.
+ 
+ pub mod phase_table;
++pub mod ready_promotion;
+ pub mod royal_probes;
+ pub mod shitennou_price;
+ pub mod v10;
+@@ -1072,6 +1073,14 @@ pub struct EvalWeights {
      /// Royal attack study, #373: price a Shitennou by the enemy's royals. v10 agents only.
      #[serde(default, skip_serializing_if = "Option::is_none")]
      pub shitennou_price: Option<shitennou_price::ShitennouPrice>,
 +    /// Lab only: what an advanced walker keeps of its credit once no safe route is left.
 +    #[serde(default, skip_serializing_if = "Option::is_none")]
 +    pub route: Option<v10::Route>,
++    #[serde(default)]
++    pub ready_promotion: Option<ready_promotion::ReadyPromotion>,
 +    /// Lab only: preferences over where pieces stand.
 +    #[serde(skip)]
 +    pub dev: Option<v10::Dev>,
      /// V9 experiments: optional strategic evaluator. The ordinary piece table stays tactical.
      #[serde(default, skip_serializing_if = "Option::is_none")]
      pub v9: Option<Box<v9::Model>>,
-@@ -1399,6 +1405,8 @@ impl EvalWeights {
+@@ -1399,6 +1408,9 @@ impl EvalWeights {
              phase_table: None,
              ready_capture: None,
              shitennou_price: None,
 +            route: None,
++            ready_promotion: None,
 +            dev: None,
              policy_v1: None,
              v8_hang: None,
              v8_threat_floor: None,
-@@ -1628,6 +1636,7 @@ impl EvalInc {
+@@ -1628,6 +1640,7 @@ impl EvalInc {
              + weights
                  .shitennou_price
                  .map_or(0., |p| p.score(self.shitennou, self.royals))
@@ -1446,7 +1556,7 @@ index 931f4c9..3cf85b1 100644
      }
  
      pub fn matches(&self, weights: &EvalWeights) -> bool {
-@@ -1642,7 +1651,8 @@ impl EvalInc {
+@@ -1642,7 +1655,8 @@ impl EvalInc {
          }
          let i = color_idx(piece.color);
          if let Some(trial) = weights.v10 {
@@ -1456,7 +1566,7 @@ index 931f4c9..3cf85b1 100644
          }
          if let Some(l) = &weights.phase_table {
              let [early, late] = l.contribution(piece);
-@@ -1669,7 +1679,8 @@ impl EvalInc {
+@@ -1669,7 +1683,8 @@ impl EvalInc {
          }
          let i = color_idx(piece.color);
          if let Some(trial) = weights.v10 {
@@ -1466,7 +1576,7 @@ index 931f4c9..3cf85b1 100644
          }
          if let Some(l) = &weights.phase_table {
              let [early, late] = l.contribution(piece);
-@@ -1755,7 +1766,11 @@ pub fn evaluate_with_ply(state: &GameState, weights: &EvalWeights, ply: usize) -
+@@ -1755,7 +1770,14 @@ pub fn evaluate_with_ply(state: &GameState, weights: &EvalWeights, ply: usize) -
              .unwrap_or_else(|| neural_baseline_fresh(state.get_board(), weights))
              .round() as i32;
          return ((if stm == Color::Black { v } else { -v })
@@ -1475,11 +1585,14 @@ index 931f4c9..3cf85b1 100644
 +            + weights.dev.as_ref().map_or(0, |d| d.tempo)
 +            + weights
 +                .route
-+                .map_or(0, |r| r.to_move(state.get_board(), weights, stm)))
++                .map_or(0, |r| r.to_move(state.get_board(), weights, stm))
++            + weights
++                .ready_promotion
++                .map_or(0, |r| r.score(state.get_board(), weights, stm)))
          .clamp(-weights.mate_score / 2, weights.mate_score / 2);
      }
      if let Some(net) = &weights.nnue_runtime {
-@@ -1789,7 +1804,11 @@ pub fn evaluate_with_ply(state: &GameState, weights: &EvalWeights, ply: usize) -
+@@ -1789,7 +1811,14 @@ pub fn evaluate_with_ply(state: &GameState, weights: &EvalWeights, ply: usize) -
              + weights
                  .phase_table
                  .as_ref()
@@ -1488,10 +1601,125 @@ index 931f4c9..3cf85b1 100644
 +            + weights.dev.as_ref().map_or(0, |d| d.tempo)
 +            + weights
 +                .route
-+                .map_or(0, |r| r.to_move(state.get_board(), weights, stm)))
++                .map_or(0, |r| r.to_move(state.get_board(), weights, stm))
++            + weights
++                .ready_promotion
++                .map_or(0, |r| r.score(state.get_board(), weights, stm)))
          .clamp(-weights.mate_score / 2, weights.mate_score / 2);
      }
      assert!(
+diff --git a/src/eval/ready_promotion.rs b/src/eval/ready_promotion.rs
+new file mode 100644
+index 0000000..fd91456
+--- /dev/null
++++ b/src/eval/ready_promotion.rs
+@@ -0,0 +1,106 @@
++//! Experiment `development_denial_20261231`: count a promotion that is ready to play.
++//!
++//! The static score otherwise sees a promotion only once it has happened. Delete this, or its
++//! opt-in, when the tournament decides the experiment.
++use super::{v10::Trial, EvalWeights};
++use crate::{
++    board::Board,
++    movement::{MovementConfig, MovementGenerator},
++    piece::Color,
++};
++use serde::{Deserialize, Serialize};
++
++/// Share of the gain paid for each side's best promotion onto an empty square the enemy does not
++/// attack. Credit the piece already has for walking there is taken off.
++#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
++#[serde(deny_unknown_fields)]
++pub struct ReadyPromotion {
++    /// For the side to move, which can play it at once.
++    pub mine: f32,
++    /// Against the side to move, which may still stop it.
++    pub his: f32,
++    /// Lab only: points off when a royal of the side to move is attacked, and for attacking one.
++    #[serde(default)]
++    pub check: [f32; 2],
++}
++
++impl ReadyPromotion {
++    pub(super) fn validate(self) -> Result<(), String> {
++        if [self.mine, self.his]
++            .iter()
++            .all(|x| (0.0..=1.0).contains(x))
++        {
++            Ok(())
++        } else {
++            Err("ready_promotion shares must be between 0 and 1".into())
++        }
++    }
++
++    /// Points for the side to move.
++    pub(super) fn score(self, board: &Board, weights: &EvalWeights, stm: Color) -> i32 {
++        let Some(trial) = weights.v10 else {
++            return 0;
++        };
++        let side = |share: f32, color| {
++            if share > 0. {
++                best(share, board, weights, trial, color)
++            } else {
++                0.
++            }
++        };
++        let hit = |points: f32, owner: Color| {
++            let royals = || {
++                board
++                    .pieces_by_color(owner)
++                    .iter()
++                    .filter(|p| p.piece_type.is_royal())
++            };
++            if points > 0.
++                && royals()
++                    .any(|p| board.is_position_attacked_by_color(p.position, owner.opposite()))
++            {
++                points
++            } else {
++                0.
++            }
++        };
++        let checks = hit(self.check[1], stm.opposite()) - hit(self.check[0], stm);
++        (checks + side(self.mine, stm) - side(self.his, stm.opposite())).round() as i32
++    }
++}
++
++fn best(share: f32, board: &Board, weights: &EvalWeights, trial: Trial, color: Color) -> f32 {
++    let inside = |rank: u8| {
++        if color == Color::Black {
++            rank >= 25
++        } else {
++            rank <= 10
++        }
++    };
++    let mut best = 0f32;
++    for p in board.loud_promoters(color) {
++        let Some(to) = p.piece_type.promotes_to() else {
++            continue;
++        };
++        let gain = weights.piece_value(to) - weights.piece_value(p.piece_type);
++        let pay = share * gain - trial.contribution(p, weights) as f32;
++        // Nearly every piece stops at one of these two cheap tests.
++        if pay <= best || !crate::search::piece_might_loud_promote(board, p, true) {
++            continue;
++        }
++        let capabilities = &MovementConfig::for_piece(p).capabilities;
++        let here = inside(p.position.rank());
++        let safe = MovementGenerator::generate_targets(p, board, capabilities)
++            .into_iter()
++            .any(|q| {
++                (here || inside(q.rank()))
++                    // An attack query says nothing about a square its own side holds.
++                    && board.is_empty(q)
++                    && !board.is_position_attacked_by_color(q, color.opposite())
++            });
++        if safe {
++            best = pay;
++        }
++    }
++    best
++}
 diff --git a/src/eval/v10.rs b/src/eval/v10.rs
 index 21286dc..c90fbe8 100644
 --- a/src/eval/v10.rs
