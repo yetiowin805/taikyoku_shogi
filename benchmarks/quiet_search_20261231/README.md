@@ -13,7 +13,7 @@ but missing replies cost at most about 16 Elo. Sixteen search rules and a retrai
 |---:|---|---:|---|
 | 1 | [**Make the search faster**](#1-what-a-ply-is-worth) | About 38 Elo for each doubling | Largest lever, and mostly engineering |
 | 2 | [**Recheck a forced loss before giving up**](#2-games-given-away) | **About 5 Elo** [2, 9] | Ready to test. Opt-in setting `recheck_losses` |
-| 3 | [**Spend the whole clock**](#1-what-a-ply-is-worth) | About 10 Elo | Cheap to test. The leaders finish with 30 of their 60 seconds unused |
+| 3 | [**Spend the whole clock**](#1-what-a-ply-is-worth) | About 10 Elo | [Tested since](../search_limits_20270101/README.md#the-clock): no gain on holdout games. The leaders finish with 30 of their 60 seconds unused |
 | 4 | [Find every quiet reply](#3-where-a-real-mistake-comes-from) | At most 16 Elo | A ceiling. Nothing I tried came close to it |
 | 5 | [Retrain the policy with better inputs](#5-can-the-policy-be-better) | Under 20 Elo by this route | Better on paper, not in games |
 | 6 | [Fix the defended-capture bug](#5-can-the-policy-be-better) | About 0 | Real, but retraining with the fix gained nothing |
