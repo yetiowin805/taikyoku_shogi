@@ -62,10 +62,12 @@ def probes():
 def judged():
     gaps = collections.defaultdict(list)
     for row in read("judged"):
-        gaps[row["judge"]].append(int(row["score_with"]) - int(row["score_without"]))
+        gaps[row["agent"], row["judge"]].append(int(row["score_with"]) - int(row["score_without"]))
     print("\njudged moves, with the rule minus without")
-    for judge, values in gaps.items():
-        print(f"  {judge}: n {len(values)} mean {statistics.mean(values):+.0f} median {statistics.median(values):+.0f}")
+    for (agent, judge), values in gaps.items():
+        print(
+            f"  {agent} judged by {judge}: n {len(values)} mean {statistics.mean(values):+.0f} median {statistics.median(values):+.0f}"
+        )
 
 
 def matches():

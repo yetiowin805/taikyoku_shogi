@@ -305,7 +305,7 @@ index 0000000..d12888e
 +}
 \ No newline at end of file
 diff --git a/src/search.rs b/src/search.rs
-index d98920c..75efa82 100644
+index d98920c..2cdacb6 100644
 --- a/src/search.rs
 +++ b/src/search.rs
 @@ -17,6 +17,7 @@ use crate::position::Position;
@@ -411,7 +411,7 @@ index d98920c..75efa82 100644
          let fh_pct = ctx
              .root_fail_high
              .saturating_mul(100)
-@@ -3395,6 +3422,89 @@ fn alphabeta_impl(
+@@ -3395,6 +3422,109 @@ fn alphabeta_impl(
      best
  }
  
@@ -498,10 +498,30 @@ index d98920c..75efa82 100644
 +    out
 +}
 +
++/// The enemy is to move and can take on `at`. Does its cheapest capturer cost at least `price`, and can we take that back?
++fn lab_recapture_loses(state: &mut GameState, weights: &EvalWeights, at: Position, price: f32) -> bool {
++    let us = state.get_current_turn().opposite();
++    let board = state.get_board();
++    let cheapest = generate_captures_hitting_square(state, at)
++        .into_iter()
++        .filter(|m| m.to == at)
++        .filter_map(|m| Some((material_piece_value(&board.get_piece(m.from)?, weights), m)))
++        .min_by(|a, b| a.0.total_cmp(&b.0));
++    let Some((value, mv)) = cheapest else { return true };
++    if value < price {
++        return false;
++    }
++    let Some(undo) = state.make_move_for_search_with_weights(mv, weights) else { return true };
++    let held = state.get_board().is_position_attacked_by_color(at, us);
++    state.unmake_move_for_search(undo);
++    lab::add(9, u64::from(held));
++    held
++}
++
  fn prefer_tt_move(moves: &mut [Move], tt_move: Option<MoveKey>) {
      if let Some(tm) = tt_move {
          if let Some(idx) = moves.iter().position(|m| same_tt_move(m, tm)) {
-@@ -3515,6 +3625,9 @@ fn search_move_list(
+@@ -3515,6 +3645,9 @@ fn search_move_list(
          }
          let protection =
              experiments::reduction_targets(&quiet_threats, state, weights, ctx, quiet_red);
@@ -511,7 +531,7 @@ index d98920c..75efa82 100644
          let previous_move = ctx.experiments.previous_move;
          let incoming_move = experiments::incoming_move(state, mv, ctx);
          let quiet_entry = (!is_capture).then(|| QuietEntry::new(mv));
-@@ -3540,6 +3653,8 @@ fn search_move_list(
+@@ -3540,6 +3673,8 @@ fn search_move_list(
              quiet_red -= 1;
          }
          actually_searched += 1;
@@ -520,7 +540,7 @@ index d98920c..75efa82 100644
          ctx.last_ab_capture_enemy = capture_enemy;
          ctx.last_ab_to = Some(mv.to);
          ctx.last_ab_wipe = is_wipe;
-@@ -3740,6 +3855,7 @@ fn search_leaf_evasions(
+@@ -3740,6 +3875,7 @@ fn search_leaf_evasions(
          ctx.royal_extension_spent = true;
          ctx.royal_extensions += 1;
      }
@@ -528,7 +548,7 @@ index d98920c..75efa82 100644
      let saved_policy = (
          ctx.last_ab_capture_enemy,
          ctx.last_ab_to,
-@@ -4167,6 +4283,18 @@ fn quiesce_impl(
+@@ -4167,6 +4303,18 @@ fn quiesce_impl(
  
      let n_caps = cands.len();
      ctx.q_caps_at_node = n_caps;
@@ -547,7 +567,7 @@ index d98920c..75efa82 100644
  
      let mut best = stand_pat;
      let mut best_move_key: Option<MoveKey> = None;
-@@ -4189,6 +4317,17 @@ fn quiesce_impl(
+@@ -4189,6 +4337,17 @@ fn quiesce_impl(
          {
              continue;
          }
@@ -565,7 +585,7 @@ index d98920c..75efa82 100644
          // Live delta: skip once earlier MVV takes have raised alpha.
          // Loud promos always expand (promo gain is the point of searching them).
          if !quota_exempt && (stand_pat as f32 + c.gain(use_net)) <= alpha as f32 {
-@@ -4211,6 +4350,7 @@ fn quiesce_impl(
+@@ -4211,6 +4370,7 @@ fn quiesce_impl(
          let mv = c.mv;
          let is_loud_promo = c.is_loud_promo;
          let takes_royal = c.is_royal_take;
@@ -573,7 +593,7 @@ index d98920c..75efa82 100644
  
          // Pre-make hang skip for SimpleTake only. PathClear/MultiLeg often look
          // attacked pre-move only because a path victim "defends" the landing; those
-@@ -4247,10 +4387,22 @@ fn quiesce_impl(
+@@ -4247,10 +4407,24 @@ fn quiesce_impl(
              continue;
          }
  
@@ -581,7 +601,9 @@ index d98920c..75efa82 100644
 +        if promo && ctx.lab.ps > 0 && !(resolve_major && is_dest_recapture)
 +            && enemy - own < mover_value * if ctx.lab.ps == 2 { 0.5 } else { 1.0 }
 +            && state.get_board().is_position_attacked_by_color(landing, opponent)
++            && !(ctx.lab.ps == 3 && lab_recapture_loses(state, weights, landing, mover_value - (enemy - own)))
 +        {
++            lab::add(8, 1);
 +            state.unmake_move_for_search(undo);
 +            continue;
 +        }
@@ -597,7 +619,7 @@ index d98920c..75efa82 100644
              && path_aware
              && !quota_exempt
              && matches!(kind, CaptureKind::SimpleTake)
-@@ -4277,6 +4429,8 @@ fn quiesce_impl(
+@@ -4277,6 +4451,8 @@ fn quiesce_impl(
              path_searched += usize::from(path_candidate);
          }
          ctx.q_caps_searched += 1;
@@ -606,7 +628,7 @@ index d98920c..75efa82 100644
          match kind {
              CaptureKind::SimpleTake => ctx.q_kind_simple += 1,
              CaptureKind::PathClear => ctx.q_kind_path += 1,
-@@ -4307,6 +4461,7 @@ fn quiesce_impl(
+@@ -4307,6 +4483,7 @@ fn quiesce_impl(
              alpha = score;
          }
          if alpha >= beta {
@@ -616,7 +638,7 @@ index d98920c..75efa82 100644
      }
 diff --git a/src/search/lab.rs b/src/search/lab.rs
 new file mode 100644
-index 0000000..e6d73c7
+index 0000000..751c73c
 --- /dev/null
 +++ b/src/search/lab.rs
 @@ -0,0 +1,65 @@
@@ -657,7 +679,7 @@ index 0000000..e6d73c7
 +    pd,
 +    /// Quiescence: loud promotions tried per promoting piece.
 +    pk,
-+    /// Quiescence: skip a loud promotion that is taken back for a loss.
++    /// Quiescence: skip a loud promotion that is taken back for a loss. 3: unless taking it back loses too.
 +    ps,
 +    /// Quiescence: the same check after ordinary captures.
 +    pt,
@@ -666,7 +688,7 @@ index 0000000..e6d73c7
 +}
 +/// Work counters: see NAMES.
 +pub const NAMES: [&str; 12] = ["q_entry", "q_promo_entry", "q_kids", "q_promo_kids", "q_cut", "ab_kids", "ab_promo_kids",
-+    "q_gen", "fnodes", "hopeless", "evasion", "eval"];
++    "q_gen", "skipped", "kept_held", "evasion", "eval"];
 +thread_local! {
 +    static SW: Cell<Sw> = Cell::new(Sw::default());
 +    pub static COUNT: RefCell<[u64; 12]> = const { RefCell::new([0; 12]) };
