@@ -1,0 +1,2513 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 880b24d..dbdcfdd 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -35,6 +35,12 @@ opt-level = 3
+ 
+ # Fast production-like builds for the local web GUI. Keep `release` tuned for
+ # tournaments and benchmarks; this profile favors short incremental links.
++[profile.lab]
++inherits = "release"
++lto = "thin"
++codegen-units = 16
++incremental = true
++
+ [profile.gui]
+ inherits = "release"
+ lto = false
+diff --git a/src/bin/value_lab.rs b/src/bin/value_lab.rs
+new file mode 100644
+index 0000000..0954f6a
+--- /dev/null
++++ b/src/bin/value_lab.rs
+@@ -0,0 +1,1813 @@
++//! Offline probes for `benchmarks/eval_direction_20261230` and `generals_20261231`. Not for tournament use.
++//!
++//! GAMES holds one game record per line, POSITIONS holds `slot turn` lines. A turn
++//! is one-based: the board before that move. LAB_SHARD=k/n keeps every nth game or job.
++//!
++//!   value_lab track   JUDGE GAMES                       material lead at every turn
++//!   value_lab dump    JUDGE NET GAMES STRIDE            features every STRIDE turns
++//!   value_lab squares GAMES STRIDE OUT                  every piece of the same boards, binary
++//!   value_lab swap    JUDGE GAMES POSITIONS MODEL MS PLIES REPS
++//!                                                       trade a trapped major's square with a small piece
++//!   value_lab sums    NET GAMES STRIDE OUT              network inputs and output, binary
++//!   value_lab table   NET WEIGHTS OUT                   piece-square table from a linear readout
++//!   value_lab deltas  NET GAMES STRIDE OUT              what quiet moves change in the network, binary
++//!   value_lab search  MODEL GAMES POSITIONS DEPTH MS    one search per position
++//!   value_lab stakes  TRUTH DEPTH PLAYER DEPTH GAMES POSITIONS
++//!                                                       what PLAYER's move costs if TRUTH is right
++//!   value_lab playout JUDGE GAMES POSITIONS BLACK WHITE MS PLIES REPS
++//!   value_lab match   JUDGE JOBS                        colour-swapped games
++//!   value_lab gfeat   JUDGE GAMES STRIDE                every living general, with its surroundings
++//!   value_lab holes   JUDGE GAMES STRIDE                unguarded back-rank squares of each side
++//!   value_lab garms   JUDGE GAMES POSITIONS MODEL MS PLIES ARMS
++//!                                                       move or remove one Great General, then play on.
++//!                                                       LAB_PIECE=vice does it to a Vice General
++//!   value_lab ready   GAMES POSITIONS MODEL DEPTH       static score, ready sweeps and a deeper score
++//!   value_lab refute  GAMES CHOICES MODEL DEPTH         the reply to each move of `slot turn move` lines
++//!   value_lab trade   JUDGE GAMES POSITIONS MODEL HOARD ROOT_MS MS PLIES
++//!                                                       play or decline a recorded trade, then play on
++//!   value_lab overlook JUDGE GAMES POSITIONS MODEL MS SCAN
++//!                                                       is there a better move by our general?
++//!   value_lab versus  JUDGE GAMES POSITIONS A B MS DEPTH two agents' choices, judged by one
++use serde::Deserialize;
++use std::{
++    collections::HashMap,
++    fs::File,
++    io::{BufRead, BufReader, BufWriter, Write},
++};
++use taikyoku_shogi::{
++    alphabeta_player::AlphaBetaPlayer,
++    board::Board,
++    board_position::BoardPosition,
++    eval::{lab, material_piece_value, EvalCheckpoint, EvalWeights, ALL_PIECE_TYPES},
++    game_history::GameHistory,
++    game_state::{GameState, Move},
++    movement::{MovementConfig, MovementGenerator},
++    nnue::Accumulator,
++    notation::move_encode,
++    piece::{Color, Piece, PieceType},
++    position::Position,
++    search::SearchResult,
++    training::{
++        record::{GameRecordV2, GameStart, RulesVersion},
++        worker::replay_to_ply,
++    },
++};
++
++const SIDES: [Color; 2] = [Color::Black, Color::White];
++const HORIZONS: [usize; 9] = [2, 4, 8, 16, 32, 60, 100, 150, 200];
++
++fn weights(path: &str) -> EvalWeights {
++    EvalCheckpoint::load_path(path).unwrap().weights
++}
++fn player(path: &str) -> AlphaBetaPlayer {
++    AlphaBetaPlayer::from_checkpoint(EvalCheckpoint::load_path(path).unwrap()).unwrap()
++}
++fn lines(path: &str) -> impl Iterator<Item = String> {
++    let shard = std::env::var("LAB_SHARD").unwrap_or("0/1".into());
++    let (k, n) = shard.split_once('/').unwrap();
++    let (k, n): (usize, usize) = (k.parse().unwrap(), n.parse().unwrap());
++    BufReader::new(File::open(path).unwrap())
++        .lines()
++        .skip(k)
++        .step_by(n)
++        .map(Result::unwrap)
++}
++fn games(path: &str) -> impl Iterator<Item = (String, GameRecordV2)> {
++    lines(path).map(|line| {
++        let r: GameRecordV2 = serde_json::from_str(&line).unwrap();
++        (r.game_id.trim_start_matches("slot").to_string(), r)
++    })
++}
++fn recorded(r: &GameRecordV2, index: usize) -> Move {
++    GameHistory::record_to_move(&r.moves[index]).unwrap()
++}
++fn search(p: &AlphaBetaPlayer, s: &GameState, depth: u32, ms: Option<u64>) -> SearchResult {
++    let mut config = p.config().clone();
++    config.depth = depth;
++    config.max_time_ms = ms;
++    config.collect_trace = false;
++    p.search(s, &config)
++}
++fn material(s: &GameState, w: &EvalWeights, c: Color) -> f32 {
++    let side = s.get_board().pieces_by_color(c);
++    side.iter().map(|p| material_piece_value(p, w)).sum()
++}
++/// Black's material minus White's at the judge's prices.
++fn lead(s: &GameState, w: &EvalWeights) -> f32 {
++    material(s, w, Color::Black) - material(s, w, Color::White)
++}
++fn walk(s: &GameState, w: &EvalWeights) -> f32 {
++    let sum = |c| -> i32 {
++        let side = s.get_board().pieces_by_color(c);
++        side.iter()
++            .map(|p| w.v10.map_or(0, |t| t.credit(p, p.position.rank(), w)))
++            .sum()
++    };
++    (sum(Color::Black) - sum(Color::White)) as f32
++}
++fn count(s: &GameState) -> usize {
++    SIDES
++        .iter()
++        .map(|c| s.get_board().pieces_by_color(*c).len())
++        .sum()
++}
++fn over(s: &GameState) -> bool {
++    s.get_winner().is_some() || s.draw_reason().is_some()
++}
++
++/// Best net capture for the side to move: victims, less friendly fire, less the
++/// mover if its landing square is attacked.
++fn net_take(s: &GameState, w: &EvalWeights, mv: &Move) -> f32 {
++    let board = s.get_board();
++    let mover = board.get_piece(mv.from).unwrap();
++    let mut hit: Vec<Piece> = vec![];
++    if mv.to != mv.from {
++        hit.extend(board.get_piece(mv.to));
++    }
++    if let Some(via) = mv.intermediate().filter(|v| *v != mv.from) {
++        hit.extend(board.get_piece(via));
++    }
++    if mv.free_eagle_path().is_none()
++        && MovementConfig::uses_capturing_range(&mover, mv.from, mv.to)
++    {
++        hit.extend(board.pieces_between(mv.from, mv.to));
++    }
++    let enemy: f32 = hit
++        .iter()
++        .filter(|p| p.color != mover.color)
++        .map(|p| material_piece_value(p, w))
++        .sum();
++    if enemy <= 0. {
++        return 0.;
++    }
++    let own: f32 = hit
++        .iter()
++        .filter(|p| p.color == mover.color)
++        .map(|p| material_piece_value(p, w))
++        .sum();
++    let risk = if board.is_position_attacked_by_color(mv.to, mover.color.opposite()) {
++        material_piece_value(&mover, w)
++    } else {
++        0.
++    };
++    enemy - own - risk
++}
++
++fn rank_of(p: &Piece) -> f32 {
++    let r = p.position.rank();
++    f32::from(if p.color == Color::Black { r } else { 35 - r })
++}
++
++const NAMES: [&str; 24] = [
++    "take",
++    "attacked",
++    "mob_major",
++    "mob_mid",
++    "mob_small",
++    "safe_major",
++    "stuck_major",
++    "space",
++    "space_far",
++    "royals",
++    "royal_hits",
++    "royal_shield",
++    "royal_rays",
++    "royal_flights",
++    "adv_major",
++    "adv_mid",
++    "adv_small",
++    "promo_moves",
++    "promo_near",
++    "promo_total",
++    "major_centre",
++    "loose",
++    "links",
++    "major_back",
++];
++
++/// One side's features. `reach` marks squares each side can move to.
++fn features(states: &[GameState; 2], w: &EvalWeights) -> [[f32; NAMES.len()]; 2] {
++    let moves = [0, 1].map(|i| states[i].generate_legal_moves());
++    let board = states[0].get_board();
++    let mut reach = [[false; 1296]; 2];
++    for i in 0..2 {
++        for mv in &moves[i] {
++            reach[i][mv.to.to_index()] = true;
++        }
++    }
++    let class = |v: f32| {
++        if v >= 240. {
++            0
++        } else {
++            usize::from(v < 30.) + 1
++        }
++    };
++    [0, 1].map(|i| {
++        let us = SIDES[i];
++        let mut f = [0f32; NAMES.len()];
++        f[0] = moves[i]
++            .iter()
++            .map(|m| net_take(&states[i], w, m))
++            .fold(0., f32::max)
++            .min(1500.);
++        let mut per: HashMap<usize, u32> = HashMap::new();
++        let mut promo = 0f32;
++        let mut seen: std::collections::HashSet<(usize, usize)> = Default::default();
++        for mv in &moves[i] {
++            let p = board.get_piece(mv.from).unwrap();
++            if mv.promoted {
++                let gain = p.piece_type.promotes_to().map_or(0., |t| w.piece_value(t))
++                    - material_piece_value(&p, w);
++                promo = promo.max(gain);
++            }
++            if !seen.insert((mv.from.to_index(), mv.to.to_index())) {
++                continue;
++            }
++            f[2 + class(material_piece_value(&p, w))] += 1.;
++            *per.entry(mv.from.to_index()).or_default() +=
++                u32::from(!reach[1 - i][mv.to.to_index()]);
++        }
++        f[17] = promo;
++        let royals: Vec<Piece> = board
++            .pieces_by_color(us)
++            .iter()
++            .filter(|p| p.piece_type.is_royal())
++            .copied()
++            .collect();
++        for p in board.pieces_by_color(us) {
++            let v = material_piece_value(p, w);
++            let sq = p.position.to_index();
++            let r = rank_of(p);
++            let royal = p.piece_type.is_royal();
++            let attacked = reach[1 - i][sq];
++            if attacked && !royal {
++                f[1] += v.min(1000.);
++            }
++            let mut friends = 0;
++            for dx in -1i16..=1 {
++                for dy in -1i16..=1 {
++                    if (dx, dy) != (0, 0) {
++                        let (x, y) = (
++                            i16::from(p.position.file()) + dx,
++                            i16::from(p.position.rank()) + dy,
++                        );
++                        if (0..36).contains(&x) && (0..36).contains(&y) {
++                            let q = Position::new(x as u8, y as u8).unwrap();
++                            friends += u32::from(board.has_piece_of_color(q, us));
++                        }
++                    }
++                }
++            }
++            f[21] += f32::from(u8::from(friends == 0));
++            f[22] += friends as f32;
++            if royal {
++                continue;
++            }
++            match class(v) {
++                0 => {
++                    let safe = per.get(&sq).copied().unwrap_or_default();
++                    f[5] += (safe as f32).ln_1p();
++                    f[6] += if safe < 3 { v } else { 0. };
++                    f[14] += r;
++                    f[20] -= (f32::from(p.position.file()) - 17.5).abs();
++                    f[23] += f32::from(u8::from(r <= 10.)) * v;
++                }
++                1 => f[15] += r,
++                _ => f[16] += r,
++            }
++            if !p.is_promoted {
++                if let Some(t) = p.piece_type.promotes_to() {
++                    let gain = (w.piece_value(t) - v).max(0.);
++                    f[19] += gain;
++                    // Walkers already carry an explicit credit.
++                    if w.v10.is_none_or(|t| t.credit(p, 35, w) == 0) && r >= 18. {
++                        f[18] += gain * ((r - 18.) / 7.).min(1.);
++                    }
++                }
++            }
++        }
++        for sq in 0..1296 {
++            let far = if i == 0 { sq / 36 >= 18 } else { sq / 36 < 18 };
++            f[7] += f32::from(u8::from(reach[i][sq]));
++            f[8] += f32::from(u8::from(reach[i][sq] && far));
++        }
++        f[9] = royals.len() as f32;
++        // Averages over living royals, so losing one does not look like safety.
++        for k in &royals {
++            let n = royals.len() as f32;
++            let near = |p: Position, d: u8| {
++                p.file()
++                    .abs_diff(k.position.file())
++                    .max(p.rank().abs_diff(k.position.rank()))
++                    <= d
++            };
++            f[10] += moves[1 - i].iter().filter(|m| near(m.to, 2)).count() as f32 / n;
++            f[11] += board
++                .pieces_by_color(us)
++                .iter()
++                .filter(|p| near(p.position, 2))
++                .count() as f32
++                / n;
++            for (dx, dy) in [
++                (0, 1),
++                (1, 1),
++                (1, 0),
++                (1, -1),
++                (0, -1),
++                (-1, -1),
++                (-1, 0),
++                (-1, 1),
++            ] {
++                let (mut x, mut y) = (
++                    i16::from(k.position.file()) + dx,
++                    i16::from(k.position.rank()) + dy,
++                );
++                let mut d = 0;
++                while (0..36).contains(&x) && (0..36).contains(&y) {
++                    if board
++                        .get_piece(Position::new(x as u8, y as u8).unwrap())
++                        .is_some()
++                    {
++                        break;
++                    }
++                    d += 1;
++                    x += dx;
++                    y += dy;
++                }
++                f[12] += d as f32 / n;
++            }
++            let open = moves[i]
++                .iter()
++                .filter(|m| m.from == k.position && !reach[1 - i][m.to.to_index()]);
++            f[13] += open.count() as f32 / n;
++        }
++        f
++    })
++}
++
++fn both(state: &GameState) -> [GameState; 2] {
++    SIDES.map(|c| {
++        let mut s = state.clone();
++        s.set_current_turn(c);
++        s
++    })
++}
++fn residuals(acc: &Accumulator) -> [i32; 2] {
++    [
++        acc.scaled_residual(Color::Black, 100.),
++        -acc.scaled_residual(Color::White, 100.),
++    ]
++}
++
++/// Visit every `stride`th board of each game, starting at a turn set by the slot.
++fn sample(path: &str, stride: usize, mut f: impl FnMut(&str, usize, &GameState)) {
++    for (slot, r) in games(path) {
++        let mut s = replay_to_ply(&r, 0).unwrap();
++        let offset = slot.parse::<usize>().unwrap() * 7 % stride;
++        for i in 0..r.moves.len() {
++            if i % stride == offset {
++                f(&slot, i + 1, &s);
++            }
++            s.apply_recorded_move(recorded(&r, i), r.rules_version);
++        }
++    }
++}
++
++fn track(judge: &str, path: &str) {
++    let w = weights(judge);
++    let mut out = BufWriter::new(std::io::stdout());
++    writeln!(out, "slot,turn,lead,walk,pieces,depth,eval,static_eval").unwrap();
++    for (slot, r) in games(path) {
++        let mut s = replay_to_ply(&r, 0).unwrap();
++        for i in 0..=r.moves.len() {
++            let m = r.moves.get(i);
++            let cell = |x: Option<i32>| x.map_or(String::new(), |v| v.to_string());
++            writeln!(
++                out,
++                "{slot},{},{:.0},{:.0},{},{},{},{}",
++                i + 1,
++                lead(&s, &w),
++                walk(&s, &w),
++                count(&s),
++                cell(m.and_then(|m| m.completed_depth).map(|d| d as i32)),
++                cell(m.and_then(|m| m.eval)),
++                cell(m.and_then(|m| m.static_eval)),
++            )
++            .unwrap();
++            if i < r.moves.len() {
++                s.apply_recorded_move(recorded(&r, i), r.rules_version);
++            }
++        }
++    }
++}
++
++fn dump(judge: &str, net: &str, path: &str, stride: usize) {
++    let (w, n) = (weights(judge), weights(net));
++    let net = n.nnue_runtime.clone().unwrap();
++    let mut out = BufWriter::new(std::io::stdout());
++    writeln!(out, "{}", serde_json::json!({ "names": NAMES })).unwrap();
++    sample(path, stride, |slot, turn, s| {
++        let acc = Accumulator::new(net.clone(), s.get_board());
++        let mut counts: HashMap<String, i32> = HashMap::new();
++        for c in SIDES {
++            for p in s.get_board().pieces_by_color(c) {
++                let k = format!("{:?}{}", p.piece_type, if p.is_promoted { "+" } else { "" });
++                *counts.entry(k).or_default() += if c == Color::Black { 1 } else { -1 };
++            }
++        }
++        counts.retain(|_, v| *v != 0);
++        let f = features(&both(s), &w);
++        let row = serde_json::json!({
++            "slot": slot.parse::<u32>().unwrap(), "turn": turn, "black": s.get_current_turn() == Color::Black,
++            "pieces": count(s), "lead": lead(s, &w), "walk": walk(s, &w), "net": residuals(&acc),
++            "f": f, "counts": counts,
++        });
++        writeln!(out, "{row}").unwrap();
++    });
++}
++
++fn sums(net: &str, path: &str, stride: usize, file: &str) {
++    let net = weights(net).nnue_runtime.unwrap();
++    let mut out = BufWriter::new(File::create(file).unwrap());
++    sample(path, stride, |slot, turn, s| {
++        let acc = Accumulator::new(net.clone(), s.get_board());
++        let r = residuals(&acc);
++        let head = [
++            slot.parse::<i32>().unwrap(),
++            turn as i32,
++            count(s) as i32,
++            r[0],
++            r[1],
++        ];
++        for v in head.iter().chain(acc.lab_sums()) {
++            out.write_all(&v.to_le_bytes()).unwrap();
++        }
++    });
++}
++
++/// `row u32, state u16, own square u16, +1 for Black and -1 for White i8`, rows in the order of `dump`.
++fn squares(path: &str, stride: usize, file: &str) {
++    let mut out = BufWriter::new(File::create(file).unwrap());
++    let mut row = 0u32;
++    sample(path, stride, |_, _, s| {
++        for (c, sign) in SIDES.into_iter().zip([1i8, -1]) {
++            for p in s.get_board().pieces_by_color(c) {
++                let sq = p.position.to_index();
++                let own = if c == Color::Black { sq } else { 1295 - sq };
++                out.write_all(&row.to_le_bytes()).unwrap();
++                out.write_all(&(lab::key(p) as u16).to_le_bytes()).unwrap();
++                out.write_all(&(own as u16).to_le_bytes()).unwrap();
++                out.write_all(&sign.to_le_bytes()).unwrap();
++            }
++        }
++        row += 1;
++    });
++}
++
++/// Destinations of the piece on `from` that `foe` cannot reach, with `us` to move.
++fn safe_squares(s: &GameState, from: Position, us: Color) -> (usize, bool) {
++    let [b, w] = both(s);
++    let (mine, foe) = if us == Color::Black { (b, w) } else { (w, b) };
++    let mut reach = [false; 1296];
++    for m in foe.generate_legal_moves() {
++        reach[m.to.to_index()] = true;
++    }
++    let to: std::collections::HashSet<usize> = mine
++        .generate_legal_moves()
++        .iter()
++        .filter(|m| m.from == from && !reach[m.to.to_index()])
++        .map(|m| m.to.to_index())
++        .collect();
++    (to.len(), reach[from.to_index()])
++}
++
++/// A randomized test of placement. Pick a major with fewer than three safe moves on its own
++/// first 11 ranks. Trade squares with a small piece within the own half, once where the major
++/// has ten or more safe moves (`free`) and once where it is still trapped (`placebo`). Both
++/// boards have the same pieces and the same occupied squares.
++fn swap(judge: &str, path: &str, wanted: &Wanted, model: &str, ms: u64, plies: usize, reps: usize) {
++    let w = weights(judge);
++    let p = player(model);
++    let mut rng = Rng(0x9e37_79b9_7f4a_7c15);
++    println!("slot,turn,model,side,piece,price,arm,safe_before,safe_after,rep,horizon,change");
++    for (slot, r) in games(path) {
++        for turn in wanted.get(&slot).into_iter().flatten() {
++            let root = replay_to_ply(&r, turn - 1).unwrap();
++            // The choice depends on the position only, so every model gets the same boards.
++            rng.0 = 0x9e37_79b9_7f4a_7c15 ^ ((slot.parse::<u64>().unwrap() << 20) + *turn as u64);
++            for _ in 0..5 {
++                rng.unit();
++            }
++            let us = SIDES[usize::from(rng.unit() < 0.5)];
++            let own = root.get_board().pieces_by_color(us).to_vec();
++            let price = |q: &Piece| material_piece_value(q, &w);
++            let mut majors: Vec<Piece> = own
++                .iter()
++                .filter(|q| {
++                    price(q) >= 240.
++                        && !q.piece_type.is_royal()
++                        && !q.is_promoted
++                        && rank_of(q) <= 10.
++                })
++                .copied()
++                .collect();
++            rng.shuffle(&mut majors);
++            let Some((major, before)) = majors.iter().find_map(|q| {
++                let (n, hit) = safe_squares(&root, q.position, us);
++                (n < 3 && !hit).then_some((*q, n))
++            }) else {
++                continue;
++            };
++            let mut small: Vec<Piece> = own
++                .iter()
++                .filter(|q| {
++                    price(q) < 30.
++                        && !q.piece_type.is_royal()
++                        && !q.is_promoted
++                        && rank_of(q) <= 17.
++                })
++                .copied()
++                .collect();
++            rng.shuffle(&mut small);
++            let mut arms: [Option<(GameState, usize)>; 2] = [None, None];
++            for q in small.iter().take(120) {
++                let mut s = root.clone();
++                {
++                    let mut b = s.get_board_mut();
++                    b.remove_piece(major.position);
++                    b.remove_piece(q.position);
++                    let (mut x, mut y) = (major, *q);
++                    std::mem::swap(&mut x.position, &mut y.position);
++                    b.place_piece(x);
++                    b.place_piece(y);
++                }
++                let (n, hit) = safe_squares(&s, q.position, us);
++                let arm = if n >= 10 { 0 } else { 1 };
++                if hit || (n >= 3 && n < 10) || arms[arm].is_some() {
++                    continue;
++                }
++                arms[arm] = Some((s, n));
++                if arms.iter().all(Option::is_some) {
++                    break;
++                }
++            }
++            let [Some(free), Some(placebo)] = arms else {
++                continue;
++            };
++            let sign = if us == Color::Black { 1. } else { -1. };
++            for rep in 0..reps {
++                for (arm, (start, after)) in [("free", &free), ("placebo", &placebo)] {
++                    let mut s = start.clone();
++                    let from = lead(&s, &w) + walk(&s, &w);
++                    for ply in 1..=plies {
++                        step(&p, &mut s, ms, &mut rng);
++                        if HORIZONS.contains(&ply) {
++                            println!(
++                                "{slot},{turn},{model},{us:?},{:?},{:.0},{arm},{before},{after},{rep},{ply},{:.0}",
++                                major.piece_type, price(&major), (lead(&s, &w) + walk(&s, &w) - from) * sign,
++                            );
++                        }
++                    }
++                }
++            }
++            std::io::stdout().flush().unwrap();
++        }
++    }
++}
++
++/// Both choose a move. TRUTH then scores each choice by searching the reply at DEPTH - 1.
++fn stakes(truth: &str, depth: u32, other: &str, shallow: u32, path: &str, wanted: &Wanted) {
++    let (t, o) = (player(truth), player(other));
++    println!("slot,turn,truth,depth,player,player_depth,same,loss,pieces");
++    for (slot, r) in games(path) {
++        for turn in wanted.get(&slot).into_iter().flatten() {
++            let s = replay_to_ply(&r, turn - 1).unwrap();
++            let (a, b) = (search(&t, &s, depth, None), search(&o, &s, shallow, None));
++            let (Some(x), Some(y)) = (a.best_move, b.best_move) else {
++                continue;
++            };
++            let after = |mv: &Move| {
++                let mut c = s.clone();
++                c.make_move(mv.clone());
++                if let Some(w) = c.get_winner() {
++                    return if w == s.get_current_turn() {
++                        1_000_000
++                    } else {
++                        -1_000_000
++                    };
++                }
++                -search(&t, &c, depth - 1, None).score
++            };
++            let loss = if x == y { 0 } else { after(&x) - after(&y) };
++            println!(
++                "{slot},{turn},{truth},{depth},{other},{shallow},{},{loss},{}",
++                u8::from(x == y),
++                count(&s),
++            );
++        }
++    }
++}
++
++struct Rng(u64);
++impl Rng {
++    fn unit(&mut self) -> f64 {
++        self.0 ^= self.0 << 13;
++        self.0 ^= self.0 >> 7;
++        self.0 ^= self.0 << 17;
++        (self.0 % 10_000) as f64 / 10_000.
++    }
++    fn shuffle<T>(&mut self, v: &mut [T]) {
++        for i in (1..v.len()).rev() {
++            v.swap(i, (self.unit() * (i + 1) as f64) as usize);
++        }
++    }
++}
++/// One move at 0.6 to 1.4 times `ms`. Does nothing once the game is over.
++fn step(p: &AlphaBetaPlayer, s: &mut GameState, ms: u64, rng: &mut Rng) -> Option<u32> {
++    if over(s) {
++        return None;
++    }
++    let t = (ms as f64 * (0.6 + 0.8 * rng.unit())) as u64;
++    let found = search(p, s, 12, Some(t.max(1)));
++    let mv = found
++        .best_move
++        .or_else(|| s.generate_legal_moves().into_iter().next())?;
++    s.make_move(mv);
++    Some(found.completed_depth)
++}
++
++/// Turn a linear readout `u` of (own view − other view) into one value per state and square.
++fn table(net: &str, readout: &str, file: &str) {
++    let net = weights(net).nnue_runtime.unwrap();
++    let u: Vec<f32> = std::fs::read(readout)
++        .unwrap()
++        .chunks_exact(4)
++        .map(|b| f32::from_le_bytes(b.try_into().unwrap()))
++        .collect();
++    let empty = Accumulator::new(net.clone(), &taikyoku_shogi::board::Board::new());
++    let base = empty.lab_sums().to_vec();
++    let keys = ALL_PIECE_TYPES.iter().map(|t| *t as usize).max().unwrap() * 2 + 2;
++    let mut cells = vec![0f32; keys * 1296];
++    for &t in ALL_PIECE_TYPES {
++        for promoted in [false, true] {
++            for sq in 0..1296 {
++                let mut p = Piece::new(t, Color::Black, Position::from_index(sq).unwrap());
++                p.is_promoted = promoted;
++                let mut acc = empty.clone();
++                acc.change(&p, 1);
++                let s = acc.lab_sums();
++                let n = u.len();
++                cells[lab::key(&p) * 1296 + sq] = (0..n)
++                    .map(|j| u[j] * ((s[j] - base[j]) - (s[n + j] - base[n + j])) as f32)
++                    .sum();
++            }
++        }
++    }
++    let bytes: Vec<u8> = cells.iter().flat_map(|v| v.to_le_bytes()).collect();
++    std::fs::write(file, bytes).unwrap();
++}
++
++/// Up to 48 quiet moves a board: how each changes the network's inputs and its output, mover's view.
++fn deltas(net: &str, path: &str, stride: usize, file: &str) {
++    let n = weights(net).nnue_runtime.unwrap();
++    let mut out = BufWriter::new(File::create(file).unwrap());
++    sample(path, stride, |slot, turn, s| {
++        let c = s.get_current_turn();
++        let sign = if c == Color::Black { 1 } else { -1 };
++        let base = Accumulator::new(n.clone(), s.get_board());
++        let before = base.scaled_residual(c, 100.);
++        let moves = s.generate_legal_moves();
++        let every = moves.len() / 48 + 1;
++        for mv in moves.into_iter().step_by(every) {
++            let board = s.get_board();
++            let p = board.get_piece(mv.from).unwrap();
++            if mv.promoted || mv.to == mv.from || mv.free_eagle_path().is_some() {
++                continue;
++            }
++            if board.get_piece(mv.to).is_some()
++                || mv
++                    .intermediate()
++                    .is_some_and(|v| board.get_piece(v).is_some())
++                || (MovementConfig::uses_capturing_range(&p, mv.from, mv.to)
++                    && board.pieces_between(mv.from, mv.to).next().is_some())
++            {
++                continue;
++            }
++            let mut q = p;
++            q.position = mv.to;
++            let mut acc = base.clone();
++            acc.change(&p, -1);
++            acc.change(&q, 1);
++            let after = -acc.scaled_residual(c.opposite(), 100.);
++            let (a, b, w) = (acc.lab_sums(), base.lab_sums(), n.width);
++            let head = [
++                slot.parse::<i32>().unwrap(),
++                turn as i32,
++                count(s) as i32,
++                after - before,
++            ];
++            let d = (0..w).map(|j| sign * ((a[j] - b[j]) - (a[w + j] - b[w + j])));
++            for v in head.into_iter().chain(d) {
++                out.write_all(&v.to_le_bytes()).unwrap();
++            }
++        }
++    });
++}
++
++type Wanted = HashMap<String, Vec<usize>>;
++/// `slot turn`
++fn positions(path: &str) -> Wanted {
++    let mut out = Wanted::new();
++    for line in std::fs::read_to_string(path).unwrap().lines() {
++        let mut parts = line.split_whitespace();
++        let slot = parts.next().unwrap().to_string();
++        let turn = parts.next().unwrap().parse().unwrap();
++        out.entry(slot).or_default().push(turn);
++    }
++    out
++}
++
++fn choose(model: &str, path: &str, wanted: &Wanted, depth: u32, ms: u64) {
++    let p = player(model);
++    println!("slot,turn,model,score,static,depth,nodes,ms,move");
++    for (slot, r) in games(path) {
++        for turn in wanted.get(&slot).into_iter().flatten() {
++            let s = replay_to_ply(&r, turn - 1).unwrap();
++            let sign = if s.get_current_turn() == Color::Black {
++                1
++            } else {
++                -1
++            };
++            let t = std::time::Instant::now();
++            let found = search(&p, &s, depth, (ms > 0).then_some(ms));
++            println!(
++                "{slot},{turn},{model},{},{},{},{},{},\"{}\"",
++                found.score * sign,
++                found.static_eval * sign,
++                found.completed_depth,
++                found.nodes,
++                t.elapsed().as_millis(),
++                found.best_move.map_or(String::new(), |m| move_encode(&m)),
++            );
++        }
++    }
++}
++
++/// Continue from a board. Every move's time is drawn
++/// between 0.6 and 1.4 times MS, so repeats are different games by the same players.
++fn playout(
++    judge: &str,
++    path: &str,
++    wanted: &Wanted,
++    models: [&str; 2],
++    ms: u64,
++    plies: usize,
++    reps: usize,
++) {
++    let w = weights(judge);
++    let players = [
++        player(models[0]),
++        if models[0] == models[1] {
++            player(models[0])
++        } else {
++            player(models[1])
++        },
++    ];
++    let mut rng = Rng(0x9e37_79b9_7f4a_7c15 ^ u64::from(std::process::id()));
++    print!("slot,turn,black,white,rep,depth,end,plies,start,walk0,pieces");
++    for h in HORIZONS.iter().filter(|h| **h <= plies) {
++        print!(",m{h},w{h}");
++    }
++    println!();
++    for (slot, r) in games(path) {
++        for turn in wanted.get(&slot).into_iter().flatten() {
++            let root = replay_to_ply(&r, turn - 1).unwrap();
++            for rep in 0..reps {
++                {
++                    let mut s = root.clone();
++                    let (mut depth, mut n) = (0, 0);
++                    let mut cells = String::new();
++                    for ply in 1..=plies {
++                        let side = usize::from(s.get_current_turn() == Color::White);
++                        if let Some(d) = step(&players[side], &mut s, ms, &mut rng) {
++                            depth += d;
++                            n += 1;
++                        }
++                        if HORIZONS.contains(&ply) {
++                            cells += &format!(",{:.0},{:.0}", lead(&s, &w), walk(&s, &w));
++                        }
++                    }
++                    let end = match (s.get_winner(), s.draw_reason()) {
++                        (Some(Color::Black), _) => "B",
++                        (Some(_), _) => "W",
++                        (_, Some(_)) => "D",
++                        _ => "",
++                    };
++                    println!(
++                        "{slot},{turn},{},{},{rep},{:.2},{end},{n},{:.0},{:.0},{}{cells}",
++                        models[0],
++                        models[1],
++                        depth as f32 / n.max(1) as f32,
++                        lead(&root, &w),
++                        walk(&root, &w),
++                        count(&root),
++                    );
++                }
++            }
++            std::io::stdout().flush().unwrap();
++        }
++    }
++}
++
++#[derive(Deserialize)]
++struct Job {
++    record: GameRecordV2,
++    candidate: String,
++    opponent: String,
++    candidate_black: bool,
++    ms: u64,
++    #[serde(default)]
++    depth: Option<u32>,
++    /// Stop here and score by the lead's calibrated win chance.
++    cap: u32,
++    /// Play on however large the lead is.
++    #[serde(default)]
++    to_the_end: bool,
++}
++/// Same stopping rule as `eval_next_steps_20261230`: a lead that has predicted the winner
++/// with 92% confidence for eight turns, or the job's cap.
++fn play(judge: &str, path: &str) {
++    let w = weights(judge);
++    let mut players: HashMap<String, AlphaBetaPlayer> = HashMap::new();
++    println!("start,candidate,opponent,ms,candidate_black,score,reason,plies,candidate_lead,candidate_depth,opponent_depth,candidate_gg,lead120");
++    for line in lines(path) {
++        let job: Job = serde_json::from_str(&line).unwrap();
++        let sides = [&job.candidate, &job.opponent];
++        for side in sides {
++            players.entry(side.clone()).or_insert_with(|| player(side));
++        }
++        let branch = replay_to_ply(&job.record, job.record.moves.len()).unwrap();
++        let mut record = job.record.clone();
++        record.moves.clear();
++        record.result = None;
++        record.rules_version = RulesVersion::CURRENT;
++        record.start = GameStart::Position {
++            position: BoardPosition::from_state(&branch),
++        };
++        let mut s = replay_to_ply(&record, 0).unwrap();
++        let (mut plies, mut decided) = (0u32, 0);
++        let mut at_120 = f32::NAN;
++        let (mut depths, mut turns) = ([0u32; 2], [0u32; 2]);
++        let (black, reason) = loop {
++            let z = 0.6714 * lead(&s, &w) / (count(&s) as f32 + 288.);
++            let expected = 1. / (1. + (-z).exp());
++            decided = if z.abs() > 2.5 { decided + 1 } else { 0 };
++            if plies == 120 {
++                at_120 = lead(&s, &w);
++            }
++            if s.draw_reason().is_some() {
++                break (0.5, "draw");
++            }
++            if let Some(winner) = s.get_winner() {
++                break (f32::from(u8::from(winner == Color::Black)), "royal");
++            }
++            if decided >= 8 && !job.to_the_end {
++                break (expected, "lead");
++            }
++            if plies >= job.cap {
++                break (expected, "cap");
++            }
++            let color = s.get_current_turn();
++            let side = usize::from((color == Color::Black) != job.candidate_black);
++            let limit = job.depth.is_none().then_some(job.ms);
++            let found = search(&players[sides[side]], &s, job.depth.unwrap_or(12), limit);
++            let Some(mv) = found.best_move else {
++                break (f32::from(u8::from(color == Color::White)), "nomove");
++            };
++            depths[side] += found.completed_depth;
++            turns[side] += 1;
++            plies += 1;
++            s.make_move(mv);
++        };
++        let (score, sign) = if job.candidate_black {
++            (black, 1.)
++        } else {
++            (1. - black, -1.)
++        };
++        println!(
++            "{},{},{},{},{},{score:.3},{reason},{plies},{:.0},{:.2},{:.2},{},{:.0}",
++            job.record.game_id,
++            job.candidate,
++            job.opponent,
++            job.ms,
++            u8::from(job.candidate_black),
++            lead(&s, &w) * sign,
++            depths[0] as f32 / turns[0].max(1) as f32,
++            depths[1] as f32 / turns[1].max(1) as f32,
++            sign as i32
++                * SIDES
++                    .iter()
++                    .zip([1, -1])
++                    .map(|(c, k)| {
++                        let side = s.get_board().pieces_by_color(*c);
++                        k * side
++                            .iter()
++                            .filter(|p| p.piece_type == PieceType::GreatGeneral)
++                            .count() as i32
++                    })
++                    .sum::<i32>(),
++            at_120 * sign,
++        );
++        std::io::stdout().flush().unwrap();
++    }
++}
++
++// ---- Range capturers (benchmarks/generals_20261231) ----
++const GF: [&str; 27] = [
++    "rank",
++    "file",
++    "attacked",
++    "guarded",
++    "quiet",
++    "safe_quiet",
++    "ray_enemy",
++    "ray_own",
++    "take_raw",
++    "take_safe",
++    "dirs_safe",
++    "sum_safe",
++    "next_safe",
++    "next_mean",
++    "launch",
++    "own_n",
++    "foe_n",
++    "own_gg",
++    "foe_gg",
++    "own_majors",
++    "foe_majors",
++    "own_small",
++    "foe_small",
++    "foe_big_hit",
++    "own_royals",
++    "foe_royals",
++    "take_trade",
++];
++struct Sweep {
++    to: Position,
++    enemy: f32,
++    own: f32,
++    big: f32,
++}
++/// Every landing of the capturing slides (and jumps) of `p`, with what is swept.
++fn sweeps(b: &Board, p: &Piece, w: &EvalWeights) -> Vec<Sweep> {
++    MovementGenerator::generate_targets(p, b, &MovementConfig::for_piece(p).capabilities)
++        .into_iter()
++        .map(|to| {
++            let mut s = Sweep {
++                to,
++                enemy: 0.,
++                own: 0.,
++                big: 0.,
++            };
++            let mut hit: Vec<Piece> = b.get_piece(to).into_iter().collect();
++            if MovementConfig::uses_capturing_range(p, p.position, to) {
++                hit.extend(b.pieces_between(p.position, to));
++            }
++            for q in hit {
++                let v = material_piece_value(&q, w);
++                if q.color == p.color {
++                    s.own += v;
++                } else {
++                    s.enemy += v;
++                    s.big = s.big.max(v);
++                }
++            }
++            s
++        })
++        .collect()
++}
++fn moved(b: &Board, p: &Piece, to: Position) -> Board {
++    let mut b = b.clone();
++    let between: Vec<Position> = if MovementConfig::uses_capturing_range(p, p.position, to) {
++        b.pieces_between(p.position, to)
++            .map(|q| q.position)
++            .collect()
++    } else {
++        vec![]
++    };
++    for q in between {
++        b.remove_piece(q);
++    }
++    b.remove_piece(p.position);
++    b.remove_piece(to);
++    let mut p = *p;
++    p.position = to;
++    b.place_piece(p);
++    b
++}
++fn general_features(b: &Board, p: &Piece, w: &EvalWeights) -> [f32; GF.len()] {
++    let foe = p.color.opposite();
++    let price = material_piece_value(p, w);
++    let mut f = [0f32; GF.len()];
++    f[0] = rank_of(p);
++    f[1] = f32::from(p.position.file());
++    f[2] = f32::from(u8::from(b.is_position_attacked_by_color(p.position, foe)));
++    f[3] = f32::from(u8::from(
++        b.is_position_attacked_by_color(p.position, p.color),
++    ));
++    let mut dirs: HashMap<(i16, i16), [f32; 3]> = HashMap::new();
++    let mut nexts = vec![];
++    for s in sweeps(b, p, w) {
++        let net = s.enemy - s.own;
++        let d = (
++            (i16::from(s.to.file()) - i16::from(p.position.file())).signum(),
++            (i16::from(s.to.rank()) - i16::from(p.position.rank())).signum(),
++        );
++        let after = moved(b, p, s.to);
++        let safe = !after.is_position_attacked_by_color(s.to, foe);
++        let e = dirs.entry(d).or_default();
++        e[0] = e[0].max(s.enemy);
++        e[1] = e[1].max(s.own);
++        f[8] = f[8].max(net);
++        f[26] = f[26].max(net - if safe { 0. } else { price });
++        if s.enemy == 0. && s.own == 0. {
++            f[4] += 1.;
++        }
++        if safe {
++            f[9] = f[9].max(net);
++            e[2] = e[2].max(net);
++            if s.big >= 240. && net >= 240. {
++                f[23] = 1.;
++            }
++            if s.enemy == 0. && s.own == 0. {
++                f[5] += 1.;
++                let mut q = *p;
++                q.position = s.to;
++                let best = sweeps(&after, &q, w)
++                    .into_iter()
++                    .filter(|t| t.enemy - t.own >= 20.)
++                    .filter(|t| !after.is_position_attacked_by_color(t.to, foe))
++                    .map(|t| t.enemy - t.own)
++                    .fold(0., f32::max);
++                nexts.push(best);
++            }
++        }
++    }
++    for e in dirs.values() {
++        f[6] += e[0];
++        f[7] += e[1];
++        f[10] += f32::from(u8::from(e[2] >= 20.));
++        f[11] += e[2];
++    }
++    f[12] = nexts.iter().copied().fold(0., f32::max);
++    f[13] = nexts.iter().sum::<f32>() / nexts.len().max(1) as f32;
++    f[14] = nexts.iter().filter(|v| **v >= 100.).count() as f32;
++    for (i, c) in [p.color, foe].into_iter().enumerate() {
++        let side = b.pieces_by_color(c);
++        f[15 + i] = side.len() as f32;
++        for q in side {
++            let v = material_piece_value(q, w);
++            f[17 + i] += f32::from(u8::from(q.piece_type == PieceType::GreatGeneral));
++            f[19 + i] += if v >= 240. && !q.piece_type.is_royal() {
++                v
++            } else {
++                0.
++            };
++            f[21 + i] += if v < 240. { v } else { 0. };
++            f[24 + i] += f32::from(u8::from(q.piece_type.is_royal()));
++        }
++    }
++    f
++}
++fn is_general(p: &Piece) -> bool {
++    matches!(
++        p.piece_type,
++        PieceType::GreatGeneral | PieceType::ViceGeneral
++    )
++}
++/// Every living general on every STRIDE-th board. `uid` is its square at the start.
++fn gfeat(judge: &str, path: &str, stride: usize) {
++    let w = weights(judge);
++    let mut out = BufWriter::new(std::io::stdout());
++    writeln!(
++        out,
++        "slot,turn,mover,color,piece,uid,lead,walk,pieces,{}",
++        GF.join(",")
++    )
++    .unwrap();
++    for (slot, r) in games(path) {
++        let mut s = replay_to_ply(&r, 0).unwrap();
++        let mut uid: Vec<usize> = (0..1296).collect();
++        let offset = slot.parse::<usize>().unwrap() * 7 % stride;
++        for i in 0..r.moves.len() {
++            if i % stride == offset {
++                let b = s.get_board();
++                for c in SIDES {
++                    for p in b.pieces_by_color(c).iter().filter(|p| is_general(p)) {
++                        let f = general_features(b, p, &w)
++                            .map(|v| format!("{v:.1}"))
++                            .join(",");
++                        writeln!(
++                            out,
++                            "{slot},{},{:?},{c:?},{:?},{},{:.0},{:.0},{},{f}",
++                            i + 1,
++                            s.get_current_turn(),
++                            p.piece_type,
++                            uid[p.position.to_index()],
++                            lead(&s, &w),
++                            walk(&s, &w),
++                            count(&s),
++                        )
++                        .unwrap();
++                    }
++                }
++            }
++            let mv = recorded(&r, i);
++            let (from, to) = (mv.from.to_index(), mv.to.to_index());
++            s.apply_recorded_move(mv, r.rules_version);
++            uid[to] = uid[from];
++        }
++    }
++}
++
++/// Randomized placement and removal of one general. Every arm starts from the same board:
++/// `stay`, `gone` and ARMS uniformly drawn empty squares its enemy does not attack.
++/// Reports the change of the owner's lead (prices plus walking credit) from the ORIGINAL board.
++fn garms(
++    judge: &str,
++    path: &str,
++    wanted: &Wanted,
++    model: &str,
++    ms: u64,
++    plies: usize,
++    arms: usize,
++) {
++    let w = weights(judge);
++    let p = player(model);
++    // LAB_PIECE=vice studies Vice Generals instead of Great Generals.
++    let kind = if std::env::var("LAB_PIECE").is_ok_and(|v| v == "vice") {
++        PieceType::ViceGeneral
++    } else {
++        PieceType::GreatGeneral
++    };
++    print!(
++        "slot,turn,mover,owner,piece,arm,to,lead,depth,end,alive,took,{}",
++        GF.join(",")
++    );
++    for h in HORIZONS.iter().filter(|h| **h <= plies) {
++        print!(",d{h}");
++    }
++    println!();
++    for (slot, r) in games(path) {
++        for turn in wanted.get(&slot).into_iter().flatten() {
++            let root = replay_to_ply(&r, turn - 1).unwrap();
++            let seed =
++                0x9e37_79b9_7f4a_7c15 ^ ((slot.parse::<u64>().unwrap() << 20) + *turn as u64);
++            let mut rng = Rng(seed);
++            for _ in 0..5 {
++                rng.unit();
++            }
++            let b = root.get_board();
++            let mut all: Vec<Piece> = SIDES
++                .iter()
++                .flat_map(|c| b.pieces_by_color(*c).to_vec())
++                .filter(|q| q.piece_type == kind)
++                .collect();
++            all.sort_by_key(|q| q.position.to_index());
++            if all.is_empty() {
++                continue;
++            }
++            let g = all[(rng.unit() * all.len() as f64) as usize];
++            let mut empty: Vec<Position> = (0..1296)
++                .map(|i| Position::from_index(i).unwrap())
++                .filter(|q| b.is_empty(*q))
++                .collect();
++            rng.shuffle(&mut empty);
++            let base = (lead(&root, &w) + walk(&root, &w))
++                * if g.color == Color::Black { 1. } else { -1. };
++            let mut boards = vec![("stay", Some(g.position), root.clone())];
++            let mut s = root.clone();
++            s.get_board_mut().remove_piece(g.position);
++            boards.push(("gone", None, s));
++            for to in empty {
++                if boards.len() == arms + 2 {
++                    break;
++                }
++                let mut s = root.clone();
++                {
++                    let mut bm = s.get_board_mut();
++                    bm.remove_piece(g.position);
++                    let mut q = g;
++                    q.position = to;
++                    bm.place_piece(q);
++                }
++                if !s
++                    .get_board()
++                    .is_position_attacked_by_color(to, g.color.opposite())
++                {
++                    boards.push(("move", Some(to), s));
++                }
++            }
++            let sign = if g.color == Color::Black { 1. } else { -1. };
++            for (arm, at, start) in boards {
++                let f = at.map_or([0.; GF.len()], |q| {
++                    general_features(
++                        start.get_board(),
++                        &start.get_board().get_piece(q).unwrap(),
++                        &w,
++                    )
++                });
++                let mut s = start;
++                let mut at = at;
++                let (mut took, mut depth, mut n) = (0f32, 0, 0);
++                let mut cells = String::new();
++                // The same clock jitter for each arm.
++                let mut rng = Rng(seed ^ 0x5555);
++                for ply in 1..=plies {
++                    let (mover, before) = (s.get_current_turn(), lead(&s, &w));
++                    if !over(&s) {
++                        let t = (ms as f64 * (0.6 + 0.8 * rng.unit())) as u64;
++                        let found = search(&p, &s, 12, Some(t.max(1)));
++                        if let Some(mv) = found
++                            .best_move
++                            .or_else(|| s.generate_legal_moves().into_iter().next())
++                        {
++                            depth += found.completed_depth;
++                            n += 1;
++                            let (from, to) = (mv.from, mv.to);
++                            s.make_move(mv);
++                            if let Some(q) = at {
++                                if q == from && mover == g.color {
++                                    at = Some(to);
++                                    took += (lead(&s, &w) - before) * sign;
++                                }
++                                let q = at.unwrap();
++                                let still = s.get_board().get_piece(q).is_some_and(|x| {
++                                    x.color == g.color && x.piece_type == kind
++                                });
++                                if !still {
++                                    at = None;
++                                }
++                            }
++                        }
++                    }
++                    if HORIZONS.contains(&ply) {
++                        cells += &format!(",{:.0}", (lead(&s, &w) + walk(&s, &w)) * sign - base);
++                    }
++                }
++                let end = s
++                    .get_winner()
++                    .map_or(0, |c| if c == g.color { 1 } else { -1 });
++                println!(
++                    "{slot},{turn},{:?},{:?},{:?},{arm},{},{base:.0},{:.2},{end},{},{took:.0},{}{cells}",
++                    root.get_current_turn(), g.color, g.piece_type,
++                    if arm == "gone" { -1 } else { f[1] as i32 + 36 * f[0] as i32 },
++                    depth as f32 / n.max(1) as f32,
++                    u8::from(at.is_some()),
++                    f.map(|v| format!("{v:.1}")).join(","),
++                );
++            }
++            std::io::stdout().flush().unwrap();
++        }
++    }
++}
++
++/// Was this trade of a Great General right? From the board before a recorded move, play the
++/// recorded move or the choice of HOARD (a dearer Great General), then let MODEL play both sides.
++/// Leads exclude Great Generals, whose numbers are given apart, so any price can be tried later.
++#[allow(clippy::too_many_arguments)]
++fn trade(
++    judge: &str,
++    path: &str,
++    wanted: &Wanted,
++    model: &str,
++    hoard: &str,
++    root_ms: u64,
++    ms: u64,
++    plies: usize,
++) {
++    let w = weights(judge);
++    let gg = w.piece_value(PieceType::GreatGeneral);
++    let (p, h) = (player(model), player(hoard));
++    print!("slot,turn,owner,arm,move,same,mover,captured,lead0,gg0,pieces,depth,end");
++    for k in HORIZONS {
++        print!(",l{k},g{k}");
++    }
++    println!();
++    let view = |s: &GameState, us: Color| {
++        let n = |c| {
++            let side = s.get_board().pieces_by_color(c);
++            side.iter()
++                .filter(|q| q.piece_type == PieceType::GreatGeneral)
++                .count() as f32
++        };
++        let g = n(us) - n(us.opposite());
++        let sign = if us == Color::Black { 1. } else { -1. };
++        ((lead(s, &w) + walk(s, &w)) * sign - g * gg, g)
++    };
++    for (slot, r) in games(path) {
++        for turn in wanted.get(&slot).into_iter().flatten() {
++            let root = replay_to_ply(&r, turn - 1).unwrap();
++            let us = root.get_current_turn();
++            let first = recorded(&r, turn - 1);
++            let Some(second) = search(&h, &root, 12, Some(root_ms)).best_move else {
++                continue;
++            };
++            let same = second == first;
++            let (l0, g0) = view(&root, us);
++            for (arm, mv) in [("played", first), ("other", second)] {
++                let mut s = root.clone();
++                let mover = s.get_board().get_piece(mv.from).unwrap().piece_type;
++                let text = move_encode(&mv);
++                s.make_move(mv);
++                let took = view(&s, us).0 - l0;
++                let mut rng =
++                    Rng(0x9e37_79b9_7f4a_7c15
++                        ^ ((slot.parse::<u64>().unwrap() << 20) + *turn as u64));
++                for _ in 0..5 {
++                    rng.unit();
++                }
++                let (mut depth, mut n) = (0, 0);
++                let mut cells = String::new();
++                for ply in 1..=if same { 0 } else { plies } {
++                    if let Some(d) = step(&p, &mut s, ms, &mut rng) {
++                        depth += d;
++                        n += 1;
++                    }
++                    if HORIZONS.contains(&ply) {
++                        let (l, g) = view(&s, us);
++                        cells += &format!(",{l:.0},{g}");
++                    }
++                }
++                let end = s.get_winner().map_or(0, |c| if c == us { 1 } else { -1 });
++                println!(
++                    "{slot},{turn},{us:?},{arm},\"{text}\",{},{mover:?},{took:.0},{l0:.0},{g0},{},{:.2},{end}{cells}",
++                    u8::from(same), count(&root), depth as f32 / n.max(1) as f32,
++                );
++            }
++            std::io::stdout().flush().unwrap();
++        }
++    }
++}
++
++/// The defender's back rank as a landing strip: how many of its 36 squares it cannot recapture on,
++/// and what a Great General arriving there along a file or diagonal could sweep.
++/// Returns [holes, exposed, best, holes in the row above]. `exposed` sums, over holes, the best net
++/// sweep of the last 12 squares of the three lines into the hole.
++fn back_rank(b: &Board, defender: Color, w: &EvalWeights) -> [f32; 4] {
++    let mut b = b.clone();
++    let mut out = [0f32; 4];
++    for row in 0..2i16 {
++        for x in 0..36i16 {
++            let (y, up) = if defender == Color::Black {
++                (row, 1)
++            } else {
++                (35 - row, -1)
++            };
++            let at = Position::new(x as u8, y as u8).unwrap();
++            let here = b.get_piece(at);
++            if here.is_some_and(|p| p.color == defender) {
++                b.remove_piece(at);
++            }
++            let hole = !b.is_position_attacked_by_color(at, defender);
++            if let Some(p) = here {
++                b.place_piece(p);
++            }
++            let blocks =
++                |p: &Piece| p.piece_type.is_royal() || p.piece_type == PieceType::GreatGeneral;
++            if !hole || here.is_some_and(|p| blocks(&p) || p.color != defender) {
++                continue;
++            }
++            if row == 1 {
++                out[3] += 1.;
++                continue;
++            }
++            out[0] += 1.;
++            let mut best = 0f32;
++            for dx in -1..=1 {
++                let mut sum = here.map_or(0., |p| material_piece_value(&p, w));
++                for k in 1..=12 {
++                    let (x, y) = (x + dx * k, y + up * k);
++                    if !(0..36).contains(&x) {
++                        break;
++                    }
++                    if let Some(p) = b.get_piece(Position::new(x as u8, y as u8).unwrap()) {
++                        if blocks(&p) {
++                            break;
++                        }
++                        let v = material_piece_value(&p, w);
++                        sum += if p.color == defender { v } else { -v };
++                    }
++                    best = best.max(sum);
++                }
++            }
++            out[1] += best;
++            out[2] = out[2].max(best);
++        }
++    }
++    out
++}
++fn holes(judge: &str, path: &str, stride: usize) {
++    let w = weights(judge);
++    let mut out = BufWriter::new(std::io::stdout());
++    writeln!(out, "slot,turn,color,holes,exposed,best_hole,holes2").unwrap();
++    sample(path, stride, |slot, turn, s| {
++        for c in SIDES {
++            let f = back_rank(s.get_board(), c, &w)
++                .map(|v| format!("{v:.0}"))
++                .join(",");
++            writeln!(out, "{slot},{turn},{c:?},{f}").unwrap();
++        }
++    });
++}
++
++/// Do we overlook moves of our own Great Generals? On boards where the side to move has one, the
++/// agent chooses a move in MS. Then every general move gets a depth SCAN search of its reply, and the
++/// best one and the choice are searched again, two plies deeper, by the same agent.
++fn overlook(judge: &str, path: &str, wanted: &Wanted, model: &str, ms: u64, scan: u32) {
++    let w = weights(judge);
++    let p = player(model);
++    println!("slot,turn,generals,moves,choice,choice_general,best,net,safe,same,scan_choice,scan_best,deep_choice,deep_best");
++    for (slot, r) in games(path) {
++        for turn in wanted.get(&slot).into_iter().flatten() {
++            let s = replay_to_ply(&r, turn - 1).unwrap();
++            let us = s.get_current_turn();
++            let b = s.get_board();
++            let is_gg = |at: Position| {
++                b.get_piece(at)
++                    .is_some_and(|q| q.piece_type == PieceType::GreatGeneral)
++            };
++            let moves: Vec<Move> = s
++                .generate_legal_moves()
++                .into_iter()
++                .filter(|m| is_gg(m.from))
++                .collect();
++            let Some(choice) = search(&p, &s, 12, Some(ms)).best_move else {
++                continue;
++            };
++            let after = |mv: &Move, depth: u32| {
++                let mut c = s.clone();
++                c.make_move(mv.clone());
++                match c.get_winner() {
++                    Some(x) if x == us => 100_000,
++                    Some(_) => -100_000,
++                    None => (-search(&p, &c, depth, None).score).clamp(-100_000, 100_000),
++                }
++            };
++            let Some((score, best)) = moves
++                .iter()
++                .map(|m| (after(m, scan), m))
++                .max_by_key(|(v, _)| *v)
++            else {
++                continue;
++            };
++            let g = b.get_piece(best.from).unwrap();
++            let sweep = sweeps(b, &g, &w)
++                .into_iter()
++                .find(|x| x.to == best.to)
++                .unwrap();
++            let safe = !moved(b, &g, best.to).is_position_attacked_by_color(best.to, us.opposite());
++            let same = *best == choice;
++            let (dc, db) = if same {
++                (0, 0)
++            } else {
++                (after(&choice, scan + 2), after(best, scan + 2))
++            };
++            println!(
++                "{slot},{turn},{},{},\"{}\",{},\"{}\",{:.0},{},{},{},{score},{dc},{db}",
++                b.pieces_by_color(us)
++                    .iter()
++                    .filter(|q| q.piece_type == PieceType::GreatGeneral)
++                    .count(),
++                moves.len(),
++                move_encode(&choice),
++                u8::from(is_gg(choice.from)),
++                move_encode(best),
++                sweep.enemy - sweep.own,
++                u8::from(safe),
++                u8::from(same),
++                after(&choice, scan),
++            );
++            std::io::stdout().flush().unwrap();
++        }
++    }
++}
++
++/// Does the static score miss sweeps that are ready? On every wanted board: the static score, the best
++/// sweep of each side, the score of a search to DEPTH, and its first move.
++fn ready(path: &str, wanted: &Wanted, model: &str, depth: u32) {
++    let p = player(model);
++    let w = weights(model);
++    println!("slot,turn,pieces,mate,static,gg_us,gg_them,us,them,score,piece,net");
++    for (slot, r) in games(path) {
++        for turn in wanted.get(&slot).into_iter().flatten() {
++            let s = replay_to_ply(&r, turn - 1).unwrap();
++            let (us, b) = (s.get_current_turn(), s.get_board());
++            let found = search(&p, &s, depth, None);
++            let Some(mv) = found.best_move else { continue };
++            let g = b.get_piece(mv.from).unwrap();
++            let net = sweeps(b, &g, &w)
++                .into_iter()
++                .find(|x| x.to == mv.to)
++                .map_or(0., |x| x.enemy - x.own);
++            let best = |c, only| lab::best_sweep(b, c, &w, only);
++            println!(
++                "{slot},{turn},{},{},{},{:.0},{:.0},{:.0},{:.0},{},{:?},{net:.0}",
++                count(&s),
++                u8::from(found.score.abs() > 100_000),
++                found.static_eval,
++                best(us, true),
++                best(us.opposite(), true),
++                best(us, false),
++                best(us.opposite(), false),
++                found.score,
++                g.piece_type,
++            );
++        }
++    }
++}
++
++/// What could a better static score see? For every wanted board and each side, mover first: the three
++/// best net captures by different pieces, the same for range capturers alone, and the general features.
++fn leaf(judge: &str, path: &str, wanted: &Wanted) {
++    let w = weights(judge);
++    print!("slot,turn");
++    for side in ["us", "them"] {
++        print!(",{side}_a1,{side}_a2,{side}_a3,{side}_r1,{side}_r2");
++        for n in NAMES {
++            print!(",{side}_{n}");
++        }
++    }
++    for side in ["us", "them"] {
++        for n in ["sweep", "multi", "simple", "simple240", "simple100", "rest100", "rest240"] {
++            print!(",{side}_{n}");
++        }
++    }
++    println!();
++    for (slot, r) in games(path) {
++        for turn in wanted.get(&slot).into_iter().flatten() {
++            let s = replay_to_ply(&r, turn - 1).unwrap();
++            let states = both(&s);
++            let f = features(&states, &w);
++            let i = usize::from(s.get_current_turn() == Color::White);
++            print!("{slot},{turn}");
++            let mut extra = vec![];
++            for k in [i, 1 - i] {
++                // Best safe capture by kind: sweeps, multi-leg, simple; and by the landing victim's price.
++                let mut kinds = [0f32; 7];
++                let b = s.get_board();
++                for (sum, g, mv) in taikyoku_shogi::search::capture_landings(&s, &w, SIDES[k]) {
++                    use taikyoku_shogi::move_simulation::{simulate_move, BoardLike};
++                    let price = material_piece_value(&g, &w);
++                    if simulate_move(b, &mv, &g).is_position_attacked_by_color(mv.to, SIDES[1 - k]) && sum <= price {
++                        continue;
++                    }
++                    let held = simulate_move(b, &mv, &g).is_position_attacked_by_color(mv.to, SIDES[1 - k]);
++                    let v = (sum - if held { price } else { 0. }).min(900.);
++                    let victim = b.get_piece(mv.to).map_or(0., |p| material_piece_value(&p, &w));
++                    let sweep = MovementConfig::uses_capturing_range(&g, mv.from, mv.to);
++                    let multi = mv.is_two_step() || mv.is_free_eagle();
++                    let hits = [
++                        sweep,
++                        multi,
++                        !sweep && !multi,
++                        !sweep && !multi && victim >= 240.,
++                        !sweep && !multi && victim >= 100.,
++                        !sweep && victim >= 100.,
++                        !sweep && victim >= 240.,
++                    ];
++                    for (e, hit) in kinds.iter_mut().zip(hits) {
++                        if hit {
++                            *e = e.max(v);
++                        }
++                    }
++                }
++                extra.extend(kinds);
++                let mut best: HashMap<Position, f32> = HashMap::new();
++                for mv in states[k].generate_legal_moves() {
++                    let mut v = net_take(&states[k], &w, &mv);
++                    // net_take calls every capture on an enemy square safe. Look after the move.
++                    let b = s.get_board();
++                    let foe = SIDES[1 - k];
++                    if v > 0. && b.get_piece(mv.to).is_some_and(|p| p.color == foe) {
++                        let g = b.get_piece(mv.from).unwrap();
++                        let after = taikyoku_shogi::move_simulation::simulate_move(b, &mv, &g);
++                        use taikyoku_shogi::move_simulation::BoardLike;
++                        if after.is_position_attacked_by_color(mv.to, foe) {
++                            v -= material_piece_value(&g, &w);
++                        }
++                    }
++                    let e = best.entry(mv.from).or_default();
++                    *e = e.max(v);
++                }
++                let top = |ranged: bool, n: usize| {
++                    let mut v: Vec<f32> = best
++                        .iter()
++                        .filter(|(at, _)| {
++                            let p = s.get_board().get_piece(**at).unwrap();
++                            !ranged || matches!(p.piece_type, PieceType::GreatGeneral | PieceType::ViceGeneral | PieceType::FlyingGeneral | PieceType::FlyingCrocodile | PieceType::BishopGeneral | PieceType::FierceDragon)
++                        })
++                        .map(|(_, v)| *v)
++                        .collect();
++                    v.sort_by(|a, b| b.total_cmp(a));
++                    v.resize(n, 0.);
++                    v
++                };
++                for v in top(false, 3).into_iter().chain(top(true, 2)).chain(f[k]) {
++                    print!(",{v:.0}");
++                }
++            }
++            for v in extra {
++                print!(",{v:.0}");
++            }
++            println!();
++        }
++    }
++}
++
++/// What refutes a choice? WANTED holds `slot turn move`. Searches the reply to that move to DEPTH.
++fn refute(path: &str, wanted: &str, model: &str, depth: u32) {
++    let p = player(model);
++    let w = weights(model);
++    let mut moves: HashMap<String, Vec<(usize, String)>> = HashMap::new();
++    for l in std::fs::read_to_string(wanted).unwrap().lines() {
++        let mut x = l.split_whitespace().map(str::to_string);
++        let (s, t, m) = (x.next().unwrap(), x.next().unwrap(), x.next().unwrap());
++        moves.entry(s).or_default().push((t.parse().unwrap(), m));
++    }
++    println!("slot,turn,mover,own_take,sweep_before,sweep_after,ours_after,static,score,reply,reply_take,lands_on_us");
++    for (slot, r) in games(path) {
++        for (turn, m) in moves.get(&slot).into_iter().flatten() {
++            let mut s = replay_to_ply(&r, turn - 1).unwrap();
++            let us = s.get_current_turn();
++            let mv = s
++                .generate_legal_moves()
++                .into_iter()
++                .find(|x| move_encode(x) == *m)
++                .unwrap();
++            let sign = if us == Color::Black { 1. } else { -1. };
++            let before = lab::best_sweep(s.get_board(), us.opposite(), &w, false);
++            let mover = s.get_board().get_piece(mv.from).unwrap().piece_type;
++            let l0 = lead(&s, &w) * sign;
++            let landing = mv.to;
++            s.make_move(mv);
++            if s.get_winner().is_some() {
++                continue;
++            }
++            let l1 = lead(&s, &w) * sign;
++            let after = lab::best_sweep(s.get_board(), us.opposite(), &w, false);
++            let ours = lab::best_sweep(s.get_board(), us, &w, false);
++            let found = search(&p, &s, depth, None);
++            let Some(rep) = found.best_move else { continue };
++            let q = s.get_board().get_piece(rep.from).unwrap().piece_type;
++            let hits = rep.to == landing;
++            s.make_move(rep);
++            println!(
++                "{slot},{turn},{mover:?},{:.0},{before:.0},{after:.0},{ours:.0},{},{},{q:?},{:.0},{}",
++                l1 - l0,
++                -found.static_eval,
++                -found.score,
++                l1 - lead(&s, &w) * sign,
++                u8::from(hits),
++            );
++        }
++    }
++}
++
++/// Two agents choose in MS on boards where the side to move has a Great General. JUDGE searches the
++/// reply to each choice at DEPTH.
++fn versus(judge: &str, path: &str, wanted: &Wanted, models: [&str; 2], ms: u64, depth: u32) {
++    let j = player(judge);
++    let agents = models.map(player);
++    println!("slot,turn,a,b,general_a,general_b,depth_a,depth_b,value_a,value_b");
++    for (slot, r) in games(path) {
++        for turn in wanted.get(&slot).into_iter().flatten() {
++            let s = replay_to_ply(&r, turn - 1).unwrap();
++            let us = s.get_current_turn();
++            let found = [0, 1].map(|i| search(&agents[i], &s, 12, Some(ms)));
++            let [Some(a), Some(b)] = found.each_ref().map(|f| f.best_move.clone()) else {
++                continue;
++            };
++            let value = |mv: &Move| {
++                let mut c = s.clone();
++                c.make_move(mv.clone());
++                match c.get_winner() {
++                    Some(x) if x == us => 100_000,
++                    Some(_) => -100_000,
++                    None => (-search(&j, &c, depth, None).score).clamp(-100_000, 100_000),
++                }
++            };
++            let general = |m: &Move| {
++                u8::from(
++                    s.get_board().get_piece(m.from).unwrap().piece_type == PieceType::GreatGeneral,
++                )
++            };
++            let (x, y) = if a == b {
++                (0, 0)
++            } else {
++                (value(&a), value(&b))
++            };
++            println!(
++                "{slot},{turn},\"{}\",\"{}\",{},{},{},{},{x},{y}",
++                move_encode(&a),
++                move_encode(&b),
++                general(&a),
++                general(&b),
++                found[0].completed_depth,
++                found[1].completed_depth,
++            );
++            std::io::stdout().flush().unwrap();
++        }
++    }
++}
++
++fn main() {
++    let args: Vec<String> = std::env::args().skip(1).collect();
++    let args: Vec<&str> = args.iter().map(String::as_str).collect();
++    let int = |s: &str| s.parse::<usize>().unwrap();
++    match args[..] {
++        ["track", judge, games] => track(judge, games),
++        ["dump", judge, net, games, stride] => dump(judge, net, games, int(stride)),
++        ["squares", games, stride, out] => squares(games, int(stride), out),
++        ["swap", judge, games, wanted, model, ms, plies, reps] => swap(
++            judge,
++            games,
++            &positions(wanted),
++            model,
++            int(ms) as u64,
++            int(plies),
++            int(reps),
++        ),
++        ["sums", net, games, stride, out] => sums(net, games, int(stride), out),
++        ["table", net, readout, out] => table(net, readout, out),
++        ["deltas", net, games, stride, out] => deltas(net, games, int(stride), out),
++        ["search", model, games, wanted, depth, ms] => choose(
++            model,
++            games,
++            &positions(wanted),
++            int(depth) as u32,
++            int(ms) as u64,
++        ),
++        ["stakes", truth, depth, other, shallow, games, wanted] => stakes(
++            truth,
++            int(depth) as u32,
++            other,
++            int(shallow) as u32,
++            games,
++            &positions(wanted),
++        ),
++        ["playout", judge, games, wanted, black, white, ms, plies, reps] => playout(
++            judge,
++            games,
++            &positions(wanted),
++            [black, white],
++            int(ms) as u64,
++            int(plies),
++            int(reps),
++        ),
++        ["holes", judge, games, stride] => holes(judge, games, int(stride)),
++        ["overlook", judge, games, wanted, model, ms, scan] => overlook(
++            judge,
++            games,
++            &positions(wanted),
++            model,
++            int(ms) as u64,
++            int(scan) as u32,
++        ),
++        ["versus", judge, games, wanted, a, b, ms, depth] => versus(
++            judge,
++            games,
++            &positions(wanted),
++            [a, b],
++            int(ms) as u64,
++            int(depth) as u32,
++        ),
++        ["gfeat", judge, games, stride] => gfeat(judge, games, int(stride)),
++        ["garms", judge, games, wanted, model, ms, plies, arms] => garms(
++            judge,
++            games,
++            &positions(wanted),
++            model,
++            int(ms) as u64,
++            int(plies),
++            int(arms),
++        ),
++        ["trade", judge, games, wanted, model, hoard, root_ms, ms, plies] => trade(
++            judge,
++            games,
++            &positions(wanted),
++            model,
++            hoard,
++            int(root_ms) as u64,
++            int(ms) as u64,
++            int(plies),
++        ),
++        ["ready", games, wanted, model, depth] => {
++            ready(games, &positions(wanted), model, int(depth) as u32)
++        }
++        ["leaf", judge, games, wanted] => leaf(judge, games, &positions(wanted)),
++        ["refute", games, wanted, model, depth] => refute(games, wanted, model, int(depth) as u32),
++        ["match", judge, jobs] => play(judge, jobs),
++        _ => panic!("see the header of src/bin/value_lab.rs"),
++    }
++}
+diff --git a/src/board/lines.rs b/src/board/lines.rs
+index 51573de..2a6afc1 100644
+--- a/src/board/lines.rs
++++ b/src/board/lines.rs
+@@ -297,11 +297,7 @@ impl super::Board {
+     /// Pieces strictly between two aligned squares, nearest to `from` first.
+     /// Empty if the squares are equal or not aligned.
+     #[inline]
+-    pub(crate) fn pieces_between(
+-        &self,
+-        from: Position,
+-        to: Position,
+-    ) -> impl Iterator<Item = Piece> + '_ {
++    pub fn pieces_between(&self, from: Position, to: Position) -> impl Iterator<Item = Piece> + '_ {
+         let distance = from
+             .file()
+             .abs_diff(to.file())
+diff --git a/src/eval.rs b/src/eval.rs
+index c838595..432845d 100644
+--- a/src/eval.rs
++++ b/src/eval.rs
+@@ -1,5 +1,6 @@
+ //! Static evaluation and versioned weight checkpoints for the alpha-beta agent.
+ 
++pub mod lab;
+ pub mod royal_probes;
+ pub mod v10;
+ pub mod v9;
+@@ -1061,6 +1062,9 @@ pub struct EvalWeights {
+     /// V10 and v8x5 trials on residual P01 checkpoints only.
+     #[serde(default, skip_serializing_if = "Option::is_none")]
+     pub v10: Option<v10::Trial>,
++    /// Lab: network scale and piece-square tables.
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    pub lab: Option<lab::Lab>,
+     /// V9 experiments: optional strategic evaluator. The ordinary piece table stays tactical.
+     #[serde(default, skip_serializing_if = "Option::is_none")]
+     pub v9: Option<Box<v9::Model>>,
+@@ -1385,6 +1389,7 @@ impl EvalWeights {
+             nnue_runtime: None,
+             v9: None,
+             v10: None,
++            lab: None,
+             policy_v1: None,
+             v8_hang: None,
+             v8_threat_floor: None,
+@@ -1503,7 +1508,11 @@ impl EvalCheckpoint {
+         {
+             return Err("v10 requires a residual P01 parent without v9 terms".into());
+         }
+-        if let Some(d) = &cp.weights.nnue {
++        if let Some(l) = cp.weights.lab.as_mut() {
++            l.load(path.as_ref())?;
++        }
++        let off = cp.weights.lab.as_ref().is_some_and(|l| l.net == 0.);
++        if let Some(d) = cp.weights.nnue.as_ref().filter(|_| !off) {
+             if cp.weights.v9.is_some() && d.output_mode != crate::nnue::OutputMode::Residual {
+                 return Err("v9 requires a residual network or no network".into());
+             }
+@@ -1543,6 +1552,7 @@ fn color_idx(color: Color) -> usize {
+ pub struct EvalInc {
+     v9: v9::Accumulator,
+     v10: [i32; 2],
++    lab: [i32; 4],
+     weight_seed: u64,
+     /// Whether `pst` and `undev` are kept. A bound network never reads them.
+     positional: bool,
+@@ -1565,9 +1575,10 @@ impl EvalInc {
+     pub fn from_board(board: &Board, weights: &EvalWeights) -> Self {
+         let mut inc = Self {
+             weight_seed: weights.weight_seed,
+-            positional: weights.nnue_runtime.is_none(),
++            positional: weights.nnue_runtime.is_none() && weights.lab.is_none(),
+             v9: v9::Accumulator::default(),
+             v10: [0; 2],
++            lab: [0; 4],
+             mat: [0.0; 2],
+             pst: [0.0; 2],
+             undev: [0.0; 2],
+@@ -1587,10 +1598,15 @@ impl EvalInc {
+             + weights
+                 .v10
+                 .map_or(0., |t| t.score(board, weights, self.v10))
++            + weights
++                .lab
++                .as_ref()
++                .map_or(0., |l| l.score(board, weights, self.lab))
+     }
+ 
+     pub fn matches(&self, weights: &EvalWeights) -> bool {
+-        self.weight_seed == weights.weight_seed && self.positional == weights.nnue_runtime.is_none()
++        self.weight_seed == weights.weight_seed
++            && self.positional == (weights.nnue_runtime.is_none() && weights.lab.is_none())
+     }
+ 
+     fn add(&mut self, piece: &Piece, weights: &EvalWeights) {
+@@ -1602,6 +1618,11 @@ impl EvalInc {
+         if let Some(trial) = weights.v10 {
+             self.v10[i] += trial.contribution(piece, weights);
+         }
++        if let Some(l) = &weights.lab {
++            let [early, late] = l.contribution(piece);
++            self.lab[i] += early;
++            self.lab[i + 2] += late;
++        }
+         self.mat[i] += material_piece_value(piece, weights);
+         if self.positional {
+             self.pst[i] += rank_pst_excess(piece, weights);
+@@ -1623,6 +1644,11 @@ impl EvalInc {
+         if let Some(trial) = weights.v10 {
+             self.v10[i] -= trial.contribution(piece, weights);
+         }
++        if let Some(l) = &weights.lab {
++            let [early, late] = l.contribution(piece);
++            self.lab[i] -= early;
++            self.lab[i + 2] -= late;
++        }
+         self.mat[i] -= material_piece_value(piece, weights);
+         if self.positional {
+             self.pst[i] -= rank_pst_excess(piece, weights);
+@@ -1693,6 +1719,15 @@ pub fn evaluate_with_ply(state: &GameState, weights: &EvalWeights, ply: usize) -
+         });
+         return (signed + residual).clamp(-weights.mate_score / 2, weights.mate_score / 2);
+     }
++    if let (Some(lab), None) = (&weights.lab, &weights.nnue_runtime) {
++        let v = state
++            .eval_inc()
++            .filter(|i| i.matches(weights))
++            .map(|i| i.neural_baseline(state.get_board(), weights))
++            .unwrap_or_else(|| neural_baseline_fresh(state.get_board(), weights))
++            .round() as i32;
++        return if stm == Color::Black { v } else { -v } + lab.to_move(state.get_board());
++    }
+     if let Some(net) = &weights.nnue_runtime {
+         let fresh;
+         let acc = if let Some(a) = state.nnue.as_ref().filter(|a| a.matches(net)) {
+@@ -1714,7 +1749,13 @@ pub fn evaluate_with_ply(state: &GameState, weights: &EvalWeights, ply: usize) -
+             -material
+         };
+         return (signed.round() as i32
+-            + acc.scaled_residual(stm, weights.v10.map_or(1., v10::Trial::residual_multiplier)))
++            + acc.scaled_residual(
++                stm,
++                weights.lab.as_ref().map_or_else(
++                    || weights.v10.map_or(1., v10::Trial::residual_multiplier),
++                    |l| l.net,
++                ),
++            ))
+         .clamp(-weights.mate_score / 2, weights.mate_score / 2);
+     }
+     assert!(
+diff --git a/src/eval/lab.rs b/src/eval/lab.rs
+new file mode 100644
+index 0000000..438d57d
+--- /dev/null
++++ b/src/eval/lab.rs
+@@ -0,0 +1,263 @@
++//! Lab only: scale the network, or replace it with tables of (piece state, square)
++//! corrections kept up to date as pieces move.
++use crate::{
++    board::Board,
++    game_state::Move,
++    move_simulation::{simulate_move, BoardLike},
++    movement::direction::Direction,
++    eval::{material_piece_value, EvalWeights},
++    piece::{Color, Piece, PieceType},
++    position::Position,
++};
++use serde::{Deserialize, Serialize};
++use std::{path::Path, sync::Arc};
++
++#[derive(Debug, Clone, Default, Serialize, Deserialize)]
++#[serde(deny_unknown_fields)]
++pub struct Lab {
++    /// Multiplier on the stored 1% network. Zero never loads or updates it.
++    pub net: f32,
++    /// f32 little-endian tables, `keys × 1296`, own point of view, in points. With a
++    /// second table the score moves from the first to the second as pieces leave.
++    #[serde(default)]
++    pub table: Option<String>,
++    #[serde(default)]
++    pub table_late: Option<String>,
++    #[serde(default)]
++    pub table_scale: f32,
++    /// Points for the side to move, on a full and on a thin board.
++    #[serde(default)]
++    pub tempo: [f32; 2],
++    /// Points per point of enemy material on the eight rays of each Great General, up to the
++    /// first piece it cannot pass, and at most 1,500 points a general.
++    #[serde(default)]
++    pub pressure: f32,
++    /// Points per point of the best sweep a range capturer has ready, added where the search stops:
++    /// for the side to move, and for the other side.
++    #[serde(default)]
++    pub sweep: [f32; 2],
++    /// Count only Great Generals.
++    #[serde(default)]
++    pub sweep_generals_only: bool,
++    /// The same for the best capture of any piece, instead of range capturers alone.
++    #[serde(default)]
++    pub capture: [f32; 2],
++    /// Credit for the side to move per point of its best safe capture of a piece worth 240 or more, in
++    /// one landing. Added to `sweep`, which covers what is taken on the way.
++    #[serde(default)]
++    pub major: f32,
++    /// Keep this many extra Great General moves at the root, best ranked first, at every depth.
++    #[serde(default)]
++    pub general_root: usize,
++    /// The same below the root.
++    #[serde(default)]
++    pub general_inner: usize,
++    #[serde(skip)]
++    pub cells: Arc<Vec<i32>>,
++    #[serde(skip)]
++    pub late: Arc<Vec<i32>>,
++}
++pub fn key(p: &Piece) -> usize {
++    p.piece_type as usize * 2 + usize::from(p.is_promoted)
++}
++const UNIT: f32 = 64.;
++/// Weight of the late table: 0 with 700 pieces or more, 1 with 200 or fewer.
++pub fn late(pieces: usize) -> f32 {
++    ((700. - pieces as f32) / 500.).clamp(0., 1.)
++}
++fn pieces(board: &Board) -> usize {
++    board.pieces_by_color(Color::Black).len() + board.pieces_by_color(Color::White).len()
++}
++fn rays(board: &Board, color: Color, weights: &EvalWeights) -> f32 {
++    let mut total = 0.;
++    for g in board.pieces_by_color(color) {
++        if g.piece_type != PieceType::GreatGeneral {
++            continue;
++        }
++        let mut sum = 0.;
++        let (gx, gy) = (g.position.file() as i16, g.position.rank() as i16);
++        for (dx, dy) in [
++            (0, 1),
++            (1, 1),
++            (1, 0),
++            (1, -1),
++            (0, -1),
++            (-1, -1),
++            (-1, 0),
++            (-1, 1),
++        ] {
++            let (mut x, mut y) = (gx + dx, gy + dy);
++            while (0..36).contains(&x) && (0..36).contains(&y) {
++                if let Some(p) =
++                    board.get_piece(Position::from_index((y * 36 + x) as usize).unwrap())
++                {
++                    if p.piece_type.is_royal() || p.piece_type == PieceType::GreatGeneral {
++                        break;
++                    }
++                    if p.color != color {
++                        sum += material_piece_value(&p, weights);
++                    }
++                }
++                x += dx;
++                y += dy;
++            }
++        }
++        total += sum.min(1500.);
++    }
++    total
++}
++impl Lab {
++    pub fn load(&mut self, checkpoint: &Path) -> Result<(), String> {
++        let read = |file: &Option<String>| -> Result<Arc<Vec<i32>>, String> {
++            let Some(file) = file else {
++                return Ok(Default::default());
++            };
++            let path = checkpoint.parent().unwrap_or(Path::new(".")).join(file);
++            let bytes = std::fs::read(&path).map_err(|e| format!("{path:?}: {e}"))?;
++            let cell = |b: &[u8]| f32::from_le_bytes(b.try_into().unwrap()) * self.table_scale;
++            Ok(Arc::new(
++                bytes
++                    .chunks_exact(4)
++                    .map(|b| (cell(b) * UNIT).round() as i32)
++                    .collect(),
++            ))
++        };
++        (self.cells, self.late) = (read(&self.table)?, read(&self.table_late)?);
++        Ok(())
++    }
++    pub fn to_move(&self, board: &Board) -> i32 {
++        let k = late(pieces(board));
++        (self.tempo[0] * (1. - k) + self.tempo[1] * k).round() as i32
++    }
++    fn index(p: &Piece) -> usize {
++        let sq = p.position.to_index();
++        key(p) * 1296
++            + if p.color == Color::Black {
++                sq
++            } else {
++                1295 - sq
++            }
++    }
++    pub fn contribution(&self, p: &Piece) -> [i32; 2] {
++        let i = Self::index(p);
++        [&self.cells, &self.late].map(|t| t.get(i).copied().unwrap_or(0))
++    }
++    /// `sums` holds the first table for each side, then the second.
++    pub fn score(&self, board: &Board, weights: &EvalWeights, sums: [i32; 4]) -> f32 {
++        let pressure = if self.pressure == 0. {
++            0.
++        } else {
++            self.pressure
++                * (rays(board, Color::Black, weights) - rays(board, Color::White, weights))
++        };
++        if self.cells.is_empty() {
++            return pressure;
++        }
++        let early = (sums[0] - sums[1]) as f32;
++        let total = if self.late.is_empty() {
++            early
++        } else {
++            let k = late(pieces(board));
++            early * (1. - k) + (sums[2] - sums[3]) as f32 * k
++        };
++        total / UNIT + pressure
++    }
++}
++
++/// A landing of a capturing slide: net points on the way, the capturer, and the square.
++pub type Landing = (f32, Piece, Move);
++/// Landings of `color`'s range capturers that win at least 30 points before any retake.
++pub fn sweep_landings(
++    board: &Board,
++    color: Color,
++    weights: &EvalWeights,
++    generals_only: bool,
++) -> Vec<Landing> {
++    use Direction::*;
++    use PieceType::*;
++    const FLOOR: f32 = 30.;
++    let straight = &[N, E, S, W][..];
++    let diagonal = &[NE, SE, SW, NW][..];
++    let mut found = Vec::new();
++    for g in board.pieces_by_color(color) {
++        let lines = match g.piece_type {
++            GreatGeneral => [straight, diagonal],
++            _ if generals_only => continue,
++            ViceGeneral | BishopGeneral | FierceDragon => [diagonal, &[]],
++            FlyingGeneral | FlyingCrocodile => [straight, &[]],
++            _ => continue,
++        };
++        for &direction in lines.into_iter().flatten() {
++            let (dx, dy) = direction.to_offset();
++            let (mut at, mut sum) = (g.position, 0.);
++            loop {
++                let d = board.blocker_distance(at, direction);
++                let step = |k: i16| {
++                    let x = i16::from(at.file()) + i16::from(dx) * k;
++                    let y = i16::from(at.rank()) + i16::from(dy) * k;
++                    ((0..36).contains(&x) && (0..36).contains(&y))
++                        .then(|| Position::from_index((y * 36 + x) as usize).unwrap())
++                };
++                if sum >= FLOOR {
++                    let empty = (1..d.map_or(36, i16::from)).map_while(step);
++                    found.extend(empty.map(|to| (sum, *g, Move::new(g.position, to))));
++                }
++                let Some(d) = d else { break };
++                at = step(i16::from(d)).unwrap();
++                let p = board.get_piece(at).unwrap();
++                if stops(g.piece_type, p.piece_type) {
++                    break;
++                }
++                let v = material_piece_value(&p, weights);
++                if p.color == color {
++                    sum -= v;
++                } else {
++                    sum += v;
++                    if sum >= FLOOR {
++                        found.push((sum, *g, Move::new(g.position, at)));
++                    }
++                }
++            }
++        }
++    }
++    found
++}
++/// Can `slider` neither pass nor take `other`?
++fn stops(slider: PieceType, other: PieceType) -> bool {
++    use PieceType::*;
++    match other {
++        King | CrownPrince | GreatGeneral => true,
++        ViceGeneral => !matches!(slider, GreatGeneral | FlyingGeneral),
++        FlyingGeneral | FlyingCrocodile => !matches!(slider, GreatGeneral | ViceGeneral),
++        BishopGeneral | FierceDragon => {
++            !matches!(slider, GreatGeneral | ViceGeneral | FlyingGeneral)
++        }
++        _ => false,
++    }
++}
++/// The best of `found` after subtracting the capturer wherever it could be retaken.
++pub fn best_landing(board: &Board, mut found: Vec<Landing>, weights: &EvalWeights) -> f32 {
++    const CHECKS: usize = 4;
++    let mut best = 0f32;
++    for _ in 0..CHECKS {
++        // The first of the largest: captures come before the empty squares behind them.
++        let next = found
++            .iter()
++            .enumerate()
++            .fold(None, |m: Option<(usize, f32)>, (i, x)| match m {
++                Some((_, v)) if v >= x.0 => m,
++                _ => Some((i, x.0)),
++            });
++        let Some((i, sum)) = next.filter(|x| x.1 > best) else {
++            break;
++        };
++        let (_, g, ref mv) = found[i];
++        let held = simulate_move(board, mv, &g).is_position_attacked_by_color(mv.to, g.color.opposite());
++        found[i].0 = 0.;
++        best = best.max(sum - if held { material_piece_value(&g, weights) } else { 0. });
++    }
++    best
++}
++pub fn best_sweep(board: &Board, color: Color, weights: &EvalWeights, generals_only: bool) -> f32 {
++    best_landing(board, sweep_landings(board, color, weights, generals_only), weights)
++}
+diff --git a/src/game_state.rs b/src/game_state.rs
+index 46a61a2..c190278 100644
+--- a/src/game_state.rs
++++ b/src/game_state.rs
+@@ -498,7 +498,7 @@ pub struct GameState {
+     rep_prefix: Option<Arc<RepetitionPrefix>>,
+     /// Search-only incremental material/PST; `None` outside a bound search.
+     eval_inc: Option<crate::eval::EvalInc>,
+-    pub(crate) nnue: Option<crate::nnue::Accumulator>,
++    pub nnue: Option<crate::nnue::Accumulator>,
+ }
+ 
+ /// Mutable board edit whose completion refreshes position-dependent state.
+@@ -1832,11 +1832,7 @@ impl GameState {
+         self.apply_recorded_move(mv, RulesVersion::CURRENT)
+     }
+ 
+-    pub(crate) fn apply_recorded_move(
+-        &mut self,
+-        mv: Move,
+-        rules: RulesVersion,
+-    ) -> Option<Position> {
++    pub fn apply_recorded_move(&mut self, mv: Move, rules: RulesVersion) -> Option<Position> {
+         let result = self.apply_move(mv, MoveMode::Play, rules)?;
+         self.eval_inc = None;
+         self.nnue = None;
+diff --git a/src/nnue/mod.rs b/src/nnue/mod.rs
+index b8a57ba..57f19db 100644
+--- a/src/nnue/mod.rs
++++ b/src/nnue/mod.rs
+@@ -287,11 +287,15 @@ impl Accumulator {
+     pub fn change(&mut self, p: &Piece, sign: i32) {
+         self.change_cached(p, sign);
+     }
++    /// Lab: sums of both points of view, Black first.
++    pub fn lab_sums(&self) -> &[i32] {
++        &self.sums
++    }
+     pub fn residual(&self, stm: Color) -> i32 {
+         self.scaled_residual(stm, 1.)
+     }
+     // Scale the P01 output before integer rounding, keeping the shared network immutable.
+-    pub(crate) fn scaled_residual(&self, stm: Color, multiplier: f32) -> i32 {
++    pub fn scaled_residual(&self, stm: Color, multiplier: f32) -> i32 {
+         let w = self.net.width;
+         let first = usize::from(stm == Color::White);
+         INPUT.with(|input| {
+diff --git a/src/search.rs b/src/search.rs
+index 2b0d298..6a7e8a4 100644
+--- a/src/search.rs
++++ b/src/search.rs
+@@ -3754,6 +3754,130 @@ fn search_leaf_evasions(
+     }
+ }
+ 
++/// Net value of every capture `color` could make now, before any retake.
++pub fn capture_landings(
++    state: &GameState,
++    weights: &EvalWeights,
++    color: Color,
++) -> Vec<crate::eval::lab::Landing> {
++    let board = state.get_board();
++    let mut moves = Vec::new();
++    let pieces = board.pieces_by_color(color);
++    state.generate_legal_moves_for_pieces_mode(pieces, LegalMoveGen::CapturesOnly, &mut moves);
++    moves
++        .iter()
++        .filter_map(|mv| {
++            let (enemy, own, _) = capture_exchange_kind(state, weights, mv);
++            (enemy - own >= 30.).then(|| (enemy - own, board.get_piece(mv.from).unwrap(), mv.clone()))
++        })
++        .collect()
++}
++
++/// The side to move's best capture of a piece worth 240 or more, less the capturer if it is retaken.
++fn best_major(state: &GameState, weights: &EvalWeights) -> f32 {
++    use crate::move_simulation::{simulate_move, BoardLike};
++    let (board, us) = (state.get_board(), state.get_current_turn());
++    let mut targets: Vec<(f32, Position)> = board
++        .pieces_by_color(us.opposite())
++        .iter()
++        .filter(|p| !p.piece_type.is_royal())
++        .map(|p| (material_piece_value(p, weights), p.position))
++        .filter(|x| x.0 >= 240.)
++        .collect();
++    targets.sort_by(|a, b| b.0.total_cmp(&a.0));
++    let mut best = 0f32;
++    for (value, at) in targets {
++        if value <= best {
++            break;
++        }
++        if !attacked_memo(state, at, us) {
++            continue;
++        }
++        let mut hits: Vec<(f32, Move)> = generate_captures_hitting_square(state, at)
++            .into_iter()
++            .filter(|mv| mv.to == at)
++            .filter_map(|mv| {
++                let mover = board.get_piece(mv.from)?;
++                // Sweeps have their own credit.
++                (!MovementConfig::uses_capturing_range(&mover, mv.from, at))
++                    .then(|| (material_piece_value(&mover, weights), mv))
++            })
++            .collect();
++        hits.sort_by(|a, b| a.0.total_cmp(&b.0));
++        // The cheapest capturers first.
++        for (price, mv) in hits.into_iter().take(3) {
++            let mover = board.get_piece(mv.from).unwrap();
++            let after = simulate_move(board, &mv, &mover);
++            let held = after.is_position_attacked_by_color(at, us.opposite());
++            best = best.max(value - if held { price } else { 0. });
++            if !held {
++                break;
++            }
++        }
++    }
++    best
++}
++
++/// The static score, plus the lab's credit for the best sweep each side has ready.
++fn leaf_score(
++    state: &GameState,
++    weights: &EvalWeights,
++    alpha: i32,
++    beta: i32,
++    ply: usize,
++) -> i32 {
++    const MOST: f32 = 900.;
++    let score = evaluate_with_ply(state, weights, ply);
++    let Some(lab) = &weights.lab else {
++        return score;
++    };
++    let any = lab.capture != [0., 0.];
++    let [mine, theirs] = if any { lab.capture } else { lab.sweep };
++    if mine == 0. && theirs == 0. && lab.major == 0. || score.abs() > weights.mate_score / 2 {
++        return score;
++    }
++    // Outside the window even with the largest credit: return that bound.
++    let high = score + ((mine + lab.major) * MOST) as i32;
++    if high <= alpha {
++        return high;
++    }
++    let low = score - (theirs * MOST) as i32;
++    if low >= beta {
++        return low;
++    }
++    let (us, board) = (state.get_current_turn(), state.get_board());
++    let score = if lab.major > 0. {
++        score + (lab.major * best_major(state, weights).min(MOST)) as i32
++    } else {
++        score
++    };
++    let ready =
++        |c| {
++            if any {
++                capture_landings(state, weights, c)
++            } else {
++                crate::eval::lab::sweep_landings(board, c, weights, lab.sweep_generals_only)
++            }
++        };
++    let (ours, foes) = (ready(us), ready(us.opposite()));
++    let top = |v: &[crate::eval::lab::Landing]| v.iter().fold(0f32, |m, x| m.max(x.0)).min(MOST);
++    // Skip the retake checks when even the unchecked sums cannot reach the window.
++    let high = score + (mine * top(&ours)) as i32;
++    let low = score - (theirs * top(&foes)) as i32;
++    if high <= alpha {
++        return high;
++    }
++    if low >= beta {
++        return low;
++    }
++    let best = |v| crate::eval::lab::best_landing(board, v, weights).min(MOST);
++    let high = score + (mine * best(ours)) as i32;
++    if high <= alpha {
++        return high;
++    }
++    high - (theirs * best(foes)) as i32
++}
++
+ fn leaf_or_quiesce(
+     state: &mut GameState,
+     weights: &EvalWeights,
+@@ -3769,7 +3893,7 @@ fn leaf_or_quiesce(
+ 
+     let q = leaf_quiescence_depth(ctx, is_pv);
+     if q == 0 {
+-        return evaluate_with_ply(state, weights, ctx.ply);
++        return leaf_score(state, weights, alpha, beta, ctx.ply);
+     }
+     // These read-only gates only decide whether to include captures. Try cheap
+     // sufficient conditions first; quiesce still generates the same ordered
+@@ -3789,7 +3913,7 @@ fn leaf_or_quiesce(
+             }));
+     let shi_q = ctx.experiments.trial.shi_q();
+     if !include_caps && !gate_memo(state, 3, || has_loud_promotion(state, shi_q)) {
+-        evaluate_with_ply(state, weights, ctx.ply)
++        leaf_score(state, weights, alpha, beta, ctx.ply)
+     } else {
+         ctx.phase = "quiesce";
+         ctx.quiesce_entry_depth = q;
+@@ -3926,7 +4050,7 @@ fn quiesce_impl(
+     }
+ 
+     if qdepth == 0 {
+-        let stand_pat = evaluate_with_ply(state, weights, ctx.ply);
++        let stand_pat = leaf_score(state, weights, alpha, beta, ctx.ply);
+         ctx.q_stand_pat = stand_pat;
+         if ctx.experiments.trial.terminal_recapture() && !ctx.experiments.recapture_spent {
+             if let Some(target) = prev_to {
+@@ -3950,7 +4074,7 @@ fn quiesce_impl(
+     }
+     let alpha_orig = alpha;
+ 
+-    let stand_pat = evaluate_with_ply(state, weights, ctx.ply);
++    let stand_pat = leaf_score(state, weights, alpha, beta, ctx.ply);
+     ctx.q_stand_pat = stand_pat;
+     let resolve_major = prev_to_is_major_enemy(state, weights, prev_to);
+     let has_royal_take = stm_has_royal_capture(state);
+diff --git a/src/search/policy_v1.rs b/src/search/policy_v1.rs
+index 5b2ef12..43599c0 100644
+--- a/src/search/policy_v1.rs
++++ b/src/search/policy_v1.rs
+@@ -389,6 +389,23 @@ impl Policy {
+                     }
+                 });
+             }
++            let keep = w.lab.as_ref().map_or(0, |l| {
++                if root {
++                    l.general_root
++                } else {
++                    l.general_inner
++                }
++            });
++            let general = |i: usize| {
++                let p = st.get_board().get_piece(moves[i].from);
++                p.is_some_and(|p| p.piece_type == crate::piece::PieceType::GreatGeneral)
++            };
++            let generals: Vec<usize> = ranked
++                .iter()
++                .copied()
++                .filter(|&i| keep > 0 && general(i))
++                .take(keep)
++                .collect();
+             match recipe {
+                 Recipe::Order => {
+                     for i in ranked.into_iter().chain(eligible) {
+@@ -450,6 +467,10 @@ impl Policy {
+                 }
+                 _ => unreachable!(),
+             }
++            for i in generals {
++                cuts.0.retain(|(m, _)| m != &moves[i]);
++                take(i);
++            }
+         }
+         if !chosen.is_empty() {
+             *moves = chosen;

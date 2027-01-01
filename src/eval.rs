@@ -1,6 +1,7 @@
 //! Static evaluation and versioned weight checkpoints for the alpha-beta agent.
 
 pub mod phase_table;
+pub mod ready_promotion;
 pub mod royal_probes;
 pub mod shitennou_price;
 pub mod v10;
@@ -1066,6 +1067,12 @@ pub struct EvalWeights {
     /// Policy v5.1: network scale and piece-square tables.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub phase_table: Option<phase_table::PhaseTable>,
+    /// Experiment `generals_20261231`: credit for captures that are ready where the search stops.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ready_capture: Option<crate::search::ready_capture::ReadyCapture>,
+    /// Experiment `development_denial_20261231`: credit for a promotion that is ready. v10 agents only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ready_promotion: Option<ready_promotion::ReadyPromotion>,
     /// Royal attack study, #373: price a Shitennou by the enemy's royals. v10 agents only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shitennou_price: Option<shitennou_price::ShitennouPrice>,
@@ -1394,6 +1401,8 @@ impl EvalWeights {
             v9: None,
             v10: None,
             phase_table: None,
+            ready_capture: None,
+            ready_promotion: None,
             shitennou_price: None,
             policy_v1: None,
             v8_hang: None,
@@ -1512,6 +1521,15 @@ impl EvalCheckpoint {
                     .is_some_and(|d| d.output_mode == crate::nnue::OutputMode::Residual))
         {
             return Err("v10 requires a residual P01 parent without v9 terms".into());
+        }
+        if let Some(r) = cp.weights.ready_promotion {
+            if cp.weights.v10.is_none() {
+                return Err("ready_promotion requires a v10 agent".into());
+            }
+            r.validate()?;
+        }
+        if let Some(r) = &cp.weights.ready_capture {
+            r.check()?;
         }
         if let Some(l) = cp.weights.phase_table.as_mut() {
             if cp.weights.v10.is_none() || cp.weights.policy_v1.is_none() {
@@ -1748,7 +1766,8 @@ pub fn evaluate_with_ply(state: &GameState, weights: &EvalWeights, ply: usize) -
             .unwrap_or_else(|| neural_baseline_fresh(state.get_board(), weights))
             .round() as i32;
         return ((if stm == Color::Black { v } else { -v })
-            + phase_table.to_move(state.get_board()))
+            + phase_table.to_move(state.get_board())
+            + ready_promotions(state, weights))
         .clamp(-weights.mate_score / 2, weights.mate_score / 2);
     }
     if let Some(net) = &weights.nnue_runtime {
@@ -1782,7 +1801,8 @@ pub fn evaluate_with_ply(state: &GameState, weights: &EvalWeights, ply: usize) -
             + weights
                 .phase_table
                 .as_ref()
-                .map_or(0, |l| l.to_move(state.get_board())))
+                .map_or(0, |l| l.to_move(state.get_board()))
+            + ready_promotions(state, weights))
         .clamp(-weights.mate_score / 2, weights.mate_score / 2);
     }
     assert!(
@@ -1804,6 +1824,12 @@ pub fn evaluate_with_ply(state: &GameState, weights: &EvalWeights, ply: usize) -
     } else {
         -absolute_black
     }
+}
+
+fn ready_promotions(state: &GameState, weights: &EvalWeights) -> i32 {
+    weights.ready_promotion.map_or(0, |r| {
+        r.score(state.get_board(), weights, state.get_current_turn())
+    })
 }
 
 /// Black-positive absolute evaluation (independent of who moves).

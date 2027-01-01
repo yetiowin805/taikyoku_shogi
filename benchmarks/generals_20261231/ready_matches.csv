@@ -1,0 +1,1270 @@
+series,start,candidate,ms,shared,candidate_black,score,reason,plies,candidate_lead,candidate_depth,opponent_depth,candidate_gg,lead120
+all sweeps,slot21272@105,both,200,0,1,0.256,cap,120,-1232,2.33,2.87,-1,
+all sweeps,slot21555@46,both,200,0,1,0.268,cap,120,-1120,2.52,2.75,0,
+all sweeps,slot21648@217,both,200,0,1,0.745,cap,120,1026,3.32,3.02,0,
+all sweeps,slot21584@209,both,200,0,1,0.652,cap,120,616,2.7,2.95,0,
+all sweeps,slot21362@95,both,200,0,1,0.442,cap,120,-281,2.27,2.35,-1,
+all sweeps,slot21500@181,both,200,0,1,0.332,cap,120,-783,2.58,2.95,0,
+all sweeps,slot21561@48,both,200,0,1,0.711,cap,120,1172,2.02,2.0,1,
+all sweeps,slot21619@94,both,200,0,1,0.137,cap,120,-1950,2.6,2.8,-2,
+all sweeps,slot21506@103,both,200,0,1,0.897,cap,120,2401,2.8,2.78,1,
+all sweeps,slot21608@217,both,200,0,1,0.948,lead,112,2705,3.16,3.34,1,
+all sweeps,slot21779@254,both,200,0,1,0.689,cap,120,601,3.43,3.37,0,
+all sweeps,slot21348@157,both,200,0,1,0.773,cap,120,986,2.67,3.05,2,
+all sweeps,slot21363@142,both,200,0,1,0.822,cap,120,1816,3.22,3.6,0,
+all sweeps,slot21828@37,both,200,0,1,0.133,cap,120,-2003,2.3,2.57,-1,
+all sweeps,slot21537@240,both,200,0,1,0.612,cap,120,547,2.28,2.48,1,
+all sweeps,slot21587@150,both,200,0,1,1.0,royal,60,2548,2.43,2.5,0,
+all sweeps,slot21533@172,both,200,0,1,0.751,cap,120,1096,2.93,2.82,0,
+all sweeps,slot21618@47,both,200,0,1,0.353,cap,120,-616,2.7,2.95,-1,
+all sweeps,slot21558@227,both,200,0,1,0.88,cap,120,1961,3.42,3.12,1,
+all sweeps,slot21461@68,both,200,0,1,0.839,cap,120,1854,2.45,2.52,1,
+all sweeps,slot21573@172,both,200,0,1,0.887,cap,120,1590,3.4,3.62,0,
+all sweeps,slot21441@208,both,200,0,1,0.601,cap,120,468,3.25,3.62,0,
+all sweeps,slot21691@278,both,200,0,1,0.306,cap,120,-1003,3.08,2.97,1,
+all sweeps,slot21371@38,both,200,0,1,0.096,cap,120,-2709,2.4,3.2,-1,
+all sweeps,slot21454@139,both,200,0,1,0.293,cap,120,-1092,2.27,2.62,-1,
+all sweeps,slot21415@26,both,200,0,1,0.489,cap,120,-49,2.65,2.85,-1,
+all sweeps,slot21665@216,both,200,0,1,0.302,cap,120,-540,2.97,3.18,0,
+all sweeps,slot21681@48,both,200,0,1,0.072,lead,118,-3418,2.12,2.49,0,
+all sweeps,slot21544@49,both,200,0,1,0.696,cap,120,1038,2.57,2.88,0,
+all sweeps,slot21344@209,both,200,0,1,0.335,cap,120,-847,3.28,3.48,-1,
+all sweeps,slot21487@90,both,200,0,1,0.194,cap,120,-1675,1.98,2.13,-1,
+all sweeps,slot21735@26,both,200,0,1,0.533,cap,120,168,2.77,3.1,0,
+all sweeps,slot21270@211,both,200,0,1,0.0,royal,100,260,1.7,1.9,1,
+all sweeps,slot21600@161,both,200,0,1,0.508,cap,120,31,3.32,3.53,1,
+all sweeps,slot21652@285,both,200,0,1,0.778,cap,120,1404,2.85,2.9,1,
+all sweeps,slot21565@196,both,200,0,1,0.82,cap,120,1416,2.62,2.73,2,
+all sweeps,slot21436@53,both,200,0,1,0.161,cap,120,-1901,2.42,2.88,0,
+all sweeps,slot21638@67,both,200,0,1,0.818,cap,120,1791,2.13,2.55,0,
+all sweeps,slot21491@158,both,200,0,1,0.485,cap,120,-57,2.87,2.72,0,
+all sweeps,slot21373@252,both,200,0,1,0.611,cap,120,495,2.63,2.85,0,
+all sweeps,slot21443@22,both,200,0,1,0.956,lead,87,3720,2.7,2.91,1,
+all sweeps,slot21517@140,both,200,0,1,0.602,cap,120,462,2.92,2.97,1,
+all sweeps,slot21746@223,both,200,0,1,0.09,cap,120,-2468,2.88,3.17,-1,
+all sweeps,slot21452@85,both,200,0,1,0.088,cap,120,-2378,2.9,3.0,-1,
+all sweeps,slot21599@114,both,200,0,1,0.894,cap,120,2531,2.93,2.92,2,
+all sweeps,slot21651@38,both,200,0,1,1.0,royal,106,361,3.36,3.21,-1,
+all sweeps,slot21297@280,both,200,0,1,0.208,cap,120,-1428,3.07,3.38,-1,
+all sweeps,slot21548@37,both,200,0,1,0.819,cap,120,1746,2.77,2.67,1,
+all sweeps,slot21329@104,both,200,0,1,0.912,cap,120,2644,2.0,2.05,0,
+all sweeps,slot21499@94,both,200,0,1,0.319,cap,120,-847,2.22,2.48,-1,
+all sweeps,slot21626@143,both,200,0,1,0.944,lead,50,2895,3.0,3.08,1,
+all sweeps,slot21286@243,both,200,0,1,0.379,cap,120,-565,1.95,1.7,-1,
+all sweeps,slot21401@88,both,200,0,1,0.318,cap,120,-899,3.1,3.25,0,
+all sweeps,slot21293@252,both,200,0,1,0.638,cap,120,546,2.58,2.87,0,
+all sweeps,slot21343@82,both,200,0,1,0.275,cap,120,-1196,2.33,2.58,-1,
+all sweeps,slot21444@189,both,200,0,1,0.879,cap,120,1787,2.95,2.98,-2,
+all sweeps,slot21272@105,both,200,0,0,0.905,cap,120,2737,2.02,2.72,0,
+all sweeps,slot21555@46,both,200,0,0,0.697,cap,120,950,2.65,2.82,0,
+all sweeps,slot21648@217,both,200,0,0,0.376,cap,120,-503,2.67,3.28,0,
+all sweeps,slot21584@209,both,200,0,0,1.0,royal,36,554,2.94,2.56,0,
+all sweeps,slot21362@95,both,200,0,0,0.813,cap,120,1728,2.25,2.17,1,
+all sweeps,slot21500@181,both,200,0,0,0.696,cap,120,939,2.13,2.1,1,
+all sweeps,slot21561@48,both,200,0,0,0.726,cap,120,1169,2.22,2.48,0,
+all sweeps,slot21619@94,both,200,0,0,0.918,cap,120,2818,2.8,2.88,2,
+all sweeps,slot21506@103,both,200,0,0,0.896,cap,120,2070,2.62,2.7,-1,
+all sweeps,slot21608@217,both,200,0,0,0.105,cap,120,-2008,2.77,2.97,-1,
+all sweeps,slot21779@254,both,200,0,0,0.297,cap,120,-670,3.22,3.35,0,
+all sweeps,slot21348@157,both,200,0,0,0.862,cap,120,1735,2.75,2.92,-1,
+all sweeps,slot21363@142,both,200,0,0,0.296,cap,120,-1007,3.15,3.28,0,
+all sweeps,slot21828@37,both,200,0,0,0.836,cap,120,2062,2.37,2.47,1,
+all sweeps,slot21537@240,both,200,0,0,0.474,cap,120,-125,2.12,2.43,-1,
+all sweeps,slot21587@150,both,200,0,0,0.0,royal,44,-935,1.95,3.23,0,
+all sweeps,slot21533@172,both,200,0,0,0.558,cap,120,230,2.37,2.53,0,
+all sweeps,slot21618@47,both,200,0,0,0.388,cap,120,-506,2.78,2.95,-2,
+all sweeps,slot21558@227,both,200,0,0,0.074,lead,60,-2662,2.83,3.13,-2,
+all sweeps,slot21461@68,both,200,0,0,0.328,cap,120,-890,2.63,2.85,-1,
+all sweeps,slot21573@172,both,200,0,0,0.343,cap,120,-603,3.28,3.2,-1,
+all sweeps,slot21441@208,both,200,0,0,0.48,cap,120,-94,2.38,2.53,1,
+all sweeps,slot21691@278,both,200,0,0,0.5,draw,62,1139,2.81,3.55,-1,
+all sweeps,slot21371@38,both,200,0,0,0.749,cap,120,1201,3.07,3.0,1,
+all sweeps,slot21454@139,both,200,0,0,0.89,cap,120,2497,2.82,2.85,0,
+all sweeps,slot21415@26,both,200,0,0,0.775,cap,120,1470,2.32,2.72,0,
+all sweeps,slot21665@216,both,200,0,0,0.928,cap,120,1595,3.72,3.77,0,
+all sweeps,slot21681@48,both,200,0,0,0.785,cap,120,1762,2.4,2.58,0,
+all sweeps,slot21544@49,both,200,0,0,0.048,lead,56,-3947,2.32,2.68,-2,
+all sweeps,slot21344@209,both,200,0,0,0.852,cap,120,2062,3.25,3.08,1,
+all sweeps,slot21487@90,both,200,0,0,0.88,cap,120,2168,2.03,2.23,0,
+all sweeps,slot21735@26,both,200,0,0,0.385,cap,120,-617,2.88,2.7,0,
+all sweeps,slot21270@211,both,200,0,0,0.462,cap,120,-153,1.53,1.77,-1,
+all sweeps,slot21600@161,both,200,0,0,0.967,lead,101,3608,2.66,2.67,0,
+all sweeps,slot21652@285,both,200,0,0,0.209,cap,120,-1391,3.07,3.1,-2,
+all sweeps,slot21565@196,both,200,0,0,0.531,cap,120,123,2.33,2.52,-2,
+all sweeps,slot21436@53,both,200,0,0,0.718,cap,120,1081,2.23,2.6,0,
+all sweeps,slot21638@67,both,200,0,0,0.099,cap,120,-2699,1.88,2.13,0,
+all sweeps,slot21491@158,both,200,0,0,0.933,lead,114,2849,3.04,3.02,0,
+all sweeps,slot21373@252,both,200,0,0,0.681,cap,120,751,2.2,2.27,0,
+all sweeps,slot21443@22,both,200,0,0,0.621,cap,120,562,2.33,2.58,0,
+all sweeps,slot21517@140,both,200,0,0,0.58,cap,120,373,2.27,2.7,-1,
+all sweeps,slot21746@223,both,200,0,0,0.0,royal,83,2032,3.27,3.64,1,
+all sweeps,slot21452@85,both,200,0,0,0.763,cap,120,1350,3.03,3.1,0,
+all sweeps,slot21599@114,both,200,0,0,0.276,cap,120,-1145,2.93,2.98,-2,
+all sweeps,slot21651@38,both,200,0,0,0.447,cap,120,-258,3.17,3.32,1,
+all sweeps,slot21297@280,both,200,0,0,0.422,cap,120,-326,2.8,2.78,1,
+all sweeps,slot21548@37,both,200,0,0,0.74,cap,120,1218,2.68,2.85,0,
+all sweeps,slot21329@104,both,200,0,0,0.299,cap,120,-996,2.37,2.6,0,
+all sweeps,slot21499@94,both,200,0,0,0.065,cap,120,-2568,2.38,2.53,-1,
+all sweeps,slot21626@143,both,200,0,0,0.216,cap,120,-1315,3.27,3.4,-1,
+all sweeps,slot21286@243,both,200,0,0,0.896,cap,120,2405,1.65,2.53,0,
+all sweeps,slot21401@88,both,200,0,0,0.806,cap,120,1519,3.33,3.25,0,
+all sweeps,slot21293@252,both,200,0,0,0.52,cap,120,72,3.08,3.2,1,
+all sweeps,slot21343@82,both,200,0,0,0.5,draw,26,84,2.77,3.0,1,
+all sweeps,slot21444@189,both,200,0,0,0.394,cap,120,-383,2.52,2.77,1,
+all sweeps,slot21354@79,both,200,0,0,0.696,cap,120,890,2.38,2.85,0,
+all sweeps,slot21649@224,both,200,0,0,0.131,cap,120,-1661,3.08,3.2,0,
+all sweeps,slot21372@125,both,200,0,0,0.325,cap,120,-910,2.5,2.58,-1,
+all sweeps,slot21455@146,both,200,0,1,0.801,cap,120,1499,2.73,2.92,1,
+all sweeps,slot21625@216,both,200,0,1,0.544,cap,120,135,3.15,3.28,-1,
+all sweeps,slot21479@34,both,200,0,1,0.788,cap,120,1618,2.1,2.1,0,
+all sweeps,slot21345@216,both,200,0,1,0.948,lead,113,2356,3.05,3.09,0,
+all sweeps,slot21713@232,both,200,0,1,0.317,cap,120,-550,4.27,4.38,0,
+all sweeps,slot21365@76,both,200,0,1,0.5,draw,56,-34,2.39,2.89,1,
+all sweeps,slot21274@79,both,200,0,1,0.25,cap,120,-1357,2.57,2.48,-1,
+all sweeps,slot21485@36,both,200,0,1,0.517,cap,120,85,2.23,2.5,2,
+all sweeps,slot21609@24,both,200,0,1,0.488,cap,120,-64,1.88,2.02,0,
+all sweeps,slot21498@47,both,200,0,1,0.717,cap,120,1043,2.83,2.93,0,
+all sweeps,slot21469@44,both,200,0,1,0.642,cap,120,753,2.8,2.8,0,
+all sweeps,slot21766@243,both,200,0,1,0.703,cap,120,720,2.35,2.52,0,
+all sweeps,slot21400@241,both,200,0,1,0.168,cap,120,-1387,2.47,2.75,-1,
+all sweeps,slot21468@117,both,200,0,1,0.756,cap,120,1231,3.03,2.9,-1,
+all sweeps,slot21612@125,both,200,0,1,0.907,cap,120,2417,3.08,2.93,1,
+all sweeps,slot21296@33,both,200,0,1,0.457,cap,120,-217,2.42,2.57,0,
+all sweeps,slot21824@89,both,200,0,1,0.0,royal,114,-999,2.95,3.4,-1,
+all sweeps,slot21342@75,both,200,0,1,0.184,cap,120,-1856,2.2,2.43,-1,
+all sweeps,slot21834@199,both,200,0,1,0.86,cap,120,1616,2.82,2.72,1,
+all sweeps,slot21586@103,both,200,0,1,0.585,cap,120,431,2.58,2.75,-1,
+all sweeps,slot21637@180,both,200,0,1,0.74,cap,120,957,2.75,3.07,0,
+all sweeps,slot21488@137,both,200,0,1,0.381,cap,120,-497,2.72,2.97,1,
+all sweeps,slot21622@155,both,200,0,1,0.747,cap,120,1158,2.63,2.88,0,
+all sweeps,slot21503@162,both,200,0,1,0.223,cap,120,-1337,2.82,3.12,-1,
+all sweeps,slot21328@297,both,200,0,1,0.134,cap,120,-1714,3.3,3.63,-1,
+all sweeps,slot21442@135,both,200,0,1,0.858,cap,120,1558,2.58,2.72,-1,
+all sweeps,slot21386@63,both,200,0,1,0.58,cap,120,410,2.92,2.98,1,
+all sweeps,slot21482@255,both,200,0,1,0.93,lead,100,2086,2.62,2.7,1,
+all sweeps,slot21518@147,both,200,0,1,0.407,cap,120,-428,3.03,3.02,0,
+all sweeps,slot21420@221,both,200,0,1,0.217,cap,120,-1317,2.62,2.22,-2,
+all sweeps,slot21641@208,both,200,0,1,0.924,cap,120,2378,3.28,3.37,0,
+all sweeps,slot21583@42,both,200,0,1,0.43,cap,120,-315,2.57,2.72,1,
+all sweeps,slot21382@275,both,200,0,1,0.904,cap,120,2114,2.97,2.92,1,
+all sweeps,slot21635@86,both,200,0,1,0.326,cap,120,-893,2.15,2.68,-1,
+all sweeps,slot21760@161,both,200,0,1,0.573,cap,120,348,3.23,3.47,1,
+all sweeps,slot21554@159,both,200,0,1,0.913,cap,120,2078,2.52,2.42,-1,
+all sweeps,slot21473@152,both,200,0,1,0.877,cap,120,2023,3.02,3.02,2,
+all sweeps,slot21440@161,both,200,0,1,0.514,cap,120,63,2.4,2.77,0,
+all sweeps,slot21300@221,both,200,0,1,0.852,cap,120,1644,2.98,3.03,0,
+all sweeps,slot21685@116,both,200,0,1,0.422,cap,120,-340,2.5,2.5,-1,
+all sweeps,slot21702@155,both,200,0,1,0.105,cap,120,-2289,2.92,3.23,-1,
+all sweeps,slot21707@70,both,200,0,1,0.789,cap,120,1614,2.85,2.97,0,
+all sweeps,slot21630@131,both,200,0,1,0.936,lead,106,2754,2.7,2.75,0,
+all sweeps,slot21588@117,both,200,0,1,0.831,cap,120,1847,3.57,3.37,0,
+all sweeps,slot21462@155,both,200,0,1,0.933,cap,120,2632,2.82,2.98,1,
+all sweeps,slot21790@171,both,200,0,1,0.0,royal,42,-327,2.1,2.81,0,
+all sweeps,slot21654@139,both,200,0,1,0.866,cap,120,1895,2.57,2.77,0,
+all sweeps,slot21464@89,both,200,0,1,0.825,cap,120,1591,2.6,2.78,0,
+all sweeps,slot21336@153,both,200,0,1,0.478,cap,120,-98,2.42,2.78,-1,
+all sweeps,slot21277@300,both,200,0,1,0.418,cap,120,-360,2.38,2.45,-1,
+all sweeps,slot21483@182,both,200,0,1,0.5,draw,99,1086,2.37,2.76,0,
+all sweeps,slot21728@57,both,200,0,1,0.956,lead,84,3157,2.55,2.74,2,
+all sweeps,slot21333@292,both,200,0,1,0.76,cap,120,1218,2.68,2.65,0,
+all sweeps,slot21357@60,both,200,0,1,0.692,cap,120,1034,2.1,2.43,0,
+all sweeps,slot21642@135,both,200,0,1,0.683,cap,120,813,3.35,3.08,0,
+all sweeps,slot21539@94,both,200,0,1,0.512,cap,120,62,2.6,2.93,1,
+all sweeps,slot21510@251,both,200,0,1,0.389,cap,120,-483,3.15,3.2,-1,
+all sweeps,slot21455@146,both,200,0,0,0.424,cap,120,-351,2.77,2.9,-2,
+all sweeps,slot21625@216,both,200,0,0,0.884,cap,120,1436,3.23,3.0,1,
+all sweeps,slot21479@34,both,200,0,0,0.329,cap,120,-880,2.28,2.67,-1,
+all sweeps,slot21345@216,both,200,0,0,0.2,cap,120,-1090,2.85,3.0,0,
+all sweeps,slot21713@232,both,200,0,0,1.0,royal,23,769,5.83,3.45,0,
+all sweeps,slot21365@76,both,200,0,0,0.558,cap,120,249,2.92,2.82,-1,
+all sweeps,slot21274@79,both,200,0,0,0.735,cap,120,1320,2.78,2.97,1,
+all sweeps,slot21485@36,both,200,0,0,0.37,cap,120,-718,2.13,2.83,-2,
+all sweeps,slot21609@24,both,200,0,0,0.616,cap,120,587,2.27,2.1,1,
+all sweeps,slot21498@47,both,200,0,0,0.704,cap,120,1042,2.75,3.08,0,
+all sweeps,slot21469@44,both,200,0,0,0.558,cap,120,298,2.67,2.92,-1,
+all sweeps,slot21766@243,both,200,0,0,0.841,cap,120,1652,3.15,3.3,1,
+all sweeps,slot21400@241,both,200,0,0,0.926,cap,120,2094,2.27,2.02,1,
+all sweeps,slot21468@117,both,200,0,0,0.612,cap,120,453,3.07,3.42,1,
+all sweeps,slot21612@125,both,200,0,0,0.509,cap,120,42,2.93,2.95,-1,
+all sweeps,slot21296@33,both,200,0,0,0.5,draw,42,-441,2.33,2.29,0,
+all sweeps,slot21824@89,both,200,0,0,0.744,cap,120,1020,2.98,3.13,1,
+all sweeps,slot21342@75,both,200,0,0,0.645,cap,120,727,2.92,2.8,0,
+all sweeps,slot21834@199,both,200,0,0,0.499,cap,120,-3,2.83,3.23,-1,
+all sweeps,slot21586@103,both,200,0,0,0.338,cap,120,-842,2.18,2.43,2,
+all sweeps,slot21637@180,both,200,0,0,0.687,cap,120,841,2.47,2.85,1,
+all sweeps,slot21488@137,both,200,0,0,0.663,cap,120,739,2.58,2.63,-1,
+all sweeps,slot21622@155,both,200,0,0,0.734,cap,120,1080,3.03,3.23,0,
+all sweeps,slot21503@162,both,200,0,0,0.953,cap,120,3061,2.7,2.83,1,
+all sweeps,slot21328@297,both,200,0,0,0.865,cap,120,1723,2.95,3.37,1,
+all sweeps,slot21442@135,both,200,0,0,0.546,cap,120,203,2.85,3.02,0,
+all sweeps,slot21386@63,both,200,0,0,0.254,cap,120,-1325,2.6,2.98,0,
+all sweeps,slot21482@255,both,200,0,0,0.585,cap,120,325,2.42,2.85,-1,
+all sweeps,slot21518@147,both,200,0,0,0.507,cap,120,26,2.8,2.97,-1,
+all sweeps,slot21420@221,both,200,0,0,0.945,lead,85,2351,2.93,3.16,1,
+all sweeps,slot21641@208,both,200,0,0,0.493,cap,120,-33,3.1,3.02,0,
+all sweeps,slot21583@42,both,200,0,0,0.73,cap,120,1152,2.73,2.77,1,
+all sweeps,slot21382@275,both,200,0,0,0.384,cap,120,-474,2.73,3.22,-1,
+all sweeps,slot21635@86,both,200,0,0,0.339,cap,120,-886,2.17,2.25,0,
+all sweeps,slot21760@161,both,200,0,0,0.573,cap,120,346,3.1,3.52,-1,
+all sweeps,slot21554@159,both,200,0,0,0.527,cap,120,107,3.62,3.47,0,
+all sweeps,slot21473@152,both,200,0,0,0.5,draw,76,585,4.68,3.68,-1,
+all sweeps,slot21440@161,both,200,0,0,0.9,cap,120,2321,2.25,2.23,-1,
+all sweeps,slot21300@221,both,200,0,0,0.402,cap,120,-400,2.97,3.13,0,
+all sweeps,slot21685@116,both,200,0,0,0.821,cap,120,1574,2.28,3.08,1,
+all sweeps,slot21702@155,both,200,0,0,0.367,cap,120,-603,2.92,3.15,1,
+all sweeps,slot21707@70,both,200,0,0,0.136,cap,120,-2243,2.7,3.12,-1,
+all sweeps,slot21630@131,both,200,0,0,0.454,cap,120,-181,2.6,2.52,-1,
+all sweeps,slot21588@117,both,200,0,0,0.416,cap,120,-436,3.32,3.08,0,
+all sweeps,slot21462@155,both,200,0,0,0.207,cap,120,-1397,2.67,2.58,0,
+all sweeps,slot21790@171,both,200,0,0,0.591,cap,120,378,2.53,2.78,0,
+all sweeps,slot21654@139,both,200,0,0,0.285,cap,120,-962,2.48,2.72,0,
+all sweeps,slot21464@89,both,200,0,0,0.717,cap,120,903,2.83,3.0,0,
+all sweeps,slot21336@153,both,200,0,0,0.697,cap,120,970,2.22,2.07,-1,
+all sweeps,slot21277@300,both,200,0,0,0.907,cap,120,2389,2.77,2.68,1,
+all sweeps,slot21483@182,both,200,0,0,0.11,cap,120,-2410,2.38,2.75,0,
+all sweeps,slot21728@57,both,200,0,0,0.728,cap,120,1118,2.9,2.97,0,
+all sweeps,slot21333@292,both,200,0,0,0.532,cap,120,140,3.4,3.7,0,
+all sweeps,slot21357@60,both,200,0,0,1.0,royal,107,432,2.48,2.17,0,
+all sweeps,slot21642@135,both,200,0,0,0.737,cap,120,1140,2.78,3.02,-1,
+all sweeps,slot21539@94,both,200,0,0,0.727,cap,120,1139,2.37,2.65,0,
+all sweeps,slot21510@251,both,200,0,0,0.679,cap,120,773,2.83,3.03,1,
+all sweeps,slot21549@84,both,200,0,0,0.762,cap,120,1310,3.05,3.0,0,
+attack only,slot21507@150,attack,200,0,1,0.861,cap,120,1984,2.57,2.63,1,1984.0
+attack only,slot21551@138,attack,200,0,1,0.073,lead,88,-2755,3.39,3.84,-1,
+attack only,slot21643@22,attack,200,0,1,0.834,cap,120,1643,2.3,2.43,1,1643.0
+attack only,slot21633@32,attack,200,0,1,0.634,cap,120,762,2.35,2.75,0,762.0
+attack only,slot21275@46,attack,200,0,1,0.297,cap,120,-1083,3.23,3.18,0,-1083.0
+attack only,slot21646@43,attack,200,0,1,0.854,cap,120,2303,2.6,2.67,0,2303.0
+attack only,slot21629@84,attack,200,0,1,0.731,cap,120,1224,3.07,3.02,0,1224.0
+attack only,slot21448@97,attack,200,0,1,0.586,cap,120,406,3.05,3.23,0,406.0
+attack only,slot21677@20,attack,200,0,1,0.27,cap,120,-1273,2.48,2.68,-1,-1273.0
+attack only,slot21287@130,attack,200,0,1,0.189,cap,120,-1643,2.98,3.15,0,-1643.0
+attack only,slot21292@45,attack,200,0,1,0.882,cap,120,2148,2.58,2.45,0,2148.0
+attack only,slot21792@25,attack,200,0,1,0.41,cap,120,-499,2.08,2.22,-1,-499.0
+attack only,slot21553@32,attack,200,0,1,0.562,cap,120,296,2.68,2.77,1,296.0
+attack only,slot21273@112,attack,200,0,1,0.765,cap,120,1387,2.37,2.63,0,1387.0
+attack only,slot21351@98,attack,200,0,1,0.758,cap,120,1076,2.62,2.92,0,1076.0
+attack only,slot21409@24,attack,200,0,1,0.565,cap,120,310,2.1,2.38,0,310.0
+attack only,slot21797@60,attack,200,0,1,0.285,cap,120,-1055,2.27,2.38,0,-1055.0
+attack only,slot21696@73,attack,200,0,1,0.67,cap,120,871,2.47,2.58,1,871.0
+attack only,slot21380@101,attack,200,0,1,0.846,cap,120,1890,2.85,2.95,0,1890.0
+attack only,slot21620@21,attack,200,0,1,0.174,cap,120,-1985,2.3,2.55,0,-1985.0
+attack only,slot21295@26,attack,200,0,1,0.315,cap,120,-1084,2.3,2.5,-1,-1084.0
+attack only,slot21802@95,attack,200,0,1,0.928,lead,34,3134,2.88,2.94,1,
+attack only,slot21825@56,attack,200,0,1,0.781,cap,120,1658,2.48,2.65,0,1658.0
+attack only,slot21384@49,attack,200,0,1,0.07,lead,101,-3106,2.25,2.44,-2,
+attack only,slot21324@29,attack,200,0,1,0.248,cap,120,-1429,2.68,2.85,-1,-1429.0
+attack only,slot21775@26,attack,200,0,1,0.71,cap,120,1194,2.55,2.37,0,1194.0
+attack only,slot21577@80,attack,200,0,1,0.342,cap,120,-864,2.83,2.78,-1,-864.0
+attack only,slot21678@27,attack,200,0,1,0.874,cap,120,2453,1.52,2.07,-1,2453.0
+attack only,slot21602@55,attack,200,0,1,0.933,lead,112,2962,2.16,2.27,1,
+attack only,slot21423@42,attack,200,0,1,0.509,cap,120,43,2.23,2.45,1,43.0
+attack only,slot21720@41,attack,200,0,1,0.215,cap,120,-1625,2.08,2.2,-2,-1625.0
+attack only,slot21543@42,attack,200,0,1,0.0,royal,71,-1857,2.8,3.22,-1,
+attack only,slot21395@46,attack,200,0,1,0.669,cap,120,971,2.87,2.97,1,971.0
+attack only,slot21656@33,attack,200,0,1,0.808,cap,120,1690,2.53,2.85,1,1690.0
+attack only,slot21595@46,attack,200,0,1,0.603,cap,120,516,3.65,3.58,0,516.0
+attack only,slot21805@36,attack,200,0,1,0.503,cap,120,15,2.05,1.9,0,15.0
+attack only,slot21809@24,attack,200,0,1,0.555,cap,120,249,2.47,2.53,-1,249.0
+attack only,slot21278@27,attack,200,0,1,0.565,cap,120,344,1.98,1.75,0,344.0
+attack only,slot21789@44,attack,200,0,1,0.548,cap,120,246,2.55,2.58,0,246.0
+attack only,slot21472@25,attack,200,0,1,0.689,cap,120,882,2.5,2.53,1,882.0
+attack only,slot21507@150,attack,200,0,0,0.2,cap,120,-1470,2.93,3.08,-1,-1470.0
+attack only,slot21551@138,attack,200,0,0,0.891,cap,120,2171,3.35,3.12,1,2171.0
+attack only,slot21643@22,attack,200,0,0,0.815,cap,120,1890,2.8,2.78,0,1890.0
+attack only,slot21633@32,attack,200,0,0,0.788,cap,120,1582,2.43,2.75,0,1582.0
+attack only,slot21275@46,attack,200,0,0,0.695,cap,120,1068,3.25,3.43,0,1068.0
+attack only,slot21646@43,attack,200,0,0,0.756,cap,120,1211,2.87,2.98,0,1211.0
+attack only,slot21629@84,attack,200,0,0,0.239,cap,120,-1490,3.2,3.43,0,-1490.0
+attack only,slot21448@97,attack,200,0,0,0.41,cap,120,-430,2.82,3.0,0,-430.0
+attack only,slot21677@20,attack,200,0,0,0.688,cap,120,957,2.87,2.93,0,957.0
+attack only,slot21287@130,attack,200,0,0,0.939,lead,92,3046,3.35,3.13,1,
+attack only,slot21292@45,attack,200,0,0,0.702,cap,120,1171,2.9,3.02,0,1171.0
+attack only,slot21792@25,attack,200,0,0,0.332,cap,120,-965,2.1,2.28,0,-965.0
+attack only,slot21553@32,attack,200,0,0,0.741,cap,120,1364,2.9,2.67,0,1364.0
+attack only,slot21273@112,attack,200,0,0,0.369,cap,120,-628,2.63,2.48,1,-628.0
+attack only,slot21351@98,attack,200,0,0,0.233,cap,120,-1311,2.5,2.5,-1,-1311.0
+attack only,slot21409@24,attack,200,0,0,0.655,cap,120,765,2.25,2.28,0,765.0
+attack only,slot21797@60,attack,200,0,0,0.579,cap,120,392,2.42,2.98,0,392.0
+attack only,slot21696@73,attack,200,0,0,0.31,cap,120,-982,2.67,2.62,0,-982.0
+attack only,slot21380@101,attack,200,0,0,0.266,cap,120,-1027,2.63,2.85,0,-1027.0
+attack only,slot21620@21,attack,200,0,0,0.74,cap,120,1331,2.73,2.92,0,1331.0
+attack only,slot21295@26,attack,200,0,0,0.64,cap,120,813,2.17,1.77,0,813.0
+attack only,slot21802@95,attack,200,0,0,0.165,cap,120,-1986,2.55,2.53,-1,-1986.0
+attack only,slot21825@56,attack,200,0,0,0.289,cap,120,-1143,2.98,3.07,0,-1143.0
+attack only,slot21384@49,attack,200,0,0,0.936,lead,59,3537,2.83,2.73,0,
+attack only,slot21324@29,attack,200,0,0,0.581,cap,120,398,2.53,2.82,-1,398.0
+attack only,slot21775@26,attack,200,0,0,0.467,cap,120,-185,3.02,3.45,0,-185.0
+attack only,slot21577@80,attack,200,0,0,0.827,cap,120,2039,2.72,2.88,1,2039.0
+attack only,slot21678@27,attack,200,0,0,0.831,cap,120,1990,2.17,2.0,1,1990.0
+attack only,slot21602@55,attack,200,0,0,0.752,cap,120,1231,2.1,2.02,0,1231.0
+attack only,slot21423@42,attack,200,0,0,0.462,cap,120,-203,2.35,2.55,0,-203.0
+attack only,slot21720@41,attack,200,0,0,0.768,cap,120,1451,2.85,3.07,1,1451.0
+attack only,slot21543@42,attack,200,0,0,0.371,cap,120,-655,2.7,2.92,-1,-655.0
+attack only,slot21395@46,attack,200,0,0,0.459,cap,120,-227,2.73,2.83,-1,-227.0
+attack only,slot21656@33,attack,200,0,0,0.27,cap,120,-1270,2.93,3.07,-1,-1270.0
+attack only,slot21595@46,attack,200,0,0,0.615,cap,120,583,2.8,2.75,1,583.0
+attack only,slot21805@36,attack,200,0,0,0.558,cap,120,270,2.28,2.47,0,270.0
+attack only,slot21809@24,attack,200,0,0,0.953,lead,78,3788,1.92,2.13,0,
+attack only,slot21278@27,attack,200,0,0,0.553,cap,120,257,1.87,1.88,0,257.0
+attack only,slot21789@44,attack,200,0,0,0.526,cap,120,131,2.25,2.5,0,131.0
+attack only,slot21472@25,attack,200,0,0,0.068,lead,104,-3285,2.52,2.46,-1,
+attack only,slot21826@143,attack,200,0,1,0.444,cap,120,-272,3.55,3.15,0,-272.0
+attack only,slot21364@29,attack,200,0,1,0.169,cap,120,-2016,2.12,2.28,1,-2016.0
+attack only,slot21449@24,attack,200,0,1,0.898,cap,120,2490,2.58,2.67,0,2490.0
+attack only,slot21673@32,attack,200,0,1,0.395,cap,120,-563,3.07,2.62,0,-563.0
+attack only,slot21830@51,attack,200,0,1,0.569,cap,120,374,2.93,2.98,0,374.0
+attack only,slot21821@68,attack,200,0,1,0.631,cap,120,655,3.7,3.7,0,655.0
+attack only,slot21425@216,attack,200,0,1,0.623,cap,120,566,2.32,2.42,0,566.0
+attack only,slot21477@140,attack,200,0,1,0.716,cap,120,1091,2.85,3.05,-1,1091.0
+attack only,slot21271@98,attack,200,0,1,0.947,cap,120,2437,2.62,2.78,1,2437.0
+attack only,slot21383@202,attack,200,0,1,0.613,cap,120,524,2.93,2.98,-1,524.0
+attack only,slot21306@63,attack,200,0,1,0.888,cap,120,2634,2.17,2.2,0,2634.0
+attack only,slot21398@107,attack,200,0,1,0.758,cap,120,1409,2.78,2.9,1,1409.0
+attack only,slot21700@21,attack,200,0,1,0.859,cap,120,2275,2.18,2.08,1,2275.0
+attack only,slot21738@47,attack,200,0,1,0.428,cap,120,-309,2.67,2.77,-1,-309.0
+attack only,slot21313@72,attack,200,0,1,0.862,cap,120,2361,1.93,2.07,1,2361.0
+attack only,slot21350@51,attack,200,0,1,0.509,cap,120,48,2.93,2.97,0,48.0
+attack only,slot21481@48,attack,200,0,1,0.27,cap,120,-1273,2.5,2.73,0,-1273.0
+attack only,slot21815@26,attack,200,0,1,0.074,lead,94,-3318,2.89,2.98,-2,
+attack only,slot21743@42,attack,200,0,1,0.064,lead,118,-3295,2.24,2.39,0,
+attack only,slot21396@53,attack,200,0,1,0.5,draw,52,123,2.92,2.96,0,
+attack only,slot21392@25,attack,200,0,1,0.317,cap,120,-1022,2.35,2.77,0,-1022.0
+attack only,slot21703@42,attack,200,0,1,0.222,cap,120,-1597,2.92,2.9,-1,-1597.0
+attack only,slot21686@83,attack,200,0,1,0.327,cap,120,-906,3.28,3.13,0,-906.0
+attack only,slot21368@57,attack,200,0,1,0.833,cap,120,1741,2.75,2.85,1,1741.0
+attack only,slot21361@128,attack,200,0,1,0.884,cap,120,2389,2.68,2.57,-1,2389.0
+attack only,slot21675@286,attack,200,0,1,0.412,cap,120,-406,2.22,2.47,-1,-406.0
+attack only,slot21283@22,attack,200,0,1,0.396,cap,120,-542,2.53,2.73,0,-542.0
+attack only,slot21505@56,attack,200,0,1,0.674,cap,120,904,2.12,2.17,1,904.0
+attack only,slot21367@130,attack,200,0,1,0.402,cap,120,-414,2.75,2.82,0,-414.0
+attack only,slot21501@28,attack,200,0,1,0.334,cap,120,-913,2.2,2.28,0,-913.0
+attack only,slot21731@38,attack,200,0,1,0.431,cap,120,-360,2.65,2.92,0,-360.0
+attack only,slot21758@27,attack,200,0,1,0.693,cap,120,1049,2.77,2.88,0,1049.0
+attack only,slot21556@133,attack,200,0,1,0.5,draw,27,-639,2.29,2.0,1,
+attack only,slot21819@94,attack,200,0,1,0.254,cap,120,-1302,2.58,2.63,1,-1302.0
+attack only,slot21540@21,attack,200,0,1,0.52,cap,120,102,2.02,2.3,0,102.0
+attack only,slot21568@57,attack,200,0,1,0.8,cap,120,1567,2.37,2.43,1,1567.0
+attack only,slot21437@20,attack,200,0,1,0.761,cap,120,1375,2.32,2.43,0,1375.0
+attack only,slot21634@39,attack,200,0,1,0.95,lead,84,3715,2.21,2.17,2,
+attack only,slot21753@32,attack,200,0,1,0.482,cap,120,-100,2.7,2.75,0,-100.0
+attack only,slot21358@27,attack,200,0,1,0.266,cap,120,-1279,2.05,2.15,-1,-1279.0
+attack only,slot21826@143,attack,200,0,0,0.59,cap,120,466,3.3,3.42,0,466.0
+attack only,slot21364@29,attack,200,0,0,0.519,cap,120,99,2.15,2.13,-1,99.0
+attack only,slot21449@24,attack,200,0,0,0.746,cap,120,1265,2.53,2.57,-2,1265.0
+attack only,slot21673@32,attack,200,0,0,0.844,cap,120,2000,2.87,2.88,1,2000.0
+attack only,slot21830@51,attack,200,0,0,0.497,cap,120,-16,2.82,2.93,-1,-16.0
+attack only,slot21821@68,attack,200,0,0,0.45,cap,120,-246,3.73,3.9,0,-246.0
+attack only,slot21425@216,attack,200,0,0,0.776,cap,120,1296,2.55,2.78,1,1296.0
+attack only,slot21477@140,attack,200,0,0,0.799,cap,120,1417,3.35,3.12,1,1417.0
+attack only,slot21271@98,attack,200,0,0,0.711,cap,120,1071,2.32,2.42,-1,1071.0
+attack only,slot21383@202,attack,200,0,0,0.259,cap,120,-1263,2.98,3.0,0,-1263.0
+attack only,slot21306@63,attack,200,0,0,0.351,cap,120,-797,1.87,2.07,0,-797.0
+attack only,slot21398@107,attack,200,0,0,0.287,cap,120,-1119,2.85,2.6,-1,-1119.0
+attack only,slot21700@21,attack,200,0,0,0.2,cap,120,-1727,2.78,3.03,1,-1727.0
+attack only,slot21738@47,attack,200,0,0,0.587,cap,120,434,2.2,2.22,0,434.0
+attack only,slot21313@72,attack,200,0,0,0.336,cap,120,-854,2.08,2.15,0,-854.0
+attack only,slot21350@51,attack,200,0,0,0.468,cap,120,-177,3.07,3.17,0,-177.0
+attack only,slot21481@48,attack,200,0,0,0.829,cap,120,1980,2.93,2.75,-1,1980.0
+attack only,slot21815@26,attack,200,0,0,0.306,cap,120,-1128,2.7,2.72,0,-1128.0
+attack only,slot21743@42,attack,200,0,0,0.91,cap,120,2873,2.88,2.75,0,2873.0
+attack only,slot21396@53,attack,200,0,0,0.565,cap,120,332,2.85,2.88,0,332.0
+attack only,slot21392@25,attack,200,0,0,0.2,cap,120,-1795,2.73,2.8,-1,-1795.0
+attack only,slot21703@42,attack,200,0,0,0.847,cap,120,2258,3.13,3.45,1,2258.0
+attack only,slot21686@83,attack,200,0,0,0.296,cap,120,-1066,3.0,2.9,0,-1066.0
+attack only,slot21368@57,attack,200,0,0,0.751,cap,120,1230,2.88,2.92,0,1230.0
+attack only,slot21361@128,attack,200,0,0,0.607,cap,120,465,3.78,3.65,0,465.0
+attack only,slot21675@286,attack,200,0,0,0.676,cap,120,768,2.55,2.6,1,768.0
+attack only,slot21283@22,attack,200,0,0,0.946,lead,38,3890,2.74,2.58,0,
+attack only,slot21505@56,attack,200,0,0,0.383,cap,120,-602,1.85,1.9,0,-602.0
+attack only,slot21367@130,attack,200,0,0,0.696,cap,120,809,2.8,2.75,0,809.0
+attack only,slot21501@28,attack,200,0,0,0.405,cap,120,-520,2.0,2.05,0,-520.0
+attack only,slot21731@38,attack,200,0,0,0.39,cap,120,-552,2.72,2.65,0,-552.0
+attack only,slot21758@27,attack,200,0,0,0.515,cap,120,72,2.12,2.13,1,72.0
+attack only,slot21556@133,attack,200,0,0,0.541,cap,120,216,2.82,3.22,0,216.0
+attack only,slot21819@94,attack,200,0,0,0.521,cap,120,102,2.82,2.92,-1,102.0
+attack only,slot21540@21,attack,200,0,0,0.799,cap,120,1760,2.73,2.67,0,1760.0
+attack only,slot21568@57,attack,200,0,0,0.421,cap,120,-376,2.63,2.88,-1,-376.0
+attack only,slot21437@20,attack,200,0,0,0.44,cap,120,-325,2.48,2.62,-1,-325.0
+attack only,slot21634@39,attack,200,0,0,0.364,cap,120,-700,2.55,2.77,-1,-700.0
+attack only,slot21753@32,attack,200,0,0,0.447,cap,120,-284,2.43,2.65,-1,-284.0
+attack only,slot21358@27,attack,200,0,0,0.469,cap,120,-141,2.45,2.67,-1,-141.0
+defense only,slot21507@150,defense,200,0,1,0.691,cap,120,888,2.45,2.63,0,888.0
+defense only,slot21551@138,defense,200,0,1,0.073,lead,84,-2942,2.79,3.19,-1,
+defense only,slot21643@22,defense,200,0,1,0.37,cap,120,-694,2.28,2.47,1,-694.0
+defense only,slot21633@32,defense,200,0,1,0.652,cap,120,792,2.55,2.63,0,792.0
+defense only,slot21275@46,defense,200,0,1,0.283,cap,120,-1204,3.18,3.05,0,-1204.0
+defense only,slot21646@43,defense,200,0,1,0.444,cap,120,-283,2.07,2.08,0,-283.0
+defense only,slot21629@84,defense,200,0,1,0.434,cap,120,-327,2.92,3.18,-1,-327.0
+defense only,slot21448@97,defense,200,0,1,0.312,cap,120,-1008,2.82,2.97,0,-1008.0
+defense only,slot21677@20,defense,200,0,1,0.236,cap,120,-1525,3.13,3.13,0,-1525.0
+defense only,slot21287@130,defense,200,0,1,0.169,cap,120,-1883,2.77,3.02,-1,-1883.0
+defense only,slot21292@45,defense,200,0,1,0.706,cap,120,1108,2.87,2.9,0,1108.0
+defense only,slot21792@25,defense,200,0,1,0.665,cap,120,963,2.17,2.32,0,963.0
+defense only,slot21553@32,defense,200,0,1,0.34,cap,120,-828,2.32,2.42,-1,-828.0
+defense only,slot21273@112,defense,200,0,1,0.805,cap,120,1783,2.37,2.35,0,1783.0
+defense only,slot21351@98,defense,200,0,1,0.76,cap,120,1241,2.33,2.57,0,1241.0
+defense only,slot21409@24,defense,200,0,1,0.797,cap,120,1659,2.43,2.57,0,1659.0
+defense only,slot21797@60,defense,200,0,1,0.277,cap,120,-1202,2.32,2.52,0,-1202.0
+defense only,slot21696@73,defense,200,0,1,0.744,cap,120,1381,1.97,2.08,-2,1381.0
+defense only,slot21380@101,defense,200,0,1,0.798,cap,120,1485,2.77,2.92,2,1485.0
+defense only,slot21620@21,defense,200,0,1,0.284,cap,120,-1242,1.97,1.63,0,-1242.0
+defense only,slot21295@26,defense,200,0,1,0.503,cap,120,13,2.25,2.37,1,13.0
+defense only,slot21802@95,defense,200,0,1,0.871,cap,120,2284,2.05,2.35,1,2284.0
+defense only,slot21825@56,defense,200,0,1,0.6,cap,120,537,2.55,3.12,0,537.0
+defense only,slot21384@49,defense,200,0,1,0.06,lead,87,-3450,2.25,2.56,-1,
+defense only,slot21324@29,defense,200,0,1,0.516,cap,120,78,2.98,3.02,0,78.0
+defense only,slot21775@26,defense,200,0,1,0.628,cap,120,703,2.42,2.48,0,703.0
+defense only,slot21577@80,defense,200,0,1,0.12,cap,120,-2535,2.97,3.02,0,-2535.0
+defense only,slot21678@27,defense,200,0,1,0.736,cap,120,1311,2.23,2.37,0,1311.0
+defense only,slot21602@55,defense,200,0,1,0.0,royal,84,-636,2.4,3.02,-1,
+defense only,slot21423@42,defense,200,0,1,0.339,cap,120,-837,2.45,2.58,-1,-837.0
+defense only,slot21720@41,defense,200,0,1,0.357,cap,120,-809,2.3,2.87,-1,-809.0
+defense only,slot21543@42,defense,200,0,1,0.5,draw,40,-1177,3.15,2.95,0,
+defense only,slot21395@46,defense,200,0,1,0.827,cap,120,1963,2.9,2.92,1,1963.0
+defense only,slot21656@33,defense,200,0,1,0.473,cap,120,-145,2.8,3.12,0,-145.0
+defense only,slot21595@46,defense,200,0,1,0.551,cap,120,261,2.9,3.22,0,261.0
+defense only,slot21805@36,defense,200,0,1,0.224,cap,120,-1449,2.17,2.15,-2,-1449.0
+defense only,slot21809@24,defense,200,0,1,0.052,lead,120,-3029,2.97,3.25,0,-3029.0
+defense only,slot21278@27,defense,200,0,1,0.107,cap,120,-2758,2.05,2.47,0,-2758.0
+defense only,slot21789@44,defense,200,0,1,0.63,cap,120,685,3.2,3.07,0,685.0
+defense only,slot21472@25,defense,200,0,1,0.271,cap,120,-1179,2.88,2.88,-1,-1179.0
+defense only,slot21507@150,defense,200,0,0,0.304,cap,120,-966,2.3,2.43,-1,-966.0
+defense only,slot21551@138,defense,200,0,0,0.931,lead,104,2892,3.0,2.92,0,
+defense only,slot21643@22,defense,200,0,0,0.5,draw,27,169,2.79,2.85,0,
+defense only,slot21633@32,defense,200,0,0,0.445,cap,120,-292,2.87,3.0,0,-292.0
+defense only,slot21275@46,defense,200,0,0,0.891,cap,120,2622,2.97,3.0,0,2622.0
+defense only,slot21646@43,defense,200,0,0,0.551,cap,120,250,2.08,2.37,0,250.0
+defense only,slot21629@84,defense,200,0,0,0.288,cap,120,-1187,3.02,2.6,0,-1187.0
+defense only,slot21448@97,defense,200,0,0,0.655,cap,120,750,2.4,2.53,1,750.0
+defense only,slot21677@20,defense,200,0,0,0.648,cap,120,753,2.95,3.17,0,753.0
+defense only,slot21287@130,defense,200,0,0,0.938,lead,84,3170,2.62,2.57,1,
+defense only,slot21292@45,defense,200,0,0,0.422,cap,120,-413,2.5,2.65,0,-413.0
+defense only,slot21792@25,defense,200,0,0,0.203,cap,120,-1818,2.13,2.18,0,-1818.0
+defense only,slot21553@32,defense,200,0,0,0.632,cap,120,650,2.45,2.57,1,650.0
+defense only,slot21273@112,defense,200,0,0,0.181,cap,120,-1865,2.58,2.73,0,-1865.0
+defense only,slot21351@98,defense,200,0,0,0.066,lead,115,-2895,1.95,2.18,-1,
+defense only,slot21409@24,defense,200,0,0,0.416,cap,120,-384,2.38,2.57,0,-384.0
+defense only,slot21797@60,defense,200,0,0,0.337,cap,120,-813,2.5,3.07,0,-813.0
+defense only,slot21696@73,defense,200,0,0,0.333,cap,120,-868,2.42,2.35,0,-868.0
+defense only,slot21380@101,defense,200,0,0,0.424,cap,120,-402,2.7,2.92,0,-402.0
+defense only,slot21620@21,defense,200,0,0,0.274,cap,120,-1273,2.23,2.65,-1,-1273.0
+defense only,slot21295@26,defense,200,0,0,0.295,cap,120,-1141,2.38,2.32,0,-1141.0
+defense only,slot21802@95,defense,200,0,0,0.172,cap,120,-1946,2.47,2.57,-1,-1946.0
+defense only,slot21825@56,defense,200,0,0,0.208,cap,120,-1765,2.47,2.78,0,-1765.0
+defense only,slot21384@49,defense,200,0,0,0.749,cap,120,1419,2.75,2.48,0,1419.0
+defense only,slot21324@29,defense,200,0,0,0.068,lead,114,-3139,2.51,2.74,1,
+defense only,slot21775@26,defense,200,0,0,0.237,cap,120,-1494,2.52,2.8,-1,-1494.0
+defense only,slot21577@80,defense,200,0,0,0.708,cap,120,1020,2.52,2.58,0,1020.0
+defense only,slot21678@27,defense,200,0,0,0.643,cap,120,737,2.08,2.18,-1,737.0
+defense only,slot21602@55,defense,200,0,0,0.269,cap,120,-1265,2.03,2.07,0,-1265.0
+defense only,slot21423@42,defense,200,0,0,0.881,cap,120,2292,3.03,3.15,0,2292.0
+defense only,slot21720@41,defense,200,0,0,0.598,cap,120,483,2.33,2.27,0,483.0
+defense only,slot21543@42,defense,200,0,0,0.821,cap,120,1793,2.53,2.77,0,1793.0
+defense only,slot21395@46,defense,200,0,0,0.388,cap,120,-627,2.68,2.87,-1,-627.0
+defense only,slot21656@33,defense,200,0,0,1.0,royal,24,-1056,4.67,3.17,0,
+defense only,slot21595@46,defense,200,0,0,0.0,royal,92,-1004,3.28,3.65,1,
+defense only,slot21805@36,defense,200,0,0,0.397,cap,120,-521,2.67,2.95,-1,-521.0
+defense only,slot21809@24,defense,200,0,0,0.696,cap,120,1028,2.32,2.47,0,1028.0
+defense only,slot21278@27,defense,200,0,0,0.551,cap,120,284,2.77,2.73,-1,284.0
+defense only,slot21789@44,defense,200,0,0,0.416,cap,120,-432,2.88,2.82,0,-432.0
+defense only,slot21472@25,defense,200,0,0,0.165,cap,120,-1845,2.72,2.9,-1,-1845.0
+defense only,slot21826@143,defense,200,0,1,0.452,cap,120,-246,3.17,3.03,0,-246.0
+defense only,slot21364@29,defense,200,0,1,0.252,cap,120,-1347,2.78,2.6,0,-1347.0
+defense only,slot21449@24,defense,200,0,1,0.926,lead,105,3387,2.52,2.58,1,
+defense only,slot21673@32,defense,200,0,1,0.303,cap,120,-1071,2.7,2.82,0,-1071.0
+defense only,slot21830@51,defense,200,0,1,0.501,cap,120,4,2.88,2.95,0,4.0
+defense only,slot21821@68,defense,200,0,1,0.572,cap,120,357,3.65,3.62,0,357.0
+defense only,slot21425@216,defense,200,0,1,0.361,cap,120,-662,2.38,2.27,1,-662.0
+defense only,slot21477@140,defense,200,0,1,0.676,cap,120,846,2.83,3.1,-1,846.0
+defense only,slot21271@98,defense,200,0,1,0.233,cap,120,-1443,2.07,2.52,1,-1443.0
+defense only,slot21383@202,defense,200,0,1,0.685,cap,120,907,2.93,2.97,0,907.0
+defense only,slot21306@63,defense,200,0,1,0.137,cap,120,-2343,2.18,2.37,-1,-2343.0
+defense only,slot21398@107,defense,200,0,1,0.822,cap,120,1965,2.1,2.3,1,1965.0
+defense only,slot21700@21,defense,200,0,1,0.592,cap,120,478,2.48,2.8,-1,478.0
+defense only,slot21738@47,defense,200,0,1,0.0,royal,60,-1028,2.37,3.2,0,
+defense only,slot21313@72,defense,200,0,1,0.344,cap,120,-826,1.98,2.17,-1,-826.0
+defense only,slot21350@51,defense,200,0,1,0.59,cap,120,499,2.82,3.05,1,499.0
+defense only,slot21481@48,defense,200,0,1,0.287,cap,120,-1160,2.33,2.78,-1,-1160.0
+defense only,slot21815@26,defense,200,0,1,0.598,cap,120,500,2.68,2.7,0,500.0
+defense only,slot21743@42,defense,200,0,1,0.155,cap,120,-2201,2.97,2.98,-1,-2201.0
+defense only,slot21396@53,defense,200,0,1,0.308,cap,120,-1054,2.08,2.33,0,-1054.0
+defense only,slot21392@25,defense,200,0,1,0.209,cap,120,-1718,1.97,2.22,0,-1718.0
+defense only,slot21703@42,defense,200,0,1,0.1,cap,120,-2797,3.02,3.15,0,-2797.0
+defense only,slot21686@83,defense,200,0,1,0.489,cap,120,-56,2.22,2.55,0,-56.0
+defense only,slot21368@57,defense,200,0,1,0.533,cap,120,163,2.58,2.68,1,163.0
+defense only,slot21361@128,defense,200,0,1,0.489,cap,120,-47,3.03,3.08,0,-47.0
+defense only,slot21675@286,defense,200,0,1,0.28,cap,120,-1094,2.07,2.35,0,-1094.0
+defense only,slot21283@22,defense,200,0,1,0.143,cap,120,-2251,2.53,2.9,0,-2251.0
+defense only,slot21505@56,defense,200,0,1,0.594,cap,120,489,2.05,2.27,0,489.0
+defense only,slot21367@130,defense,200,0,1,0.421,cap,120,-311,2.78,2.87,0,-311.0
+defense only,slot21501@28,defense,200,0,1,0.394,cap,120,-573,2.2,2.4,0,-573.0
+defense only,slot21731@38,defense,200,0,1,0.519,cap,120,94,2.77,3.22,-1,94.0
+defense only,slot21758@27,defense,200,0,1,0.647,cap,120,763,2.02,2.48,-1,763.0
+defense only,slot21556@133,defense,200,0,1,0.346,cap,120,-739,2.67,2.63,-1,-739.0
+defense only,slot21819@94,defense,200,0,1,0.08,cap,120,-2907,3.05,3.08,0,-2907.0
+defense only,slot21540@21,defense,200,0,1,0.214,cap,120,-1686,3.12,3.22,0,-1686.0
+defense only,slot21568@57,defense,200,0,1,0.947,lead,110,3042,2.56,2.87,0,
+defense only,slot21437@20,defense,200,0,1,0.584,cap,120,444,2.12,2.65,0,444.0
+defense only,slot21634@39,defense,200,0,1,0.839,cap,120,1845,2.77,2.65,1,1845.0
+defense only,slot21753@32,defense,200,0,1,0.59,cap,120,516,2.78,3.03,0,516.0
+defense only,slot21358@27,defense,200,0,1,0.835,cap,120,1954,2.65,2.75,1,1954.0
+defense only,slot21826@143,defense,200,0,0,0.59,cap,120,466,3.13,3.3,0,466.0
+defense only,slot21364@29,defense,200,0,0,0.921,cap,120,3069,2.12,2.13,0,3069.0
+defense only,slot21449@24,defense,200,0,0,0.27,cap,120,-1295,2.62,2.88,0,-1295.0
+defense only,slot21673@32,defense,200,0,0,0.445,cap,120,-264,2.65,2.82,0,-264.0
+defense only,slot21830@51,defense,200,0,0,0.389,cap,120,-553,2.67,2.93,0,-553.0
+defense only,slot21821@68,defense,200,0,0,0.722,cap,120,1138,3.57,3.47,0,1138.0
+defense only,slot21425@216,defense,200,0,0,0.327,cap,120,-795,2.47,2.72,-1,-795.0
+defense only,slot21477@140,defense,200,0,0,0.208,cap,120,-1579,3.08,3.07,0,-1579.0
+defense only,slot21271@98,defense,200,0,0,0.349,cap,120,-688,2.22,2.22,-2,-688.0
+defense only,slot21383@202,defense,200,0,0,0.615,cap,120,521,3.38,3.4,0,521.0
+defense only,slot21306@63,defense,200,0,0,0.278,cap,120,-1212,2.82,3.12,0,-1212.0
+defense only,slot21398@107,defense,200,0,0,0.179,cap,120,-1843,2.77,2.67,-1,-1843.0
+defense only,slot21700@21,defense,200,0,0,0.163,cap,120,-1977,2.5,2.43,0,-1977.0
+defense only,slot21738@47,defense,200,0,0,0.611,cap,120,593,2.15,2.22,1,593.0
+defense only,slot21313@72,defense,200,0,0,0.388,cap,120,-591,2.57,2.63,-1,-591.0
+defense only,slot21350@51,defense,200,0,0,0.473,cap,120,-149,2.97,2.93,0,-149.0
+defense only,slot21481@48,defense,200,0,0,0.805,cap,120,1872,2.82,2.8,0,1872.0
+defense only,slot21815@26,defense,200,0,0,0.723,cap,120,1161,2.2,2.55,0,1161.0
+defense only,slot21743@42,defense,200,0,0,0.605,cap,120,537,2.95,3.08,0,537.0
+defense only,slot21396@53,defense,200,0,0,0.644,cap,120,796,2.92,2.97,0,796.0
+defense only,slot21392@25,defense,200,0,0,0.336,cap,120,-866,2.88,3.15,0,-866.0
+defense only,slot21703@42,defense,200,0,0,0.424,cap,120,-361,2.23,2.42,-1,-361.0
+defense only,slot21686@83,defense,200,0,0,0.43,cap,120,-350,2.4,2.17,0,-350.0
+defense only,slot21368@57,defense,200,0,0,0.443,cap,120,-273,2.37,2.6,-1,-273.0
+defense only,slot21361@128,defense,200,0,0,0.543,cap,120,182,3.53,3.48,0,182.0
+defense only,slot21675@286,defense,200,0,0,0.624,cap,120,568,2.38,2.33,1,568.0
+defense only,slot21283@22,defense,200,0,0,0.217,cap,120,-1612,2.7,2.8,0,-1612.0
+defense only,slot21505@56,defense,200,0,0,0.751,cap,120,1401,2.38,2.4,0,1401.0
+defense only,slot21367@130,defense,200,0,0,0.786,cap,120,1250,3.35,3.3,0,1250.0
+defense only,slot21501@28,defense,200,0,0,0.325,cap,120,-943,2.07,2.1,0,-943.0
+defense only,slot21731@38,defense,200,0,0,0.68,cap,120,996,2.85,2.98,0,996.0
+defense only,slot21758@27,defense,200,0,0,0.654,cap,120,807,2.1,1.93,1,807.0
+defense only,slot21556@133,defense,200,0,0,0.5,draw,65,134,2.41,2.7,0,
+defense only,slot21819@94,defense,200,0,0,0.439,cap,120,-294,2.9,3.2,-1,-294.0
+defense only,slot21540@21,defense,200,0,0,0.497,cap,120,-18,2.33,2.55,0,-18.0
+defense only,slot21568@57,defense,200,0,0,0.068,lead,62,-3114,2.06,2.77,-1,
+defense only,slot21437@20,defense,200,0,0,0.469,cap,120,-166,2.73,2.7,0,-166.0
+defense only,slot21634@39,defense,200,0,0,0.208,cap,120,-1748,2.8,2.93,-2,-1748.0
+defense only,slot21753@32,defense,200,0,0,0.177,cap,120,-2152,2.2,2.77,0,-2152.0
+defense only,slot21358@27,defense,200,0,0,0.134,cap,120,-2318,2.4,2.2,-2,-2318.0
+generals only,slot21507@150,generals,200,0,1,0.884,cap,120,2212,2.72,2.83,1,2212.0
+generals only,slot21551@138,generals,200,0,1,0.248,cap,120,-1179,2.88,3.07,-1,-1179.0
+generals only,slot21643@22,generals,200,0,1,0.452,cap,120,-263,2.2,1.98,0,-263.0
+generals only,slot21633@32,generals,200,0,1,0.489,cap,120,-58,2.28,2.27,0,-58.0
+generals only,slot21275@46,generals,200,0,1,0.176,cap,120,-1887,2.77,2.8,0,-1887.0
+generals only,slot21646@43,generals,200,0,1,0.768,cap,120,1513,2.35,2.7,0,1513.0
+generals only,slot21629@84,generals,200,0,1,0.766,cap,120,1542,3.02,3.02,0,1542.0
+generals only,slot21448@97,generals,200,0,1,0.924,cap,120,2452,3.27,3.07,1,2452.0
+generals only,slot21677@20,generals,200,0,1,0.5,draw,58,-129,2.9,2.52,0,
+generals only,slot21287@130,generals,200,0,1,0.166,cap,120,-1911,2.7,2.92,-1,-1911.0
+generals only,slot21292@45,generals,200,0,1,0.927,cap,120,3019,2.65,2.17,1,3019.0
+generals only,slot21792@25,generals,200,0,1,0.709,cap,120,1226,2.57,2.48,0,1226.0
+generals only,slot21553@32,generals,200,0,1,0.359,cap,120,-707,2.22,2.57,-1,-707.0
+generals only,slot21273@112,generals,200,0,1,0.793,cap,120,1653,2.68,2.67,0,1653.0
+generals only,slot21351@98,generals,200,0,1,0.936,cap,120,2473,2.87,3.05,0,2473.0
+generals only,slot21409@24,generals,200,0,1,0.926,lead,99,2774,2.12,1.48,-1,
+generals only,slot21797@60,generals,200,0,1,0.44,cap,120,-300,2.48,2.43,0,-300.0
+generals only,slot21696@73,generals,200,0,1,0.789,cap,120,1664,2.57,2.48,0,1664.0
+generals only,slot21380@101,generals,200,0,1,0.741,cap,120,1098,2.48,2.67,0,1098.0
+generals only,slot21620@21,generals,200,0,1,0.704,cap,120,1140,2.4,2.5,-1,1140.0
+generals only,slot21295@26,generals,200,0,1,0.36,cap,120,-761,2.15,2.33,-1,-761.0
+generals only,slot21802@95,generals,200,0,1,0.883,cap,120,2407,2.2,2.32,1,2407.0
+generals only,slot21825@56,generals,200,0,1,0.604,cap,120,549,3.13,3.37,0,549.0
+generals only,slot21384@49,generals,200,0,1,0.226,cap,120,-1585,2.63,2.78,0,-1585.0
+generals only,slot21324@29,generals,200,0,1,0.194,cap,120,-1826,2.42,2.8,-1,-1826.0
+generals only,slot21775@26,generals,200,0,1,0.926,cap,120,2854,2.97,2.75,1,2854.0
+generals only,slot21577@80,generals,200,0,1,0.36,cap,120,-729,2.57,2.62,0,-729.0
+generals only,slot21678@27,generals,200,0,1,0.816,cap,120,1703,2.83,2.93,1,1703.0
+generals only,slot21602@55,generals,200,0,1,0.588,cap,120,397,2.28,2.52,-1,397.0
+generals only,slot21423@42,generals,200,0,1,0.16,cap,120,-2048,2.55,2.62,0,-2048.0
+generals only,slot21720@41,generals,200,0,1,0.383,cap,120,-619,2.68,2.85,0,-619.0
+generals only,slot21543@42,generals,200,0,1,0.688,cap,120,1008,2.52,2.63,1,1008.0
+generals only,slot21395@46,generals,200,0,1,0.886,cap,120,2338,3.02,2.92,0,2338.0
+generals only,slot21656@33,generals,200,0,1,0.721,cap,120,1129,1.88,2.25,-1,1129.0
+generals only,slot21595@46,generals,200,0,1,1.0,royal,28,-487,3.86,2.79,-1,
+generals only,slot21805@36,generals,200,0,1,0.376,cap,120,-593,2.55,2.73,-1,-593.0
+generals only,slot21809@24,generals,200,0,1,0.415,cap,120,-407,2.28,2.52,0,-407.0
+generals only,slot21278@27,generals,200,0,1,0.07,lead,67,-3486,2.26,2.24,-1,
+generals only,slot21789@44,generals,200,0,1,0.571,cap,120,360,2.27,2.27,0,360.0
+generals only,slot21472@25,generals,200,0,1,0.509,cap,120,47,3.02,3.12,0,47.0
+generals only,slot21507@150,generals,200,0,0,0.353,cap,120,-664,2.82,2.85,0,-664.0
+generals only,slot21551@138,generals,200,0,0,0.959,lead,60,3483,3.1,2.77,1,
+generals only,slot21643@22,generals,200,0,0,0.768,cap,120,1642,2.6,3.2,0,1642.0
+generals only,slot21633@32,generals,200,0,0,0.549,cap,120,257,2.82,2.97,0,257.0
+generals only,slot21275@46,generals,200,0,0,0.765,cap,120,1511,3.25,3.33,0,1511.0
+generals only,slot21646@43,generals,200,0,0,0.741,cap,120,1191,2.12,2.27,0,1191.0
+generals only,slot21629@84,generals,200,0,0,0.329,cap,120,-839,3.15,3.25,0,-839.0
+generals only,slot21448@97,generals,200,0,0,1.0,royal,68,2186,3.03,3.06,1,
+generals only,slot21677@20,generals,200,0,0,0.941,lead,80,3403,3.22,3.12,1,
+generals only,slot21287@130,generals,200,0,0,0.979,lead,78,4375,3.08,2.97,1,
+generals only,slot21292@45,generals,200,0,0,0.715,cap,120,1179,2.72,2.82,0,1179.0
+generals only,slot21792@25,generals,200,0,0,0.28,cap,120,-1297,2.45,2.47,0,-1297.0
+generals only,slot21553@32,generals,200,0,0,0.646,cap,120,815,2.97,2.97,0,815.0
+generals only,slot21273@112,generals,200,0,0,0.927,lead,78,2956,2.85,2.97,1,
+generals only,slot21351@98,generals,200,0,0,0.582,cap,120,315,2.58,2.67,-2,315.0
+generals only,slot21409@24,generals,200,0,0,0.391,cap,120,-530,2.4,2.45,0,-530.0
+generals only,slot21797@60,generals,200,0,0,0.459,cap,120,-215,2.9,3.18,0,-215.0
+generals only,slot21696@73,generals,200,0,0,0.069,cap,120,-3236,2.62,2.73,-1,-3236.0
+generals only,slot21380@101,generals,200,0,0,0.353,cap,120,-708,2.62,2.85,0,-708.0
+generals only,slot21620@21,generals,200,0,0,0.524,cap,120,120,2.8,3.07,0,120.0
+generals only,slot21295@26,generals,200,0,0,0.587,cap,120,494,2.55,2.2,0,494.0
+generals only,slot21802@95,generals,200,0,0,0.201,cap,120,-1672,2.85,2.85,-1,-1672.0
+generals only,slot21825@56,generals,200,0,0,0.349,cap,120,-837,2.68,2.67,0,-837.0
+generals only,slot21384@49,generals,200,0,0,0.894,cap,120,2559,3.08,2.53,0,2559.0
+generals only,slot21324@29,generals,200,0,0,0.257,cap,120,-1437,2.87,3.02,0,-1437.0
+generals only,slot21775@26,generals,200,0,0,0.825,cap,120,1911,2.78,2.75,1,1911.0
+generals only,slot21577@80,generals,200,0,0,1.0,royal,51,2821,3.46,2.84,1,
+generals only,slot21678@27,generals,200,0,0,0.954,lead,115,3704,2.33,2.0,1,
+generals only,slot21602@55,generals,200,0,0,0.761,cap,120,1354,2.1,1.93,0,1354.0
+generals only,slot21423@42,generals,200,0,0,0.647,cap,120,787,2.33,2.2,0,787.0
+generals only,slot21720@41,generals,200,0,0,0.847,cap,120,2001,2.97,2.88,1,2001.0
+generals only,slot21543@42,generals,200,0,0,0.822,cap,120,1948,2.6,2.73,-1,1948.0
+generals only,slot21395@46,generals,200,0,0,0.529,cap,120,153,2.9,2.77,0,153.0
+generals only,slot21656@33,generals,200,0,0,0.283,cap,120,-1247,3.0,2.88,0,-1247.0
+generals only,slot21595@46,generals,200,0,0,0.556,cap,120,287,2.65,2.55,0,287.0
+generals only,slot21805@36,generals,200,0,0,0.838,cap,120,1934,2.97,3.15,1,1934.0
+generals only,slot21809@24,generals,200,0,0,0.915,cap,120,2851,2.65,2.87,0,2851.0
+generals only,slot21278@27,generals,200,0,0,0.898,cap,120,2496,2.37,2.55,0,2496.0
+generals only,slot21789@44,generals,200,0,0,0.421,cap,120,-409,2.43,2.6,0,-409.0
+generals only,slot21472@25,generals,200,0,0,0.239,cap,120,-1485,2.75,2.7,-1,-1485.0
+generals only,slot21826@143,generals,200,0,1,0.409,cap,120,-468,3.22,3.22,0,-468.0
+generals only,slot21364@29,generals,200,0,1,0.356,cap,120,-749,2.73,2.85,-1,-749.0
+generals only,slot21449@24,generals,200,0,1,0.839,cap,120,2032,2.57,2.57,0,2032.0
+generals only,slot21673@32,generals,200,0,1,0.157,cap,120,-2188,2.78,2.8,0,-2188.0
+generals only,slot21830@51,generals,200,0,1,0.546,cap,120,234,2.9,3.02,0,234.0
+generals only,slot21821@68,generals,200,0,1,0.51,cap,120,48,3.63,3.77,-1,48.0
+generals only,slot21425@216,generals,200,0,1,0.934,lead,91,2970,2.09,2.07,1,
+generals only,slot21477@140,generals,200,0,1,0.379,cap,120,-568,2.65,2.88,-1,-568.0
+generals only,slot21271@98,generals,200,0,1,0.87,cap,120,1805,2.32,2.83,1,1805.0
+generals only,slot21383@202,generals,200,0,1,0.5,draw,82,699,2.59,3.37,-1,
+generals only,slot21306@63,generals,200,0,1,0.581,cap,120,399,2.75,2.63,0,399.0
+generals only,slot21398@107,generals,200,0,1,0.94,lead,94,3171,2.74,2.72,1,
+generals only,slot21700@21,generals,200,0,1,0.751,cap,120,1356,2.75,2.85,-1,1356.0
+generals only,slot21738@47,generals,200,0,1,0.745,cap,120,1457,1.95,1.95,1,1457.0
+generals only,slot21313@72,generals,200,0,1,0.482,cap,120,-91,2.53,2.27,0,-91.0
+generals only,slot21350@51,generals,200,0,1,0.528,cap,120,158,2.98,3.2,0,158.0
+generals only,slot21481@48,generals,200,0,1,0.316,cap,120,-922,2.42,2.72,0,-922.0
+generals only,slot21815@26,generals,200,0,1,0.486,cap,120,-79,2.28,2.62,-1,-79.0
+generals only,slot21743@42,generals,200,0,1,0.195,cap,120,-1862,3.05,2.97,0,-1862.0
+generals only,slot21396@53,generals,200,0,1,0.194,cap,120,-1789,2.62,2.67,0,-1789.0
+generals only,slot21392@25,generals,200,0,1,0.5,draw,28,-149,2.71,2.64,-1,
+generals only,slot21703@42,generals,200,0,1,0.388,cap,120,-599,3.0,2.87,0,-599.0
+generals only,slot21686@83,generals,200,0,1,0.604,cap,120,543,2.58,2.87,0,543.0
+generals only,slot21368@57,generals,200,0,1,0.931,lead,38,3177,2.84,2.63,1,
+generals only,slot21361@128,generals,200,0,1,0.827,cap,120,1847,1.42,0.45,-1,1847.0
+generals only,slot21675@286,generals,200,0,1,0.0,royal,87,60,2.21,2.52,0,
+generals only,slot21283@22,generals,200,0,1,0.292,cap,120,-1201,2.87,2.85,0,-1201.0
+generals only,slot21505@56,generals,200,0,1,0.334,cap,120,-898,2.18,2.05,0,-898.0
+generals only,slot21367@130,generals,200,0,1,0.412,cap,120,-393,2.8,2.97,0,-393.0
+generals only,slot21501@28,generals,200,0,1,0.354,cap,120,-815,2.2,2.28,0,-815.0
+generals only,slot21731@38,generals,200,0,1,0.174,cap,120,-2021,2.9,2.92,-1,-2021.0
+generals only,slot21758@27,generals,200,0,1,0.303,cap,120,-991,2.37,2.25,-1,-991.0
+generals only,slot21556@133,generals,200,0,1,0.378,cap,120,-621,2.62,2.6,0,-621.0
+generals only,slot21819@94,generals,200,0,1,0.245,cap,120,-1361,2.88,3.02,1,-1361.0
+generals only,slot21540@21,generals,200,0,1,0.327,cap,120,-988,3.43,3.3,0,-988.0
+generals only,slot21568@57,generals,200,0,1,0.937,lead,72,3098,2.69,2.42,1,
+generals only,slot21437@20,generals,200,0,1,0.67,cap,120,759,2.57,2.72,1,759.0
+generals only,slot21634@39,generals,200,0,1,0.954,lead,96,3515,2.94,2.73,1,
+generals only,slot21753@32,generals,200,0,1,0.928,cap,120,2848,2.78,2.67,1,2848.0
+generals only,slot21358@27,generals,200,0,1,0.696,cap,120,1133,2.48,2.7,0,1133.0
+generals only,slot21826@143,generals,200,0,0,0.618,cap,120,612,3.0,3.08,0,612.0
+generals only,slot21364@29,generals,200,0,0,0.48,cap,120,-106,2.42,2.48,0,-106.0
+generals only,slot21449@24,generals,200,0,0,0.162,cap,120,-2099,2.38,2.63,0,-2099.0
+generals only,slot21673@32,generals,200,0,0,0.725,cap,120,1210,3.37,3.38,0,1210.0
+generals only,slot21830@51,generals,200,0,0,0.507,cap,120,38,2.52,2.77,0,38.0
+generals only,slot21821@68,generals,200,0,0,0.66,cap,120,796,3.75,3.4,0,796.0
+generals only,slot21425@216,generals,200,0,0,0.445,cap,120,-268,2.68,2.88,0,-268.0
+generals only,slot21477@140,generals,200,0,0,0.198,cap,120,-1599,3.27,3.1,0,-1599.0
+generals only,slot21271@98,generals,200,0,0,0.638,cap,120,618,2.62,2.78,-1,618.0
+generals only,slot21383@202,generals,200,0,0,0.242,cap,120,-1335,3.68,3.4,0,-1335.0
+generals only,slot21306@63,generals,200,0,0,0.835,cap,120,2102,2.02,2.25,1,2102.0
+generals only,slot21398@107,generals,200,0,0,0.235,cap,120,-1542,2.65,2.72,-1,-1542.0
+generals only,slot21700@21,generals,200,0,0,0.165,cap,120,-2056,3.0,2.85,0,-2056.0
+generals only,slot21738@47,generals,200,0,0,0.578,cap,120,392,2.32,2.38,0,392.0
+generals only,slot21313@72,generals,200,0,0,0.505,cap,120,24,2.23,2.38,0,24.0
+generals only,slot21350@51,generals,200,0,0,0.372,cap,120,-709,3.08,2.98,0,-709.0
+generals only,slot21481@48,generals,200,0,0,0.934,cap,120,3078,2.92,3.05,1,3078.0
+generals only,slot21815@26,generals,200,0,0,0.948,cap,120,3183,3.23,2.92,1,3183.0
+generals only,slot21743@42,generals,200,0,0,0.881,cap,120,2481,2.7,2.48,1,2481.0
+generals only,slot21396@53,generals,200,0,0,0.678,cap,120,949,2.65,2.58,0,949.0
+generals only,slot21392@25,generals,200,0,0,0.522,cap,120,123,2.92,2.9,0,123.0
+generals only,slot21703@42,generals,200,0,0,0.863,cap,120,2401,3.07,3.35,1,2401.0
+generals only,slot21686@83,generals,200,0,0,0.452,cap,120,-246,3.03,2.87,0,-246.0
+generals only,slot21368@57,generals,200,0,0,0.555,cap,120,256,3.02,3.32,-1,256.0
+generals only,slot21361@128,generals,200,0,0,0.618,cap,120,516,3.38,3.58,0,516.0
+generals only,slot21675@286,generals,200,0,0,0.649,cap,120,654,2.95,2.98,1,654.0
+generals only,slot21283@22,generals,200,0,0,0.859,cap,120,2201,2.72,2.63,0,2201.0
+generals only,slot21505@56,generals,200,0,0,0.686,cap,120,975,2.1,2.08,0,975.0
+generals only,slot21367@130,generals,200,0,0,0.0,royal,58,676,2.72,3.45,0,
+generals only,slot21501@28,generals,200,0,0,0.276,cap,120,-1319,2.1,2.02,0,-1319.0
+generals only,slot21731@38,generals,200,0,0,0.336,cap,120,-891,2.75,2.7,0,-891.0
+generals only,slot21758@27,generals,200,0,0,0.529,cap,120,142,2.57,2.65,1,142.0
+generals only,slot21556@133,generals,200,0,0,0.0,royal,71,2077,2.57,3.11,0,
+generals only,slot21819@94,generals,200,0,0,0.725,cap,120,1213,3.38,3.43,-1,1213.0
+generals only,slot21540@21,generals,200,0,0,0.462,cap,120,-207,2.87,3.12,-1,-207.0
+generals only,slot21568@57,generals,200,0,0,0.072,lead,76,-3069,2.37,2.76,-2,
+generals only,slot21437@20,generals,200,0,0,0.074,lead,39,-3430,2.3,2.84,-1,
+generals only,slot21634@39,generals,200,0,0,0.233,cap,120,-1597,2.87,2.93,-1,-1597.0
+generals only,slot21753@32,generals,200,0,0,0.455,cap,120,-256,3.02,3.02,0,-256.0
+generals only,slot21358@27,generals,200,0,0,0.808,cap,120,1781,2.42,2.47,0,1781.0
+"generals only, slow",slot21458@87,generals,1000,0,1,0.15,cap,120,-2048,3.9,4.25,-1,-2048.0
+"generals only, slow",slot21690@111,generals,1000,0,1,0.833,cap,120,1835,4.5,4.72,1,1835.0
+"generals only, slow",slot21430@91,generals,1000,0,1,0.491,cap,120,-46,4.1,4.03,0,-46.0
+"generals only, slow",slot21807@170,generals,1000,0,1,0.384,cap,120,-559,3.5,3.2,1,-559.0
+"generals only, slow",slot21764@69,generals,1000,0,1,0.06,lead,117,-3042,4.27,4.53,-1,
+"generals only, slow",slot21741@68,generals,1000,0,1,0.576,cap,120,374,3.97,4.03,0,374.0
+"generals only, slow",slot21416@73,generals,1000,0,1,0.529,cap,120,144,4.17,4.05,0,144.0
+"generals only, slow",slot21284@29,generals,1000,0,1,0.271,cap,120,-1337,3.47,3.7,0,-1337.0
+"generals only, slow",slot21709@44,generals,1000,0,1,0.394,cap,120,-590,3.1,3.72,-1,-590.0
+"generals only, slow",slot21527@90,generals,1000,0,1,0.695,cap,120,921,4.57,4.55,0,921.0
+"generals only, slow",slot21334@99,generals,1000,0,1,0.894,cap,120,2508,4.93,4.83,1,2508.0
+"generals only, slow",slot21467@30,generals,1000,0,1,0.849,cap,120,2101,3.97,4.02,1,2101.0
+"generals only, slow",slot21697@120,generals,1000,0,1,0.644,cap,120,690,3.55,3.9,0,690.0
+"generals only, slow",slot21581@148,generals,1000,0,1,0.64,cap,120,728,4.25,4.23,0,728.0
+"generals only, slow",slot21387@70,generals,1000,0,1,0.777,cap,120,1615,4.65,4.62,0,1615.0
+"generals only, slow",slot21390@91,generals,1000,0,1,0.871,cap,120,2112,3.83,3.77,-1,2112.0
+"generals only, slow",slot21366@83,generals,1000,0,1,0.871,cap,120,2408,4.08,4.03,0,2408.0
+"generals only, slow",slot21603@62,generals,1000,0,1,0.971,lead,96,4281,3.81,4.02,1,
+"generals only, slow",slot21347@110,generals,1000,0,1,0.872,cap,120,2023,4.52,4.62,1,2023.0
+"generals only, slow",slot21585@56,generals,1000,1,1,0.926,lead,75,2935,3.81,3.66,0,
+"generals only, slow",slot21569@24,generals,1000,1,1,0.727,cap,120,1313,2.87,3.2,1,1313.0
+"generals only, slow",slot21432@65,generals,1000,1,1,0.489,cap,120,-55,3.65,3.52,0,-55.0
+"generals only, slow",slot21734@59,generals,1000,1,1,0.801,cap,120,1823,3.07,3.22,0,1823.0
+"generals only, slow",slot21322@55,generals,1000,1,1,0.315,cap,120,-973,3.77,3.78,0,-973.0
+"generals only, slow",slot21757@60,generals,1000,1,1,0.401,cap,120,-533,2.5,2.77,0,-533.0
+"generals only, slow",slot21806@43,generals,1000,1,1,0.0,royal,70,1436,3.91,4.69,1,
+"generals only, slow",slot21439@34,generals,1000,1,1,0.602,cap,120,562,3.32,3.42,0,562.0
+"generals only, slow",slot21774@139,generals,1000,1,1,0.647,cap,120,659,3.95,3.98,-1,659.0
+"generals only, slow",slot21563@22,generals,1000,1,1,0.753,cap,120,1338,3.52,3.88,-1,1338.0
+"generals only, slow",slot21460@61,generals,1000,1,1,0.164,cap,120,-2092,4.35,4.83,0,-2092.0
+"generals only, slow",slot21458@87,generals,1000,0,0,0.76,cap,120,1431,4.0,4.0,0,1431.0
+"generals only, slow",slot21690@111,generals,1000,0,0,0.615,cap,120,487,4.4,4.52,1,487.0
+"generals only, slow",slot21430@91,generals,1000,0,0,0.136,cap,120,-2112,3.18,3.53,-2,-2112.0
+"generals only, slow",slot21807@170,generals,1000,0,0,0.527,cap,120,126,3.28,4.05,-1,126.0
+"generals only, slow",slot21764@69,generals,1000,0,0,0.81,cap,120,1592,4.23,4.3,0,1592.0
+"generals only, slow",slot21741@68,generals,1000,0,0,0.169,cap,120,-1850,4.58,4.68,-1,-1850.0
+"generals only, slow",slot21416@73,generals,1000,0,0,0.453,cap,120,-240,4.58,4.68,0,-240.0
+"generals only, slow",slot21284@29,generals,1000,0,0,0.599,cap,120,532,3.08,3.73,0,532.0
+"generals only, slow",slot21709@44,generals,1000,0,0,0.565,cap,120,363,3.48,2.92,0,363.0
+"generals only, slow",slot21527@90,generals,1000,0,0,0.0,royal,50,-419,4.56,5.24,0,
+"generals only, slow",slot21334@99,generals,1000,0,0,0.226,cap,120,-1443,4.9,4.98,0,-1443.0
+"generals only, slow",slot21467@30,generals,1000,0,0,0.548,cap,120,255,4.03,4.0,0,255.0
+"generals only, slow",slot21697@120,generals,1000,0,0,0.192,cap,120,-1902,3.77,3.63,0,-1902.0
+"generals only, slow",slot21581@148,generals,1000,0,0,0.211,cap,120,-1693,3.8,3.98,0,-1693.0
+"generals only, slow",slot21387@70,generals,1000,0,0,0.343,cap,120,-832,4.77,4.68,0,-832.0
+"generals only, slow",slot21390@91,generals,1000,0,0,0.714,cap,120,1101,3.02,3.63,1,1101.0
+"generals only, slow",slot21366@83,generals,1000,0,0,0.386,cap,120,-570,4.02,4.03,0,-570.0
+"generals only, slow",slot21603@62,generals,1000,0,0,0.541,cap,120,208,2.97,2.8,1,208.0
+"generals only, slow",slot21347@110,generals,1000,0,0,0.0,royal,108,-995,4.15,4.85,-1,
+"generals only, slow",slot21585@56,generals,1000,1,0,0.218,cap,120,-1305,3.18,3.35,-1,-1305.0
+"generals only, slow",slot21569@24,generals,1000,1,0,0.5,draw,20,-990,3.6,2.8,0,
+"generals only, slow",slot21432@65,generals,1000,1,0,0.536,cap,120,187,4.23,4.27,0,187.0
+"generals only, slow",slot21734@59,generals,1000,1,0,0.25,cap,120,-1444,3.07,2.78,0,-1444.0
+"generals only, slow",slot21322@55,generals,1000,1,0,0.802,cap,120,1690,3.45,3.63,-1,1690.0
+"generals only, slow",slot21757@60,generals,1000,1,0,0.576,cap,120,401,3.62,3.7,0,401.0
+"generals only, slow",slot21806@43,generals,1000,1,0,0.117,cap,120,-2364,3.77,4.03,-1,-2364.0
+"generals only, slow",slot21439@34,generals,1000,1,0,0.175,cap,120,-2050,2.9,3.32,0,-2050.0
+"generals only, slow",slot21774@139,generals,1000,1,0,0.375,cap,120,-600,3.55,3.32,1,-600.0
+"generals only, slow",slot21563@22,generals,1000,1,0,0.172,cap,120,-1960,3.37,3.67,-1,-1960.0
+"generals only, slow",slot21460@61,generals,1000,1,0,0.947,lead,97,3285,4.27,4.16,1,
+"generals only, slow",slot21607@50,generals,1000,0,1,0.961,lead,85,3728,3.9,3.95,1,
+"generals only, slow",slot21530@31,generals,1000,0,1,0.943,lead,86,3518,4.12,3.93,1,
+"generals only, slow",slot21566@83,generals,1000,0,1,0.837,cap,120,1674,3.48,3.6,0,1674.0
+"generals only, slow",slot21617@80,generals,1000,0,1,0.121,cap,120,-2540,3.85,3.98,0,-2540.0
+"generals only, slow",slot21414@59,generals,1000,0,1,0.259,cap,120,-1348,3.9,4.1,0,-1348.0
+"generals only, slow",slot21419@54,generals,1000,0,1,0.401,cap,120,-493,4.33,4.48,1,-493.0
+"generals only, slow",slot21737@160,generals,1000,0,1,0.265,cap,120,-1305,3.25,3.97,0,-1305.0
+"generals only, slow",slot21335@226,generals,1000,0,1,0.628,cap,120,515,5.0,5.22,-1,515.0
+"generals only, slow",slot21301@68,generals,1000,0,1,0.259,cap,120,-1395,4.83,4.9,0,-1395.0
+"generals only, slow",slot21520@41,generals,1000,0,1,0.647,cap,120,819,4.65,4.57,0,819.0
+"generals only, slow",slot21374@99,generals,1000,0,1,0.284,cap,120,-1145,4.97,5.02,0,-1145.0
+"generals only, slow",slot21515@86,generals,1000,0,1,0.948,lead,71,2934,3.54,3.86,1,
+"generals only, slow",slot21341@68,generals,1000,0,1,0.5,draw,22,166,5.27,5.18,0,
+"generals only, slow",slot21727@90,generals,1000,0,1,0.767,cap,120,1300,4.23,4.3,0,1300.0
+"generals only, slow",slot21786@143,generals,1000,0,1,1.0,royal,19,-35,4.3,3.0,0,
+"generals only, slow",slot21624@89,generals,1000,0,1,0.503,cap,120,14,3.62,4.02,1,14.0
+"generals only, slow",slot21791@98,generals,1000,0,1,0.137,cap,120,-2267,4.75,4.68,0,-2267.0
+"generals only, slow",slot21812@45,generals,1000,0,1,0.576,cap,120,388,3.53,3.75,0,388.0
+"generals only, slow",slot21761@48,generals,1000,0,1,0.476,cap,120,-124,3.93,4.18,0,-124.0
+"generals only, slow",slot21823@282,generals,1000,1,1,0.0,royal,25,-798,5.08,6.0,0,
+"generals only, slow",slot21302@35,generals,1000,1,1,0.539,cap,120,202,4.2,4.08,0,202.0
+"generals only, slow",slot21557@20,generals,1000,1,1,0.511,cap,120,63,3.37,3.23,0,63.0
+"generals only, slow",slot21632@65,generals,1000,1,1,0.107,cap,120,-2346,2.98,3.43,-1,-2346.0
+"generals only, slow",slot21793@72,generals,1000,1,1,0.684,cap,120,848,3.67,3.95,0,848.0
+"generals only, slow",slot21545@136,generals,1000,1,1,0.296,cap,120,-1009,3.92,4.15,-1,-1009.0
+"generals only, slow",slot21466@23,generals,1000,1,1,0.1,cap,120,-2707,3.3,3.83,0,-2707.0
+"generals only, slow",slot21496@33,generals,1000,1,1,0.578,cap,120,409,3.1,3.3,1,409.0
+"generals only, slow",slot21689@64,generals,1000,1,1,0.552,cap,120,264,3.48,3.63,1,264.0
+"generals only, slow",slot21818@47,generals,1000,1,1,0.602,cap,120,516,3.63,3.82,0,516.0
+"generals only, slow",slot21509@164,generals,1000,1,1,0.667,cap,120,729,4.1,4.27,2,729.0
+"generals only, slow",slot21607@50,generals,1000,0,0,0.921,cap,120,2491,3.82,4.08,0,2491.0
+"generals only, slow",slot21530@31,generals,1000,0,0,0.222,cap,120,-1581,3.82,4.05,-1,-1581.0
+"generals only, slow",slot21566@83,generals,1000,0,0,0.643,cap,120,616,3.72,3.88,0,616.0
+"generals only, slow",slot21617@80,generals,1000,0,0,0.829,cap,120,2062,3.9,4.27,0,2062.0
+"generals only, slow",slot21414@59,generals,1000,0,0,0.801,cap,120,1861,4.08,4.03,0,1861.0
+"generals only, slow",slot21419@54,generals,1000,0,0,0.647,cap,120,695,4.37,4.47,-1,695.0
+"generals only, slow",slot21737@160,generals,1000,0,0,0.683,cap,120,961,4.0,3.95,0,961.0
+"generals only, slow",slot21335@226,generals,1000,0,0,0.278,cap,120,-927,4.02,4.3,1,-927.0
+"generals only, slow",slot21301@68,generals,1000,0,0,0.869,cap,120,2520,3.63,3.73,1,2520.0
+"generals only, slow",slot21520@41,generals,1000,0,0,0.64,cap,120,804,3.17,3.63,-1,804.0
+"generals only, slow",slot21374@99,generals,1000,0,0,0.926,lead,65,3020,4.19,4.21,1,
+"generals only, slow",slot21515@86,generals,1000,0,0,0.246,cap,120,-1252,3.6,3.98,-1,-1252.0
+"generals only, slow",slot21341@68,generals,1000,0,0,0.5,draw,20,-166,5.1,5.4,0,
+"generals only, slow",slot21727@90,generals,1000,0,0,0.702,cap,120,927,4.38,4.42,-1,927.0
+"generals only, slow",slot21786@143,generals,1000,0,0,0.252,cap,120,-1341,3.5,3.25,0,-1341.0
+"generals only, slow",slot21624@89,generals,1000,0,0,0.319,cap,120,-1000,3.12,3.88,-1,-1000.0
+"generals only, slow",slot21791@98,generals,1000,0,0,0.881,cap,120,2306,4.23,4.18,0,2306.0
+"generals only, slow",slot21812@45,generals,1000,0,0,0.367,cap,120,-693,3.97,4.15,0,-693.0
+"generals only, slow",slot21761@48,generals,1000,0,0,0.316,cap,120,-1034,4.42,4.5,0,-1034.0
+"generals only, slow",slot21823@282,generals,1000,1,0,0.809,cap,120,1435,4.52,4.62,0,1435.0
+"generals only, slow",slot21302@35,generals,1000,1,0,0.383,cap,120,-614,3.72,3.77,0,-614.0
+"generals only, slow",slot21557@20,generals,1000,1,0,0.334,cap,120,-945,3.52,3.32,0,-945.0
+"generals only, slow",slot21632@65,generals,1000,1,0,0.941,lead,65,2903,3.16,3.33,1,
+"generals only, slow",slot21793@72,generals,1000,1,0,0.581,cap,120,370,4.57,4.45,0,370.0
+"generals only, slow",slot21545@136,generals,1000,1,0,0.736,cap,120,1119,4.17,4.15,1,1119.0
+"generals only, slow",slot21466@23,generals,1000,1,0,0.868,cap,120,2456,3.12,2.97,1,2456.0
+"generals only, slow",slot21496@33,generals,1000,1,0,0.34,cap,120,-811,3.32,3.63,0,-811.0
+"generals only, slow",slot21689@64,generals,1000,1,0,0.449,cap,120,-255,3.67,3.8,-1,-255.0
+"generals only, slow",slot21818@47,generals,1000,1,0,0.389,cap,120,-566,3.03,3.12,0,-566.0
+"generals only, slow",slot21509@164,generals,1000,1,0,0.84,cap,120,1899,4.1,4.32,-1,1899.0
+"ready captures, fast",slot21507@150,ready,200,1,1,0.842,cap,120,1980,1.98,1.93,1,1980.0
+"ready captures, fast",slot21551@138,ready,200,1,1,0.308,cap,120,-882,2.38,2.55,0,-882.0
+"ready captures, fast",slot21643@22,ready,200,1,1,0.508,cap,120,44,0.97,1.95,0,44.0
+"ready captures, fast",slot21633@32,ready,200,1,1,0.646,cap,120,838,1.82,2.03,-1,838.0
+"ready captures, fast",slot21275@46,ready,200,1,1,0.576,cap,120,374,2.57,2.6,0,374.0
+"ready captures, fast",slot21646@43,ready,200,1,1,0.652,cap,120,830,1.97,2.13,0,830.0
+"ready captures, fast",slot21629@84,ready,200,1,1,0.871,cap,120,2354,2.45,2.73,0,2354.0
+"ready captures, fast",slot21448@97,ready,200,1,1,0.621,cap,120,577,2.3,2.15,1,577.0
+"ready captures, fast",slot21677@20,ready,200,1,1,0.217,cap,120,-1763,2.07,2.22,-1,-1763.0
+"ready captures, fast",slot21287@130,ready,200,1,1,0.325,cap,120,-930,2.17,2.25,-1,-930.0
+"ready captures, fast",slot21292@45,ready,200,1,1,0.82,cap,120,1891,1.73,2.2,0,1891.0
+"ready captures, fast",slot21792@25,ready,200,1,1,0.755,cap,120,1633,0.88,2.0,0,1633.0
+"ready captures, fast",slot21553@32,ready,200,1,1,0.653,cap,120,821,1.93,2.03,0,821.0
+"ready captures, fast",slot21273@112,ready,200,1,1,0.609,cap,120,582,0.75,1.18,0,582.0
+"ready captures, fast",slot21351@98,ready,200,1,1,0.964,lead,69,3483,1.59,1.97,1,
+"ready captures, fast",slot21409@24,ready,200,1,1,0.825,cap,120,1753,1.98,2.1,0,1753.0
+"ready captures, fast",slot21797@60,ready,200,1,1,0.477,cap,120,-124,1.65,1.98,-1,-124.0
+"ready captures, fast",slot21696@73,ready,200,1,1,0.911,cap,120,3140,1.23,2.0,-1,3140.0
+"ready captures, fast",slot21380@101,ready,200,1,1,0.939,lead,64,3227,1.75,2.0,1,
+"ready captures, fast",slot21620@21,ready,200,1,1,0.64,cap,120,736,2.0,1.75,0,736.0
+"ready captures, fast",slot21295@26,ready,200,1,1,0.599,cap,120,557,0.42,2.0,-1,557.0
+"ready captures, fast",slot21802@95,ready,200,1,1,0.929,lead,86,3036,1.58,1.93,1,
+"ready captures, fast",slot21825@56,ready,200,1,1,0.895,cap,120,2588,1.8,2.07,2,2588.0
+"ready captures, fast",slot21384@49,ready,200,1,1,0.632,cap,120,729,0.33,1.97,-1,729.0
+"ready captures, fast",slot21324@29,ready,200,1,1,0.482,cap,120,-92,2.43,2.42,0,-92.0
+"ready captures, fast",slot21775@26,ready,200,1,1,0.408,cap,120,-462,2.2,2.38,-1,-462.0
+"ready captures, fast",slot21577@80,ready,200,1,1,0.486,cap,120,-70,1.72,1.92,0,-70.0
+"ready captures, fast",slot21678@27,ready,200,1,1,0.939,lead,76,3622,1.08,2.0,0,
+"ready captures, fast",slot21602@55,ready,200,1,1,0.948,lead,72,3285,1.94,2.19,0,
+"ready captures, fast",slot21423@42,ready,200,1,1,0.798,cap,120,1902,0.93,1.98,-1,1902.0
+"ready captures, fast",slot21720@41,ready,200,1,1,0.676,cap,120,892,1.93,2.07,0,892.0
+"ready captures, fast",slot21543@42,ready,200,1,1,0.412,cap,120,-456,1.83,1.97,1,-456.0
+"ready captures, fast",slot21395@46,ready,200,1,1,0.695,cap,120,1104,1.88,2.07,1,1104.0
+"ready captures, fast",slot21656@33,ready,200,1,1,0.763,cap,120,1434,2.05,2.13,1,1434.0
+"ready captures, fast",slot21595@46,ready,200,1,1,0.575,cap,120,342,2.13,2.23,-1,342.0
+"ready captures, fast",slot21805@36,ready,200,1,1,0.796,cap,120,1671,1.63,1.85,0,1671.0
+"ready captures, fast",slot21809@24,ready,200,1,1,0.649,cap,120,744,1.58,2.03,-1,744.0
+"ready captures, fast",slot21278@27,ready,200,1,1,0.561,cap,120,299,1.28,1.8,-1,299.0
+"ready captures, fast",slot21789@44,ready,200,1,1,0.659,cap,120,822,1.8,2.3,0,822.0
+"ready captures, fast",slot21472@25,ready,200,1,1,0.773,cap,120,1407,1.57,2.08,0,1407.0
+"ready captures, fast",slot21507@150,ready,200,1,0,0.288,cap,120,-916,2.33,2.37,-1,-916.0
+"ready captures, fast",slot21551@138,ready,200,1,0,0.908,cap,120,2451,2.67,2.75,0,2451.0
+"ready captures, fast",slot21643@22,ready,200,1,0,0.437,cap,120,-375,0.38,1.83,-1,-375.0
+"ready captures, fast",slot21633@32,ready,200,1,0,0.487,cap,120,-69,1.82,2.08,0,-69.0
+"ready captures, fast",slot21275@46,ready,200,1,0,0.91,cap,120,2945,1.95,2.25,-1,2945.0
+"ready captures, fast",slot21646@43,ready,200,1,0,0.931,lead,103,3254,0.94,1.88,0,
+"ready captures, fast",slot21629@84,ready,200,1,0,0.673,cap,120,851,1.97,2.2,1,851.0
+"ready captures, fast",slot21448@97,ready,200,1,0,1.0,royal,116,1337,1.52,1.98,-1,
+"ready captures, fast",slot21677@20,ready,200,1,0,0.0,royal,36,2637,1.94,1.94,1,
+"ready captures, fast",slot21287@130,ready,200,1,0,0.932,lead,64,3160,2.38,2.28,0,
+"ready captures, fast",slot21292@45,ready,200,1,0,0.685,cap,120,1035,1.5,2.0,0,1035.0
+"ready captures, fast",slot21792@25,ready,200,1,0,0.592,cap,120,487,1.55,1.75,0,487.0
+"ready captures, fast",slot21553@32,ready,200,1,0,0.445,cap,120,-285,1.98,1.85,0,-285.0
+"ready captures, fast",slot21273@112,ready,200,1,0,0.644,cap,120,720,1.72,1.93,0,720.0
+"ready captures, fast",slot21351@98,ready,200,1,0,0.665,cap,120,757,1.95,2.0,-1,757.0
+"ready captures, fast",slot21409@24,ready,200,1,0,0.527,cap,120,136,1.45,1.85,0,136.0
+"ready captures, fast",slot21797@60,ready,200,1,0,0.568,cap,120,365,1.27,2.02,0,365.0
+"ready captures, fast",slot21696@73,ready,200,1,0,0.644,cap,120,695,1.58,1.8,0,695.0
+"ready captures, fast",slot21380@101,ready,200,1,0,0.524,cap,120,124,1.38,1.98,0,124.0
+"ready captures, fast",slot21620@21,ready,200,1,0,0.797,cap,120,1697,1.65,2.02,-1,1697.0
+"ready captures, fast",slot21295@26,ready,200,1,0,0.634,cap,120,760,1.48,1.23,1,760.0
+"ready captures, fast",slot21802@95,ready,200,1,0,0.198,cap,120,-1693,1.67,1.98,-1,-1693.0
+"ready captures, fast",slot21825@56,ready,200,1,0,0.386,cap,120,-612,1.12,2.03,0,-612.0
+"ready captures, fast",slot21384@49,ready,200,1,0,0.899,cap,120,2900,1.25,1.83,0,2900.0
+"ready captures, fast",slot21324@29,ready,200,1,0,0.75,cap,120,1448,2.18,2.32,0,1448.0
+"ready captures, fast",slot21775@26,ready,200,1,0,0.586,cap,120,480,1.98,1.93,0,480.0
+"ready captures, fast",slot21577@80,ready,200,1,0,0.689,cap,120,1089,2.0,2.0,1,1089.0
+"ready captures, fast",slot21678@27,ready,200,1,0,0.47,cap,120,-154,1.58,1.75,0,-154.0
+"ready captures, fast",slot21602@55,ready,200,1,0,0.877,cap,120,2418,1.97,1.93,-1,2418.0
+"ready captures, fast",slot21423@42,ready,200,1,0,0.56,cap,120,304,2.08,2.02,1,304.0
+"ready captures, fast",slot21720@41,ready,200,1,0,0.928,cap,120,3173,1.72,1.98,1,3173.0
+"ready captures, fast",slot21543@42,ready,200,1,0,0.888,cap,120,2568,1.38,2.15,0,2568.0
+"ready captures, fast",slot21395@46,ready,200,1,0,0.589,cap,120,480,1.83,1.92,-1,480.0
+"ready captures, fast",slot21656@33,ready,200,1,0,0.811,cap,120,1496,2.5,2.18,0,1496.0
+"ready captures, fast",slot21595@46,ready,200,1,0,0.0,royal,58,643,2.41,2.79,0,
+"ready captures, fast",slot21805@36,ready,200,1,0,0.92,cap,120,2871,1.53,2.0,0,2871.0
+"ready captures, fast",slot21809@24,ready,200,1,0,0.674,cap,120,913,2.23,2.42,0,913.0
+"ready captures, fast",slot21278@27,ready,200,1,0,0.795,cap,120,1747,1.97,1.93,-2,1747.0
+"ready captures, fast",slot21789@44,ready,200,1,0,0.422,cap,120,-405,2.67,2.8,0,-405.0
+"ready captures, fast",slot21472@25,ready,200,1,0,0.674,cap,120,936,1.92,2.15,-1,936.0
+"ready captures, fast",slot21826@143,ready,200,1,1,0.36,cap,120,-716,2.67,2.53,0,-716.0
+"ready captures, fast",slot21364@29,ready,200,1,1,0.866,cap,120,2438,1.47,1.8,0,2438.0
+"ready captures, fast",slot21449@24,ready,200,1,1,0.942,lead,115,3586,1.02,1.72,1,
+"ready captures, fast",slot21673@32,ready,200,1,1,0.498,cap,120,-10,1.93,2.05,0,-10.0
+"ready captures, fast",slot21830@51,ready,200,1,1,0.668,cap,120,878,1.23,1.97,0,878.0
+"ready captures, fast",slot21821@68,ready,200,1,1,0.553,cap,120,258,2.8,2.72,-1,258.0
+"ready captures, fast",slot21425@216,ready,200,1,1,0.679,cap,120,918,1.3,1.82,1,918.0
+"ready captures, fast",slot21477@140,ready,200,1,1,0.757,cap,120,1290,1.93,2.4,-1,1290.0
+"ready captures, fast",slot21271@98,ready,200,1,1,0.932,cap,120,2634,1.58,1.98,2,2634.0
+"ready captures, fast",slot21383@202,ready,200,1,1,0.875,cap,120,2330,2.17,2.53,0,2330.0
+"ready captures, fast",slot21306@63,ready,200,1,1,0.734,cap,120,1255,1.85,2.07,-1,1255.0
+"ready captures, fast",slot21398@107,ready,200,1,1,0.926,lead,106,2923,2.28,2.51,1,
+"ready captures, fast",slot21700@21,ready,200,1,1,0.817,cap,120,1993,0.25,2.03,0,1993.0
+"ready captures, fast",slot21738@47,ready,200,1,1,0.904,cap,120,2696,1.15,2.0,1,2696.0
+"ready captures, fast",slot21313@72,ready,200,1,1,0.683,cap,120,1048,0.5,2.0,0,1048.0
+"ready captures, fast",slot21350@51,ready,200,1,1,0.669,cap,120,950,1.6,2.12,-1,950.0
+"ready captures, fast",slot21481@48,ready,200,1,1,0.72,cap,120,1275,1.35,1.98,0,1275.0
+"ready captures, fast",slot21815@26,ready,200,1,1,0.619,cap,120,667,1.12,1.9,0,667.0
+"ready captures, fast",slot21743@42,ready,200,1,1,0.5,draw,98,248,2.41,2.0,1,
+"ready captures, fast",slot21396@53,ready,200,1,1,0.434,cap,120,-340,1.28,2.23,0,-340.0
+"ready captures, fast",slot21392@25,ready,200,1,1,0.719,cap,120,1252,1.88,2.2,0,1252.0
+"ready captures, fast",slot21703@42,ready,200,1,1,0.273,cap,120,-1250,2.32,1.93,0,-1250.0
+"ready captures, fast",slot21686@83,ready,200,1,1,0.76,cap,120,1437,2.0,2.23,1,1437.0
+"ready captures, fast",slot21368@57,ready,200,1,1,0.93,cap,120,2916,1.85,2.03,1,2916.0
+"ready captures, fast",slot21361@128,ready,200,1,1,0.73,cap,120,1118,2.2,2.47,-1,1118.0
+"ready captures, fast",slot21675@286,ready,200,1,1,0.4,cap,120,-465,2.0,2.12,-1,-465.0
+"ready captures, fast",slot21283@22,ready,200,1,1,0.22,cap,120,-1672,1.72,2.05,0,-1672.0
+"ready captures, fast",slot21505@56,ready,200,1,1,0.624,cap,120,693,0.08,1.15,0,693.0
+"ready captures, fast",slot21367@130,ready,200,1,1,0.575,cap,120,314,2.27,2.25,0,314.0
+"ready captures, fast",slot21501@28,ready,200,1,1,0.648,cap,120,848,1.02,1.97,0,848.0
+"ready captures, fast",slot21731@38,ready,200,1,1,0.85,cap,120,2234,1.12,1.83,0,2234.0
+"ready captures, fast",slot21758@27,ready,200,1,1,0.872,cap,120,2266,1.77,2.2,0,2266.0
+"ready captures, fast",slot21556@133,ready,200,1,1,0.69,cap,120,1016,1.53,1.75,0,1016.0
+"ready captures, fast",slot21819@94,ready,200,1,1,0.92,cap,120,2547,2.1,2.42,0,2547.0
+"ready captures, fast",slot21540@21,ready,200,1,1,0.461,cap,120,-197,1.85,2.05,0,-197.0
+"ready captures, fast",slot21568@57,ready,200,1,1,0.93,lead,86,3008,1.42,2.05,2,
+"ready captures, fast",slot21437@20,ready,200,1,1,0.758,cap,120,1637,1.82,1.92,0,1637.0
+"ready captures, fast",slot21634@39,ready,200,1,1,0.765,cap,120,1672,1.97,1.92,1,1672.0
+"ready captures, fast",slot21753@32,ready,200,1,1,0.592,cap,120,522,1.32,2.37,0,522.0
+"ready captures, fast",slot21358@27,ready,200,1,1,0.764,cap,120,1600,1.75,2.37,0,1600.0
+"ready captures, fast",slot21826@143,ready,200,1,0,0.572,cap,120,369,2.07,2.43,0,369.0
+"ready captures, fast",slot21364@29,ready,200,1,0,0.713,cap,120,1269,1.88,2.02,0,1269.0
+"ready captures, fast",slot21449@24,ready,200,1,0,0.678,cap,120,960,1.77,1.87,0,960.0
+"ready captures, fast",slot21673@32,ready,200,1,0,0.431,cap,120,-345,1.8,2.27,-1,-345.0
+"ready captures, fast",slot21830@51,ready,200,1,0,0.709,cap,120,1103,1.58,2.07,0,1103.0
+"ready captures, fast",slot21821@68,ready,200,1,0,0.633,cap,120,655,1.73,2.97,1,655.0
+"ready captures, fast",slot21425@216,ready,200,1,0,0.524,cap,120,108,1.55,2.07,-1,108.0
+"ready captures, fast",slot21477@140,ready,200,1,0,0.351,cap,120,-705,2.18,2.07,1,-705.0
+"ready captures, fast",slot21271@98,ready,200,1,0,0.701,cap,120,1014,2.0,2.03,-2,1014.0
+"ready captures, fast",slot21383@202,ready,200,1,0,0.5,cap,120,1,2.07,2.4,1,1.0
+"ready captures, fast",slot21306@63,ready,200,1,0,0.645,cap,120,837,0.47,2.07,0,837.0
+"ready captures, fast",slot21398@107,ready,200,1,0,0.455,cap,120,-233,1.98,2.13,0,-233.0
+"ready captures, fast",slot21700@21,ready,200,1,0,0.493,cap,120,-38,1.32,1.7,1,-38.0
+"ready captures, fast",slot21738@47,ready,200,1,0,0.907,cap,120,2945,1.35,1.98,1,2945.0
+"ready captures, fast",slot21313@72,ready,200,1,0,0.48,cap,120,-104,1.67,1.5,0,-104.0
+"ready captures, fast",slot21350@51,ready,200,1,0,0.434,cap,120,-372,1.85,2.07,0,-372.0
+"ready captures, fast",slot21481@48,ready,200,1,0,0.946,lead,80,3643,1.62,1.95,0,
+"ready captures, fast",slot21815@26,ready,200,1,0,0.643,cap,120,791,1.7,2.05,0,791.0
+"ready captures, fast",slot21743@42,ready,200,1,0,0.88,cap,120,2458,1.98,2.02,0,2458.0
+"ready captures, fast",slot21396@53,ready,200,1,0,0.667,cap,120,910,1.52,2.03,0,910.0
+"ready captures, fast",slot21392@25,ready,200,1,0,0.781,cap,120,1751,1.43,1.98,0,1751.0
+"ready captures, fast",slot21703@42,ready,200,1,0,0.926,lead,76,3190,1.87,1.97,0,
+"ready captures, fast",slot21686@83,ready,200,1,0,0.928,lead,79,3143,1.95,2.2,0,
+"ready captures, fast",slot21368@57,ready,200,1,0,0.393,cap,120,-540,1.68,2.58,0,-540.0
+"ready captures, fast",slot21361@128,ready,200,1,0,0.445,cap,120,-239,2.75,2.68,0,-239.0
+"ready captures, fast",slot21675@286,ready,200,1,0,0.707,cap,120,884,2.08,2.3,1,884.0
+"ready captures, fast",slot21283@22,ready,200,1,0,0.556,cap,120,298,1.88,2.05,0,298.0
+"ready captures, fast",slot21505@56,ready,200,1,0,0.816,cap,120,2038,0.6,1.98,0,2038.0
+"ready captures, fast",slot21367@130,ready,200,1,0,0.636,cap,120,563,2.22,2.13,-1,563.0
+"ready captures, fast",slot21501@28,ready,200,1,0,0.45,cap,120,-275,1.62,1.52,0,-275.0
+"ready captures, fast",slot21731@38,ready,200,1,0,0.689,cap,120,1039,1.13,1.78,0,1039.0
+"ready captures, fast",slot21758@27,ready,200,1,0,0.715,cap,120,1237,1.32,1.63,1,1237.0
+"ready captures, fast",slot21556@133,ready,200,1,0,0.822,cap,120,1872,1.98,1.95,-1,1872.0
+"ready captures, fast",slot21819@94,ready,200,1,0,0.948,lead,80,3625,1.9,2.05,0,
+"ready captures, fast",slot21540@21,ready,200,1,0,0.672,cap,120,923,2.08,2.57,0,923.0
+"ready captures, fast",slot21568@57,ready,200,1,0,0.402,cap,120,-449,1.82,2.28,-1,-449.0
+"ready captures, fast",slot21437@20,ready,200,1,0,0.514,cap,120,73,2.03,2.05,1,73.0
+"ready captures, fast",slot21634@39,ready,200,1,0,0.303,cap,120,-1148,1.4,2.15,-1,-1148.0
+"ready captures, fast",slot21753@32,ready,200,1,0,0.299,cap,120,-1235,1.97,1.78,0,-1235.0
+"ready captures, fast",slot21358@27,ready,200,1,0,0.213,cap,120,-1676,1.25,2.33,-1,-1676.0
+bonus for the move,slot21507@150,tempo,200,1,1,0.772,cap,120,1380,2.0,1.85,2,1380.0
+bonus for the move,slot21551@138,tempo,200,1,1,0.069,lead,78,-2939,2.26,2.79,0,
+bonus for the move,slot21643@22,tempo,200,1,1,0.596,cap,120,489,2.87,2.83,0,489.0
+bonus for the move,slot21633@32,tempo,200,1,1,0.44,cap,120,-333,2.7,2.63,0,-333.0
+bonus for the move,slot21275@46,tempo,200,1,1,0.184,cap,120,-1885,3.13,3.25,0,-1885.0
+bonus for the move,slot21646@43,tempo,200,1,1,0.663,cap,120,832,2.2,2.03,1,832.0
+bonus for the move,slot21629@84,tempo,200,1,1,0.727,cap,120,1240,3.0,2.98,0,1240.0
+bonus for the move,slot21448@97,tempo,200,1,1,0.22,cap,120,-1449,2.75,2.65,-1,-1449.0
+bonus for the move,slot21677@20,tempo,200,1,1,0.416,cap,120,-464,2.9,2.67,-1,-464.0
+bonus for the move,slot21287@130,tempo,200,1,1,0.216,cap,120,-1588,2.37,2.93,-1,-1588.0
+bonus for the move,slot21292@45,tempo,200,1,1,0.417,cap,120,-396,2.63,2.67,1,-396.0
+bonus for the move,slot21507@150,tempo,200,1,0,0.194,cap,120,-1656,2.35,2.15,-1,-1656.0
+bonus for the move,slot21551@138,tempo,200,1,0,0.79,cap,120,1505,2.45,2.42,0,1505.0
+bonus for the move,slot21643@22,tempo,200,1,0,0.466,cap,120,-201,2.2,2.1,0,-201.0
+bonus for the move,slot21633@32,tempo,200,1,0,0.614,cap,120,619,2.55,2.45,0,619.0
+bonus for the move,slot21275@46,tempo,200,1,0,0.742,cap,120,1251,2.73,2.95,0,1251.0
+bonus for the move,slot21646@43,tempo,200,1,0,0.292,cap,120,-1074,2.25,2.23,1,-1074.0
+bonus for the move,slot21629@84,tempo,200,1,0,0.187,cap,120,-1790,2.95,2.85,0,-1790.0
+bonus for the move,slot21448@97,tempo,200,1,0,0.536,cap,120,172,2.8,2.93,0,172.0
+bonus for the move,slot21677@20,tempo,200,1,0,0.596,cap,120,521,2.85,2.93,1,521.0
+bonus for the move,slot21287@130,tempo,200,1,0,0.741,cap,120,1314,3.05,2.95,1,1314.0
+bonus for the move,slot21292@45,tempo,200,1,0,0.877,cap,120,2294,2.78,2.58,1,2294.0
+bonus for the move,slot21826@143,tempo,200,1,1,0.407,cap,120,-478,2.27,2.0,0,-478.0
+bonus for the move,slot21364@29,tempo,200,1,1,0.39,cap,120,-596,2.1,2.02,1,-596.0
+bonus for the move,slot21449@24,tempo,200,1,1,0.556,cap,120,293,2.6,2.75,0,293.0
+bonus for the move,slot21673@32,tempo,200,1,1,0.412,cap,120,-456,2.38,2.1,0,-456.0
+bonus for the move,slot21830@51,tempo,200,1,1,0.522,cap,120,113,2.68,2.78,0,113.0
+bonus for the move,slot21821@68,tempo,200,1,1,0.513,cap,120,66,3.33,3.22,-1,66.0
+bonus for the move,slot21425@216,tempo,200,1,1,0.216,cap,120,-1470,2.65,2.58,0,-1470.0
+bonus for the move,slot21477@140,tempo,200,1,1,0.859,cap,120,2134,3.13,3.5,0,2134.0
+bonus for the move,slot21271@98,tempo,200,1,1,0.229,cap,120,-1305,2.55,2.82,2,-1305.0
+bonus for the move,slot21383@202,tempo,200,1,1,0.737,cap,120,1194,2.85,2.92,0,1194.0
+bonus for the move,slot21826@143,tempo,200,1,0,0.568,cap,120,343,2.58,2.85,0,343.0
+bonus for the move,slot21364@29,tempo,200,1,0,0.899,cap,120,2829,1.72,1.98,0,2829.0
+bonus for the move,slot21449@24,tempo,200,1,0,0.078,cap,120,-3164,2.27,2.45,0,-3164.0
+bonus for the move,slot21673@32,tempo,200,1,0,0.605,cap,120,547,2.72,2.8,0,547.0
+bonus for the move,slot21830@51,tempo,200,1,0,0.386,cap,120,-599,2.23,2.2,0,-599.0
+bonus for the move,slot21821@68,tempo,200,1,0,0.502,cap,120,9,3.53,3.53,0,9.0
+bonus for the move,slot21425@216,tempo,200,1,0,0.24,cap,120,-1349,2.22,2.33,0,-1349.0
+bonus for the move,slot21477@140,tempo,200,1,0,0.251,cap,120,-1278,3.6,3.48,0,-1278.0
+bonus for the move,slot21271@98,tempo,200,1,0,0.565,cap,120,313,2.38,2.12,-2,313.0
+bonus for the move,slot21383@202,tempo,200,1,0,0.242,cap,120,-1361,2.93,2.77,0,-1361.0
+"ready captures, slow",slot21285@36,ready,1000,0,1,0.673,cap,120,960,3.25,3.93,0,960.0
+"ready captures, slow",slot21379@54,ready,1000,0,1,0.939,cap,120,3225,4.0,4.07,1,3225.0
+"ready captures, slow",slot21476@53,ready,1000,0,1,0.369,cap,120,-728,3.57,3.85,-1,-728.0
+"ready captures, slow",slot21489@64,ready,1000,0,1,0.854,cap,120,1980,3.85,4.27,1,1980.0
+"ready captures, slow",slot21525@76,ready,1000,0,1,1.0,royal,92,1192,5.15,4.76,0,
+"ready captures, slow",slot21576@33,ready,1000,0,1,0.865,cap,120,2155,3.75,3.93,0,2155.0
+"ready captures, slow",slot21596@53,ready,1000,0,1,0.119,cap,120,-2269,3.67,3.85,-2,-2269.0
+"ready captures, slow",slot21621@28,ready,1000,0,1,0.396,cap,120,-551,2.4,3.22,2,-551.0
+"ready captures, slow",slot21666@63,ready,1000,0,1,0.91,cap,120,2711,3.68,3.9,0,2711.0
+"ready captures, slow",slot21669@84,ready,1000,0,1,0.796,cap,120,1752,2.62,3.18,0,1752.0
+"ready captures, slow",slot21724@29,ready,1000,0,1,0.786,cap,120,1645,2.92,3.83,0,1645.0
+"ready captures, slow",slot21750@51,ready,1000,0,1,0.635,cap,120,700,4.43,4.55,0,700.0
+"ready captures, slow",slot21769@64,ready,1000,0,1,0.864,cap,120,2229,3.27,3.93,0,2229.0
+"ready captures, slow",slot21285@36,ready,1000,0,0,0.454,cap,120,-217,3.1,3.72,0,-217.0
+"ready captures, slow",slot21379@54,ready,1000,0,0,0.618,cap,120,574,3.92,4.08,0,574.0
+"ready captures, slow",slot21476@53,ready,1000,0,0,0.837,cap,120,2176,2.83,3.23,0,2176.0
+"ready captures, slow",slot21489@64,ready,1000,0,0,0.489,cap,120,-56,4.07,4.22,0,-56.0
+"ready captures, slow",slot21525@76,ready,1000,0,0,0.394,cap,120,-551,4.65,4.65,0,-551.0
+"ready captures, slow",slot21576@33,ready,1000,0,0,0.889,cap,120,2502,3.7,4.2,0,2502.0
+"ready captures, slow",slot21596@53,ready,1000,0,0,0.953,lead,107,3484,3.64,4.0,1,
+"ready captures, slow",slot21621@28,ready,1000,0,0,0.559,cap,120,281,2.97,3.3,1,281.0
+"ready captures, slow",slot21666@63,ready,1000,0,0,0.431,cap,120,-328,4.55,4.63,0,-328.0
+"ready captures, slow",slot21669@84,ready,1000,0,0,0.0,royal,76,-310,2.61,3.42,1,
+"ready captures, slow",slot21724@29,ready,1000,0,0,0.916,cap,120,2879,2.7,2.82,1,2879.0
+"ready captures, slow",slot21750@51,ready,1000,0,0,0.582,cap,120,429,4.3,4.1,0,429.0
+"ready captures, slow",slot21769@64,ready,1000,0,0,0.398,cap,120,-542,3.02,3.55,0,-542.0
+"ready captures, slow",slot21319@34,ready,1000,0,1,0.777,cap,120,1528,4.28,4.28,0,1528.0
+"ready captures, slow",slot21463@82,ready,1000,0,1,0.191,cap,120,-1730,4.58,4.68,0,-1730.0
+"ready captures, slow",slot21478@27,ready,1000,0,1,0.533,cap,120,181,2.72,3.12,1,181.0
+"ready captures, slow",slot21513@32,ready,1000,0,1,0.465,cap,120,-185,2.88,3.87,0,-185.0
+"ready captures, slow",slot21526@43,ready,1000,0,1,0.725,cap,120,1211,3.67,4.2,0,1211.0
+"ready captures, slow",slot21591@58,ready,1000,0,1,0.51,cap,120,56,3.05,3.9,0,56.0
+"ready captures, slow",slot21614@59,ready,1000,0,1,0.962,lead,90,3709,3.53,3.93,1,
+"ready captures, slow",slot21659@94,ready,1000,0,1,0.361,cap,120,-680,3.87,3.8,0,-680.0
+"ready captures, slow",slot21667@110,ready,1000,0,1,0.9,cap,120,2552,3.75,4.07,0,2552.0
+"ready captures, slow",slot21719@34,ready,1000,0,1,0.944,lead,117,3318,4.66,4.56,1,
+"ready captures, slow",slot21744@49,ready,1000,0,1,0.887,cap,120,2619,3.03,3.78,0,2619.0
+"ready captures, slow",slot21768@57,ready,1000,0,1,0.938,lead,110,2717,4.67,4.75,1,
+"ready captures, slow",slot21319@34,ready,1000,0,0,0.889,cap,120,2307,4.9,4.87,0,2307.0
+"ready captures, slow",slot21463@82,ready,1000,0,0,0.876,cap,120,2238,5.12,4.97,0,2238.0
+"ready captures, slow",slot21478@27,ready,1000,0,0,0.862,cap,120,2450,2.7,3.58,1,2450.0
+"ready captures, slow",slot21513@32,ready,1000,0,0,0.832,cap,120,2054,3.63,3.72,0,2054.0
+"ready captures, slow",slot21526@43,ready,1000,0,0,0.358,cap,120,-759,3.77,4.23,0,-759.0
+"ready captures, slow",slot21591@58,ready,1000,0,0,0.646,cap,120,796,3.45,3.68,0,796.0
+"ready captures, slow",slot21614@59,ready,1000,0,0,0.247,cap,120,-1371,3.2,3.8,0,-1371.0
+"ready captures, slow",slot21659@94,ready,1000,0,0,0.0,royal,34,1274,4.24,5.24,-1,
+"ready captures, slow",slot21667@110,ready,1000,0,0,0.332,cap,120,-866,4.28,4.08,0,-866.0
+"ready captures, slow",slot21719@34,ready,1000,0,0,0.387,cap,120,-578,4.7,4.82,-1,-578.0
+"ready captures, slow",slot21744@49,ready,1000,0,0,0.242,cap,120,-1465,2.42,3.4,0,-1465.0
+"ready captures, slow",slot21768@57,ready,1000,0,0,0.473,cap,120,-131,4.05,4.18,0,-131.0
+"ready captures, full games",slot21325@36,ready,200,0,1,0.5,draw,44,106,2.41,2.64,1,
+"ready captures, full games",slot21780@101,ready,200,0,1,0.929,lead,134,3039,2.87,3.01,0,2799.0
+"ready captures, full games",slot21803@182,ready,200,0,1,0.394,cap,600,-442,2.87,2.74,0,245.0
+"ready captures, full games",slot21360@41,ready,200,0,1,0.925,lead,114,2798,2.58,2.72,1,
+"ready captures, full games",slot21388@117,ready,200,0,1,0.0,royal,452,-1276,3.53,3.58,0,-1995.0
+"ready captures, full games",slot21289@184,ready,200,0,1,0.942,lead,193,2789,3.06,2.65,1,2561.0
+"ready captures, full games",slot21429@84,ready,200,0,1,0.942,lead,45,3164,2.73,2.78,2,
+"ready captures, full games",slot21431@98,ready,200,0,1,0.677,cap,600,732,2.62,3.13,0,-1785.0
+"ready captures, full games",slot21593@32,ready,200,0,1,0.928,lead,101,2867,2.74,2.67,1,
+"ready captures, full games",slot21582@115,ready,200,0,1,0.948,lead,118,3084,1.75,2.63,2,
+"ready captures, full games",slot21291@38,ready,200,0,1,0.953,lead,333,2626,2.8,2.87,0,1079.0
+"ready captures, full games",slot21636@93,ready,200,0,1,0.96,lead,90,3419,2.53,2.11,1,
+"ready captures, full games",slot21508@37,ready,200,0,1,0.975,lead,176,4403,3.07,3.25,0,2874.0
+"ready captures, full games",slot21562@55,ready,200,0,1,0.85,cap,600,1864,3.1,3.22,1,268.0
+"ready captures, full games",slot21490@31,ready,200,0,1,0.925,lead,324,2890,2.39,2.78,2,1127.0
+"ready captures, full games",slot21512@105,ready,200,0,1,0.0,royal,274,1521,3.39,3.39,1,1030.0
+"ready captures, full games",slot21389@244,ready,200,0,1,0.945,lead,181,3196,3.27,3.44,1,2331.0
+"ready captures, full games",slot21381@68,ready,200,0,1,0.671,cap,600,601,2.18,2.57,0,1423.0
+"ready captures, full games",slot21723@22,ready,200,0,1,0.933,lead,205,2772,1.97,2.34,0,625.0
+"ready captures, full games",slot21399@34,ready,200,0,1,0.794,cap,600,1397,3.45,3.6,0,131.0
+"ready captures, full games",slot21751@98,ready,200,0,1,0.0,royal,155,-603,2.22,2.42,-1,-498.0
+"ready captures, full games",slot21325@36,ready,200,0,0,0.066,lead,351,-2695,2.16,2.69,-2,-1006.0
+"ready captures, full games",slot21780@101,ready,200,0,0,0.935,lead,305,2782,2.8,3.04,1,55.0
+"ready captures, full games",slot21803@182,ready,200,0,0,0.929,lead,112,3104,2.52,2.88,0,
+"ready captures, full games",slot21360@41,ready,200,0,0,0.947,lead,261,2501,2.25,2.64,0,-399.0
+"ready captures, full games",slot21388@117,ready,200,0,0,0.947,lead,25,3790,2.92,2.69,0,
+"ready captures, full games",slot21289@184,ready,200,0,0,1.0,royal,163,-1888,2.34,2.89,-1,-1693.0
+"ready captures, full games",slot21429@84,ready,200,0,0,0.0,royal,188,495,2.22,2.54,-1,-770.0
+"ready captures, full games",slot21431@98,ready,200,0,0,0.951,lead,96,3492,3.17,3.15,1,
+"ready captures, full games",slot21593@32,ready,200,0,0,0.988,lead,248,4248,1.67,2.33,0,1870.0
+"ready captures, full games",slot21582@115,ready,200,0,0,0.584,cap,600,210,3.39,3.62,-2,2134.0
+"ready captures, full games",slot21291@38,ready,200,0,0,0.939,lead,308,3226,2.86,3.08,0,2414.0
+"ready captures, full games",slot21636@93,ready,200,0,0,1.0,royal,146,-531,3.34,3.27,0,-1098.0
+"ready captures, full games",slot21508@37,ready,200,0,0,0.93,lead,89,3430,2.27,2.47,0,
+"ready captures, full games",slot21562@55,ready,200,0,0,0.959,lead,259,3737,2.55,2.99,1,2480.0
+"ready captures, full games",slot21490@31,ready,200,0,0,0.0,royal,255,1200,2.0,2.84,-1,1772.0
+"ready captures, full games",slot21512@105,ready,200,0,0,0.435,cap,600,-236,3.27,3.48,-1,965.0
+"ready captures, full games",slot21389@244,ready,200,0,0,0.963,lead,278,3383,2.79,2.96,0,-288.0
+"ready captures, full games",slot21381@68,ready,200,0,0,1.0,royal,275,2512,2.19,2.37,0,1245.0
+"ready captures, full games",slot21723@22,ready,200,0,0,1.0,royal,263,1085,1.41,2.18,0,539.0
+"ready captures, full games",slot21399@34,ready,200,0,0,0.965,lead,252,3702,2.17,2.54,1,708.0
+"ready captures, full games",slot21751@98,ready,200,0,0,0.928,lead,122,2711,2.44,2.49,1,2700.0
+"ready captures, full games",slot21375@26,ready,200,0,0,0.402,cap,600,-488,0.89,2.38,0,103.0
+"ready captures, full games",slot21771@38,ready,200,0,1,0.932,lead,217,2811,2.44,2.51,1,1821.0
+"ready captures, full games",slot21538@47,ready,200,0,1,0.479,cap,600,-93,2.9,3.06,0,329.0
+"ready captures, full games",slot21428@37,ready,200,0,1,0.5,draw,43,-629,2.0,2.81,1,
+"ready captures, full games",slot21794@39,ready,200,0,1,1.0,royal,55,936,3.18,2.93,0,
+"ready captures, full games",slot21783@82,ready,200,0,1,0.935,lead,323,2758,1.76,2.28,0,-1226.0
+"ready captures, full games",slot21695@66,ready,200,0,1,1.0,royal,306,1781,2.94,3.03,0,-542.0
+"ready captures, full games",slot21516@133,ready,200,0,1,0.0,royal,230,1113,2.83,3.23,1,871.0
+"ready captures, full games",slot21514@39,ready,200,0,1,0.0,royal,458,-1267,2.67,3.12,-1,1066.0
+"ready captures, full games",slot21470@91,ready,200,0,1,0.935,lead,112,2809,3.27,2.98,1,
+"ready captures, full games",slot21340@61,ready,200,0,1,0.931,lead,100,3073,2.14,2.56,0,
+"ready captures, full games",slot21532@45,ready,200,0,1,0.94,lead,92,3030,2.74,2.65,1,
+"ready captures, full games",slot21298@47,ready,200,0,1,0.945,lead,126,3302,1.21,2.21,0,3287.0
+"ready captures, full games",slot21407@50,ready,200,0,1,0.974,lead,141,3712,2.11,2.75,0,1811.0
+"ready captures, full games",slot21740@141,ready,200,0,1,1.0,royal,179,1030,1.83,2.56,0,1580.0
+"ready captures, full games",slot21404@29,ready,200,0,1,0.283,cap,600,-1000,2.9,3.25,0,106.0
+"ready captures, full games",slot21355@86,ready,200,0,1,0.943,lead,129,3057,2.34,2.77,0,2835.0
+"ready captures, full games",slot21594@199,ready,200,0,1,0.942,lead,102,2661,2.76,2.92,1,
+"ready captures, full games",slot21268@277,ready,200,0,1,0.0,royal,400,1185,2.78,2.95,1,-2062.0
+"ready captures, full games",slot21755@126,ready,200,0,1,0.933,lead,351,2262,2.64,3.0,0,191.0
+"ready captures, full games",slot21494@179,ready,200,0,1,0.877,cap,600,1651,3.02,2.78,1,-668.0
+"ready captures, full games",slot21346@23,ready,200,0,1,0.0,royal,208,2092,3.09,3.24,1,2323.0
+"ready captures, full games",slot21773@292,ready,200,0,1,0.942,lead,95,2914,2.57,2.9,2,
+"ready captures, full games",slot21578@47,ready,200,0,1,0.945,lead,74,3609,2.68,2.86,2,
+"ready captures, full games",slot21765@116,ready,200,0,1,0.965,lead,353,3123,3.4,3.41,1,765.0
+"ready captures, full games",slot21317@100,ready,200,0,1,0.925,lead,120,2741,2.62,2.95,1,2741.0
+"ready captures, full games",slot21776@193,ready,200,0,1,1.0,royal,15,733,2.25,1.86,1,
+"ready captures, full games",slot21299@94,ready,200,0,1,0.953,lead,161,3117,2.85,2.91,1,1667.0
+"ready captures, full games",slot21771@38,ready,200,0,0,0.929,lead,176,2926,2.25,2.5,0,1406.0
+"ready captures, full games",slot21538@47,ready,200,0,0,0.498,cap,600,-8,3.36,3.47,0,-543.0
+"ready captures, full games",slot21428@37,ready,200,0,0,0.901,cap,600,2291,2.44,2.69,-1,1870.0
+"ready captures, full games",slot21794@39,ready,200,0,0,0.929,lead,367,2376,2.99,2.99,1,-350.0
+"ready captures, full games",slot21783@82,ready,200,0,0,0.944,lead,130,3225,2.06,2.51,1,2745.0
+"ready captures, full games",slot21695@66,ready,200,0,0,0.925,lead,96,2948,2.29,2.6,0,
+"ready captures, full games",slot21516@133,ready,200,0,0,1.0,royal,166,-360,3.76,3.86,-1,-1071.0
+"ready captures, full games",slot21514@39,ready,200,0,0,0.944,lead,269,3166,2.23,2.71,0,942.0
+"ready captures, full games",slot21470@91,ready,200,0,0,0.073,lead,322,-2812,2.59,3.06,-1,-1682.0
+"ready captures, full games",slot21340@61,ready,200,0,0,0.937,lead,117,2850,1.81,2.47,0,
+"ready captures, full games",slot21532@45,ready,200,0,0,1.0,royal,518,-327,2.89,3.09,-1,-1405.0
+"ready captures, full games",slot21298@47,ready,200,0,0,0.937,lead,91,2913,1.89,2.57,0,
+"ready captures, full games",slot21407@50,ready,200,0,0,1.0,royal,259,-413,2.7,2.75,-1,-103.0
+"ready captures, full games",slot21740@141,ready,200,0,0,0.849,cap,600,1576,2.31,2.43,0,-476.0
+"ready captures, full games",slot21404@29,ready,200,0,0,0.936,lead,183,3058,2.23,2.35,1,1953.0
+"ready captures, full games",slot21355@86,ready,200,0,0,0.932,lead,310,2706,2.23,2.56,0,3015.0
+"ready captures, full games",slot21594@199,ready,200,0,0,0.0,royal,175,-2059,1.44,2.98,0,-1607.0
+"ready captures, full games",slot21268@277,ready,200,0,0,0.939,lead,61,3098,3.1,2.94,1,
+"ready captures, full games",slot21755@126,ready,200,0,0,0.93,lead,444,1733,3.46,3.64,-1,130.0
+"ready captures, full games",slot21494@179,ready,200,0,0,0.931,lead,157,2682,2.96,2.89,0,1755.0
+"ready captures, full games",slot21346@23,ready,200,0,0,1.0,royal,514,2019,2.73,2.97,0,-1709.0
+"ready captures, to the end",slot21572@125,ready,200,0,1,0.0,royal,1210,787,3.41,3.63,0,1197.0
+"ready captures, to the end",slot21606@43,ready,200,0,1,1.0,royal,629,4952,3.56,3.69,1,2271.0
+"ready captures, to the end",slot21650@191,ready,200,0,1,0.0,royal,8,-291,3.0,7.75,1,
+"ready captures, to the end",slot21598@27,ready,200,0,1,0.0,royal,1076,708,3.57,3.7,0,1028.0
+"ready captures, to the end",slot21604@149,ready,200,0,1,0.0,royal,342,360,3.2,3.44,0,1632.0
+"ready captures, to the end",slot21434@39,ready,200,0,1,1.0,royal,281,5808,3.39,3.18,1,4219.0
+"ready captures, to the end",slot21718@27,ready,200,0,1,1.0,royal,447,-231,2.77,2.79,0,-1959.0
+"ready captures, to the end",slot21524@109,ready,200,0,1,0.433,cap,2000,-210,3.4,3.56,0,673.0
+"ready captures, to the end",slot21655@26,ready,200,0,1,0.384,cap,2000,-367,3.22,3.4,0,-1467.0
+"ready captures, to the end",slot21486@43,ready,200,0,1,1.0,royal,447,5870,2.94,3.0,0,3216.0
+"ready captures, to the end",slot21438@107,ready,200,0,1,0.0,royal,212,-1543,2.58,3.18,0,-852.0
+"ready captures, to the end",slot21378@47,ready,200,0,1,1.0,royal,371,5300,2.75,3.38,1,3501.0
+"ready captures, to the end",slot21822@75,ready,200,0,1,1.0,royal,411,6082,2.85,3.12,1,4167.0
+"ready captures, to the end",slot21541@108,ready,200,0,1,1.0,royal,300,5218,3.38,3.33,1,3673.0
+"ready captures, to the end",slot21495@26,ready,200,0,1,1.0,royal,748,4712,2.95,3.21,0,833.0
+"ready captures, to the end",slot21445@76,ready,200,0,1,0.0,royal,85,1411,2.19,2.72,0,
+"ready captures, to the end",slot21337@80,ready,200,0,1,1.0,royal,1348,2426,2.8,2.88,0,753.0
+"ready captures, to the end",slot21572@125,ready,200,0,0,0.5,draw,730,-638,3.17,3.11,1,-680.0
+"ready captures, to the end",slot21606@43,ready,200,0,0,1.0,royal,346,3202,2.53,2.68,0,2728.0
+"ready captures, to the end",slot21650@191,ready,200,0,0,1.0,royal,6,411,9.0,2.33,-1,
+"ready captures, to the end",slot21598@27,ready,200,0,0,0.5,draw,211,-644,1.72,2.92,0,-1190.0
+"ready captures, to the end",slot21604@149,ready,200,0,0,1.0,royal,1082,2810,2.27,2.59,0,727.0
+"ready captures, to the end",slot21434@39,ready,200,0,0,1.0,royal,254,4517,3.26,3.27,1,871.0
+"ready captures, to the end",slot21718@27,ready,200,0,0,1.0,royal,496,3648,3.19,3.08,0,1190.0
+"ready captures, to the end",slot21524@109,ready,200,0,0,1.0,royal,880,4477,2.93,3.13,0,1393.0
+"ready captures, to the end",slot21655@26,ready,200,0,0,1.0,royal,709,4867,2.7,3.09,1,2483.0
+"ready captures, to the end",slot21486@43,ready,200,0,0,1.0,royal,868,5054,2.92,3.1,1,1300.0
+"ready captures, to the end",slot21438@107,ready,200,0,0,1.0,royal,534,2639,3.0,3.12,-1,1553.0
+"ready captures, to the end",slot21378@47,ready,200,0,0,1.0,royal,968,4879,3.6,3.59,1,528.0
+"ready captures, to the end",slot21822@75,ready,200,0,0,1.0,royal,498,2129,3.0,3.19,0,308.0
+"ready captures, to the end",slot21541@108,ready,200,0,0,0.0,royal,928,-5250,3.14,3.04,-1,-1735.0
+"ready captures, to the end",slot21495@26,ready,200,0,0,1.0,royal,1437,1393,3.08,3.43,0,265.0
+"ready captures, to the end",slot21445@76,ready,200,0,0,1.0,royal,271,6936,2.51,2.87,1,3605.0
+"ready captures, to the end",slot21337@80,ready,200,0,0,1.0,royal,555,6045,4.65,4.23,1,2176.0
+"ready captures, to the end",slot21765@116,ready,200,0,1,1.0,royal,636,5740,3.79,3.76,0,925.0
+"ready captures, to the end",slot21317@100,ready,200,0,1,1.0,royal,312,6595,3.42,3.3,1,1893.0
+"ready captures, to the end",slot21776@193,ready,200,0,1,1.0,royal,557,1659,3.18,3.51,1,1184.0
+"ready captures, to the end",slot21299@94,ready,200,0,1,1.0,royal,1840,2530,3.44,3.46,0,1552.0
+"ready captures, to the end",slot21772@125,ready,200,0,1,1.0,royal,495,3540,2.96,3.14,0,17.0
+"ready captures, to the end",slot21474@39,ready,200,0,1,0.0,royal,622,1464,2.93,3.25,1,180.0
+"ready captures, to the end",slot21575@66,ready,200,0,1,1.0,royal,114,3116,2.72,2.6,1,
+"ready captures, to the end",slot21679@34,ready,200,0,1,1.0,royal,440,748,1.5,2.45,-1,549.0
+"ready captures, to the end",slot21426@63,ready,200,0,1,1.0,royal,543,1236,3.18,2.85,0,525.0
+"ready captures, to the end",slot21276@293,ready,200,0,1,1.0,royal,669,3742,3.49,3.45,1,1705.0
+"ready captures, to the end",slot21567@50,ready,200,0,1,1.0,royal,808,4485,3.57,3.64,0,2107.0
+"ready captures, to the end",slot21359@74,ready,200,0,1,1.0,royal,852,144,2.88,3.18,0,-1545.0
+"ready captures, to the end",slot21353@72,ready,200,0,1,0.0,royal,569,-4821,3.62,3.8,-1,-901.0
+"ready captures, to the end",slot21523@22,ready,200,0,1,1.0,royal,1524,5004,2.37,2.83,0,665.0
+"ready captures, to the end",slot21631@98,ready,200,0,1,1.0,royal,358,4434,3.68,3.63,1,2345.0
+"ready captures, to the end",slot21571@118,ready,200,0,1,0.0,royal,119,1041,2.69,2.78,0,
+"ready captures, to the end",slot21722@175,ready,200,0,1,0.5,draw,269,-2051,3.04,3.63,-1,-1958.0
+"ready captures, to the end",slot21765@116,ready,200,0,0,1.0,royal,341,1633,3.43,3.71,0,8.0
+"ready captures, to the end",slot21317@100,ready,200,0,0,1.0,royal,951,1526,3.51,3.61,0,822.0
+"ready captures, to the end",slot21776@193,ready,200,0,0,1.0,royal,686,4677,3.77,3.91,1,783.0
+"ready captures, to the end",slot21299@94,ready,200,0,0,1.0,royal,1079,6178,2.93,3.34,1,838.0
+"ready captures, to the end",slot21772@125,ready,200,0,0,0.0,royal,613,3691,3.18,3.61,1,2037.0
+"ready captures, to the end",slot21474@39,ready,200,0,0,1.0,royal,328,3528,3.24,3.2,-1,2631.0
+"ready captures, to the end",slot21575@66,ready,200,0,0,1.0,royal,663,5554,2.97,3.19,2,-522.0
+"ready captures, to the end",slot21679@34,ready,200,0,0,1.0,royal,611,8019,2.8,2.9,2,2980.0
+"ready captures, to the end",slot21426@63,ready,200,0,0,0.0,royal,1093,-2581,2.76,3.26,-2,-983.0
+"ready captures, to the end",slot21276@293,ready,200,0,0,0.0,royal,447,-1392,2.96,3.32,0,-1401.0
+"ready captures, to the end",slot21567@50,ready,200,0,0,1.0,royal,969,764,3.24,3.37,0,-1089.0
+"ready captures, to the end",slot21359@74,ready,200,0,0,1.0,royal,373,6580,3.67,3.58,1,5015.0
+"ready captures, to the end",slot21353@72,ready,200,0,0,1.0,royal,255,5579,3.66,3.61,1,2273.0
+"ready captures, to the end",slot21523@22,ready,200,0,0,1.0,royal,509,5858,2.87,3.0,2,-842.0
+"ready captures, to the end",slot21631@98,ready,200,0,0,0.5,draw,90,70,2.91,2.93,-1,
+"ready captures, to the end",slot21571@118,ready,200,0,0,1.0,royal,599,5579,2.99,3.39,1,2170.0
+"ready captures, to the end",slot21722@175,ready,200,0,0,1.0,royal,232,6926,3.46,3.41,0,5677.0
+"all sweeps, full games",slot21325@36,both,200,0,1,0.179,cap,600,-1580,3.17,2.97,0,
+"all sweeps, full games",slot21780@101,both,200,0,1,0.939,lead,434,3272,2.68,2.9,1,
+"all sweeps, full games",slot21803@182,both,200,0,1,0.075,cap,600,-2378,2.49,2.26,0,
+"all sweeps, full games",slot21360@41,both,200,0,1,0.954,lead,206,3074,2.8,3.1,0,
+"all sweeps, full games",slot21388@117,both,200,0,1,1.0,royal,317,-602,3.58,3.65,0,
+"all sweeps, full games",slot21289@184,both,200,0,1,0.0,royal,195,1162,2.92,3.19,0,
+"all sweeps, full games",slot21429@84,both,200,0,1,0.933,lead,117,2774,2.53,2.9,1,
+"all sweeps, full games",slot21431@98,both,200,0,1,0.034,lead,44,-4170,2.64,3.23,-1,
+"all sweeps, full games",slot21593@32,both,200,0,1,0.936,lead,327,2387,2.97,3.11,1,
+"all sweeps, full games",slot21325@36,both,200,0,0,0.925,lead,364,2535,2.54,2.46,1,
+"all sweeps, full games",slot21780@101,both,200,0,0,0.0,royal,585,-262,3.02,3.06,1,
+"all sweeps, full games",slot21803@182,both,200,0,0,0.958,lead,182,3550,2.6,2.84,0,
+"all sweeps, full games",slot21360@41,both,200,0,0,0.052,lead,70,-3498,2.49,2.94,-1,
+"all sweeps, full games",slot21388@117,both,200,0,0,0.794,cap,600,1372,2.78,2.98,0,
+"all sweeps, full games",slot21289@184,both,200,0,0,0.07,lead,125,-2760,2.97,3.18,-1,
+"all sweeps, full games",slot21429@84,both,200,0,0,0.651,cap,600,399,3.26,3.39,-1,
+"all sweeps, full games",slot21771@38,both,200,0,1,0.064,lead,310,-2746,2.3,2.62,0,
+"all sweeps, full games",slot21538@47,both,200,0,1,0.0,royal,298,-480,2.83,3.11,1,
+"all sweeps, full games",slot21428@37,both,200,0,1,0.839,cap,600,1636,2.39,2.9,0,
+"all sweeps, full games",slot21794@39,both,200,0,1,0.02,lead,509,-3666,2.42,2.83,-1,
+"all sweeps, full games",slot21783@82,both,200,0,1,0.0,royal,191,-1753,2.66,3.18,-1,
+"all sweeps, full games",slot21695@66,both,200,0,1,0.0,royal,367,-1141,2.73,3.18,-1,
+"all sweeps, full games",slot21516@133,both,200,0,1,0.943,lead,342,2791,3.26,3.09,1,
+"all sweeps, full games",slot21771@38,both,200,0,0,0.076,lead,529,-2689,3.2,3.42,-1,
+"all sweeps, full games",slot21538@47,both,200,0,0,0.053,lead,578,-2892,3.59,3.71,-1,
+"all sweeps, full games",slot21428@37,both,200,0,0,0.25,cap,600,-1121,2.99,3.02,0,
+"all sweeps, full games",slot21794@39,both,200,0,0,0.952,lead,345,3104,3.42,3.14,1,
+"all sweeps, full games",slot21783@82,both,200,0,0,0.073,lead,525,-2525,2.26,2.5,-1,

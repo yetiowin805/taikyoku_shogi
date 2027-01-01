@@ -19,6 +19,7 @@ mod experiments;
 mod jump_mate;
 pub mod policy_v1;
 mod policy_v3;
+pub mod ready_capture;
 use policy_v3::Control;
 mod v8x3;
 use crate::eval::{SearchDefaults, SearchExperiment, SearchTrial};
@@ -1030,7 +1031,11 @@ fn append_loud_promotions(state: &GameState, piece: &Piece, generated: &mut Vec<
 
 /// True if this piece can legally promote into a big type this turn. Exact for
 /// pieces that step or slide, conservative for the rest.
-fn piece_might_loud_promote(board: &crate::board::Board, piece: &Piece, shi: bool) -> bool {
+pub(crate) fn piece_might_loud_promote(
+    board: &crate::board::Board,
+    piece: &Piece,
+    shi: bool,
+) -> bool {
     if piece.is_promoted || !promotion_type(piece.piece_type, shi) {
         return false;
     }
@@ -3772,6 +3777,17 @@ fn search_leaf_evasions(
     }
 }
 
+/// The static score of a leaf, plus credit for ready captures when that experiment is on.
+fn leaf_score(state: &GameState, weights: &EvalWeights, alpha: i32, beta: i32, ply: usize) -> i32 {
+    let score = evaluate_with_ply(state, weights, ply);
+    match &weights.ready_capture {
+        Some(r) if score.abs() < weights.mate_score / 2 => {
+            r.adjust(state, weights, score, alpha, beta)
+        }
+        _ => score,
+    }
+}
+
 fn leaf_or_quiesce(
     state: &mut GameState,
     weights: &EvalWeights,
@@ -3787,7 +3803,7 @@ fn leaf_or_quiesce(
 
     let q = leaf_quiescence_depth(ctx, is_pv);
     if q == 0 {
-        return evaluate_with_ply(state, weights, ctx.ply);
+        return leaf_score(state, weights, alpha, beta, ctx.ply);
     }
     // These read-only gates only decide whether to include captures. Try cheap
     // sufficient conditions first; quiesce still generates the same ordered
@@ -3807,7 +3823,7 @@ fn leaf_or_quiesce(
             }));
     let shi_q = ctx.experiments.trial.shi_q();
     if !include_caps && !gate_memo(state, 3, || has_loud_promotion(state, shi_q)) {
-        evaluate_with_ply(state, weights, ctx.ply)
+        leaf_score(state, weights, alpha, beta, ctx.ply)
     } else {
         ctx.phase = "quiesce";
         ctx.quiesce_entry_depth = q;
@@ -3944,7 +3960,7 @@ fn quiesce_impl(
     }
 
     if qdepth == 0 {
-        let stand_pat = evaluate_with_ply(state, weights, ctx.ply);
+        let stand_pat = leaf_score(state, weights, alpha, beta, ctx.ply);
         ctx.q_stand_pat = stand_pat;
         if ctx.experiments.trial.terminal_recapture() && !ctx.experiments.recapture_spent {
             if let Some(target) = prev_to {
@@ -3968,7 +3984,7 @@ fn quiesce_impl(
     }
     let alpha_orig = alpha;
 
-    let stand_pat = evaluate_with_ply(state, weights, ctx.ply);
+    let stand_pat = leaf_score(state, weights, alpha, beta, ctx.ply);
     ctx.q_stand_pat = stand_pat;
     let resolve_major = prev_to_is_major_enemy(state, weights, prev_to);
     let has_royal_take = stm_has_royal_capture(state);
