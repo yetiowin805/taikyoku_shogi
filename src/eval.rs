@@ -1593,7 +1593,7 @@ pub struct EvalInc {
     undev: [f32; 2],
     royals: [u16; 2],
     non_royals: [u16; 2],
-    shitennou: [u16; 2],
+    priced: shitennou_price::Counts,
 }
 
 fn neural_baseline_fresh(board: &Board, weights: &EvalWeights) -> f32 {
@@ -1617,7 +1617,7 @@ impl EvalInc {
             undev: [0.0; 2],
             royals: [0; 2],
             non_royals: [0; 2],
-            shitennou: [0; 2],
+            priced: Default::default(),
         };
         for color in [Color::Black, Color::White] {
             for p in board.pieces_by_color(color) {
@@ -1638,7 +1638,7 @@ impl EvalInc {
                 .map_or(0., |l| l.score(board, self.phase_table))
             + weights
                 .shitennou_price
-                .map_or(0., |p| p.score(self.shitennou, self.royals))
+                .map_or(0., |p| p.score(self.priced, self.royals))
     }
 
     pub fn matches(&self, weights: &EvalWeights) -> bool {
@@ -1660,7 +1660,7 @@ impl EvalInc {
             self.phase_table[i] += early;
             self.phase_table[i + 2] += late;
         }
-        self.shitennou[i] += u16::from(piece.piece_type == PieceType::Shitennou);
+        self.priced.add(piece.piece_type, i);
         self.mat[i] += material_piece_value(piece, weights);
         if self.positional {
             self.pst[i] += rank_pst_excess(piece, weights);
@@ -1687,7 +1687,7 @@ impl EvalInc {
             self.phase_table[i] -= early;
             self.phase_table[i + 2] -= late;
         }
-        self.shitennou[i] -= u16::from(piece.piece_type == PieceType::Shitennou);
+        self.priced.sub(piece.piece_type, i);
         self.mat[i] -= material_piece_value(piece, weights);
         if self.positional {
             self.pst[i] -= rank_pst_excess(piece, weights);
