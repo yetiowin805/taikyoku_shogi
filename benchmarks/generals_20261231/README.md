@@ -80,6 +80,9 @@ Generals alone. I would enter `all` first.
 
 ### A cheaper version
 
+**Off by default.** `ready_capture.early_stops` turns on everything here that can change a move. Without it an agent plays as it did before the
+change: on 119 boards and seven settings, all 833 searches gave the same move, score and node count as `9cc0305`, in 11% to 27% less time.
+
 Added 1 January 2027. The credit now stops as soon as the search window is settled, and keeps each slide as one line instead of a list of
 squares. Quiescence also compares a capture with the score without the credit, since the credit goes once the capture is played.
 

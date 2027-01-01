@@ -35,6 +35,10 @@ pub struct ReadyCapture {
     pub major: f32,
     /// Count only Great Generals, not the five other pieces that capture everything on a line.
     pub generals_only: bool,
+    /// Stop as soon as the search window is settled (#385). Faster, but it can change the move.
+    /// Off, agents play as they did before that change.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub early_stops: bool,
 }
 
 /// Landings of one slide between two blockers. All of them win `sum` points on the way.
@@ -88,6 +92,28 @@ impl ReadyCapture {
             return low;
         }
         let (board, us) = (state.get_board(), state.get_current_turn());
+        if !self.early_stops {
+            let never = |_: f32, _: f32| false;
+            let score = match self.major > 0. {
+                true => score + major(best_major(state, weights, never).0),
+                false => score,
+            };
+            let ours = sweeps(us, self.sweep);
+            let high = score + gain(top(&ours));
+            if high <= alpha {
+                return high;
+            }
+            let theirs = sweeps(us.opposite(), self.enemy_sweep);
+            let low = score - risk(top(&theirs));
+            if low >= beta {
+                return low;
+            }
+            let high = score + gain(best_sweep(board, ours, weights, never).0);
+            if high <= alpha {
+                return high;
+            }
+            return high - risk(best_sweep(board, theirs, weights, never).0);
+        }
         let ours = sweeps(us, self.sweep);
         let high = score + gain(top(&ours));
         if high + major(MOST) <= alpha {
@@ -138,7 +164,12 @@ impl ReadyCapture {
         let straight = &[N, E, S, W][..];
         let diagonal = &[NE, SE, SW, NW][..];
         let mut found = Vec::new();
-        for g in &large(board, color, weights) {
+        let capturers = match self.early_stops {
+            true => large(board, color, weights),
+            // Equal sweeps are checked in this order.
+            false => board.pieces_by_color(color).to_vec(),
+        };
+        for g in &capturers {
             let lines = match g.piece_type {
                 GreatGeneral => [straight, diagonal],
                 _ if self.generals_only => continue,
@@ -340,6 +371,7 @@ mod tests {
         enemy_sweep: 0.5,
         major: 0.,
         generals_only: false,
+        early_stops: true,
     };
     fn state(b: &Board, us: Color) -> GameState {
         let mut s = GameState::new();
@@ -411,6 +443,7 @@ mod tests {
             enemy_sweep: 0.,
             major: 1.,
             generals_only: false,
+            early_stops: true,
         };
         let mut pieces = vec![
             (FreeKing, Color::Black, 5, 5),
@@ -439,9 +472,16 @@ mod tests {
         ]);
         for us in [Color::Black, Color::White] {
             let exact = full(&b, us);
-            for alpha in (-1000..1000).step_by(50) {
-                let v = CREDIT.adjust(&state(&b, us), &weights(), 0, alpha, alpha + 1);
-                assert!(if v <= alpha { exact <= v } else { exact >= v });
+            for early_stops in [false, true] {
+                let credit = ReadyCapture {
+                    early_stops,
+                    ..CREDIT
+                };
+                assert_eq!(score(&credit, &b, us), exact);
+                for alpha in (-1000..1000).step_by(50) {
+                    let v = credit.adjust(&state(&b, us), &weights(), 0, alpha, alpha + 1);
+                    assert!(if v <= alpha { exact <= v } else { exact >= v });
+                }
             }
         }
     }
