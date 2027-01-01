@@ -12,6 +12,7 @@ promotions that are ready, from benchmarks/development_denial_20261231, to an ag
 already has the one for captures.
 --recheck adds only the second look at forced losses, from benchmarks/quiet_search_20261231, to
 any policy agent, including one of this roster.
+--combine adds several of these at once, skipping those the parent already has.
 """
 
 import argparse
@@ -41,6 +42,9 @@ READY = {
 }
 
 READY_PROMOTIONS = {"mine": 0.5, "his": 0.3}
+# Last royal, spare royal and Chariot Soldier, as tested in benchmarks/royal_gains_20270101.
+PRICE = (600, -300, 200)
+COMBINABLE = ("captures", "promotions", "price", "recheck")
 
 
 def cohort(models, parents, price=None):
@@ -96,6 +100,38 @@ def recheck_model(models, parent_id):
     return model
 
 
+def combined_model(models, parent_id, settings):
+    path = models[parent_id]
+    model = json.loads(path.read_text())
+    weights = model["weights"]
+    policy = weights.get("policy_v1")
+    if model["name"] != parent_id or not policy:
+        raise ValueError(f"Unexpected policy parent: {parent_id}")
+    # The price was tested with the quiet mates.
+    settings = {*settings, *(["mates"] if "price" in settings else [])}
+    last, spare, soldier = PRICE
+    places = {
+        "captures": ("Ready", weights, "ready_capture", READY["all"][1]),
+        "promotions": ("Promo", weights, "ready_promotion", READY_PROMOTIONS),
+        "mates": ("Mates", policy, "shitennou_mates", True),
+        "price": ("Price", weights, "shitennou_price", dict(last=last, spare=spare, soldier=soldier)),
+        "recheck": ("Recheck", policy, "recheck_losses", True),
+    }
+    added = []
+    for setting, (name, block, key, value) in places.items():
+        if setting in settings and block.get(key) != value:
+            if block.get(key):
+                raise ValueError(f"{parent_id} has another {key}")
+            block[key] = value
+            added.append(name)
+    if not added:
+        raise ValueError(f"{parent_id} already has these settings")
+    weights["nnue"]["file"] = str((path.parent / weights["nnue"]["file"]).resolve(strict=True))
+    name = model["name"] = "_".join(["pol6", parent_id.split("_", 1)[1], *added])
+    weights["weight_seed"] = int(hashlib.sha256(name.encode()).hexdigest()[:12], 16)
+    return model
+
+
 def tournament_roster(models):
     """Yield each parent ID with its trial so repeated bases keep the right pair manifest."""
     for short, parent in BASES.items():
@@ -133,12 +169,15 @@ def main():
         "--ready", choices=(*READY, "promotions"), help="what to credit; tested on pol5's Both_ExactDeep"
     )
     parser.add_argument("--recheck", action="store_true", help="check a forced loss against every root move")
+    parser.add_argument(
+        "--combine", choices=COMBINABLE, action="append", help="add one tested setting; repeat for several"
+    )
     parser.add_argument("--roster", action="store_true", help="generate the complete policy_v6 tournament cohort")
     args = parser.parse_args()
-    if args.roster and (args.parents or args.price or args.ready or args.recheck):
+    if args.roster and (args.parents or args.price or args.ready or args.recheck or args.combine):
         parser.error("--roster selects its own parents and settings")
-    if sum(map(bool, (args.ready, args.price, args.recheck))) > 1:
-        parser.error("--ready, --price and --recheck are separate trials")
+    if sum(map(bool, (args.ready, args.price, args.recheck, args.combine))) > 1:
+        parser.error("--ready, --price and --recheck are separate trials; use --combine for several settings")
     entrants = json.loads((args.run / "state.json").read_text())["entrants"]
     models = {entry["id"]: Path(entry["model"]).resolve() for entry in entrants}
     parents = args.parents or PARENTS
@@ -146,6 +185,8 @@ def main():
         parents, trials = zip(*tournament_roster(models), strict=True)
     elif args.ready:
         trials = [(GENERATION, ready_model(models, parent, args.ready)) for parent in parents]
+    elif args.combine:
+        trials = [(GENERATION, combined_model(models, parent, args.combine)) for parent in parents]
     elif args.recheck:
         trials = [(GENERATION, recheck_model(models, parent)) for parent in parents]
     else:
