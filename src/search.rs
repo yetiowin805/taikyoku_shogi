@@ -3806,9 +3806,19 @@ fn search_leaf_evasions(
 }
 
 /// The static score of a leaf, plus credit for ready captures when that experiment is on.
-fn leaf_score(state: &GameState, weights: &EvalWeights, alpha: i32, beta: i32, ply: usize) -> i32 {
-    let score = evaluate_with_ply(state, weights, ply);
+fn leaf_score(
+    state: &GameState,
+    weights: &EvalWeights,
+    alpha: i32,
+    beta: i32,
+    ctx: &SearchContext,
+) -> i32 {
+    let score = evaluate_with_ply(state, weights, ctx.ply);
     match &weights.ready_capture {
+        // The first iteration's scores order the root moves, where a bound would mislead.
+        Some(r) if score.abs() < weights.mate_score / 2 && ctx.search_depth <= 1 => {
+            r.adjust(state, weights, score, i32::MIN, i32::MAX)
+        }
         Some(r) if score.abs() < weights.mate_score / 2 => {
             r.adjust(state, weights, score, alpha, beta)
         }
@@ -3831,7 +3841,7 @@ fn leaf_or_quiesce(
 
     let q = leaf_quiescence_depth(ctx, is_pv);
     if q == 0 {
-        return leaf_score(state, weights, alpha, beta, ctx.ply);
+        return leaf_score(state, weights, alpha, beta, ctx);
     }
     // These read-only gates only decide whether to include captures. Try cheap
     // sufficient conditions first; quiesce still generates the same ordered
@@ -3851,7 +3861,7 @@ fn leaf_or_quiesce(
             }));
     let shi_q = ctx.experiments.trial.shi_q();
     if !include_caps && !gate_memo(state, 3, || has_loud_promotion(state, shi_q)) {
-        leaf_score(state, weights, alpha, beta, ctx.ply)
+        leaf_score(state, weights, alpha, beta, ctx)
     } else {
         ctx.phase = "quiesce";
         ctx.quiesce_entry_depth = q;
@@ -3986,7 +3996,7 @@ fn quiesce_impl(
     }
 
     if qdepth == 0 {
-        let stand_pat = leaf_score(state, weights, alpha, beta, ctx.ply);
+        let stand_pat = leaf_score(state, weights, alpha, beta, ctx);
         ctx.q_stand_pat = stand_pat;
         if ctx.experiments.trial.terminal_recapture() && !ctx.experiments.recapture_spent {
             if let Some(target) = prev_to {
@@ -4010,7 +4020,14 @@ fn quiesce_impl(
     }
     let alpha_orig = alpha;
 
-    let stand_pat = leaf_score(state, weights, alpha, beta, ctx.ply);
+    let stand_pat = leaf_score(state, weights, alpha, beta, ctx);
+    // What a capture adds to. The credit for ready captures goes once one is played, and
+    // `stand_pat` may be only a bound.
+    let before_capture = if weights.ready_capture.is_some() {
+        stand_pat.min(evaluate_with_ply(state, weights, ctx.ply))
+    } else {
+        stand_pat
+    };
     ctx.q_stand_pat = stand_pat;
     let resolve_major = prev_to_is_major_enemy(state, weights, prev_to);
     let has_royal_take = stm_has_royal_capture(state);
@@ -4111,7 +4128,7 @@ fn quiesce_impl(
         }
     }
 
-    if Candidate::futile(&cands, use_net, stand_pat, alpha) {
+    if Candidate::futile(&cands, use_net, before_capture, alpha) {
         return stand_pat;
     }
     Candidate::order(&mut cands, state, ctx);
@@ -4217,7 +4234,7 @@ fn quiesce_impl(
         }
         // Live delta: skip once earlier MVV takes have raised alpha.
         // Loud promos always expand (promo gain is the point of searching them).
-        if !quota_exempt && (stand_pat as f32 + c.gain(use_net)) <= alpha as f32 {
+        if !quota_exempt && (before_capture as f32 + c.gain(use_net)) <= alpha as f32 {
             continue;
         }
         ctx.q_cap_index = i + 1;

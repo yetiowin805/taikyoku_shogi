@@ -24,6 +24,7 @@ royal attacks, or quiet threat search.
 The [range capturer answer](../benchmarks/generals_20261231/README.md): the search is blind to captures that are ready
 where it stops. Counting them scored 62.1% ± 2.9 against the rank 1 agent at one second a move. It is an engine option, off by
 default, now in policy_v6 trials. Leave the Great General's price and placement alone.
+A cheaper version is built. A learned leaf correction has almost nothing left to find, and a cheaper Vice General showed no clear gain.
 
 [Royal escape routes and Shitennou attacks](../benchmarks/royal_escape_20261230/README.md)
 asks whether maintaining perpendicular exits is worth more than simply keeping
