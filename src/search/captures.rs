@@ -43,8 +43,8 @@ pub(crate) fn capture_hits_square(state: &GameState, mv: &Move, sq: Position) ->
         return path.contains(&sq);
     }
     mv.intermediate() == Some(sq)
-        || (MovementConfig::uses_capturing_range(&piece, mv.from, mv.to)
-            && square_on_capture_path(mv.from, mv.to, sq))
+        || (square_on_capture_path(mv.from, mv.to, sq)
+            && MovementConfig::uses_capturing_range(&piece, mv.from, mv.to))
 }
 
 /// Enemy material taken and own material destroyed, before any reply.
@@ -156,15 +156,18 @@ pub(super) fn captured_enemy_royal_count(state: &GameState, mv: &Move) -> usize 
         return 0;
     }
     let free_eagle_path = mv.free_eagle_path();
-    let capturing_range =
-        free_eagle_path.is_none() && MovementConfig::uses_capturing_range(&mover, mv.from, mv.to);
+    // Few moves pass a royal, so look at the geometry first.
+    let sweeps = |square| {
+        square_on_capture_path(mv.from, mv.to, square)
+            && MovementConfig::uses_capturing_range(&mover, mv.from, mv.to)
+    };
     royals
         .iter()
         .filter(|&&square| {
             square == mv.to
                 || mv.intermediate() == Some(square)
                 || free_eagle_path.map_or_else(
-                    || capturing_range && square_on_capture_path(mv.from, mv.to, square),
+                    || sweeps(square),
                     |path| path.contains(&square),
                 )
         })

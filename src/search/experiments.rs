@@ -1185,7 +1185,7 @@ mod tests {
                     pv,
                     ctx,
                     0,
-                    std::slice::from_ref(&mv),
+                    MoveFeed::sorted(vec![mv.clone()]),
                     0,
                     None,
                     false,
