@@ -110,6 +110,10 @@ struct Descriptor {
     /// Under NQF, also try its quiet checks at hopeless frontier nodes.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     shitennou_mates: bool,
+    /// Quiet search study, benchmarks/quiet_search_20261231. When every listed root move loses by force, search the legal
+    /// moves the shortlist left out before believing it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    recheck_losses: bool,
     recipe: Recipe,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     first: Option<net::Weights>,
@@ -241,6 +245,10 @@ impl Policy {
 
     pub(super) fn shitennou_mates(&self) -> bool {
         self.0.data.shitennou_mates
+    }
+
+    pub(super) fn recheck_losses(&self) -> bool {
+        self.0.data.recheck_losses
     }
 
     fn recipe(&self) -> Recipe {
@@ -475,10 +483,62 @@ fn policy_descriptor_rejects_missing_or_incompatible_networks() {
     for policy in [
         r#"{"recipe":"ThreatLMR"}"#,
         r#"{"shitennou_mates":true,"recipe":"ThreatLMR"}"#,
+        r#"{"recheck_losses":true,"recipe":"ThreatLMR"}"#,
     ] {
         assert_eq!(
             serde_json::to_string(&load(policy).unwrap()).unwrap(),
             policy
         );
     }
+}
+
+#[test]
+fn a_loss_is_rechecked_with_the_moves_the_shortlist_left_out() {
+    use crate::piece::PieceType::{Bishop, CrownPrince, GoldGeneral, King, Lance, Rook};
+    use Color::{Black, White};
+    let at = |file, rank| Position::new(file, rank).unwrap();
+    let mut state = GameState::new();
+    for (kind, color, file, rank) in [
+        (King, Black, 5, 3),
+        (CrownPrince, White, 0, 35),
+        // Too far away to help, and enough of them to fill the shortlist.
+        (GoldGeneral, White, 20, 20),
+        (GoldGeneral, White, 24, 20),
+        (GoldGeneral, White, 28, 20),
+        (GoldGeneral, White, 32, 20),
+        (GoldGeneral, White, 0, 34),
+        (Bishop, Black, 0, 28),
+        (Lance, Black, 2, 32),
+        (Rook, Black, 1, 31),
+    ] {
+        state.place_piece(Piece::new(kind, color, at(file, rank)));
+    }
+    state.set_current_turn(White);
+    // A network of zeros keeps the first moves it is given.
+    let zeros = |n: usize| vec![0f32; n];
+    let network = serde_json::json!({
+        "mu": zeros(49), "sd": vec![1f32; 49], "pe": zeros(2048 * 24), "se": zeros(1296 * 12),
+        "w1": zeros(128 * 145), "b1": zeros(128), "w2": zeros(32 * 128), "b2": zeros(32),
+        "w3": zeros(32), "b3": zeros(1),
+    });
+    let config = SearchConfig {
+        depth: 4,
+        max_time_ms: None,
+        ..Default::default()
+    };
+    let play = |recheck: bool| {
+        let mut weights = EvalWeights::seed();
+        let policy = serde_json::json!({
+            "recipe": "Full10H", "second": network, "recheck_losses": recheck,
+        });
+        weights.policy_v1 = Some(serde_json::from_value(policy).unwrap());
+        let result = search(&state, &weights, &config);
+        (result.score, result.best_move.unwrap())
+    };
+    let (score, given_up) = play(false);
+    assert!(score <= -MATE_SCORE_BAND);
+    let (score, defense) = play(true);
+    assert!(score > -MATE_SCORE_BAND);
+    assert_eq!((defense.from, defense.to), (at(0, 34), at(1, 34)));
+    assert_ne!(given_up, defense);
 }
