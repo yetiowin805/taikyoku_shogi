@@ -1,5 +1,7 @@
 # Policy v7 research kit
 
+[Preliminary tournament update](update/README.md) adds later games, the live Lab390Q configuration and replay examples. The original snapshot below remains available without flags.
+
 Use the [coordinated research brief](BRIEF.md) for questions, prior evidence and deliverables. This is a frozen offline sample. It needs neither the tournament server nor its credentials. The [earlier kit](../policy_four_20261231/README.md) supplies the shared decoder and two published policy networks. Keep both directories in the same checkout.
 
 **Snapshot** · 1 January 2027 at 19:19 UTC · 22,683 finished tournament games · 871 entrants · source `1e4c14e` (#396).
