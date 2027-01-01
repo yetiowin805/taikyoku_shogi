@@ -156,10 +156,10 @@ index f18a985..43b4559 100644
  pub mod session_api;
 diff --git a/src/royal_lab.rs b/src/royal_lab.rs
 new file mode 100644
-index 0000000..ecc0ffc
+index 0000000..696d207
 --- /dev/null
 +++ b/src/royal_lab.rs
-@@ -0,0 +1,531 @@
+@@ -0,0 +1,536 @@
 +//! Offline probes for the royal safety study. Never part of a tournament build.
 +use crate::board::Board;
 +use crate::game_state::GameState;
@@ -409,6 +409,8 @@ index 0000000..ecc0ffc
 +    pub threat_ext: u32,
 +    /// Try every quiet move at a frontier node where passing loses the last royal.
 +    pub frontier_open: bool,
++    /// Points for a side that still has a spare royal.
++    pub spare: i32,
 +    /// Never promote a Chariot Soldier where it can be taken at once, against a last royal.
 +    pub keep_ready: bool,
 +    /// Also look for perpetuals this near the root at any depth.
@@ -633,7 +635,7 @@ index 0000000..ecc0ffc
 +/// Side-to-move score of the evaluation trials.
 +pub(crate) fn score(state: &GameState, weights: &crate::eval::EvalWeights, stm: Color) -> i32 {
 +    let lab = weights.lab;
-+    if lab.confined == 0 && lab.hunter == 0 && lab.mateable == 0 && lab.chariot_last == 0 && lab.sh_spare == 0 && lab.spare_sh == 0 && lab.spare_hook == 0 {
++    if lab.spare == 0 && lab.confined == 0 && lab.hunter == 0 && lab.mateable == 0 && lab.chariot_last == 0 && lab.sh_spare == 0 && lab.spare_sh == 0 && lab.spare_hook == 0 {
 +        return 0;
 +    }
 +    let Some(inc) = state.eval_inc() else {
@@ -643,6 +645,9 @@ index 0000000..ecc0ffc
 +    let mut total = 0;
 +    for defender in [Color::Black, Color::White] {
 +        let attacker = usize::from(defender == Color::Black);
++        if lab.spare != 0 && board.royal_count(defender) > 1 {
++            total += if defender == stm { lab.spare } else { -lab.spare };
++        }
 +        if lab.spare_sh != 0 || lab.spare_hook != 0 {
 +            let mut good = 0;
 +            if board.royal_count(defender) > 1 {
@@ -817,10 +822,10 @@ index 0000000..e94dd6e
 +}
 diff --git a/src/royal_lab/run.rs b/src/royal_lab/run.rs
 new file mode 100644
-index 0000000..312b33d
+index 0000000..e87f23c
 --- /dev/null
 +++ b/src/royal_lab/run.rs
-@@ -0,0 +1,479 @@
+@@ -0,0 +1,493 @@
 +use super::*;
 +use crate::game_history::GameHistory;
 +use crate::training::record::GameRecordV2;
@@ -1169,6 +1174,10 @@ index 0000000..312b33d
 +    /// Remove one piece of this kind from this side before play, where it faces the enemy royals.
 +    #[serde(default)]
 +    drop: Option<(String, Color)>,
++    /// Multiply the candidate's time in one phase: `spares` while both sides have one, `last` once
++    /// a side is down to its last royal, `hunt` once a Shitennou faces a last royal.
++    #[serde(default)]
++    boost: Option<(String, f64)>,
 +    /// Moves to apply first, for example a whole capped game that is to be continued.
 +    #[serde(default)]
 +    pre: Vec<String>,
@@ -1240,6 +1249,7 @@ index 0000000..312b33d
 +            sum(Color::Black) - sum(Color::White)
 +        };
 +        let (mut plies, mut run) = (0u32, 0u32);
++        let mut phases = [0u32; 3];
 +        let (mut depth, mut turns) = ([0u32; 2], [0u32; 2]);
 +        let mut last = PieceType::Pawn;
 +        let mut line = Vec::new();
@@ -1277,7 +1287,16 @@ index 0000000..312b33d
 +            } else {
 +                &job.opponent
 +            };
-+            let r = search(&players[name], &st, 64, Some(job.ms));
++            let phase = {
++                let b = st.get_board();
++                let hunted = |c: Color| b.royal_count(c) == 1 && b.iter_pieces_by_color(c.opposite()).any(|p| p.piece_type == PieceType::Shitennou);
++                if hunted(Color::Black) || hunted(Color::White) { "hunt" }
++                else if b.royal_count(Color::Black).min(b.royal_count(Color::White)) == 1 { "last" }
++                else { "spares" }
++            };
++            phases[match phase { "spares" => 0, "last" => 1, _ => 2 }] += 1;
++            let ms = job.boost.as_ref().filter(|b| side == 0 && b.0 == phase).map_or(job.ms, |b| (job.ms as f64 * b.1) as u64);
++            let r = search(&players[name], &st, 64, Some(ms));
 +            let Some(m) = r.best_move else {
 +                break (f32::from(c == Color::White), "nomove");
 +            };
@@ -1296,7 +1315,7 @@ index 0000000..312b33d
 +        let end = [Color::Black, Color::White].map(|c| [st.get_board().royal_count(c) as usize, count(c, PieceType::Shitennou), count(c, PieceType::ChariotSoldier), st.get_board().pieces_by_color(c).len()]);
 +        let row = serde_json::json!({"job": i, "slot": job.slot, "turn": job.turn, "candidate": job.candidate.rsplit('/').next(), "opponent": job.opponent.rsplit('/').next(),
 +            "black": job.black, "ms": job.ms, "score": score, "reason": reason, "plies": plies, "lead": lead(&st) as i32 * if job.black { 1 } else { -1 },
-+            "taker": format!("{last:?}"), "depth": [depth[0] as f32 / turns[0].max(1) as f32, depth[1] as f32 / turns[1].max(1) as f32], "trail": trail, "end": end, "drop": job.drop, "line": line});
++            "taker": format!("{last:?}"), "depth": [depth[0] as f32 / turns[0].max(1) as f32, depth[1] as f32 / turns[1].max(1) as f32], "trail": trail, "end": end, "phases": phases, "boost": job.boost, "drop": job.drop, "line": line});
 +        std::fs::write(format!("{out}/{i}.json"), row.to_string()).unwrap();
 +    }
 +}

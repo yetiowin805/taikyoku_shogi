@@ -5,6 +5,10 @@ earlier proposals, including experiments that have since run.
 
 ## Current policy investigations
 
+[Why does Major stall at depth two?](../benchmarks/policy_v6_qsearch/README.md)
+Two replayable positions and 28 matched searches point to root retries as a possible cause
+of excessive quiescence work. Check whether the effect generalizes to Ready and its parent.
+
 [Where is the Elo in development and denial?](../benchmarks/development_denial_20261231/README.md) Mostly in seeing
 promotion threats sooner. **Ready to run:** credit for a ready promotion, on top of ready captures, scored 58.5% ± 1.7 at
 150 ms a move. An earlier version faded at 500 ms, so it needs the tournament clock. Better squares for pieces are worth little.
@@ -15,7 +19,7 @@ and five policy_v5 controls. Start here for range capturers, development and pro
 royal attacks, or quiet threat search.
 The [range capturer answer](../benchmarks/generals_20261231/README.md): the search is blind to captures that are ready
 where it stops. Counting them scored 62.1% ± 2.9 against the rank 1 agent at one second a move. It is an engine option, off by
-default, ready for a tournament. Leave the Great General's price and placement alone.
+default, now in policy_v6 trials. Leave the Great General's price and placement alone.
 
 [Royal escape routes and Shitennou attacks](../benchmarks/royal_escape_20261230/README.md)
 asks whether maintaining perpendicular exits is worth more than simply keeping
@@ -25,12 +29,16 @@ nothing once safe squares are counted. The new search rules target quiet Shitenn
 They scored 53.6% ± 0.9 at 800 ms a move from positions where a last royal first meets one, worth about 8 Elo over
 whole games. The live cohort is `policy_v5.1`. The earlier report uses the provisional v6 name.
 
+[Where is the larger gain in royal play?](../benchmarks/royal_gains_20270101/README.md) **Ready to test.** In the fight to get a
+Shitennou, before one faces a last royal. Adding 200 points for each Chariot Soldier once the enemy is on its last royal, together with the
+price below, scored 58.2% ± 3.4 at 100 ms and 57.0% ± 3.7 at 300 ms in whole games.
+
 [Which quiet moves does the search miss?](../benchmarks/quiet_search_20261231/README.md) **One setting ready to test.**
 Another ply is worth about 75 Elo, and finding every quiet reply at most 16. Sixteen search rules and a policy retrained with better
 inputs gained nothing at equal time. The leaders throw away about 1 game in 30 by believing a false forced loss, and the opt-in
 `recheck_losses` saves about 9 Elo of that. The defended-capture bug in the policy's inputs is real but worth nothing to fix.
 
-[What is a Shitennou worth?](../benchmarks/royal_attack_20261231/README.md) **Ready to test.** About 1,200 points
+[What is a Shitennou worth?](../benchmarks/royal_attack_20261231/README.md) **Superseded as a test on its own.** About 1,200 points
 once the enemy is on its last royal and 300 before that, against a flat price of 600. Agents with the conditional price
 scored 57.1% ± 1.9 at 100 ms a move from 100 fresh starts. The price is an opt-in setting and costs no time. Rules for the
 finish itself gained nothing: a mate solver, a second look at forced losses, a perpetual detector, and keeping doomed promotions back.
