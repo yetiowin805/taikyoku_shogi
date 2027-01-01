@@ -319,6 +319,19 @@ impl super::Board {
             })
     }
 
+    /// Every piece in one direction from `from`, nearest first, with its distance.
+    #[inline]
+    pub(crate) fn ray_pieces(
+        &self,
+        from: Position,
+        direction: Direction,
+    ) -> impl Iterator<Item = (u8, Piece)> + '_ {
+        let (origin, step) = (from.to_index() as i32, STEP[direction as usize]);
+        self.lines
+            .ray(from, direction)
+            .filter_map(move |n| Some((n, self.squares[(origin + step * i32::from(n)) as usize]?)))
+    }
+
     /// Line movers of `color` that can step or slide onto `target`. The caller
     /// checks that `target` does not hold a piece of the same color.
     #[inline]
