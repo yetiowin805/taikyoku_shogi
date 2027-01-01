@@ -50,11 +50,7 @@ pub(super) fn refutation(ctx: &SearchContext, ply: usize) -> Option<MoveKey> {
     ctx.refute.get(ply).copied().flatten()
 }
 
-pub(super) fn put_refutation(
-    moves: &mut [Move],
-    tt: Option<MoveKey>,
-    refutation: Option<MoveKey>,
-) {
+pub(super) fn put_refutation(moves: &mut [Move], tt: Option<MoveKey>, refutation: Option<MoveKey>) {
     let Some(k) = refutation else {
         return;
     };

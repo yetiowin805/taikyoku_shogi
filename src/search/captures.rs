@@ -166,10 +166,7 @@ pub(super) fn captured_enemy_royal_count(state: &GameState, mv: &Move) -> usize 
         .filter(|&&square| {
             square == mv.to
                 || mv.intermediate() == Some(square)
-                || free_eagle_path.map_or_else(
-                    || sweeps(square),
-                    |path| path.contains(&square),
-                )
+                || free_eagle_path.map_or_else(|| sweeps(square), |path| path.contains(&square))
         })
         .take(4)
         .count()

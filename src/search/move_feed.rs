@@ -3,8 +3,8 @@
 //! them. The order is the one that sorting the tested list would give.
 use super::{
     capture_lands_exposed, evasion, experiments, history_score, killer_rank,
-    move_resolves_last_royal_check, policy_v3, prefer_tt_move, same_tt_move,
-    EvalWeights, GameState, LandingAttackCache, Move, MoveKey, SearchContext,
+    move_resolves_last_royal_check, policy_v3, prefer_tt_move, same_tt_move, EvalWeights,
+    GameState, LandingAttackCache, Move, MoveKey, SearchContext,
 };
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
@@ -210,5 +210,96 @@ impl Untested {
                 return Some(i);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{
+        moves_resolving_last_royal_check, order_moves_with_heuristics, stm_last_royal_in_check,
+        with_quiesce_test_context,
+    };
+    use super::*;
+    use crate::game_state::LegalMoveGen;
+    use crate::piece::{Color, Piece, PieceType};
+    use crate::position::Position;
+    use rand::{rngs::StdRng, Rng, SeedableRng};
+
+    fn drain(mut feed: MoveFeed, state: &mut GameState) -> Vec<Move> {
+        std::iter::from_fn(|| feed.next(state).map(|i| feed.moves[i].clone())).collect()
+    }
+
+    /// Crowded boards around a lone king, so that checks and exposed captures are common.
+    #[test]
+    fn a_feed_gives_the_order_of_the_tested_and_sorted_list() {
+        let weights = EvalWeights::seed();
+        let mut rng = StdRng::seed_from_u64(1);
+        let (mut checks, mut retakes) = (0, 0);
+        for board in 0..150 {
+            let mut state = GameState::new();
+            let center = Position::new(18, 18).unwrap();
+            state.place_piece(Piece::new(PieceType::King, Color::Black, center));
+            for _ in 0..70 {
+                let at = Position::new(rng.gen_range(10..27), rng.gen_range(10..27)).unwrap();
+                let kinds = crate::eval::ALL_PIECE_TYPES;
+                let kind = kinds[rng.gen_range(0..kinds.len())];
+                let color = [Color::Black, Color::White][rng.gen_range(0..2)];
+                if state.get_board().is_empty(at) && !kind.is_royal() {
+                    state.place_piece(Piece::new(kind, color, at));
+                }
+            }
+            state.place_piece(Piece::new(
+                PieceType::King,
+                Color::White,
+                Position::new(18, 30).unwrap(),
+            ));
+            let checked = stm_last_royal_in_check(&state);
+            let all = if checked {
+                state.generate_legal_moves()
+            } else {
+                state.generate_legal_moves_mode(LegalMoveGen::CapturesOnly)
+            };
+            if all.is_empty() {
+                continue;
+            }
+            let mut pick = || Some(super::super::move_tt_key(&all[rng.gen_range(0..all.len())]));
+            let (hash, refutation) = (pick(), pick());
+            for (hash, refutation) in [
+                (None, None),
+                (hash, None),
+                (None, refutation),
+                (hash, refutation),
+                (hash, hash),
+            ] {
+                with_quiesce_test_context(&state, &weights, 0, None, |state, ctx| {
+                    ctx.control = Some(policy_v3::Control::Nqf);
+                    ctx.refute = vec![refutation; ctx.ply + 1];
+                    let mut want = if checked {
+                        moves_resolving_last_royal_check(state)
+                    } else {
+                        all.clone()
+                    };
+                    let ply = ctx.ply;
+                    order_moves_with_heuristics(state, &weights, &mut want, ctx, ply, false, false);
+                    prefer_tt_move(&mut want, hash);
+                    let feed = if checked {
+                        checks += 1;
+                        MoveFeed::evasions(state, &weights, all.clone(), ctx, hash)
+                    } else {
+                        policy_v3::prefer_refutation(&mut want, hash, ctx, ply);
+                        let feed = MoveFeed::captures(state, &weights, all.clone(), ctx, hash);
+                        let untested = feed.untested.as_ref().unwrap();
+                        retakes += untested.exposed.iter().flatten().count();
+                        feed
+                    };
+                    assert_eq!(
+                        drain(feed, state),
+                        want,
+                        "board {board} {hash:?} {refutation:?}"
+                    );
+                });
+            }
+        }
+        assert!(checks > 50 && retakes > 50, "{checks} {retakes}");
     }
 }

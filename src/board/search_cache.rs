@@ -407,10 +407,36 @@ mod tests {
                 crate::search::generate_loud_promotions(&state),
                 crate::search::generate_loud_promotions(&plain)
             );
-            assert_eq!(
-                state.generate_legal_moves_mode(LegalMoveGen::WithoutQuietMultiLeg),
-                plain.generate_legal_moves_mode(LegalMoveGen::WithoutQuietMultiLeg)
-            );
+            let mut ahead = state.clone_for_lookahead();
+            let mut passed = plain.clone();
+            for side in [
+                state.get_current_turn().opposite(),
+                state.get_current_turn(),
+            ] {
+                ahead.set_current_turn(side);
+                passed.set_current_turn(side);
+                for mode in [
+                    LegalMoveGen::WithoutQuietMultiLeg,
+                    LegalMoveGen::CapturesOnly,
+                ] {
+                    assert_eq!(
+                        ahead.generate_legal_moves_mode(mode),
+                        passed.generate_legal_moves_mode(mode),
+                        "step {step} {side:?} {mode:?}"
+                    );
+                }
+            }
+            // A probe leaves no trace, not even in the order of the pieces.
+            for mv in moves.iter().step_by(7) {
+                let undo = state.make_move_for_search(mv.clone()).unwrap();
+                state.unmake_move_for_search(undo);
+            }
+            for color in [Color::White, Color::Black] {
+                assert_eq!(
+                    state.get_board().pieces_by_color(color),
+                    plain.get_board().pieces_by_color(color)
+                );
+            }
             if step % 12 < 6 {
                 let choice = moves[rng.gen_range(0..moves.len())].clone();
                 path.push(state.make_move_for_search(choice).unwrap());
