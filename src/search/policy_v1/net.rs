@@ -97,9 +97,8 @@ impl Net {
     ) -> f32 {
         let mut a = [0f32; H];
         let ids = &f.ids[i];
-        let rows: [&[f32]; 5] = std::array::from_fn(|t| {
-            &self.embeddings[t][usize::from(ids[t]) * H..][..H]
-        });
+        let rows: [&[f32]; 5] =
+            std::array::from_fn(|t| &self.embeddings[t][usize::from(ids[t]) * H..][..H]);
         let mut dx = [0f32; DENSE + 10];
         let inputs = f.dense[i * DENSE..][..DENSE].iter().chain(extra);
         let mut used = 0;

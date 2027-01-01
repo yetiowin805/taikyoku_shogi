@@ -51,6 +51,18 @@ impl Group {
     }
 }
 
+/// One change to the piece lists, kept so that a search can take it back.
+#[derive(Clone, Copy)]
+enum Edit {
+    Placed(Position),
+    /// The piece and its index in the list of its color.
+    Removed(Piece, u16),
+    Moved {
+        from: Position,
+        to: Position,
+    },
+}
+
 /// Represents the 36x36 board
 /// Uses a flat vector for efficient access
 /// Maintains separate piece lists by color for fast iteration
@@ -67,6 +79,8 @@ pub struct Board {
     squares: Vec<Option<Piece>>, // 36 * 36 = 1296 squares
     black_pieces: Vec<Piece>, // Fast iteration over black pieces
     white_pieces: Vec<Piece>, // Fast iteration over white pieces
+    edits: Vec<Edit>,        // since the first open search move
+    open_moves: u32,         // search moves made and not yet taken back
 }
 
 impl Default for Board {
@@ -90,6 +104,8 @@ impl Board {
             squares: vec![None; 1296],
             black_pieces: Vec::new(),
             white_pieces: Vec::new(),
+            edits: Vec::new(),
+            open_moves: 0,
         }
     }
 
@@ -204,6 +220,7 @@ impl Board {
         list.push(piece);
         self.squares[index] = Some(piece);
         self.update_change(index);
+        self.record(Edit::Placed(piece.position));
     }
 
     /// Constant-time removal. Deliberately changes traversal order after captures.
@@ -220,6 +237,7 @@ impl Board {
             self.piece_slots[moved.position.to_index()] = index as u16;
         }
         self.piece_slots[square] = u16::MAX;
+        self.record(Edit::Removed(piece, index as u16));
         self.occupied[(piece.color == Color::White) as usize][square / 64] &=
             !(1u64 << (square % 64));
         for mask in &mut self.groups[(piece.color == Color::White) as usize] {
@@ -336,7 +354,50 @@ impl Board {
         }
         self.lines.set(from, false);
         self.lines.set(to, true);
+        self.record(Edit::Moved { from, to });
         captured
+    }
+
+    fn record(&mut self, edit: Edit) {
+        if self.open_moves > 0 {
+            self.edits.push(edit);
+        }
+    }
+
+    /// Start recording a search move. [`Self::take_back`] needs the result.
+    pub(crate) fn open_move(&mut self) -> usize {
+        self.open_moves += 1;
+        self.edits.len()
+    }
+
+    /// Undo every edit since [`Self::open_move`]. This also restores the order
+    /// of the piece lists, which decides between equal moves. Otherwise a probe
+    /// could change what the search finds after it.
+    pub(crate) fn take_back(&mut self, mark: usize) {
+        let still_open = self.open_moves - 1;
+        self.open_moves = 0;
+        while self.edits.len() > mark {
+            match self.edits.pop().expect("length was checked") {
+                Edit::Placed(position) => {
+                    self.remove_piece(position);
+                }
+                Edit::Moved { from, to } => {
+                    self.move_piece(to, from);
+                }
+                Edit::Removed(piece, slot) => {
+                    self.place_piece(piece);
+                    let list = match piece.color {
+                        Color::Black => &mut self.black_pieces,
+                        Color::White => &mut self.white_pieces,
+                    };
+                    let last = list.len() - 1;
+                    list.swap(slot as usize, last);
+                    self.piece_slots[list[last].position.to_index()] = last as u16;
+                    self.piece_slots[piece.position.to_index()] = slot;
+                }
+            }
+        }
+        self.open_moves = still_open;
     }
 
     /// Check if a position is attacked by pieces of a given color
@@ -454,6 +515,8 @@ impl Clone for Board {
             squares: self.squares.clone(),
             black_pieces: self.black_pieces.clone(),
             white_pieces: self.white_pieces.clone(),
+            edits: self.edits.clone(),
+            open_moves: self.open_moves,
         }
     }
 }

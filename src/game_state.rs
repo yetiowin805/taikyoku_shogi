@@ -450,9 +450,7 @@ impl Move {
 /// Undo token for [`GameState::make_move_for_search`] / [`GameState::unmake_move_for_search`].
 #[derive(Debug, Clone)]
 pub struct SearchUndo {
-    final_to: Position,
-    original_mover: Piece,
-    removed: Vec<(Position, Piece)>,
+    board_mark: usize,
     prev_turn: Color,
     prev_draw: u32,
     prev_hash: u64,
@@ -1921,9 +1919,13 @@ impl GameState {
         let prev_eval_inc = self.eval_inc.clone();
         let original_mover = self.board.get_piece(mv.from)?;
         let mut removed = Vec::new();
-        let final_to = self
-            .apply_move(mv, MoveMode::Search(&mut removed), RulesVersion::CURRENT)?
-            .final_to;
+        let board_mark = self.board.open_move();
+        let Some(AppliedMove { final_to, .. }) =
+            self.apply_move(mv, MoveMode::Search(&mut removed), RulesVersion::CURRENT)
+        else {
+            self.board.take_back(board_mark);
+            return None;
+        };
 
         // Incremental Zobrist: XOR out prior side/draw/mover/captures; XOR in
         // final piece + new side/draw. Path shape does not matter.
@@ -1963,9 +1965,7 @@ impl GameState {
             None
         };
         Some(SearchUndo {
-            final_to,
-            original_mover,
-            removed,
+            board_mark,
             prev_turn,
             prev_draw,
             prev_hash,
@@ -1990,11 +1990,7 @@ impl GameState {
                 self.nnue = None;
             }
         }
-        self.board.remove_piece(undo.final_to);
-        self.board.place_piece(undo.original_mover);
-        for (_pos, piece) in undo.removed {
-            self.board.place_piece(piece);
-        }
+        self.board.take_back(undo.board_mark);
         self.current_turn = undo.prev_turn;
         self.turns_without_capture_or_promotion = undo.prev_draw;
         self.hash = undo.prev_hash;
