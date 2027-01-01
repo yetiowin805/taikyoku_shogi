@@ -1,0 +1,238 @@
+diff --git a/src/bin/combo.rs b/src/bin/combo.rs
+new file mode 100644
+index 0000000..8ea775d
+--- /dev/null
++++ b/src/bin/combo.rs
+@@ -0,0 +1,96 @@
++//! Lab: matches and probes between checkpoints. combo match|probe JOBS GAMES THREADS
++use serde::Deserialize;
++use std::{collections::HashMap, io::Write, sync::atomic::{AtomicUsize, Ordering}, time::Instant};
++use taikyoku_shogi::{
++    alphabeta_player::AlphaBetaPlayer,
++    board_position::BoardPosition,
++    eval::{material_piece_value, EvalCheckpoint},
++    game_state::GameState,
++    notation::move_encode,
++    piece::{Color, PieceType},
++    training::{record::{GameRecordV2, GameStart, RulesVersion}, worker::replay_to_ply},
++};
++#[derive(Deserialize, Clone)]
++struct Job { slot: u32, ply: usize, a: String, #[serde(default)] b: String, #[serde(default)] a_black: bool, ms: u64, #[serde(default)] depth: u32, #[serde(default)] cap: u32, #[serde(default)] tag: String }
++fn player(path: &str) -> AlphaBetaPlayer {
++    AlphaBetaPlayer::from_checkpoint(EvalCheckpoint::load_path(path).unwrap()).unwrap()
++}
++fn side(s: &GameState, c: Color, p: &AlphaBetaPlayer) -> (f32, usize, usize, usize, usize) {
++    let v = s.get_board().pieces_by_color(c);
++    let n = |t| v.iter().filter(|p| p.piece_type == t).count();
++    (v.iter().map(|x| material_piece_value(x, p.weights())).sum(), v.iter().filter(|p| p.piece_type.is_royal()).count(), n(PieceType::Shitennou), n(PieceType::ChariotSoldier), v.len())
++}
++fn root(r: &GameRecordV2, ply: usize) -> GameState {
++    let s = replay_to_ply(r, ply).unwrap();
++    let mut r = r.clone();
++    r.moves.clear(); r.result = None; r.rules_version = RulesVersion::CURRENT;
++    r.start = GameStart::Position { position: BoardPosition::from_state(&s) };
++    replay_to_ply(&r, 0).unwrap()
++}
++fn search(p: &AlphaBetaPlayer, s: &GameState, j: &Job) -> taikyoku_shogi::search::SearchResult {
++    let mut c = p.config().clone();
++    c.depth = if j.depth > 0 { j.depth } else { 12 };
++    c.max_time_ms = (j.ms > 0).then_some(j.ms);
++    c.collect_trace = false;
++    p.search(s, &c)
++}
++fn main() {
++    let a: Vec<String> = std::env::args().collect();
++    let jobs: Vec<Job> = std::fs::read_to_string(&a[2]).unwrap().lines().map(|l| serde_json::from_str(l).unwrap()).collect();
++    let need: std::collections::HashSet<u32> = jobs.iter().map(|j| j.slot).collect();
++    let mut games = HashMap::new();
++    for l in std::fs::read_to_string(&a[3]).unwrap().lines() {
++        let (id, rest) = l.split_once('\t').unwrap();
++        let id: u32 = id.parse().unwrap();
++        if need.contains(&id) { games.insert(id, serde_json::from_str::<GameRecordV2>(rest).unwrap()); }
++    }
++    let next = AtomicUsize::new(0);
++    let matches = a[1] == "match";
++    println!("{}", if matches { "tag,slot,ply,a,b,ms,a_black,score,reason,plies,lead,da,db,na,nb,ra,rb,sa,sb,ca,cb" } else { "tag,slot,ply,a,move,score,static,depth,nodes,us" });
++    std::thread::scope(|scope| {
++        for _ in 0..a[4].parse::<usize>().unwrap() {
++            scope.spawn(|| {
++                let mut ps: HashMap<String, AlphaBetaPlayer> = HashMap::new();
++                loop {
++                    let Some(j) = jobs.get(next.fetch_add(1, Ordering::SeqCst)) else { break };
++                    for n in [&j.a, &j.b] { if !n.is_empty() && !ps.contains_key(n) { ps.insert(n.clone(), player(&format!("models/{n}.json"))); } }
++                    let mut s = root(&games[&j.slot], j.ply);
++                    let line = if matches { play(&mut s, j, [&ps[&j.a], &ps[&j.b]]) } else {
++                        let t = Instant::now();
++                        let f = search(&ps[&j.a], &s, j);
++                        let us = t.elapsed().as_micros();
++                        format!("{},{},{},{},\"{}\",{},{},{},{},{us}", j.tag, j.slot, j.ply, j.a, f.best_move.map_or(String::new(), |m| move_encode(&m)), f.score, f.static_eval, f.completed_depth, f.nodes)
++                    };
++                    let mut o = std::io::stdout().lock();
++                    writeln!(o, "{line}").unwrap(); o.flush().unwrap();
++                }
++            });
++        }
++    });
++}
++/// A spare royal counts 500 points in the lead, as in the royal gains study.
++fn play(s: &mut GameState, j: &Job, ps: [&AlphaBetaPlayer; 2]) -> String {
++    let (mut plies, mut decided) = (0u32, 0);
++    let (mut d, mut n, mut t) = ([0u32; 2], [0u64; 2], [0u32; 2]);
++    let (black, reason) = loop {
++        let (b, w) = (side(s, Color::Black, ps[0]), side(s, Color::White, ps[0]));
++        let lead = b.0 - w.0 + 500. * (b.1 as f32 - w.1 as f32);
++        let z = 0.6714 * lead / ((b.4 + w.4) as f32 + 288.);
++        let e = 1. / (1. + (-z).exp());
++        decided = if z.abs() > 2.5 { decided + 1 } else { 0 };
++        if s.draw_reason().is_some() { break (0.5, "draw"); }
++        if let Some(c) = s.get_winner() { break (f32::from(u8::from(c == Color::Black)), "royal"); }
++        if decided >= 8 { break (e, "lead"); }
++        if plies >= j.cap { break (e, "cap"); }
++        let c = s.get_current_turn();
++        let i = usize::from((c == Color::Black) != j.a_black);
++        let f = search(ps[i], s, j);
++        let Some(mv) = f.best_move else { break (f32::from(u8::from(c == Color::White)), "nomove") };
++        d[i] += f.completed_depth; n[i] += f.nodes; t[i] += 1; plies += 1;
++        s.make_move(mv);
++    };
++    let (ca, cb) = if j.a_black { (Color::Black, Color::White) } else { (Color::White, Color::Black) };
++    let (x, y) = (side(s, ca, ps[0]), side(s, cb, ps[0]));
++    let f = |i: usize| (d[i] as f32 / t[i].max(1) as f32, n[i] as f32 / t[i].max(1) as f32);
++    format!("{},{},{},{},{},{},{},{:.3},{reason},{plies},{:.0},{:.2},{:.2},{:.0},{:.0},{},{},{},{},{},{}", j.tag, j.slot, j.ply, j.a, j.b, j.ms, u8::from(j.a_black), if j.a_black { black } else { 1. - black }, x.0 - y.0, f(0).0, f(1).0, f(0).1, f(1).1, x.1, y.1, x.2, y.2, x.3, y.3)
++}
+diff --git a/src/eval/ready_promotion.rs b/src/eval/ready_promotion.rs
+index 559cf68..011f5c9 100644
+--- a/src/eval/ready_promotion.rs
++++ b/src/eval/ready_promotion.rs
+@@ -6,7 +6,7 @@ use super::{v10::Trial, EvalWeights};
+ use crate::{
+     board::Board,
+     movement::{MovementConfig, MovementGenerator},
+-    piece::Color,
++    piece::{Color, PieceType},
+ };
+ use serde::{Deserialize, Serialize};
+ 
+@@ -19,6 +19,18 @@ pub struct ReadyPromotion {
+     pub mine: f32,
+     /// Against the side to move, which may still stop it.
+     pub his: f32,
++    /// Lab: price the promotion with `shitennou_price` too.
++    #[serde(default)]
++    pub priced: bool,
++    /// Lab: one move a turn, so credit the better of our promotion and our capture.
++    #[serde(default)]
++    pub either: bool,
++}
++
++thread_local!(static MINE: std::cell::Cell<f32> = const { std::cell::Cell::new(0.) });
++/// Lab: what the last evaluation on this thread credited to the side to move.
++pub fn last_mine() -> i32 {
++    MINE.with(|m| m.get()).round() as i32
+ }
+ 
+ impl ReadyPromotion {
+@@ -40,16 +52,18 @@ impl ReadyPromotion {
+         };
+         let side = |share: f32, color| {
+             if share > 0. {
+-                best(share, board, weights, trial, color)
++                best(share, board, weights, trial, color, self.priced)
+             } else {
+                 0.
+             }
+         };
+-        (side(self.mine, stm) - side(self.his, stm.opposite())).round() as i32
++        let mine = side(self.mine, stm);
++        MINE.with(|m| m.set(mine));
++        (mine - side(self.his, stm.opposite())).round() as i32
+     }
+ }
+ 
+-fn best(share: f32, board: &Board, weights: &EvalWeights, trial: Trial, color: Color) -> f32 {
++fn best(share: f32, board: &Board, weights: &EvalWeights, trial: Trial, color: Color, priced: bool) -> f32 {
+     let inside = |rank: u8| {
+         if color == Color::Black {
+             rank >= 25
+@@ -58,11 +72,28 @@ fn best(share: f32, board: &Board, weights: &EvalWeights, trial: Trial, color: C
+         }
+     };
+     let mut best = 0f32;
++    let extra = weights.shitennou_price.filter(|_| priced).map_or(0., |s| {
++        let royals = board
++            .pieces_by_color(color.opposite())
++            .iter()
++            .filter(|p| p.piece_type.is_royal())
++            .count();
++        let hunters = board
++            .pieces_by_color(color)
++            .iter()
++            .any(|p| p.piece_type == PieceType::Shitennou);
++        if royals == 1 {
++            f32::from(if hunters { 0 } else { s.last }) - f32::from(s.soldier)
++        } else {
++            f32::from(s.spare)
++        }
++    });
+     for p in board.loud_promoters(color) {
+         let Some(to) = p.piece_type.promotes_to() else {
+             continue;
+         };
+-        let gain = weights.piece_value(to) - weights.piece_value(p.piece_type);
++        let gain = weights.piece_value(to) - weights.piece_value(p.piece_type)
++            + if p.piece_type == PieceType::ChariotSoldier { extra } else { 0. };
+         let pay = share * gain - trial.contribution(p, weights) as f32;
+         // Nearly every piece stops at one of these two cheap tests.
+         if pay <= best || !crate::search::piece_might_loud_promote(board, p, true) {
+@@ -89,7 +120,7 @@ fn best(share: f32, board: &Board, weights: &EvalWeights, trial: Trial, color: C
+ mod tests {
+     use super::*;
+     use crate::{
+-        piece::{Piece, PieceType},
++        piece::Piece,
+         position::Position,
+     };
+ 
+@@ -107,6 +138,8 @@ mod tests {
+         let term = ReadyPromotion {
+             mine: 0.5,
+             his: 0.25,
++            priced: false,
++            either: false,
+         };
+         let mut board = Board::new();
+         board.place_piece(Piece::new(PieceType::FreeKing, Color::Black, at(4, 20)));
+@@ -137,7 +170,7 @@ mod tests {
+         w.piece.insert(PieceType::ChariotSoldier, 100.);
+         w.piece.insert(PieceType::Shitennou, 600.);
+         w.rebuild_piece_value_table();
+-        let term = ReadyPromotion { mine: 0.5, his: 0. };
++        let term = ReadyPromotion { mine: 0.5, his: 0., priced: false, either: false };
+         let mut board = Board::new();
+         board.place_piece(Piece::new(
+             PieceType::ChariotSoldier,
+diff --git a/src/search.rs b/src/search.rs
+index d98920c..eb8bc09 100644
+--- a/src/search.rs
++++ b/src/search.rs
+@@ -3781,6 +3781,20 @@ fn search_leaf_evasions(
+ fn leaf_score(state: &GameState, weights: &EvalWeights, alpha: i32, beta: i32, ply: usize) -> i32 {
+     let score = evaluate_with_ply(state, weights, ply);
+     match &weights.ready_capture {
++        Some(r)
++            if score.abs() < weights.mate_score / 2
++                && weights.ready_promotion.is_some_and(|p| p.either)
++                && crate::eval::ready_promotion::last_mine() > 0 =>
++        {
++            let mine = crate::eval::ready_promotion::last_mine();
++            let quiet = ready_capture::ReadyCapture {
++                sweep: 0.,
++                major: 0.,
++                ..*r
++            };
++            let capture = r.adjust(state, weights, score - mine, alpha, beta);
++            capture.max(quiet.adjust(state, weights, score, alpha, beta))
++        }
+         Some(r) if score.abs() < weights.mate_score / 2 => {
+             r.adjust(state, weights, score, alpha, beta)
+         }
