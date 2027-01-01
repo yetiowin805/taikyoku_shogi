@@ -1076,6 +1076,9 @@ pub struct EvalWeights {
     /// Royal attack study, #373: price a Shitennou by the enemy's royals. v10 agents only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shitennou_price: Option<shitennou_price::ShitennouPrice>,
+    /// Experiment `overlooked_ideas_20270101`: moves prepared before the game.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opening_book: Option<crate::opening_book::OpeningBook>,
     /// V9 experiments: optional strategic evaluator. The ordinary piece table stays tactical.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub v9: Option<Box<v9::Model>>,
@@ -1404,6 +1407,7 @@ impl EvalWeights {
             ready_capture: None,
             ready_promotion: None,
             shitennou_price: None,
+            opening_book: None,
             policy_v1: None,
             v8_hang: None,
             v8_threat_floor: None,
@@ -1530,6 +1534,9 @@ impl EvalCheckpoint {
         }
         if let Some(r) = &cp.weights.ready_capture {
             r.check()?;
+        }
+        if let Some(book) = &cp.weights.opening_book {
+            book.validate()?;
         }
         if let Some(l) = cp.weights.phase_table.as_mut() {
             if cp.weights.v10.is_none() || cp.weights.policy_v1.is_none() {

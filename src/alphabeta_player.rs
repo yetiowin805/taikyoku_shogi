@@ -146,6 +146,15 @@ impl AlphaBetaPlayer {
         budget: Option<crate::training::clock::MoveBudget>,
         cancel: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
     ) -> Option<(Move, MoveAnnotation)> {
+        // A prepared move has no search behind it, so the record says nothing about depth or score.
+        if let Some(mv) = self
+            .weights
+            .opening_book
+            .as_ref()
+            .and_then(|book| book.get(game_state))
+        {
+            return Some((mv, MoveAnnotation::default()));
+        }
         let mut cfg = self.config.clone();
         cfg.collect_trace = false;
         if let Some(budget) = budget {

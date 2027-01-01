@@ -17,6 +17,7 @@ pub mod minimal_intelligence_player;
 pub mod move_simulation;
 pub mod movement;
 pub mod notation;
+pub mod opening_book;
 pub mod parity;
 pub mod path_utils;
 pub mod piece;
