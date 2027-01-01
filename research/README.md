@@ -8,7 +8,8 @@ earlier proposals, including experiments that have since run.
 [Why do small evaluation changes blow up the search tree?](../benchmarks/tree_blowups_20270101/README.md) At least 90% of
 quiescence moves are promotions, and most are simply taken back. **Ready to test:** the opt-in `safe_promotions` halves the
 tree and ends the depth-two stalls. Ready scored 53.0% ± 1.2 with it at 250 ms a move and 49.8% ± 1.5 at one second, so it needs the
-tournament clock. **Still open:** a proper exchange count for all captures in quiescence.
+tournament clock. A [follow-up](../benchmarks/search_limits_20270101/README.md) found little left in the search rules: an exchange
+count changes 4 moves in 100, and spending the clock early won short games but not the holdout. **Still open:** cheaper scores for quiet moves.
 It answers [why Major stalled at depth two](../benchmarks/policy_v6_qsearch/README.md).
 
 [Can we trust a mate score?](mate-verification.md) Slot 22127 shows a missed escape.
