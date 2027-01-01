@@ -1,6 +1,7 @@
 //! Paired clock-specific coverage and dyadic exposure targets.
 mod comparisons;
 mod generation;
+mod speed_study;
 use super::*;
 use crate::training::clock::FischerControl as Clock;
 pub use comparisons::Comparisons;
@@ -526,6 +527,9 @@ pub(super) fn select(
         }
         let priority = |i: usize| elo(i) + sch.coverage_deviations[i];
         if c == 0 {
+            if let Some((a, b)) = speed_study::pick(s, &p.names, &ratings, &reserved) {
+                return Ok(Some((a, b, "speed_study", false)));
+            }
             let mut pool: Vec<_> = rank
                 .iter()
                 .copied()
