@@ -200,6 +200,31 @@ def screen(starts, ms):
         n += 1
 
 
+def rerun(name):
+    """The games of a later screen, or of the formation match, from the published starts and doses."""
+    every, here, files = corpus(), Path(__file__).resolve().parent, shards(name)
+    if name == "formation":
+        d = pd.read_csv(here / "matches.csv")
+        d = d[d.candidate == name].rename(columns={"candidate_black": "a_black"})
+        ms, cap = 300, 300
+    else:
+        d = pd.read_csv(here / "screen2.csv.xz")
+        d = d[d["round"] == name].dropna(axis=1, how="all")
+        ms, cap = 120, 220
+    for n, row in enumerate(d.to_dict("records")):
+        slot, ply = row["start"][4:].split("#")[0].split("@")
+        game = {k: v for k, v in every[int(slot)][1].items() if k != "stats"}
+        game |= dict(moves=game["moves"][: int(ply)], result=None, game_id=row["start"])
+        if name == "formation":
+            # Points per piece, then a dose of walking credit worth half of it.
+            tastes = [{"light_front": 30, "medium_front": 15, "medium_next": 12, "walker": -1}, {}]
+        else:
+            doses = [k[:-2] for k in row if k.endswith("_a") and k not in ("lead_a", "depth_a")]
+            tastes = [{k: row[f"{k}_{side}"] for k in doses} for side in "ab"]
+        job = dict(record=game, candidate="tab_promo.json", opponent="tab_promo.json", ms=ms, cap=cap, tastes=tastes)
+        files[n // 2 % 4].write(json.dumps(job | dict(candidate_black=bool(row["a_black"]))) + "\n")
+
+
 def unpromoted():
     d = pd.concat(map(pd.read_csv, sorted(glob.glob("dump.?.csv"))), ignore_index=True)
     return d[d.promoted == 0]
@@ -302,6 +327,7 @@ def main():
     fast = commands.add_parser("screen")
     fast.add_argument("starts", type=int)
     fast.add_argument("ms", type=int)
+    commands.add_parser("rerun").add_argument("name", choices=("credits", "front", "formation"))
     match = commands.add_parser("jobs")
     match.add_argument("candidate")
     match.add_argument("opponent")

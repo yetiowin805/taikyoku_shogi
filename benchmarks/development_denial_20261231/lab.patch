@@ -1019,10 +1019,10 @@ index 0000000..9b78a86
 +}
 diff --git a/src/dev_lab/taste.rs b/src/dev_lab/taste.rs
 new file mode 100644
-index 0000000..e470a2e
+index 0000000..03af671
 --- /dev/null
 +++ b/src/dev_lab/taste.rs
-@@ -0,0 +1,488 @@
+@@ -0,0 +1,520 @@
 +//! Small, lasting preferences about where pieces stand, for the screening matches.
 +use super::*;
 +use crate::{
@@ -1051,6 +1051,17 @@ index 0000000..e470a2e
 +    tempo: f32,
 +    ready: f32,
 +    route: f32,
++    sweep: f32,
++    enemy_sweep: f32,
++    major: f32,
++    mine: f32,
++    his: f32,
++    /// Points for each light or medium piece, then each cheap one, by rank from home.
++    light_front: f32,
++    light_next: f32,
++    medium_front: f32,
++    medium_next: f32,
++    cheap_front: f32,
 +}
 +
 +/// Squares within four steps of a Free King, Vice General or Chariot Soldier at home, forwards.
@@ -1122,6 +1133,17 @@ index 0000000..e470a2e
 +        if (12. ..300.).contains(&v) && (8..=13).contains(&p.position.rank()) {
 +            sum += self.guard * 12.;
 +        }
++        let (front, next) = match v {
++            _ if v < 12. => (self.cheap_front, 0.),
++            _ if v < 60. => (self.light_front, self.light_next),
++            _ if v < 300. => (self.medium_front, self.medium_next),
++            _ => (0., 0.),
++        };
++        sum += match p.position.rank() {
++            8..=10 => front,
++            11..=13 => next,
++            _ => 0.,
++        };
 +        if exit && v < 60. {
 +            sum -= self.unblock * 8.;
 +        }
@@ -1163,6 +1185,16 @@ index 0000000..e470a2e
 +            cells: std::sync::Arc::new(cells),
 +            tempo: (40. * self.tempo).round() as i32,
 +        });
++        // Doses around the merged settings: 0.85, 0.2 and 0.75, then 0.5 and 0.3.
++        if let (Some(r), Some(b)) = (&mut mine.ready_capture, &prices.ready_capture) {
++            r.sweep = b.sweep * (1. + 0.4 * self.sweep).min(1. / b.sweep);
++            r.enemy_sweep = b.enemy_sweep + 0.2 * self.enemy_sweep;
++            r.major = b.major + 0.25 * self.major;
++        }
++        if let (Some(r), Some(b)) = (&mut mine.ready_promotion, &prices.ready_promotion) {
++            r.mine = b.mine + 0.25 * self.mine;
++            r.his = b.his + 0.2 * self.his;
++        }
 +        mine.route = (self.ready > 0. || self.route > 0.).then_some(Route {
 +            keep: 1. - 0.67 * self.route,
 +            from: 12,

@@ -1,5 +1,6 @@
 //! Static evaluation and versioned weight checkpoints for the alpha-beta agent.
 
+pub mod formation;
 pub mod phase_table;
 pub mod ready_promotion;
 pub mod royal_probes;
@@ -1073,6 +1074,9 @@ pub struct EvalWeights {
     /// Experiment `development_denial_20261231`: credit for a promotion that is ready. v10 agents only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ready_promotion: Option<ready_promotion::ReadyPromotion>,
+    /// Experiment `development_denial_20261231`: credit for the front line, less for walking.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub formation: Option<formation::Formation>,
     /// Royal attack study, #373: price a Shitennou by the enemy's royals. v10 agents only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shitennou_price: Option<shitennou_price::ShitennouPrice>,
@@ -1403,6 +1407,7 @@ impl EvalWeights {
             phase_table: None,
             ready_capture: None,
             ready_promotion: None,
+            formation: None,
             shitennou_price: None,
             policy_v1: None,
             v8_hang: None,
@@ -1521,6 +1526,9 @@ impl EvalCheckpoint {
                     .is_some_and(|d| d.output_mode == crate::nnue::OutputMode::Residual))
         {
             return Err("v10 requires a residual P01 parent without v9 terms".into());
+        }
+        if let Some(f) = cp.weights.formation {
+            f.validate(cp.weights.v10)?;
         }
         if let Some(r) = cp.weights.ready_promotion {
             if cp.weights.v10.is_none() {
@@ -1653,7 +1661,7 @@ impl EvalInc {
         }
         let i = color_idx(piece.color);
         if let Some(trial) = weights.v10 {
-            self.v10[i] += trial.contribution(piece, weights);
+            self.v10[i] += v10_points(trial, piece, weights);
         }
         if let Some(l) = &weights.phase_table {
             let [early, late] = l.contribution(piece);
@@ -1680,7 +1688,7 @@ impl EvalInc {
         }
         let i = color_idx(piece.color);
         if let Some(trial) = weights.v10 {
-            self.v10[i] -= trial.contribution(piece, weights);
+            self.v10[i] -= v10_points(trial, piece, weights);
         }
         if let Some(l) = &weights.phase_table {
             let [early, late] = l.contribution(piece);
@@ -1824,6 +1832,14 @@ pub fn evaluate_with_ply(state: &GameState, weights: &EvalWeights, ply: usize) -
     } else {
         -absolute_black
     }
+}
+
+fn v10_points(trial: v10::Trial, piece: &Piece, weights: &EvalWeights) -> i32 {
+    let credit = trial.contribution(piece, weights);
+    credit
+        + weights
+            .formation
+            .map_or(0, |f| f.points(piece, credit, weights))
 }
 
 fn ready_promotions(state: &GameState, weights: &EvalWeights) -> i32 {

@@ -183,21 +183,33 @@ def leaf():
     print(table.sort_values("t", key=abs, ascending=False).head(10).round(2).to_string())
 
 
-def screen():
-    """Random preferences on both sides: what one full dose is worth."""
+def preferences(d):
+    """What one full dose of each preference is worth, when both players have random ones."""
     import statsmodels.api as sm
 
-    d = pd.read_csv(HERE / "screen.csv.xz")
-    names = [c[:-2] for c in d if c.endswith("_a") and f"{c[:-2]}_b" in d and c not in ("depth_a",)]
-    x = sm.add_constant(pd.DataFrame({n: d[f"{n}_a"] - d[f"{n}_b"] for n in names}))
+    names = [c[:-2] for c in d if c.endswith("_a") and f"{c[:-2]}_b" in d and c != "depth_a"]
+    x = pd.DataFrame({n: (d[f"{n}_a"] - d[f"{n}_b"]) / max(d[f"{n}_a"].max(), -d[f"{n}_a"].min()) for n in names})
+    x = sm.add_constant(x)
     how = dict(cov_type="cluster", cov_kwds={"groups": pd.factorize(d.start)[0]})
     score, lead = sm.OLS(d.score, x).fit(**how), sm.OLS(d.lead_a.clip(-3000, 3000), x).fit(**how)
     print(f"{len(d)} games, depth {d.depth_a.mean():.2f}")
     for n in names:
         print(
-            f"{n:10s} score {100 * score.params[n]:+.1f} ± {100 * score.bse[n]:.1f}, Elo {695 * score.params[n]:+.0f} ± "
+            f"{n:12s} score {100 * score.params[n]:+.1f} ± {100 * score.bse[n]:.1f}, Elo {695 * score.params[n]:+.0f} ± "
             f"{695 * score.bse[n]:.0f}, final lead {lead.params[n]:+.0f} ± {lead.bse[n]:.0f}"
         )
+
+
+def screen():
+    """Random preferences on both sides: what one full dose is worth."""
+    preferences(pd.read_csv(HERE / "screen.csv.xz"))
+
+
+def screen2():
+    """The later screens, on phase tables with both ready credits."""
+    for name, d in pd.read_csv(HERE / "screen2.csv.xz").groupby("round"):
+        print(name)
+        preferences(d.dropna(axis=1, how="all"))
 
 
 def surgery():
@@ -253,8 +265,53 @@ def learn():
             f"fitted on {a}, tested on {b}: slope {fit.params.iloc[1]:.2f} ± {fit.bse.iloc[1]:.2f}, {100 * share:.0f}% of the shared part"
         )
 
+    pilot(pd.concat([g.assign(rest=rest, shared=shared) for g, _, _, rest, shared in sets.values()], ignore_index=True))
 
-SECTIONS = (lives, promotions, walkers, threats, branches, slow, regret, ready, leaf, screen, surgery, learn, matches)
+
+def pilot(d):
+    """Does the share explained on unseen games grow with the number of boards?"""
+    import statsmodels.api as sm
+    from sklearn.linear_model import RidgeCV
+    from sklearn.model_selection import GroupKFold
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import StandardScaler
+
+    names, games, rng = COUNTS.split(), d.start.str.split("@").str[0], np.random.default_rng(0)
+    for size in (250, 500, 1000, len(d)):
+        shares, guess = [], np.zeros(len(d))
+        for _ in range(1 if size == len(d) else 6):
+            for fit_on, test_on in GroupKFold(5).split(d, groups=games):
+                if size < len(fit_on):
+                    fit_on = rng.choice(fit_on, size, replace=False)
+                model = make_pipeline(StandardScaler(), RidgeCV(alphas=np.logspace(0, 5, 30)))
+                model.fit(d[names].iloc[fit_on], d.rest.iloc[fit_on])
+                guess[test_on] = model.predict(d[names].iloc[test_on])
+            shares.append(((d.rest**2).sum() - ((d.rest - guess) ** 2).sum()) / d.shared.sum())
+        fit = sm.OLS(d.rest, sm.add_constant(guess)).fit(
+            cov_type="cluster", cov_kwds={"groups": pd.factorize(games)[0]}
+        )
+        print(
+            f"fitted on {min(size, int(0.8 * len(d)))} boards: {100 * np.mean(shares):.1f}% of the shared part, "
+            f"slope {fit.params.iloc[1]:.2f} ± {fit.bse.iloc[1]:.2f}"
+        )
+
+
+SECTIONS = (
+    lives,
+    promotions,
+    walkers,
+    threats,
+    branches,
+    slow,
+    regret,
+    ready,
+    leaf,
+    screen,
+    screen2,
+    surgery,
+    learn,
+    matches,
+)
 if __name__ == "__main__":
     chosen = sys.argv[1:] or [s.__name__ for s in SECTIONS]
     for section in SECTIONS:

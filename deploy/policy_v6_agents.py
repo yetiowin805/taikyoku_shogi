@@ -14,6 +14,8 @@ already has the one for captures.
 any policy agent, including one of this roster.
 --safe-promotions makes the capture search skip promotions that are simply taken back, from
 benchmarks/tree_blowups_20270101. It applies to any policy agent, including one of this roster.
+--formation credits an intact front line and halves the walking credit, from
+benchmarks/development_denial_20261231. Its parent already has both ready credits.
 """
 
 import argparse
@@ -43,6 +45,7 @@ READY = {
 }
 
 READY_PROMOTIONS = {"mine": 0.5, "his": 0.3}
+FORMATION = {"light_front": 30, "medium_front": 15, "medium_next": 12, "walk_cut": 0.5}
 
 
 def cohort(models, parents, price=None):
@@ -82,6 +85,21 @@ def ready_model(models, parent_id, counted, short=None):
     weights["nnue"]["file"] = str((path.parent / weights["nnue"]["file"]).resolve(strict=True))
     weights["ready_promotion" if promotions else "ready_capture"] = setting
     model["name"] = f"pol6_{short or parent_id.split('_', 1)[1]}_{name}"
+    return model
+
+
+def formation_model(models, parent_id):
+    """Tested on a parent that already has ready captures and ready promotions."""
+    path = models[parent_id]
+    model = json.loads(path.read_text())
+    weights = model["weights"]
+    if model["name"] != parent_id or not weights.get("ready_promotion") or weights.get("formation"):
+        raise ValueError(f"Unexpected policy parent: {parent_id}")
+    weights["nnue"]["file"] = str((path.parent / weights["nnue"]["file"]).resolve(strict=True))
+    weights["formation"] = FORMATION
+    model["name"] = f"pol6_{parent_id.split('_', 1)[1]}_Form"
+    # Running sums are kept per seed, so the trial may not share its parent's.
+    weights["weight_seed"] = int(hashlib.sha256(model["name"].encode()).hexdigest()[:12], 16)
     return model
 
 
@@ -137,12 +155,15 @@ def main():
     )
     parser.add_argument("--recheck", action="store_true", help="check a forced loss against every root move")
     parser.add_argument("--safe-promotions", action="store_true", help="skip promotions that are taken back")
+    parser.add_argument("--formation", action="store_true", help="credit the front line and halve the walking credit")
     parser.add_argument("--roster", action="store_true", help="generate the complete policy_v6 tournament cohort")
     args = parser.parse_args()
-    if args.roster and (args.parents or args.price or args.ready or args.recheck or args.safe_promotions):
+    if args.roster and (
+        args.parents or args.price or args.ready or args.recheck or args.safe_promotions or args.formation
+    ):
         parser.error("--roster selects its own parents and settings")
-    if sum(map(bool, (args.ready, args.price, args.recheck, args.safe_promotions))) > 1:
-        parser.error("--ready, --price, --recheck and --safe-promotions are separate trials")
+    if sum(map(bool, (args.ready, args.price, args.recheck, args.safe_promotions, args.formation))) > 1:
+        parser.error("--ready, --price, --recheck, --safe-promotions and --formation are separate trials")
     entrants = json.loads((args.run / "state.json").read_text())["entrants"]
     models = {entry["id"]: Path(entry["model"]).resolve() for entry in entrants}
     parents = args.parents or PARENTS
@@ -152,6 +173,8 @@ def main():
         trials = [(GENERATION, ready_model(models, parent, args.ready)) for parent in parents]
     elif args.recheck:
         trials = [(GENERATION, switched_model(models, parent, "recheck_losses", "Recheck")) for parent in parents]
+    elif args.formation:
+        trials = [(GENERATION, formation_model(models, parent)) for parent in parents]
     elif args.safe_promotions:
         trials = [(GENERATION, switched_model(models, parent, "safe_promotions", "SafeP")) for parent in parents]
     else:
