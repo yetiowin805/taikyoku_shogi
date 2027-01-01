@@ -1,5 +1,7 @@
 # Where could the next strength gain come from?
 
+Read the [preliminary v7 results](update/README.md) alongside this brief. The update identifies the few matchups connecting the new entrants to established opponents and four games already inspected. Keep those examples out of fresh validation.
+
 The live experiment already varies formation-era evaluation, royal prices and search settings. Use the [offline kit](README.md) to look for gains that would matter even if a different v7 variant wins. One coordinator should share controls and expensive measurements across four investigations and reconcile their conclusions. Treat suggestions as hypotheses. A convincing negative result is useful.
 
 ## Common comparisons
