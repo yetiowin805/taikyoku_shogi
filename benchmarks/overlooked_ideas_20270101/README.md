@@ -91,7 +91,7 @@ Build new agents on the tables if you have to choose, but do not expect much fro
 
 ### Refitting the tables
 
-**The tables can be made to predict much better, and it wins nothing.** They were fitted to recorded games between unequal and older agents. I played on from 922 boards, twice each, with two current agents at 50 ms a move for 100 plies. On about half the sides I
+**The tables can be made to predict much better, and it wins nothing.** They were fitted to recorded games between unequal and older agents. I played on from 922 boards, twice each, with two current agents at 50 ms a move for 100 plies. On about two thirds of the sides I
 first moved a few pieces at random. Then I fitted corrections for the count, rank and file of each kind of piece.
 
 | | Explains on unseen games | Against the current tables, 50 pairs at 300 ms |
