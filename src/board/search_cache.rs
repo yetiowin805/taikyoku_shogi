@@ -23,8 +23,8 @@ impl SquareSet {
 
     fn indices(&self) -> impl Iterator<Item = usize> + '_ {
         self.0.iter().enumerate().flat_map(|(word, &bits)| {
-            std::iter::successors(Some(bits), |bits| Some(bits & (bits - 1)))
-                .take_while(|&bits| bits != 0)
+            let rest = |bits: u64| (bits != 0).then_some(bits);
+            std::iter::successors(rest(bits), move |bits| rest(bits & (bits - 1)))
                 .map(move |bits| word * 64 + bits.trailing_zeros() as usize)
         })
     }
