@@ -42,6 +42,16 @@ Its [search question](../benchmarks/policy_next_20261230/search.md) has an
   - **Can an evaluator learn from fresh players?** Two unlike agents that continue the same recorded board
     agree on a long-term favourite, by about 300 points. The network sees none of it. Next: a pilot on 2,000
     boards.
+- **Should identical pieces share evaluation features after promotion?** The
+  [policy_v5.1 tables](../src/eval/phase_table.rs) give original Hook Movers and
+  those created by promotion different preferred ranks. Great Generals show
+  a similar split. Both pairs have identical moves and promotion rights, so
+  the fit may be picking up how the position arose. In the next material or
+  piece-square fit, compare separate and pooled entries on held-out openings
+  and opponents. Check whether the differences survive after accounting for
+  game phase and square occupancy. Keep separate entries where promotion
+  rights differ, as with Free Kings. Pool only evaluator inputs and preserve
+  promotion history in the game state.
 - [Which material values survive a change of playing style?](material-outcomes.md)
   In [4,146 self-play games](../benchmarks/piece_prices_20261226/README.md) from randomly
   altered positions, most current prices held at 100 ms a move. The same test at 15 ms was
