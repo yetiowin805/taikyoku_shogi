@@ -81,12 +81,25 @@ Undoing a move costs about the same again, unless the old flags are saved. For c
 
 1. Merge this. It changes no moves at a given depth.
 2. Next exact targets on `S12`: finding capture lines and major captures (23% of time), the policy network (16%) and ready promotion (13%). The profile is now flat, so I expect another 10 to 15%, not a doubling.
-3. A bigger saving needs fewer full evaluations at quiet leaves. `early_stops` already does some of this and can change the move, so it needs a match at equal time. I did not test one.
+3. Don't play another `early_stops` match. See below: it no longer saves time.
+4. A bigger saving needs fewer full evaluations at quiet leaves, but the known ways gained nothing. Dropping the capture search at quiet leaves scored
+   [49.5% ± 1.4](../combinations_20270101/README.md) at 1 s a move. A new idea is needed, not a new test of these.
+
+## `early_stops` saves nothing now
+
+This option stops ready captures once the search window is settled, and can change the move. With the faster tests, turning it on gives (depth 4, 59 positions, two passes with cores swapped):
+
+| Agent | Time | Positions searched | Same move | Same score |
+|---|---|---|---|---|
+| `pol7_FERTM_Ready_S12Q` | ×0.99 [0.91, 1.06] | ×0.98 [0.92, 1.05] | 46 of 59 | 43 of 59 |
+| `pol7_BED_Ready_Lab390` | ×1.12 [1.06, 1.19] | ×0.95 [0.89, 1.00] | 51 of 59 | 49 of 59 |
+
+It has no speed to turn into strength, and an [earlier match](../combinations_20270101/README.md) at 300 ms scored 48.8% ± 2.8 over 120 games. I played no new games.
 
 ## Reproduce
 
 `positions.txt` lists slots and plies of the 60 study positions, 10 from each of six ply ranges. Extract the games with `policy_seven_20270101/kit.py`; no holdout game was used. The depth 4 runs leave out slot 22536 ply 54,
-which takes 20 seconds alone. `timings.tsv.xz` has every search.
+which takes 20 seconds alone. `timings.tsv.xz` has every search, and `early_stops.tsv.xz` the comparison of that option.
 
 Both patches apply to `597ab9d` and are experiments, not proposals:
 
