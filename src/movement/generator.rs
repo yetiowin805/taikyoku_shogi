@@ -36,6 +36,16 @@ impl MovementGenerator {
         targets
     }
 
+    /// Add the capturing landings of one capability, unsorted and with repeats.
+    pub(crate) fn append_captures<B: BoardLike>(
+        piece: &Piece,
+        board: &B,
+        capability: &MovementCapability,
+        targets: &mut Vec<Position>,
+    ) {
+        Self::append_for_capability(piece, board, capability, true, targets);
+    }
+
     /// Preserve Position's file-major order without sorting large target unions.
     fn deduplicate_targets(targets: &mut Vec<Position>) {
         if targets.len() < 2 {
