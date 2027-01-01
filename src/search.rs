@@ -403,6 +403,8 @@ struct SearchContext {
     control: Option<Control>,
     giveaway: Option<Giveaway>,
     shitennou_mates: bool,
+    /// Opt-in, benchmarks/tree_blowups_20270101. Quiescence drops promotions that are taken back at a loss.
+    safe_promotions: bool,
     refute: Vec<Option<MoveKey>>,
     policy_path: policy_v1::Path,
     /// Quiet history: (from_index << 16) | to_index → score.
@@ -523,6 +525,7 @@ impl SearchContext {
             control: None,
             giveaway: None,
             shitennou_mates: false,
+            safe_promotions: false,
             refute: Vec::new(),
             policy_path: policy_v1::Path::default(),
             history: HashMap::default(),
@@ -2163,6 +2166,10 @@ pub fn search_with_progress(
         .policy_v1
         .as_ref()
         .is_some_and(policy_v1::Policy::shitennou_mates);
+    ctx.safe_promotions = weights
+        .policy_v1
+        .as_ref()
+        .is_some_and(policy_v1::Policy::safe_promotions);
     let max_depth = ctx.search_depth;
 
     let mut pos = nnue_root.take().unwrap_or_else(|| state.clone());
@@ -4254,6 +4261,7 @@ fn quiesce_impl(
         let mv = c.mv;
         let is_loud_promo = c.is_loud_promo;
         let takes_royal = c.is_royal_take;
+        let must_recapture = resolve_major && c.is_dest_recapture;
 
         // Pre-make hang skip for SimpleTake only. PathClear/MultiLeg often look
         // attacked pre-move only because a path victim "defends" the landing; those
@@ -4282,6 +4290,22 @@ fn quiesce_impl(
             && matches!(kind, CaptureKind::PathClear | CaptureKind::MultiLeg)
             && !takes_royal
             && net_below_hang_frac(enemy, own, mover_value)
+            && state
+                .get_board()
+                .is_position_attacked_by_color(landing, opponent)
+        {
+            state.unmake_move_for_search(undo);
+            continue;
+        }
+
+        // The enemy takes the promoted piece back, so the promoter is lost for what it took.
+        // Without this a Flying General that can reach the far camp opens dozens of lost
+        // promotions at every leaf, and the enemy's own answer each of them.
+        if ctx.safe_promotions
+            && is_loud_promo
+            && !takes_royal
+            && !must_recapture
+            && enemy - own < mover_value
             && state
                 .get_board()
                 .is_position_attacked_by_color(landing, opponent)
