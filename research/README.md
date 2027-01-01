@@ -9,6 +9,10 @@ earlier proposals, including experiments that have since run.
 a dearer Chariot Soldier and the front line credit together scored 70.7% ± 3.3 against ready captures alone at one second a move, and
 63.2% ± 3.5 on a phase-table parent at 300 ms. The front line credit matters most. The report ranks five agents by score and certainty.
 
+[What have we overlooked?](../benchmarks/overlooked_ideas_20270101/README.md) **Answered: nothing worth a new agent.** Eleven forgotten or untried ideas, including scores kept
+between moves, corrections learned during the search, better moves from unfinished depths and a refit of the tables on fresh games. Openings prepared with long searches scored
+56.5% ± 3.7, but agents do not play from a book, so they are kept as information only.
+
 [Why do small evaluation changes blow up the search tree?](../benchmarks/tree_blowups_20270101/README.md) At least 90% of
 quiescence moves are promotions, and most are simply taken back. **Ready to test:** the opt-in `safe_promotions` halves the
 tree and ends the depth-two stalls. Ready scored 53.0% ± 1.2 with it at 250 ms a move and 49.8% ± 1.5 at one second, so it needs the

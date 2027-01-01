@@ -201,6 +201,7 @@ clearly (5 points, ± 15.6), and I did not test whether more thinking time for t
   in iterations that never finish. Using the partial result with the cap on scored
   51.6% ± 7.3 over 64 games. In the tournament ratings, the three pairs that differ only
   in this feature (`PartialRoot`, without the cap) favour it by 70 ± 29 points, so it may still be worth a trial on top of a cap agent.
+  Tested since on a policy agent: [no gain](../overlooked_ideas_20270101/README.md#3-forgotten-search-ideas).
 - **Narrowing the root move list.** Late quiet root moves already cost little: 3% of root time
   at iteration three, though 43% at iteration four. I did not test it in a match.
 

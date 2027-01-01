@@ -1,0 +1,744 @@
+diff --git a/src/bin/gaps.rs b/src/bin/gaps.rs
+new file mode 100644
+index 0000000..2248446
+--- /dev/null
++++ b/src/bin/gaps.rs
+@@ -0,0 +1,190 @@
++//! Lab: gaps match|probe JOBS GAMES THREADS
++use serde::Deserialize;
++use std::{collections::HashMap, io::Write, sync::atomic::{AtomicUsize, Ordering}, time::Instant};
++use taikyoku_shogi::{
++    alphabeta_player::AlphaBetaPlayer,
++    board_position::BoardPosition,
++    eval::{material_piece_value, EvalCheckpoint},
++    game_state::GameState,
++    notation::{move_decode, move_encode},
++    piece::Color,
++    search::lab::{self, Lab},
++    training::{record::{GameRecordV2, GameStart, RulesVersion}, start_gen::generate_light_fischer_start, worker::replay_to_ply},
++};
++#[derive(Deserialize, Clone)]
++struct Job {
++    /// 0 is the standard opening; with `light`, the seed of a shuffled one.
++    slot: u64,
++    ply: usize,
++    a: String,
++    b: String,
++    #[serde(default)] la: Lab,
++    #[serde(default)] lb: Lab,
++    #[serde(default)] light: bool,
++    #[serde(default)] a_black: bool,
++    ms: u64,
++    /// Side a gets `boost` times the time for its first `first` moves.
++    #[serde(default)] boost: u64,
++    #[serde(default)] first: u32,
++    #[serde(default)] book: bool,
++    #[serde(default)] depth: u32,
++    #[serde(default)] cap: u32,
++    /// Seed that varies side b's time between 0.6 and 2.4 times over its first ten moves.
++    #[serde(default)] vary: u64,
++    /// Play side a's stored moves while the game follows a line of book.tsv, at no cost.
++    #[serde(default)] frozen: bool,
++    #[serde(default)] tag: String,
++    /// Moves played before the search starts.
++    #[serde(default)] line: Vec<String>,
++}
++fn player(path: &str) -> AlphaBetaPlayer {
++    AlphaBetaPlayer::from_checkpoint(EvalCheckpoint::load_path(path).unwrap()).unwrap()
++}
++fn side(s: &GameState, c: Color, p: &AlphaBetaPlayer) -> (f32, usize, usize) {
++    let v = s.get_board().pieces_by_color(c);
++    (v.iter().map(|x| material_piece_value(x, p.weights())).sum(), v.iter().filter(|p| p.piece_type.is_royal()).count(), v.len())
++}
++fn root(r: &GameRecordV2, ply: usize) -> GameState {
++    let s = replay_to_ply(r, ply).unwrap();
++    let mut r = r.clone();
++    r.moves.clear(); r.result = None; r.rules_version = RulesVersion::CURRENT;
++    r.start = GameStart::Position { position: BoardPosition::from_state(&s) };
++    replay_to_ply(&r, 0).unwrap()
++}
++fn start(j: &Job, games: &HashMap<u64, GameRecordV2>) -> GameState {
++    let mut s = if j.light {
++        generate_light_fischer_start(j.slot).0.to_state().unwrap()
++    } else if j.slot == 0 {
++        let mut s = GameState::new(); s.setup_initial_position(); s
++    } else { root(&games[&j.slot], j.ply) };
++    for m in &j.line { s.make_move(move_decode(m).unwrap()); }
++    s
++}
++fn search(p: &AlphaBetaPlayer, s: &GameState, ms: u64, depth: u32) -> taikyoku_shogi::search::SearchResult {
++    let mut c = p.config().clone();
++    c.depth = if depth > 0 { depth } else { 12 };
++    c.max_time_ms = (ms > 0).then_some(ms);
++    c.collect_trace = false;
++    p.search(s, &c)
++}
++fn main() {
++    let a: Vec<String> = std::env::args().collect();
++    let jobs: Vec<Job> = std::fs::read_to_string(&a[2]).unwrap().lines().map(|l| serde_json::from_str(l).unwrap()).collect();
++    let need: std::collections::HashSet<u64> = jobs.iter().filter(|j| !j.light).map(|j| j.slot).collect();
++    let mut games = HashMap::new();
++    for l in std::fs::read_to_string(&a[3]).unwrap().lines() {
++        let (id, rest) = l.split_once('\t').unwrap();
++        let id: u64 = id.parse().unwrap();
++        if need.contains(&id) { games.insert(id, serde_json::from_str::<GameRecordV2>(rest).unwrap()); }
++    }
++    let next = AtomicUsize::new(0);
++    let matches = a[1] == "match";
++    let leaves = a[1] == "leaves";
++    println!("{}", if matches { "tag,slot,ply,ms,a_black,score,reason,plies,lead,da,db,na,nb,ta,tb,lead10,lead30,lead60,lead100,opening" } else { "tag,slot,ply,a,move,score,static,depth,nodes,us" });
++    std::thread::scope(|scope| {
++        for _ in 0..a[4].parse::<usize>().unwrap() {
++            scope.spawn(|| {
++                let mut ps: HashMap<String, AlphaBetaPlayer> = HashMap::new();
++                loop {
++                    let Some(j) = jobs.get(next.fetch_add(1, Ordering::SeqCst)) else { break };
++                    for n in [&j.a, &j.b] { if !ps.contains_key(n) { ps.insert(n.clone(), player(&format!("models/{n}.json"))); } }
++                    let mut s = start(j, &games);
++                    lab::new_game();
++                    let line = if matches { play(&mut s, j, [&ps[&j.a], &ps[&j.b]]) } else if leaves { sample(&s, j, &ps[&j.a]) } else {
++                        lab::set(j.la, 0);
++                        let t = Instant::now();
++                        let f = search(&ps[&j.a], &s, j.ms, j.depth);
++                        let us = t.elapsed().as_micros();
++                        format!("{},{},{},{},\"{}\",{},{},{},{},{us}", j.tag, j.slot, j.ply, j.a, f.best_move.map_or(String::new(), |m| move_encode(&m)), f.score, f.static_eval, f.completed_depth, f.nodes)
++                    };
++                    let mut o = std::io::stdout().lock();
++                    writeln!(o, "{line}").unwrap(); o.flush().unwrap();
++                }
++                lab::new_game();
++            });
++        }
++    });
++}
++/// The endings and scoring of the combination study: a spare royal counts 500 points in the lead.
++fn play(s: &mut GameState, j: &Job, ps: [&AlphaBetaPlayer; 2]) -> String {
++    let (mut plies, mut decided) = (0u32, 0);
++    let (mut d, mut n, mut t, mut us) = ([0u32; 2], [0u64; 2], [0u32; 2], [0u128; 2]);
++    let (mut marks, mut opening) = (vec![], vec![]);
++    let mut hits = 0;
++    let (black, reason) = loop {
++        let (b, w) = (side(s, Color::Black, ps[0]), side(s, Color::White, ps[0]));
++        let lead = b.0 - w.0 + 500. * (b.1 as f32 - w.1 as f32);
++        if [10, 30, 60, 100].contains(&plies) { marks.push(if j.a_black { lead } else { -lead }); }
++        let z = 0.6714 * lead / ((b.2 + w.2) as f32 + 288.);
++        let e = 1. / (1. + (-z).exp());
++        decided = if z.abs() > 2.5 { decided + 1 } else { 0 };
++        if s.draw_reason().is_some() { break (0.5, "draw"); }
++        if let Some(c) = s.get_winner() { break (f32::from(u8::from(c == Color::Black)), "royal"); }
++        if decided >= 8 { break (e, "lead"); }
++        if plies >= j.cap { break (e, "cap"); }
++        let c = s.get_current_turn();
++        let i = usize::from((c == Color::Black) != j.a_black);
++        lab::set([j.la, j.lb][i], i as u32);
++        let ms = if i == 0 && t[0] < j.first { j.ms * j.boost } else if i == 1 && j.vary > 0 && t[1] < 10 {
++            let h = (j.vary * 1000 + u64::from(t[1])).wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 40;
++            (j.ms as f64 * 0.6 * 4f64.powf((h % 1000) as f64 / 1000.)) as u64
++        } else { j.ms };
++        let clock = Instant::now();
++        // A book with every position in it: long searches are shared by all games and cost no time.
++        let booked = i == 0 && t[0] < j.first && j.book;
++        let stored = (i == 0 && j.frozen).then(|| frozen().get(&opening.join(" ")).cloned()).flatten();
++        if let Some(m) = stored {
++            hits += 1; opening.push(m.clone()); plies += 1;
++            s.make_move(move_decode(&m).unwrap());
++            continue;
++        }
++        let f = if booked { booked_move(ps[0], s, ms, &mut hits) } else { search(ps[i], s, ms, j.depth) };
++        us[i] += clock.elapsed().as_micros();
++        let Some(mv) = f.best_move else { break (f32::from(u8::from(c == Color::White)), "nomove") };
++        if plies < 12 || j.first > 0 || j.frozen { opening.push(move_encode(&mv)); }
++        d[i] += f.completed_depth; n[i] += f.nodes; t[i] += 1; plies += 1;
++        s.make_move(mv);
++    };
++    marks.resize(4, f32::NAN);
++    let (x, y) = { let (b, w) = (side(s, Color::Black, ps[0]), side(s, Color::White, ps[0])); if j.a_black { (b.0, w.0) } else { (w.0, b.0) } };
++    let per = |v: f64, i: usize| v / f64::from(t[i].max(1));
++    format!("{},{},{},{},{},{:.3},{reason},{plies},{:.0},{:.2},{:.2},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{}", j.tag, j.slot, j.ply, j.ms, u8::from(j.a_black), if j.a_black { black } else { 1. - black }, x - y,
++        per(d[0].into(), 0), per(d[1].into(), 1), per(n[0] as f64, 0), per(n[1] as f64, 1), per(us[0] as f64 / 1e3, 0), per(us[1] as f64 / 1e3, 1), marks[0], marks[1], marks[2], marks[3], format!("{hits} {}", opening.join(" ")))
++}
++
++/// Random quiet leaves of one search, each searched again on its own for one and two plies.
++fn sample(s: &GameState, j: &Job, p: &AlphaBetaPlayer) -> String {
++    lab::set(j.la, 0);
++    lab::take_leaves();
++    let _ = search(p, s, 0, j.depth);
++    lab::set(Lab::default(), 0);
++    let mut out = vec![];
++    let all = lab::take_leaves();
++    let step = all.len() / 40 + 1;
++    for l in all.into_iter().step_by(step) {
++        let c = l.state.get_current_turn();
++        let Some(to) = l.to else { continue };
++        let Some(piece) = l.state.get_board().get_piece(to) else { continue };
++        let (b, w) = (side(&l.state, c, p), side(&l.state, c.opposite(), p));
++        let (one, two) = (search(p, &l.state, 0, 1).score, search(p, &l.state, 0, 2).score);
++        out.push(format!("{},{},{},{:?},{},{},{},{},{one},{two},{:.0},{},{},{}", j.slot, j.ply, u8::from(c == s.get_current_turn()), piece.piece_type, to.file(), to.rank(), l.plain, l.score, b.0 - w.0, b.2 + w.2, l.side, l.land));
++    }
++    out.join("\n")
++}
++
++type Booked = std::sync::Arc<std::sync::Mutex<Option<taikyoku_shogi::search::SearchResult>>>;
++static BOOK: std::sync::OnceLock<std::sync::Mutex<HashMap<String, Booked>>> = std::sync::OnceLock::new();
++fn booked_move(p: &AlphaBetaPlayer, s: &GameState, ms: u64, hits: &mut u32) -> taikyoku_shogi::search::SearchResult {
++    let key = serde_json::to_string(&BoardPosition::from_state(s)).unwrap();
++    let slot = BOOK.get_or_init(Default::default).lock().unwrap().entry(key).or_default().clone();
++    let mut slot = slot.lock().unwrap();
++    if let Some(r) = &*slot { *hits += 1; return r.clone(); }
++    let r = search(p, s, ms, 0);
++    *slot = Some(r.clone());
++    r
++}
++
++fn frozen() -> &'static HashMap<String, String> {
++    static LINES: std::sync::OnceLock<HashMap<String, String>> = std::sync::OnceLock::new();
++    LINES.get_or_init(|| std::fs::read_to_string("book.tsv").unwrap().lines().map(|l| { let (k, v) = l.split_once('\t').unwrap(); (k.into(), v.into()) }).collect())
++}
+diff --git a/src/bin/roll.rs b/src/bin/roll.rs
+new file mode 100644
+index 0000000..d03ba65
+--- /dev/null
++++ b/src/bin/roll.rs
+@@ -0,0 +1,97 @@
++//! Lab: roll FIRST LAST MS THREADS GAMES OUT. Two unlike agents each play on from the same altered board.
++use rand::{rngs::StdRng, seq::SliceRandom, Rng, SeedableRng};
++use std::{io::Write, sync::atomic::{AtomicUsize, Ordering}, sync::Mutex};
++use taikyoku_shogi::{
++    alphabeta_player::AlphaBetaPlayer, board_position::BoardPosition,
++    eval::{material_piece_value, EvalCheckpoint}, game_state::GameState, piece::Color, position::Position,
++    training::{record::{GameRecordV2, GameStart, RulesVersion}, start_gen::generate_light_fischer_start, worker::replay_to_ply},
++};
++fn player(n: &str) -> AlphaBetaPlayer { AlphaBetaPlayer::from_checkpoint(EvalCheckpoint::load_path(format!("models/{n}.json")).unwrap()).unwrap() }
++fn lead(s: &GameState, p: &AlphaBetaPlayer) -> f32 {
++    let f = |c| { let v = s.get_board().pieces_by_color(c); v.iter().map(|x| material_piece_value(x, p.weights())).sum::<f32>() + 500. * v.iter().filter(|p| p.piece_type.is_royal()).count() as f32 };
++    f(Color::Black) - f(Color::White)
++}
++/// The recorded search called it close, so the rest of the game can still tell us something.
++fn level(g: &GameRecordV2, at: usize) -> bool { g.moves[at].eval.is_some_and(|e| e.abs() < 1000) }
++fn start(id: usize, games: &[GameRecordV2]) -> (GameState, [u32; 4]) {
++    let mut r = StdRng::seed_from_u64(77_000_000 + id as u64);
++    let light = r.gen_bool(0.35);
++    let (slot, ply);
++    let mut b = if light {
++        slot = 0; ply = 0;
++        generate_light_fischer_start(5_000_000 + id as u64).0
++    } else {
++        let (g, at) = loop {
++            let g = games.choose(&mut r).unwrap();
++            let at = r.gen_range(0..g.moves.len().saturating_sub(60).clamp(1, 260));
++            if level(g, at) { break (g, at); }
++        };
++        ply = at;
++        slot = g.game_id.trim_start_matches("slot").parse::<u32>().unwrap();
++        BoardPosition::from_state(&replay_to_ply(g, ply).unwrap())
++    };
++    // Each side separately has some pieces moved a few squares, so that placement is not the players' choice.
++    let mut moved = [0u32; 2];
++    let mut taken = vec![false; 1296];
++    for p in &b.pieces { taken[p.position.to_index()] = true; }
++    for (i, c) in [Color::Black, Color::White].into_iter().enumerate() {
++        let k = [0, 6, 14][r.gen_range(0..3)];
++        for _ in 0..k {
++            let n = r.gen_range(0..b.pieces.len());
++            let p = b.pieces[n];
++            if p.color != c || p.piece_type.is_royal() { continue; }
++            let f = i32::from(p.position.file()) + r.gen_range(-5..=5);
++            let h = i32::from(p.position.rank()) + r.gen_range(-5..=5);
++            let old = i32::from(p.position.rank());
++            // Stay out of the far eleven ranks unless the piece is already there.
++            let limit = |h: i32| if c == Color::Black { h >= 25 } else { h <= 10 };
++            if !(0..36).contains(&f) || !(0..36).contains(&h) || (limit(h) && !limit(old)) { continue; }
++            let to = Position::new(f as u8, h as u8).unwrap();
++            if taken[to.to_index()] { continue; }
++            taken[p.position.to_index()] = false; taken[to.to_index()] = true;
++            b.pieces[n].position = to; moved[i] += 1;
++        }
++    }
++    let base = GameRecordV2 { moves: vec![], result: None, rules_version: RulesVersion::CURRENT, start: GameStart::Position { position: b }, ..games[0].clone() };
++    (replay_to_ply(&base, 0).unwrap(), [slot, ply as u32, moved[0], moved[1]])
++}
++fn main() {
++    let a: Vec<String> = std::env::args().collect();
++    let n = |i: usize| a[i].parse::<usize>().unwrap();
++    let games: Vec<GameRecordV2> = std::fs::read_to_string(&a[5]).unwrap().lines().map(|l| serde_json::from_str(l.split_once('\t').unwrap().1).unwrap()).collect();
++    let (next, last, ms) = (AtomicUsize::new(n(1)), n(2), n(3) as u64);
++    let out = Mutex::new(std::fs::OpenOptions::new().create(true).append(true).open(&a[6]).unwrap());
++    std::thread::scope(|scope| for _ in 0..n(4) { scope.spawn(|| {
++        let ps = [player("tabbest"), player("best")];
++        loop {
++            let id = next.fetch_add(1, Ordering::SeqCst);
++            if id >= last { break; }
++            let mut buf: Vec<u8> = vec![];
++            for (w, p) in ps.iter().enumerate() {
++                let (mut s, info) = start(id, &games);
++                let mut c = p.config().clone();
++                c.depth = 12; c.max_time_ms = Some(ms); c.collect_trace = false;
++                for t in 0..=100u32 {
++                    let over = s.draw_reason().is_some() || s.get_winner().is_some();
++                    let black = s.get_current_turn() == Color::Black;
++                    let f = (!over).then(|| p.search(&s, &c));
++                    let sign = if black { 1. } else { -1. };
++                    let over = over || f.as_ref().is_some_and(|f| f.best_move.is_none());
++                    if t % 20 == 0 || over {
++                        let won = s.get_winner().map_or(0, |c| if c == Color::Black { 1u32 } else { 2 });
++                        let score = f.as_ref().map_or(f32::NAN, |f| f.score as f32 * sign);
++                        let fixed = f.as_ref().map_or(f32::NAN, |f| f.static_eval as f32 * sign);
++                        let b = s.get_board();
++                        let v: Vec<u32> = [Color::Black, Color::White].into_iter().flat_map(|c| b.pieces_by_color(c)).map(|p|
++                            ((p.piece_type as u32 * 2 + u32::from(p.is_promoted)) << 12) | (u32::from(p.color == Color::White) << 11) | p.position.to_index() as u32).collect();
++                        let head = [0x5247_4c52, id as u32, w as u32, t, u32::from(black), won | (u32::from(over) << 4), info[0], info[1], info[2], info[3], lead(&s, p).to_bits(), score.to_bits(), fixed.to_bits(), v.len() as u32];
++                        for x in head.iter().chain(&v) { buf.extend(x.to_le_bytes()); }
++                    }
++                    if over { break; }
++                    s.make_move(f.unwrap().best_move.unwrap());
++                }
++            }
++            out.lock().unwrap().write_all(&buf).unwrap();
++        }
++    }); });
++}
+diff --git a/src/bin/trace.rs b/src/bin/trace.rs
+new file mode 100644
+index 0000000..609fa18
+--- /dev/null
++++ b/src/bin/trace.rs
+@@ -0,0 +1,39 @@
++//! Lab: trace JOBS(with line) GAMES: material by class at a few plies of a played game.
++use serde::Deserialize;
++use std::{collections::HashMap, io::BufRead};
++use taikyoku_shogi::{board_position::BoardPosition, eval::{material_piece_value, EvalCheckpoint}, game_state::GameState, notation::move_decode, piece::Color, training::{record::{GameRecordV2, GameStart, RulesVersion}, start_gen::generate_light_fischer_start, worker::replay_to_ply}};
++#[derive(Deserialize)]
++struct Job { slot: u64, ply: usize, light: bool, a_black: bool, line: Vec<String> }
++fn main() {
++    let a: Vec<String> = std::env::args().collect();
++    let w = EvalCheckpoint::load_path("models/best.json").unwrap().weights;
++    let jobs: Vec<Job> = std::fs::read_to_string(&a[1]).unwrap().lines().map(|l| serde_json::from_str(l).unwrap()).collect();
++    let mut games: HashMap<u64, GameRecordV2> = HashMap::new();
++    for l in std::io::BufReader::new(std::fs::File::open(&a[2]).unwrap()).lines() {
++        let l = l.unwrap(); let (id, rest) = l.split_once('\t').unwrap(); let id: u64 = id.parse().unwrap();
++        if jobs.iter().any(|j| !j.light && j.slot == id) { games.insert(id, serde_json::from_str(rest).unwrap()); }
++    }
++    println!("slot,ply,light,a_black,at,side,major,mid,small,nmajor,nmid,nsmall,home,out,hang,royals,mover,lost");
++    for j in jobs {
++        let mut s: GameState = if j.light { generate_light_fischer_start(j.slot).0.to_state().unwrap() } else {
++            let r = &games[&j.slot]; let s = replay_to_ply(r, j.ply).unwrap(); let mut r = r.clone(); r.moves.clear(); r.result = None; r.rules_version = RulesVersion::CURRENT;
++            r.start = GameStart::Position { position: BoardPosition::from_state(&s) }; replay_to_ply(&r, 0).unwrap() };
++        for at in 0..=j.line.len() {
++            if at % 5 == 0 {
++                for side in ["a", "b"] {
++                    let c = if (side == "a") == j.a_black { Color::Black } else { Color::White };
++                    let v = s.get_board().pieces_by_color(c);
++                    let (mut m, mut n) = ([0f32; 3], [0; 3]); let (mut home, mut out, mut hang) = (0f32, 0f32, 0f32);
++                    for p in v.iter() {
++                        let x = material_piece_value(p, &w); let k = if x >= 240. { 0 } else if x >= 60. { 1 } else { 2 };
++                        m[k] += x; n[k] += 1;
++                        let r = if c == Color::Black { p.position.rank() } else { 35 - p.position.rank() };
++                        if k == 0 { if r < 12 { home += x } else { out += x } if s.get_board().is_position_attacked_by_color(p.position, c.opposite()) { hang += x } }
++                    }
++                    println!("{},{},{},{},{at},{side},{:.0},{:.0},{:.0},{},{},{},{home:.0},{out:.0},{hang:.0},{},0,0", j.slot, j.ply, j.light, j.a_black, m[0], m[1], m[2], n[0], n[1], n[2], v.iter().filter(|p| p.piece_type.is_royal()).count());
++                }
++            }
++            if at < j.line.len() { s.make_move(move_decode(&j.line[at]).unwrap()); }
++        }
++    }
++}
+diff --git a/src/search.rs b/src/search.rs
+index d8ed48a..a43e866 100644
+--- a/src/search.rs
++++ b/src/search.rs
+@@ -455,6 +455,7 @@ struct SearchContext {
+     sib_researched: u64,
+     royal_extension_spent: bool,
+     royal_extensions: u64,
++    corr: Option<Box<lab::Corr>>,
+ }
+ 
+ enum SearchStart {
+@@ -561,6 +562,7 @@ impl SearchContext {
+             sib_researched: 0,
+             royal_extension_spent: false,
+             royal_extensions: 0,
++            corr: None,
+             config,
+         }
+     }
+@@ -594,6 +596,7 @@ impl QPruneMode {
+     }
+ }
+ 
++pub mod lab;
+ mod table;
+ use table::{TranspositionTable, TtBound, TtEntry};
+ 
+@@ -2171,6 +2174,7 @@ pub fn search_with_progress(
+         .as_ref()
+         .is_some_and(policy_v1::Policy::safe_promotions);
+     let max_depth = ctx.search_depth;
++    lab::load(&mut ctx);
+ 
+     let mut pos = nnue_root.take().unwrap_or_else(|| state.clone());
+     pos.ensure_eval_inc(weights);
+@@ -2356,6 +2360,7 @@ pub fn search_with_progress(
+             i32::MAX
+         };
+         let mut rechecking = false;
++        let mut lab_better: Option<(Move, i32)> = None;
+         loop {
+             let (low, high) = aspiration_window(completed_score, width);
+             let mut iter_best = moves[0].clone();
+@@ -2369,7 +2374,7 @@ pub fn search_with_progress(
+             let mut root_searched = 0usize;
+             let mut exact_root_lines = Vec::new();
+             // Do not let endpoint aliases select a different two-leg route as the incumbent.
+-            if ctx.experiments.trial.partial_root() && actual_completed_depth > 0 {
++            if (ctx.experiments.trial.partial_root() || lab::get().partial) && actual_completed_depth > 0 {
+                 if let Some(index) = moves.iter().position(|mv| mv == &completed_best) {
+                     let incumbent = moves.remove(index);
+                     moves.insert(0, incumbent);
+@@ -2426,6 +2431,7 @@ pub fn search_with_progress(
+                     None
+                 };
+ 
++                quiet_red = quiet_red.saturating_sub(lab::get().bold);
+                 if quiet_red > 0 && experiments::protect_history(&ctx, mv) {
+                     quiet_red -= 1;
+                 }
+@@ -2610,6 +2616,10 @@ pub fn search_with_progress(
+                 {
+                     exact_root_lines.push((mv.clone(), score));
+                 }
++                // The first move is the last choice, so a later one above alpha has beaten it at this depth.
++                if i > 0 && root_verified && score > candidate_start_alpha && actual_completed_depth > 0 {
++                    lab_better = Some((mv.clone(), score));
++                }
+                 iter_lines.push((mv.clone(), score));
+                 ctx.root_moves_scored += 1;
+ 
+@@ -2638,6 +2648,13 @@ pub fn search_with_progress(
+             }
+ 
+             if !finished_iteration {
++                if lab::get().partial && !rechecking {
++                    if let Some((mv, score)) = lab_better.take() {
++                        completed_best = mv;
++                        completed_score = score;
++                        partial_root_depth = Some(d);
++                    }
++                }
+                 iteration_timings.push(IterationTiming {
+                     depth: d,
+                     elapsed_us: iteration_started.elapsed().as_micros() as u64,
+@@ -2797,6 +2814,7 @@ pub fn search_with_progress(
+         }
+     };
+ 
++    lab::save(&mut ctx);
+     SearchResult {
+         royal_extensions: ctx.royal_extensions,
+         royal_probe,
+@@ -3230,7 +3248,11 @@ fn alphabeta_impl(
+             // Passing allows mate, so the static score below would be an illusion.
+             -weights.mate_score
+         } else if null_depth == 0 {
+-            let stand = -evaluate_with_ply(state, weights, ctx.ply);
++            let stand = if lab::get().pass_ready {
++                -leaf_score(state, weights, -beta, -beta + 1, ctx)
++            } else {
++                -evaluate_with_ply(state, weights, ctx.ply)
++            };
+             if stand >= beta && matches!(ctx.control, Some(Control::Nq | Control::Nqf)) {
+                 let saved = ctx.quiesce_entry_depth;
+                 let verified = -leaf_or_quiesce(state, weights, -beta, -beta + 1, false, ctx);
+@@ -3306,6 +3328,7 @@ fn alphabeta_impl(
+         return best;
+     }
+ 
++    let landed = ctx.last_ab_to;
+     if ctx.control == Some(Control::Nqf) && (1..=2).contains(&depth) {
+         let (best, best_move_key) =
+             policy_v3::frontier_node(state, weights, depth, (alpha, beta), is_pv, ctx, tt_move);
+@@ -3316,6 +3339,9 @@ fn alphabeta_impl(
+             ctx.tt
+                 .store_result(key, depth, best, best_move_key, alpha_orig, beta);
+         }
++        if ctx.corr.is_some() {
++            lab::observe(state, weights, landed, (alpha_orig, beta), best, ctx);
++        }
+         return best;
+     }
+ 
+@@ -3454,6 +3480,9 @@ fn search_move_list(
+     let mut searched = Vec::new();
+     let mut actually_searched = 0usize;
+     let mut quiets_left = ctx.experiments.trial.quiet_cap(depth);
++    if depth == 1 && lab::get().cap > 0 {
++        quiets_left = Some(lab::get().cap as usize);
++    }
+     let policy = weights
+         .policy_v1
+         .as_ref()
+@@ -3868,7 +3897,9 @@ fn leaf_or_quiesce(
+             }));
+     let shi_q = ctx.experiments.trial.shi_q();
+     if !include_caps && !gate_memo(state, 3, || has_loud_promotion(state, shi_q)) {
+-        leaf_score(state, weights, alpha, beta, ctx)
++        lab::leaf(state, weights, ctx);
++        let c = lab::correction(state, ctx);
++        leaf_score(state, weights, alpha.saturating_sub(c), beta.saturating_sub(c), ctx).saturating_add(c)
+     } else {
+         ctx.phase = "quiesce";
+         ctx.quiesce_entry_depth = q;
+diff --git a/src/search/lab.rs b/src/search/lab.rs
+new file mode 100644
+index 0000000..3a75b50
+--- /dev/null
++++ b/src/search/lab.rs
+@@ -0,0 +1,183 @@
++//! Lab only: switches of benchmarks/overlooked_20270101, set per search by the harness.
++use super::*;
++use std::cell::{Cell, RefCell};
++
++#[derive(Clone, Copy, Debug, Default, Deserialize)]
++#[serde(default, deny_unknown_fields)]
++pub struct Lab {
++    /// 1: last turn's table gives move hints, 2: also its scores. 4 added: keep quiet history.
++    pub keep: u8,
++    /// A quiet move must beat a pass by this much at one and two plies (0 means 20 and 40).
++    pub m1: i32,
++    pub m2: i32,
++    /// At most this many quiet moves one ply from the end (0 means all).
++    pub cap: u32,
++    /// The null move's static score counts ready captures.
++    pub pass_ready: bool,
++    /// Keep one quiet leaf in this many.
++    pub sample: u32,
++    /// Learned error of quiet leaves: share applied of the side to move's mean error, and of the error
++    /// that remains after the same piece lands on the same square.
++    pub side: f32,
++    pub land: f32,
++    /// Multiplies the root shortlist; replaces the reply shortlist; takes this much off root reductions.
++    pub wide: usize,
++    pub reply: usize,
++    pub own: usize,
++    pub bold: u32,
++    /// Keep the root shortlist as it is at depth 4 and later.
++    pub broad: bool,
++    /// When time runs out inside an iteration, play a move it already proved better than the last choice.
++    pub partial: bool,
++}
++
++struct Kept {
++    corr: Option<Box<Corr>>,
++    tt: TranspositionTable,
++    history: HashMap<u32, i32>,
++}
++
++thread_local! {
++    static LAB: Cell<(Lab, u32)> = const { Cell::new((Lab { keep: 0, m1: 0, m2: 0, cap: 0, pass_ready: false, sample: 0, side: 0., land: 0., wide: 0, reply: 0, own: 0, bold: 0, broad: false, partial: false }, 0)) };
++    static KEPT: RefCell<HashMap<u32, Kept>> = RefCell::new(HashMap::default());
++}
++
++pub fn set(lab: Lab, player: u32) {
++    LAB.with(|l| l.set((lab, player)));
++}
++pub fn get() -> Lab {
++    LAB.with(|l| l.get().0)
++}
++pub fn new_game() {
++    KEPT.with(|k| k.borrow_mut().clear());
++}
++
++pub(super) fn load(ctx: &mut SearchContext) {
++    let (lab, player) = LAB.with(Cell::get);
++    let learns = lab.side > 0. || lab.land > 0.;
++    if learns {
++        ctx.corr = Some(Box::default());
++    }
++    if lab.keep == 0 && !learns {
++        return;
++    }
++    let Some(mut kept) = KEPT.with(|k| k.borrow_mut().remove(&player)) else {
++        return;
++    };
++    if learns {
++        ctx.corr = kept.corr.take();
++    }
++    if lab.keep == 0 {
++        return;
++    }
++    if lab.keep & 2 == 0 {
++        kept.tt.hints_only();
++    }
++    ctx.tt = kept.tt;
++    if lab.keep & 4 != 0 {
++        ctx.history = kept.history;
++        ctx.history.values_mut().for_each(|v| *v /= 2);
++    }
++}
++
++pub(super) fn save(ctx: &mut SearchContext) {
++    let (lab, player) = LAB.with(Cell::get);
++    if lab.keep == 0 && ctx.corr.is_none() {
++        return;
++    }
++    let tt = std::mem::replace(&mut ctx.tt, TranspositionTable::new(1024));
++    let history = std::mem::take(&mut ctx.history);
++    KEPT.with(|k| k.borrow_mut().insert(player, Kept { tt, history, corr: ctx.corr.take() }));
++}
++
++/// A quiet leaf: the board, the square of the last move, and the full leaf score.
++pub struct Leaf {
++    pub state: GameState,
++    pub to: Option<Position>,
++    pub score: i32,
++    pub plain: i32,
++    pub side: i32,
++    pub land: i32,
++}
++thread_local! {
++    static LEAVES: RefCell<(u64, Vec<Leaf>)> = const { RefCell::new((0, Vec::new())) };
++}
++pub fn take_leaves() -> Vec<Leaf> {
++    LEAVES.with(|l| std::mem::take(&mut l.borrow_mut().1))
++}
++pub(super) fn leaf(state: &GameState, weights: &EvalWeights, ctx: &SearchContext) {
++    let every = get().sample;
++    if every == 0 || ctx.search_depth < 3 {
++        return;
++    }
++    LEAVES.with(|l| {
++        let mut l = l.borrow_mut();
++        l.0 = l.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
++        if (l.0 >> 33) % u64::from(every) != 0 {
++            return;
++        }
++        let plain = evaluate_with_ply(state, weights, ctx.ply);
++        let score = weights.ready_capture.as_ref().map_or(plain, |r| r.adjust(state, weights, plain, i32::MIN, i32::MAX));
++        l.1.push(Leaf { state: state.clone(), to: ctx.last_ab_to, score, plain, side: parts(state, ctx).0 as i32, land: parts(state, ctx).1 as i32 });
++    });
++}
++
++const SLOTS: usize = 1 << 14;
++/// Mean error by color to move, then by what landed where. Each is (weight seen, mean).
++pub(super) struct Corr {
++    side: [(f32, f32); 2],
++    land: Vec<(f32, f32)>,
++}
++impl Default for Corr {
++    fn default() -> Self {
++        Self { side: [(0., 0.); 2], land: vec![(0., 0.); SLOTS] }
++    }
++}
++fn learn(e: &mut (f32, f32), x: f32, most: f32) {
++    e.0 = (e.0 + 1.).min(most);
++    e.1 += (x - e.1) / (e.0 + 1.);
++}
++fn slot(state: &GameState, to: Option<Position>) -> Option<usize> {
++    let p = state.get_board().get_piece(to?)?;
++    let k = (p.piece_type as usize * 1296 + p.position.to_index()) * 2 + usize::from(p.color == Color::White);
++    Some(k.wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 50)
++}
++/// Points to add to a quiet leaf.
++pub(super) fn correction(state: &GameState, ctx: &SearchContext) -> i32 {
++    let lab = get();
++    let (side, land) = parts(state, ctx);
++    (lab.side * side + lab.land * land) as i32
++}
++fn parts(state: &GameState, ctx: &SearchContext) -> (f32, f32) {
++    let Some(c) = &ctx.corr else { return (0., 0.) };
++    let side = c.side[usize::from(state.get_current_turn() == Color::White)].1;
++    (side, slot(state, ctx.last_ab_to).map_or(0., |i| c.land[i].1))
++}
++/// A node with a search of its own tells how wrong its quiet leaf score would have been.
++pub(super) fn observe(
++    state: &GameState,
++    weights: &EvalWeights,
++    to: Option<Position>,
++    (alpha, beta): (i32, i32),
++    best: i32,
++    ctx: &mut SearchContext,
++) {
++    if ctx.corr.is_none() || ctx.abort || best.abs() >= MATE_SCORE_BAND {
++        return;
++    }
++    let plain = evaluate_with_ply(state, weights, ctx.ply);
++    let leaf = weights.ready_capture.as_ref().map_or(plain, |r| r.adjust(state, weights, plain, i32::MIN, i32::MAX));
++    // A bound on the wrong side says nothing.
++    if leaf.abs() >= MATE_SCORE_BAND || (best <= alpha && best >= leaf) || (best >= beta && best <= leaf) {
++        return;
++    }
++    let error = ((best - leaf) as f32).clamp(-400., 400.);
++    let at = slot(state, to);
++    let c = ctx.corr.as_mut().unwrap();
++    let side = &mut c.side[usize::from(state.get_current_turn() == Color::White)];
++    let rest = error - side.1;
++    learn(side, error, 200.);
++    if let Some(i) = at {
++        learn(&mut c.land[i], rest, 8.);
++    }
++}
+diff --git a/src/search/policy_v1.rs b/src/search/policy_v1.rs
+index a76dd32..701abaa 100644
+--- a/src/search/policy_v1.rs
++++ b/src/search/policy_v1.rs
+@@ -314,7 +314,20 @@ impl Policy {
+         }
+         let root = matches!(pins, Pins::Root { .. });
+         let reply = !root && ctx.policy_path.1 != Some(st.get_current_turn());
+-        let (recipe, widths) = self.recipe().plan(root, reply, st);
++        let (recipe, mut widths) = self.recipe().plan(root, reply, st);
++        let lab = super::lab::get();
++        if root && lab.wide > 0 {
++            widths = widths.map(|w| w * lab.wide);
++        }
++        if root && lab.broad {
++            widths = [widths[0]; 3];
++        }
++        if reply && lab.reply > 0 {
++            widths = [lab.reply; 3];
++        }
++        if !root && !reply && lab.own > 0 {
++            widths = [lab.own; 3];
++        }
+         let mut seen = vec![false; moves.len()];
+         let mut chosen = Vec::with_capacity(moves.len());
+         let mut take = |i: usize| {
+diff --git a/src/search/policy_v3.rs b/src/search/policy_v3.rs
+index d363f93..7054014 100644
+--- a/src/search/policy_v3.rs
++++ b/src/search/policy_v3.rs
+@@ -78,7 +78,13 @@ pub(super) fn frontier_node(
+     tt_move: Option<MoveKey>,
+ ) -> (i32, Option<MoveKey>) {
+     let (alpha, beta) = window;
+-    let margin = if depth == 1 { 20 } else { 40 };
++    let lab = lab::get();
++    let margin = match (depth, lab.m1, lab.m2) {
++        (1, 0, _) => 20,
++        (1, m, _) => m,
++        (_, _, 0) => 40,
++        (_, _, m) => m,
++    };
+     let ply = ctx.ply;
+     let mut loud = state.generate_legal_moves_mode(LegalMoveGen::CapturesOnly);
+     for m in loud_promotions(state, ctx.experiments.trial.shi_lmr()) {
+diff --git a/src/search/table.rs b/src/search/table.rs
+index 22a77bf..743b060 100644
+--- a/src/search/table.rs
++++ b/src/search/table.rs
+@@ -63,6 +63,15 @@ impl TranspositionTable {
+         }
+     }
+ 
++    /// Lab: keep the moves and forget the scores.
++    pub(super) fn hints_only(&mut self) {
++        for &i in &self.touched {
++            if let Some(e) = &mut self.entries[i] {
++                e.depth = 0;
++            }
++        }
++    }
++
+     fn set_base(&self, key: u64) -> usize {
+         (key as usize & self.set_mask) * self.clusters
+     }
