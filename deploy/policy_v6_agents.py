@@ -17,6 +17,8 @@ benchmarks/tree_blowups_20270101. It applies to any policy agent, including one 
 --combine adds one tested setting and can be repeated. It skips those the parent already has.
 soldier is the Chariot Soldier part of --price, which combines better without the Shitennou part,
 see benchmarks/combinations_20270101.
+--formation credits an intact front line and halves the walking credit, from
+benchmarks/development_denial_20261231. Its parent already has both ready credits.
 """
 
 import argparse
@@ -46,7 +48,8 @@ READY = {
 }
 
 READY_PROMOTIONS = {"mine": 0.5, "his": 0.3}
-COMBINABLE = ("captures", "promotions", "soldier", "recheck", "safe-promotions")
+COMBINABLE = ("captures", "promotions", "soldier", "formation", "recheck", "safe-promotions")
+FORMATION = {"light_front": 30, "medium_front": 15, "medium_next": 12, "walk_cut": 0.5}
 
 
 def cohort(models, parents, price=None):
@@ -89,6 +92,21 @@ def ready_model(models, parent_id, counted, short=None):
     return model
 
 
+def formation_model(models, parent_id):
+    """Tested on a parent that already has ready captures and ready promotions."""
+    path = models[parent_id]
+    model = json.loads(path.read_text())
+    weights = model["weights"]
+    if model["name"] != parent_id or not weights.get("ready_promotion") or weights.get("formation"):
+        raise ValueError(f"Unexpected policy parent: {parent_id}")
+    weights["nnue"]["file"] = str((path.parent / weights["nnue"]["file"]).resolve(strict=True))
+    weights["formation"] = FORMATION
+    model["name"] = f"pol6_{parent_id.split('_', 1)[1]}_Form"
+    # Running sums are kept per seed, so the trial may not share its parent's.
+    weights["weight_seed"] = int(hashlib.sha256(model["name"].encode()).hexdigest()[:12], 16)
+    return model
+
+
 def switched_model(models, parent_id, setting, suffix):
     """The parent with one of its policy's on-off settings turned on."""
     path = models[parent_id]
@@ -114,6 +132,7 @@ def combined_model(models, parent_id, settings):
         "captures": ("Ready", weights, "ready_capture", READY["all"][1]),
         "promotions": ("Promo", weights, "ready_promotion", READY_PROMOTIONS),
         "soldier": ("Soldier", weights, "shitennou_price", dict(last=0, spare=0, soldier=200)),
+        "formation": ("Form", weights, "formation", FORMATION),
         "recheck": ("Recheck", policy, "recheck_losses", True),
         "safe-promotions": ("SafeP", policy, "safe_promotions", True),
     }
@@ -173,13 +192,14 @@ def main():
     parser.add_argument(
         "--combine", choices=COMBINABLE, action="append", help="add one tested setting; repeat for several"
     )
+    parser.add_argument("--formation", action="store_true", help="credit the front line and halve the walking credit")
     parser.add_argument("--roster", action="store_true", help="generate the complete policy_v6 tournament cohort")
     args = parser.parse_args()
-    single = (args.ready, args.price, args.recheck, args.safe_promotions, args.combine)
+    single = (args.ready, args.price, args.recheck, args.safe_promotions, args.formation, args.combine)
     if args.roster and (args.parents or any(single)):
         parser.error("--roster selects its own parents and settings")
     if sum(map(bool, single)) > 1:
-        parser.error("--ready, --price, --recheck and --safe-promotions are separate trials; use --combine for several")
+        parser.error("each of these options is a separate trial; use --combine for several settings")
     entrants = json.loads((args.run / "state.json").read_text())["entrants"]
     models = {entry["id"]: Path(entry["model"]).resolve() for entry in entrants}
     parents = args.parents or PARENTS
@@ -191,6 +211,8 @@ def main():
         trials = [(GENERATION, combined_model(models, parent, args.combine)) for parent in parents]
     elif args.recheck:
         trials = [(GENERATION, switched_model(models, parent, "recheck_losses", "Recheck")) for parent in parents]
+    elif args.formation:
+        trials = [(GENERATION, formation_model(models, parent)) for parent in parents]
     elif args.safe_promotions:
         trials = [(GENERATION, switched_model(models, parent, "safe_promotions", "SafeP")) for parent in parents]
     else:
