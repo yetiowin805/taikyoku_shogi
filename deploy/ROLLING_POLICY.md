@@ -38,3 +38,18 @@ If a selected helper fails, exceeds 90 seconds or returns an incompatible reply,
 The v1 protocol covers the published rating fit, uncertainty and retirement rules, generation tracking, opponent selection, supported time controls and opening modes. The helper receives a snapshot and can return at most one new pairing. The coordinator retains the ledger, historical pair list, model bindings, seeds, colors, task receipts and process management. Changes to those responsibilities or incompatible wire formats still require a coordinator upgrade.
 
 The helper starts a fresh process and recomputes derived caches on a new fit or pairing. It uses private temporary files for the snapshot and reply, with a 64 MiB reply limit. This costs extra work under the scheduling lock. Running games use their own processes. Unchanged publications and empty pairing results are cached in memory until the policy or evidence changes. Test real field latency before first activation.
+
+## Preview the next three new pairs
+
+Run the **selected executable in place** so it sees the same opt-in files as
+live claims. This reads a private checkpoint and commits nothing.
+
+```sh
+digest="$(cat "$RUN/analysis/active-policy")"
+"$RUN/analysis/policy-$digest" preview-v1 < "$RUN/state.json"
+```
+
+The preview consumes pending legs on its copy and assumes no new results
+between selections. Recheck the digest if a rollout is in progress. If an
+older policy lacks this command, mark the preview unavailable. An unrelated
+standalone scheduler can give a plausible but stale prediction.

@@ -321,10 +321,45 @@ pub(super) fn pause(state: &mut TourneyState, error: String) {
     state.adaptive.get_or_insert_with(Default::default).error = Some(error);
 }
 
+/// Simulate pending legs and the next three new allocations without publishing any decisions.
+pub fn preview(mut state: TourneyState) -> Result<Vec<serde_json::Value>, String> {
+    tournament::ensure_builtin_ratings(&mut state);
+    if let Some(error) = state.runtime_control.ratings_error.take() {
+        return Err(error);
+    }
+    let scheduler = state.adaptive.as_ref().ok_or("expected adaptive state")?;
+    let start = scheduler.pairs.len();
+    let mut next = vec![];
+    // Each claim either consumes a pending leg, creates a new pair, or idles.
+    while next.len() < 3 {
+        if adaptive::claim(&mut state)?.is_none() {
+            break;
+        }
+        let pairs = &state.adaptive.as_ref().unwrap().pairs;
+        if pairs.len() > start + next.len() {
+            let p = pairs.last().unwrap();
+            next.push(serde_json::json!({
+                "agents": p.agents,
+                "stage": p.reason,
+                "slots": p.slot_ids,
+                "max_coverage_gap": adaptive::MAX_COVERAGE_GAP,
+                "coverage_individual_progress": true,
+            }));
+        }
+    }
+    Ok(next)
+}
+
 /// Run the installed protocol, or preflight a candidate against a read-only
 /// copy of the current run. Only install changes the selected executable.
 pub fn command(args: &[String]) -> Result<(), String> {
     match args {
+        [op] if op == "preview-v1" => {
+            let state =
+                serde_json::from_reader(std::io::stdin().lock()).map_err(|e| e.to_string())?;
+            serde_json::to_writer(std::io::stdout().lock(), &preview(state)?)
+                .map_err(|e| e.to_string())
+        }
         [op] if op == "refresh-v1" || op == "claim-v1" => {
             let mut bytes = Vec::new();
             std::io::stdin()
