@@ -3,6 +3,8 @@
 Each trial comes with pair.json, a tournament manifest of the trial and its parent.
 --price adds the conditional Shitennou price of #373. Its parent may already have the mates,
 and then the pair tests the price alone.
+--ready adds only the credit for captures that are ready where the search stops, from
+benchmarks/generals_20261231, to any policy agent.
 """
 
 import argparse
@@ -15,6 +17,11 @@ from v10_agents import write_cohort
 GENERATION = "policy_v6"
 # The two agents the study tested.
 PARENTS = ("pol3_6CmW10_Reply20H_NQF", "pol3_6CmW10_Top10H_NQ")
+# Counted: every ready capture, or Great Generals' sweeps alone.
+READY = {
+    "all": ("Ready", {"sweep": 0.85, "enemy_sweep": 0.2, "major": 0.75, "generals_only": False}),
+    "generals": ("ReadyGG", {"sweep": 0.85, "enemy_sweep": 0.2, "major": 0.0, "generals_only": True}),
+}
 
 
 def cohort(models, parents, price=None):
@@ -39,6 +46,20 @@ def cohort(models, parents, price=None):
         yield GENERATION, model
 
 
+def ready_cohort(models, parents, counted):
+    name, setting = READY[counted]
+    for parent_id in parents:
+        path = models[parent_id]
+        model = json.loads(path.read_text())
+        weights = model["weights"]
+        if model["name"] != parent_id or not weights.get("policy_v1") or weights.get("ready_capture"):
+            raise ValueError(f"Unexpected policy parent: {parent_id}")
+        weights["nnue"]["file"] = str((path.parent / weights["nnue"]["file"]).resolve(strict=True))
+        weights["ready_capture"] = setting
+        model["name"] = f"pol6_{parent_id.split('_', 1)[1]}_{name}"
+        yield GENERATION, model
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", type=Path, help="tournament run whose state.json lists the parents")
@@ -51,10 +72,16 @@ def main():
         metavar=("LAST", "SPARE"),
         help="points for a Shitennou against a last royal, and for each one against a spare; tested at 600 -300",
     )
+    parser.add_argument("--ready", choices=READY, help="captures to credit; tested on pol5's Both_ExactDeep")
     args = parser.parse_args()
+    if args.ready and args.price:
+        parser.error("--ready and --price are separate trials")
     entrants = json.loads((args.run / "state.json").read_text())["entrants"]
     models = {entry["id"]: Path(entry["model"]).resolve() for entry in entrants}
-    trials = list(cohort(models, args.parents, args.price))
+    if args.ready:
+        trials = list(ready_cohort(models, args.parents, args.ready))
+    else:
+        trials = list(cohort(models, args.parents, args.price))
     write_cohort(args.output, trials, [GENERATION], indent=None)
     for parent_id, (_, model) in zip(args.parents, trials, strict=True):
         directory = (args.output / model["name"]).resolve()
