@@ -1,0 +1,21 @@
+[Unit]
+Description=Summarize Ultimate Shogi results
+
+[Service]
+Type=oneshot
+User=ts-highlights
+StateDirectory=ts-highlights
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/ts-highlights
+EnvironmentFile=/etc/taikyoku/highlights.env
+LoadCredential=settings:/etc/taikyoku/highlights.json
+ExecStart=/usr/bin/python3 /opt/ts-highlights/highlights.py %d/settings
+Nice=19
+CPUQuota=50%
+MemoryMax=384M
+TimeoutStartSec=3min
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
