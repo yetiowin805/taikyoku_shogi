@@ -23,8 +23,8 @@ each paid. **Ready to test:** `deploy/learned_table_agents.py` adds the result t
 combination with safe promotions, at no extra time. **Negative:** learning from the scores recorded in tournament games, unless one agent scores them again. **Still open:** round three, and making attack and mobility facts cheap enough to keep their gain at equal time.
 
 [When is a piece worth more?](../benchmarks/piece_context_20270101/README.md) A Great General is worth about twice as much on a full board as
-on an empty one, and the score does not know. **Negative:** writing that into the score made 46.0% ± 2.0, and six weaker effects together 48.6% ± 2.0. **Still open:** learning from
-the difference between two moves on the same board.
+on an empty one, and the score does not know. **Negative:** writing that into the score made 46.0% ± 2.0, and six weaker effects together 48.6% ± 2.0. The follow-up, [learning from
+the difference between two moves of one board](../benchmarks/move_differences_20270102/README.md), is **negative for play**: 58.4% ± 1.9 at depth 2 but 52.3% ± 2.1 at one second a move.
 
 [What have we overlooked?](../benchmarks/overlooked_ideas_20270101/README.md) **Answered: nothing worth a new agent.** Eleven forgotten or untried ideas, including scores kept
 between moves, corrections learned during the search, better moves from unfinished depths and a refit of the tables on fresh games. Openings prepared with long searches scored
