@@ -19,19 +19,19 @@ Stopping at 1,000 plies would have said 65.4%, at 500 plies only 57.5%. Confirm 
 Chariot Soldier and the front line credit together scored 70.7% ± 3.3 against ready captures alone at one second a move. Safe promotions
 added more, 58.9% ± 4.5. **Ready to test:** that last combination, which the policy_v7 roster does not have. The report says what the roster should show.
 
-[Which parts of the combination still pay, and what goes with open lines?](../benchmarks/combinations_20270102/README.md) Open lines pay most, +14.4 ± 2.7 points at 300 ms,
-and add to the front line credit. Crediting Great Generals further forward added nothing. **Ready to test:** open lines with the learned table. **Still running:** three matches at one second a move.
+[Which parts of the combination still pay, and what goes with open lines?](../benchmarks/combinations_20270102/README.md) At one second a move, open lines scored 71.7% ± 4.3 on a second
+family, the learned table with its attack and mobility facts added 60.7% ± 4.1 to open lines, and the older v7 parts still scored 70.8% ± 4.3 beside all of that. **Ready to test:** all of them
+together. **Negative:** the learned table alone beside open lines, 49.8% ± 4.2, and credit for Great Generals further forward.
 
 [What do our evaluation and search still miss?](../benchmarks/missed_weaknesses_20270101/README.md) Whether pieces can move. **Ready to test:** `weights.open_lines`
 credits open squares in front of light and medium pieces and Great Generals further forward. It scored 67.3% ± 3.8 at one second a move on top of
 the full v7 combination with safe promotions, and 61.7% ± 2.7 at 300 ms on a second family. **Negative:** most other terms, and four times the thinking time before our worst
 surprises. **Still open:** repeating the screen from the new agent as a learning cycle.
 
-[Should we train another neural evaluator?](../benchmarks/neural_evaluator_20270102/README.md) **Yes, as a small correction learned from our own searches, over repeated rounds.** Two rounds
-each paid. **Ready to test:** `deploy/learned_table_agents.py` adds the result to an agent's phase tables. It scored 59.7% ± 3.3 at one second a move from holdout games on top of the full v7
-combination with safe promotions, at no extra time. With `--facts` it also scores whether each piece
-can move and can be taken, for an engine with #417. That added 61.8% ± 2.6 over the table alone at one second from other holdout games. **Negative:** learning from the scores recorded in tournament games, unless one agent
-scores them again. **Still open:** round three, and finer facts.
+[Should we train another neural evaluator?](../benchmarks/neural_evaluator_20270102/README.md) **Yes, as a small correction learned from our own searches, over repeated rounds.** Three rounds
+each scored above the one before, by less each time. Round three made 56.7% ± 4.7 against round two at one second a move from holdout games and 52.2% ± 1.4 at equal depth 2. **Ready to test:** `deploy/learned_table_agents.py` with
+`--open-lines --facts 3`, for an engine with #402 and #417. The table alone added 59.7% ± 3.3 at one second without open lines and nothing beside them, so pair it with the facts.
+Self-play and tournament games taught about equally much from equally many boards. **Negative:** learning from the scores recorded in tournament games, unless one agent scores them again. **Still open:** labels from deeper searches, and finer facts.
 
 [When is a piece worth more?](../benchmarks/piece_context_20270101/README.md) A Great General is worth about twice as much on a full board as
 on an empty one, and the score does not know. **Negative:** writing that into the score made 46.0% ± 2.0, and six weaker effects together 48.6% ± 2.0. The follow-up, [learning from

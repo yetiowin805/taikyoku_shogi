@@ -1,6 +1,6 @@
 # Which parts of the combination still pay, and what goes with open lines?
 
-2 January 2027 · Offline games on four cores · Follows [the first combination study](../combinations_20270101/README.md) · Combines #402 and #411 with the policy_v7 settings
+2 January 2027 · Offline games on four cores · Follows [the first combination study](../combinations_20270101/README.md) · Combines #402, #411 and #417 with the policy_v7 settings
 
 **Open lines is the largest gain of any part we have, and it adds to the front line credit.** With safe promotions always on, it is worth
 **+14.4 ± 2.7 points** out of 100 at 300 ms a move. The next best, ready captures, is worth +6.8 ± 3.1.
@@ -8,29 +8,19 @@
 **Leave out the part that credits Great Generals further forward.** It was worth −1.1 ± 2.6 here, and 48.5% ± 4.5 alone on a second family (#410).
 `--combine open-lines` now builds the setting without it.
 
-**Three one-second matches are still running.** See [below](#still-running).
+**At one second a move, everything except the plain learned table pays.** The strongest agent has all the older parts, open lines, the learned table and its
+attack and mobility facts.
 
-## Agents to enter
+| At 1 s a move, from holdout starts | Score | Last royals |
+|---|---:|---:|
+| Open lines, added to Lab390Q | **71.7% ± 4.3** | 29–9 |
+| Learned table, added to S12Q with open lines | 49.8% ± 4.2 | 19–11 |
+| Learned table and facts, added to S12Q with open lines | **60.7% ± 4.1** | 23–9 |
+| Ready promotions, soldier price and front line, added to S12Q with all of that | **70.8% ± 4.3** | 25–9 |
 
-| | Agent | Build with | Engine | Compare with |
-|---:|---|---|---|---|
-| 1 | `pol7_FERTM_Ready_S12Q` + open lines + learned table | `learned_table_agents.py RUN OUTPUT PARENT --open-lines` | #402 or later | 2 and 3 |
-| 2 | `pol7_FERTM_Ready_S12Q` + open lines | `policy_v6_agents.py RUN OUTPUT PARENT --combine open-lines` | #402 or later | Parent |
-| 3 | `pol7_FERTM_Ready_S12Q` + learned table | `learned_table_agents.py RUN OUTPUT PARENT` | Today's | Parent |
-| 4 | `pol7_BED_Ready_Lab390Q` + open lines | As 2 | #402 or later | Parent |
-| 5 | `pol7_BEDT_Light_S12EQ` + open lines | As 2 | #402 or later | Parent |
-| 6 | `pol7_BEDT_Light_S12EQ` + open lines + learned table | As 1 | #402 or later | 5 |
-| 7–9 | `pol6_FERTM_ReadyS12`, `pol6_BEDT_Light` and `pol7_BEDT_Light_Form`, each + safe promotions | `policy_v6_agents.py … --combine safe-promotions` | Today's | Parent |
+S12Q is `pol7_FERTM_Ready_S12Q` and Lab390Q is `pol7_BED_Ready_Lab390Q`. `±` is one standard error everywhere.
 
-This list replaces the one in #406. It keeps that list's square of v6 and v7 terms with and without safe promotions (7–9), and drops two agents:
-
-- The separate copy with `general_rank` 0. Every open lines agent now has that.
-- `pol7_FERTM_Light_S12` with safe promotions. A longer test in "Explain search tree blowups" now finds safe promotions about level at one second.
-
-An engine older than #402 **silently ignores** `open_lines`, and the agent then plays as its parent. Update the engine first, and check that it refuses a
-model with `"open_lines": {"bogus": 1}`.
-
-Lab390Q cannot take the learned table, because it scores with the neural network.
+**What to do:** nothing in the candidate list of #421 needs to change. Its agent 1 is the one to beat. Put the agents that have the learned table without the facts last, its agents 2 and 7.
 
 ## What each part adds
 
@@ -54,23 +44,41 @@ them with both colors, at 300 ms. Errors are standard errors that count starts f
 Cost: at a fixed depth 3, 48 boards, open lines took 3% more time with the engine of #402. #405 has since made it cheaper, and plays the same moves: 96 of 96 searches gave the same
 move, score and node count.
 
-## Still running
+## The one-second matches
 
-One second a move, both colors from 36 holdout starts each, up to 1,000 plies. The lengths were fixed before the first game.
+Both colors from 36 holdout starts each, 35 in the third match, up to 1,000 plies. The lengths were fixed before the first game. No two matches share a start, but many starts come from different
+plies of the same recorded games.
 
-| Match | Question |
-|---|---|
-| Lab390Q + open lines v Lab390Q | Do open lines also pay on the neural network family? |
-| S12Q + open lines + learned table v S12Q + open lines | Does the learned table still add, at a longer time? |
-| S12Q + open lines + learned table v the same without ready promotions, soldier price and front line | Do the older parts still pay, or can they go? |
+| Added | To | Games | Score | Pairs won, lost | Ended by last royal | Depth | Mean plies |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Open lines | Lab390Q | 72 | 71.7% ± 4.3 | 24, 9 | 38 | 5.11 v 5.12 | 600 |
+| Learned table | S12Q + open lines | 72 | 49.8% ± 4.2 | 16, 16 | 30 | 5.54 v 5.46 | 610 |
+| Learned table + facts | S12Q + open lines | 70 | 60.7% ± 4.1 | 22, 9 | 32 | 5.54 v 5.58 | 529 |
+| Ready promotions, soldier price, front line | S12Q + open lines + learned table + facts | 72 | 70.8% ± 4.3 | 24, 8 | 34 | 5.47 v 5.52 | 569 |
 
-A fourth, at 300 ms from 51 study starts, tries the learned table on `BEDT_Light_S12EQ`, a family it was not fitted to.
+- **The learned table alone fades beside open lines.** At 300 ms the same step scored 65.3% ± 4.2 (#411). It still took more last royals, 19 to 11, and lost the games that stopped
+  at a lead or the cap. So a small gain is possible.
+- **The facts seem to carry the gain,** but that compares two matches from different starts: 10.9 ± 5.9 points apart.
+- **The older parts do more here than the random sets suggested,** where they added about 10 points together at 300 ms. Longer games may explain it. #422 found that these terms
+  trail on material early and lead later. The table and facts were also fitted with these parts in place, which may favor keeping them.
+- I tested the older parts as one block, so which of them matters is open.
+
+## The learned table on a second family
+
+At 300 ms, from 51 study starts, the learned table scored **52.4% ± 3.4** on `pol7_BEDT_Light_S12EQ` with open lines on both sides. It won 29 pairs and lost 17. The table was fitted
+to S12Q, not to this family.
+
+**Judging on material may undersell this table.** In both of its matches it won the games that ended by a last royal, 27–11 here and 19–11 at one second, and did worse in games
+that stopped earlier: 41% here, 38% there. It may trade material for position. Games that end early are not a fair sample, so this is a guess. The same
+51 starts are now being played to their natural end.
 
 ## Limits
 
-- I planned 300 starts for the random sets and stopped after 184 to free the machine for the one-second games. I had looked at the results by then.
-- 70% of those games did not finish and were judged on material, as in the first study. The mate itself was seen in 89 of 368.
-- All parents are our own recent agents. Nothing here is at 60 s + 1 s.
+- The list had 234 starts for the random sets. I stopped after 184 to free the machine for the one-second games, and had looked at the results by then.
+- 70% of those games did not finish and were judged on material, as in the first study. 89 of 368 took the last royal.
+- About half of the one-second games did not end by a last royal: 24% reached 1,000 plies, 21% stopped at a lasting lead and 9% were drawn.
+- All opponents are close relatives. Nothing here is at 60 s + 1 s.
+- After seeing half of the second match I changed what would follow it. The third match was added, and the fourth now includes the facts. Neither had started.
 
 ## Reproduce
 
@@ -78,7 +86,7 @@ A fourth, at 300 ms from 51 study starts, tries the learned table on `BEDT_Light
 git apply --include=src/bin/combo.rs benchmarks/combinations_20270101/lab.patch
 cargo build --release --bin combo
 python3 benchmarks/combinations_20270102/lab.py 6Cm.nnue WORK    # agents, games and match lists
-(cd WORK && combo match m11.jobs games.tsv 4)                    # the random sets
+(cd WORK && combo match m11.jobs games.tsv 4)                    # the random sets. m12 to m16 are the matches
 python3 benchmarks/combinations_20270102/tables.py               # every number above, from matches.csv
 ```
 

@@ -6,6 +6,7 @@ parent, and the parent itself is not touched.
 
 --facts also gives every piece points for being able to move and for being attacked, with the table that was fitted
 together with them. It needs an engine with #417. An older one ignores the setting and plays without those points.
+--facts 3 takes both from the third round of learning, which was fitted on top of open lines. Use it with --open-lines.
 
 Each trial comes with pair.json, a tournament manifest of the trial and its parent.
 """
@@ -23,8 +24,11 @@ from v10_agents import write_cohort
 GENERATION = "policy_v7"
 STUDY = Path(__file__).resolve().parent.parent / "benchmarks" / "neural_evaluator_20270102"
 LEARNED = STUDY / "learned.f32.xz"
-LEARNED_WITH_FACTS = STUDY / "learned_with_facts.f32.xz"
-FACTS = STUDY / "facts.i16"
+# The table and the facts fitted together, by learning round.
+WITH_FACTS = {
+    2: (STUDY / "learned_with_facts.f32.xz", STUDY / "facts.i16"),
+    3: (STUDY / "learned_with_facts_3.f32.xz", STUDY / "facts_3.i16"),
+}
 SQUARES, REGIONS, PHASES = 1296, 144, 2
 
 
@@ -46,7 +50,7 @@ def add_points(table, points, phase):
     )
 
 
-def learned_model(path, parent_id, store, *, open_lines=False, facts=False):
+def learned_model(path, parent_id, store, *, open_lines=False, facts=None):
     model = json.loads(path.read_text())
     weights = model["weights"]
     if model["name"] != parent_id:
@@ -58,12 +62,13 @@ def learned_model(path, parent_id, store, *, open_lines=False, facts=False):
         if weights.get("open_lines"):
             raise ValueError(f"{parent_id} already has open lines")
         weights["open_lines"] = OPEN_LINES
-    points = learned_points(LEARNED_WITH_FACTS if facts else LEARNED)
+    table, facts_file = WITH_FACTS[facts] if facts else (LEARNED, None)
+    points = learned_points(table)
     store.mkdir(parents=True, exist_ok=True)
     if facts:
         if weights.get("piece_facts"):
             raise ValueError(f"{parent_id} already has piece facts")
-        data = FACTS.read_bytes()
+        data = facts_file.read_bytes()
         digest = hashlib.sha256(data).hexdigest()
         target = store / f"{digest}.i16"
         target.write_bytes(data)
@@ -79,9 +84,8 @@ def learned_model(path, parent_id, store, *, open_lines=False, facts=False):
         phases["files"][phase], phases["sha256"][phase] = str(target), digest
         phases["tempo"][phase] = round(phases["tempo"][phase] + points[phase - PHASES], 1)
     weights["nnue"]["file"] = str((path.parent / weights["nnue"]["file"]).resolve(strict=True))
-    name = model["name"] = (
-        f"pol7_{parent_id.split('_', 1)[1]}_{'Lines' if open_lines else ''}Learned{'Facts' if facts else ''}"
-    )
+    suffix = ("Lines" if open_lines else "") + "Learned" + {None: "", 2: "Facts", 3: "Facts3"}[facts]
+    name = model["name"] = f"pol7_{parent_id.split('_', 1)[1]}_{suffix}"
     # Running sums are kept per seed, so the trial may not share its parent's.
     weights["weight_seed"] = int(hashlib.sha256(name.encode()).hexdigest()[:12], 16)
     return model
@@ -96,7 +100,12 @@ def main():
         "--open-lines", action="store_true", help="credit open lines too, which needs an engine with #402"
     )
     parser.add_argument(
-        "--facts", action="store_true", help="score mobility and attacks too, which needs an engine with #417"
+        "--facts",
+        type=int,
+        nargs="?",
+        const=2,
+        choices=WITH_FACTS,
+        help="score mobility and attacks too, from this learning round (default 2). Needs an engine with #417",
     )
     args = parser.parse_args()
     entrants = json.loads((args.run / "state.json").read_text())["entrants"]

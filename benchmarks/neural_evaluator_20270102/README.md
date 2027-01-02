@@ -3,7 +3,7 @@
 2 January 2027 · Offline study. Adds one agent builder. Nothing in the engine, the tournament or any existing agent changes.
 Answers direction 2 of [the policy v7 brief](../policy_seven_20270101/BRIEF.md).
 
-**Yes, as a small correction learned from our own searches, and not as another large network.** The first two rounds of that cycle each made
+**Yes, as a small correction learned from our own searches, and not as another large network.** All three rounds of that cycle scored above the one before, by less each time. The first two made
 `pol7_FERTM_Ready_S12Q` stronger. That agent has every policy_v7 term and safe promotions. The result is a table that today's engine can already play:
 
 | `Learned` against `pol7_FERTM_Ready_S12Q` | Starts | Pairs | Score | Last royals taken, lost |
@@ -19,6 +19,16 @@ Answers direction 2 of [the policy v7 brief](../policy_seven_20270101/BRIEF.md).
 | **One second a move** | **Holdout games, none used above** | 40 | **61.8% ± 2.6** | 3, 1 |
 | 300 ms a move | Study games | 80 | 61.2% ± 2.1 | 6, 4 |
 
+**A third round gained a little more.** Both sides here have open lines and the facts. This result says the newest round is no worse in real play, and probably better:
+
+| Round 3 against round 2 | Starts | Pairs | Score | Last royals taken, lost |
+|---|---|---:|---:|---:|
+| **One second a move, played on to 1,000 plies** | **Holdout games, none used above** | 40 | **56.7% ± 4.7** | 14, 12 |
+| Equal depth 2 | Study games | 200 | 52.2% ± 1.4 | 24, 8 |
+
+**Beside open lines, use the table only together with the facts.** [Another study](https://github.com/yetiowin805/taikyoku_shogi/pull/421) found that the table alone adds nothing there at one second, 49.8% ± 4.2 over 72 games. At 300 ms it had
+looked like 65.3%. With the facts, at the same one second, its first count is 60.7% ± 4.1 over 70 games. My own match of the facts beside open lines gave 56.3% ± 2.7 at 300 ms over 60 pairs.
+
 The plain table runs at its parent's speed, because it only changes numbers in the phase tables. Both sides reached the same depth, 4.7 plies. Of the 80 one-second games, 7 took the last royal and the
 table won 5 of them. Another 23 stopped at a lasting lead, where it scored 76%. Two were drawn, and 48 reached 240 plies, where it scored 51%. See [limits](#limits).
 
@@ -26,17 +36,22 @@ table won 5 of them. Another 23 stopped at a lasting lead, where it scored 76%. 
 
 | Priority | What | Why, and what would change our mind |
 |---:|---|---|
-| 1 | **Enter `pol7_FERTM_Ready_S12Q` with the learned table**, paired with its parent. Needs no engine code | Does the gain hold at 60 s + 1 s? About 100 games separate 120 Elo from nothing. Below 50% after 100, learning from depth-2 searches does not survive deeper play |
-| 2 | **Enter the same with `--facts`**, paired with the plain table and with the parent. Needs an engine with #417 | The facts should add to the table. Below 50% against it after 40 games, they do not last in full games |
-| 3 | The learned table with open lines on both sides. Needs an engine with #402 | The gains add at 300 ms, 65.3% ± 4.2. If the learned agent wins alone but not here, the two teach the same thing |
-| 4 | **Keep the cycle running.** Round three is [described below](#the-next-rounds) | Each round costs about 10 core-hours, and nothing has levelled off |
+| 1 | **Enter `pol7_FERTM_Ready_S12Q` with `--open-lines --facts 3`**, paired with the same parent with open lines alone. Needs an engine with #402 and #417 | Does learning still pay beside open lines at 60 s + 1 s? 55% or more over 40 games supports it, 50% or less undermines it |
+| 2 | The same with `--open-lines --facts`, which is round 2 | Is round 3 better than round 2? Expect about 52% to 57%, so this needs hundreds of games and has lower priority |
+| 3 | The parent with the plain table or with `--facts`, without open lines | 59.7% ± 3.3, and 61.8% ± 2.6 more for the facts. Useful if the engine has no open lines |
+| 4 | **Keep the cycle running**, [as below](#the-next-rounds) | It has paid three times, but less each time |
+
+Ken's stop on new generations from 2 January, 17:00 UTC, comes first. These wait for Ken until it is lifted.
 
 ```sh
 python3 deploy/learned_table_agents.py RUN OUTPUT PARENT...            # the learned table
 python3 deploy/learned_table_agents.py RUN OUTPUT PARENT... --facts    # with the facts, for an engine with #417
+python3 deploy/learned_table_agents.py RUN OUTPUT PARENT... --open-lines --facts 3    # round 3
 ```
 
-**Update the engine before using `--facts`.** An older engine silently ignores the setting and plays without those points.
+**Update the engine before using `--facts`.** An older engine silently ignores the setting and plays without those points. Test: a copy of the model with a wrong `piece_facts.sha256` must be refused.
+
+Round 3 was fitted and played on top of open lines with 4 points a rank for advanced Great Generals. The builder leaves those 4 points out, because they gained nothing. I have not played that exact agent.
 
 Each trial comes with a `pair.json` of itself and its parent. The parent must score with phase tables and without the neural network, as the FERTM and BEDT families do.
 It may already have open lines. The table was fitted to the parent named above, so it may fit others less well. I have tested no other.
@@ -55,6 +70,12 @@ It may already have open lines. The table was fitted to the parent named above, 
 | Round 2 | Parent | 80 | 64.9% ± 2.3 |
 | Round 2 as a small network, 30 hidden units | Round 2 as a table | 100 | 53.9% ± 1.9 |
 | The network, with relabeled tournament games added | The network | 100 | 53.0% ± 1.8 |
+| Round 3 as a table, with facts and open lines on both sides | Round 2 as a table, with the same | 200 | 52.2% ± 1.4 |
+
+Round 3 drew on 737,000 boards. 312,000 were new: 93,000 played by round 2 with open lines and the other 219,000 by the same agent with the facts. 276,000 came from rounds 1 and 2, and **149,000, or 20%, from
+tournament games**. All old ones were searched again by the newest agent. After leaving out the test games, lopsided boards and the first plies, 493,000 trained the table, 74,000 of them (15%) from tournament games.
+
+Round 3 predicted its own kind of game better, 15.9% of the error removed 30 plies ahead against 11.7% for round 2. On tournament games the two were level, 12.2% and 11.3%. Errors are about ±1.5.
 
 Round 1 also scored 56.7% ± 3.4 at 500 ms a move over 50 pairs. So the gains shrink with depth, which is why the one-second result matters most.
 
@@ -63,7 +84,18 @@ stands in the way now is what the evaluator can see, and how many boards it has 
 
 ## Tournament games or self-play?
 
-Use both, but label tournament games again with one agent.
+Use both, but label tournament games again with one agent. **Board for board they are about equally good**, so take every tournament game there is and fill up with self-play.
+
+Round 3 settled that with a direct comparison. Three tables learned from 74,000 boards each, all labeled by one agent, and played each other at equal depth 2:
+
+| Trained on | Against | Pairs | Score | Last royals taken, lost |
+|---|---|---:|---:|---:|
+| Self-play | Tournament games | 150 | 54.8% ± 1.7 | 11, 3 |
+| Half of each | Self-play | 150 | 50.0% ± 1.6 | 9, 9 |
+| Half of each | Tournament games | 150 | 49.2% ± 1.7 | 7, 12 |
+
+The first line favors self-play, the other two together do not. All three fitted at once put self-play 2.8 ± 1.4 points ahead. That is small, and the matches themselves are depth-2 games like its training games. The 74,000 tournament boards come
+from few games, at most 700.
 
 Recorded scores come from many evaluators. A table trained on them learns which agent was scoring, and that does not carry over. With the boards searched again at depth 2 by
 one agent, each source helps on the other. Percent of the error removed 30 plies ahead, on games left out of training:
@@ -126,14 +158,13 @@ several pieces at once, which no table of single pieces can replace.
 
 ## The next rounds
 
-| Round | Data | Model | Cost | Go on if |
-|---|---|---|---|---|
-| 3 | 300,000 self-play boards by `Learned`, with the facts, and about 500 random tournament games searched again | Table | About 10 core-hours | At least 52% over 200 pairs at depth 2 against round 2, and not below 50% at one second |
-| 4 | 1 million boards | Table and network, side by side | About 30 core-hours | The network wins at equal time. Otherwise drop it |
-| 5 | 1 million boards by round 4 | The better one | About 50 core-hours | It beats round 4 at one second |
+Round 3 met its rule, at least 52% at depth 2 and not below 50% at one second, but only just. It took more than twice the data of round 2. More boards of the same kind are therefore not the best next step.
 
-**Stop** when two rounds in a row gain less than 1% at depth 2 although each doubled its data. Then the inputs are the limit, not the data.
-**Raise the depth** of the labels to 3 if a round gains at depth 2 but not at one second. That costs about three times as much for each board.
+1. **First try better labels on boards we already have.** Labels from depth 3 cost about six times as much as depth 2, 180 ms against 32. A trial is running on half of the 93,000 boards and half of the tournament games.
+2. **Then play round 4 with the better labels**, from all tournament games with moves plus self-play. Judge it at one second with open lines on both sides and games played on to 1,000 plies.
+3. **Or widen what the table sees**, such as four mobility classes and the price of the attacker, which did better at equal depth.
+
+**Stop** when two rounds in a row gain less than 1% although each doubled its data. Then the inputs are the limit, not the data.
 
 **Differences between moves of one board are not a better target.** [A separate study](https://github.com/yetiowin805/taikyoku_shogi/pull/412) got 58.4% ± 1.9 that way at depth 2, but only 52.3% ± 2.1 at one second.
 
@@ -152,7 +183,7 @@ take cores from the tournament. There is no case yet for the 100 million positio
 ## Limits
 
 - **The clock.** One second for every move is near 60 s + 1 s, but it is not that clock.
-- **Who won.** Most games stopped at a lead of 2,500 points held for 16 plies, or at 200 plies (240 at one second). They count by material: 1.12 logits for 1,000 points, as fitted to finished
+- **Who won.** Most games stopped at a lead of 2,500 points held for 16 plies, or at 200 plies (240 at one second, except 1,000 for round 3). They count by material: 1.12 logits for 1,000 points, as fitted to finished
   tournament games. The judge uses our own piece prices.
 - **A close relative.** Every match is between agents of one family.
 - **Study starts.** Matches at depth 2 begin from study games, and some training boards come from those too. The one-second match begins from holdout games that no training used.
@@ -185,12 +216,25 @@ python3 "$study/lab.py" score out.csv
 For the facts, `LAB_PLAIN=1 ./mini_lab rerel base.json study.jsonl OLD.bin NEW.bin` counts them again with ordinary attackers only, and `train --flags yesno` uses them. The 63.4% match also counted a few
 sliders that pass over pieces as attackers. The later ones do not.
 
+For round 3, `Lines` is the parent with open lines and `LinesFacts` the same with round 2's table and facts. Keep `Lines` as `base.json`, under the parent's name:
+
+```sh
+export LAB_PLAIN=1
+./mini_lab gen LinesLearned.json study.jsonl 20000 22340 4 2 120 3 new0.bin       # before the facts were ready
+./mini_lab gen LinesFacts.json study.jsonl 23000 28500 4 2 120 3 new.bin
+./mini_lab relabel Lines.json study.jsonl OLD.bin AGAIN.bin LinesFacts.json 2     # for new0, self1, self2 and tour2
+python3 "$study/lab.py" train R3 relabeled new.bin@Facts new0.bin self1.bin self2.bin tour2.bin --flags yesno --fold
+```
+
+`Facts` is round 2's table from the same command on rounds 1 and 2. `--quota 74261 0`, `0 115000` and `37130 37130` with `--epochs 5` made the three tables of the comparison.
+
 Run one `lab.py` command at a time in a directory. They share working files.
 
 | File | What it holds |
 |---|---|
 | `learned.f32.xz` | the table: points for each piece key, 144 regions and two phases, then the points for having the move |
-| `learned_with_facts.f32.xz`, `facts.i16` | the table fitted together with the facts, and the points of the facts as #417 reads them |
+| `learned_with_facts.f32.xz`, `facts.i16` | the table of round 2 fitted together with the facts, and the points of the facts as #417 reads them |
+| `learned_with_facts_3.f32.xz`, `facts_3.i16` | the same for round 3 |
 | `matches/*.csv` | one row a game: start (slot and ply, or `light` and a seed), result for the first agent, lead, depths, times and the lead every 50 plies |
-| | File names are `A_B_speed`, or `A_speed` against the parent. `R1L`, `R2L`: tables of rounds 1 and 2. `R1`, `R2N`, `R3N`: networks. `T…`: tournament boards only. `G2L`: round 2's games only. `kr…`: first tests on 35,000 boards. `R2S…`: with facts, against `R2Lx`, the same table without. `d2` is depth 2, a number is milliseconds |
+| | File names are `A_B_speed`, or `A_speed` against the parent. `R1L`, `R2L`: tables of rounds 1 and 2. `R1`, `R2N`, `R3N`: networks. `T…`: tournament boards only. `G2L`: round 2's games only. `kr…`: first tests on 35,000 boards. `R3Fast`: round 3, `LinesFacts`: round 2, both with facts and open lines. `EqS`, `SrcT`, `EqB`: 74,000 boards of self-play, tournament games or both. `R2S…`: with facts, against `R2Lx`, the same table without. `d2` is depth 2, a number is milliseconds |
 | `lab.patch`, `trainer/`, `lab.py` | the lab engine, the trainer and everything else. The patch also holds the facts of #417 in an earlier form |
