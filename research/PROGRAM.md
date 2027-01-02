@@ -40,6 +40,7 @@ The sign of an update is a new live engine digest in `feed.py`. It was `f9d8a7a2
 - Ratings of new agents rest on 2 to 20 games. Do not choose a parent by its rank alone.
 - A result at 100 to 300 ms is a screen. Confirm at 1 s or longer, from holdout starts, with both colors.
 - Facts that predict recorded games often fail when agents are paid for them. Games between altered agents, or boards altered by hand, decide.
+- Judge a learned correction at one second as well as at depth 2. Gains that the search finds by itself fade.
 - Labels must come from one evaluator. Scores saved in tournament games come from many.
 - Never use slots 22815, 22816, 22841 or 22842 as blind tests. Their report discusses them.
 
@@ -68,10 +69,9 @@ scored about 66%, and by over 2,000 points 93%. Small leads at the cutoff say li
 |---:|---|---|---|
 | 1 | **Open lines** in the next generation, after #402 and an engine update | Ready. 67.3% ± 3.8 at 1 s, 61.7% ± 2.7 on a second family. Alone, the lines scored 57.1% ± 4.0 and Great Generals forward 48.5% ± 4.5 | Development |
 | 2 | **Do the v7 terms and Q gain in full games?** A 2 × 2 of v6 or v7 terms, with and without Q | Needs three new agents, existing settings. An offline check at the full clock has started | Development, and "Check offline gains in full games" |
-| 3 | **The self-learning cycle.** A correction learned from our own depth 2 searches, added to the score | Two rounds gained at equal depth. Needs one second and holdout | "Decide whether to train a new neural evaluator" |
-| 4 | **Attack and mobility facts as inputs**, made cheap enough | 70.3% ± 2.3 at equal depth 2, but 8 times slower | The same, and "Make evaluation and search cheaper" |
-| 5 | **Training on differences between moves** of one board | 58.4% ± 1.9 against 53.0% ± 2.2 for later scores, at equal labeling cost and depth 2 | "Find when pieces become more valuable" |
-| 6 | Repeat the altered-agent screen from the newest agent | After open lines settles. About three core-hours a round | Open |
+| 3 | **The self-learning cycle.** Enter the learned table of #411 on `pol7_FERTM_Ready_S12Q`, and run round three | Ready, no engine update needed. 59.7% ± 3.3 at 1 s on holdout. On top of open lines 65.3% ± 4.2 at 300 ms | Development, and "Decide whether to train a new neural evaluator" |
+| 4 | **Attack and mobility facts as inputs**, at half the present cost | 70.3% ± 2.3 at equal depth 2, but 51.1% ± 3.3 at 300 ms with a fast version that slows the search 19% | The same, and "Make evaluation and search cheaper" |
+| 5 | Repeat the altered-agent screen from the newest agent | After open lines settles. About three core-hours a round | Open |
 
 Bigger bets, in order. Each waits for a cheap answer first.
 
@@ -84,6 +84,7 @@ Bigger bets, in order. Each waits for a cheap answer first.
 
 | Claim | Made in | Supports it | Undermines it | So far |
 |---|---|---|---|---|
+| The learned table beats its parent | #411 | 55% or more over 40 games | 50% or less over 40 | Not entered |
 | Q beats its exact parent | #397 | 55% or more over 40 games between siblings | 50% or less over 40 | 3.5 of 5 points |
 | v7 terms beat v6 without Q | #390 | 57% or more over 40 pairings | 52% or less over 40 | 51% ± 6 over 21 |
 | S12NoP and FormNoP score below S12 and Form | #397 | Siblings, 40 games | Level | No sibling games |
@@ -110,6 +111,7 @@ Do not repeat these without a new reason.
 | Idea | Result | Where |
 |---|---|---|
 | Great General price by board density; six weaker context effects | 46.0% ± 2.0; 48.6% ± 2.0 | [piece_context](../benchmarks/piece_context_20270101/README.md) |
+| Training on differences between moves of one board | 58.4% ± 1.9 at depth 2, then 52.3% ± 2.1 at 1 s on holdout. Retry only with depth 3 or 4 labels | #412 |
 | Hook Mover cheaper late; fuller late values; dearer spare royal | 49.5% ± 3.5; 50.4% ± 4.0; no gain | [royal_values](../benchmarks/royal_values_20270101/README.md) |
 | Full Shitennou price (600 / −300) with ready promotions | 50.6% ± 2.5 | [combinations](../benchmarks/combinations_20270101/README.md) |
 | Credit for attacking a royal at the leaf | 43.5% ± 2.1 | [development_denial](../benchmarks/development_denial_20261231/README.md) |
