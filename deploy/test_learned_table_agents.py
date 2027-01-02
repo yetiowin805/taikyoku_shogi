@@ -33,6 +33,9 @@ class LearnedTableTest(unittest.TestCase):
             model = {"name": "pol7_A", "weights": {"phase_table": phases, "nnue": {"file": "net"}}}
             (folder / "model.json").write_text(json.dumps(model))
             made = agents.learned_model(folder / "model.json", "pol7_A", folder / "store")["weights"]["phase_table"]
+            both = agents.learned_model(folder / "model.json", "pol7_A", folder / "store", open_lines=True)
+            self.assertEqual(both["weights"]["phase_table"], made)
+            self.assertEqual(both["weights"]["open_lines"], agents.OPEN_LINES)
             for phase, path in enumerate(made["files"]):
                 data = Path(path).read_bytes()
                 self.assertEqual(hashlib.sha256(data).hexdigest(), made["sha256"][phase])
