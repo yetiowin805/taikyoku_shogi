@@ -94,7 +94,7 @@ def screens():
 
 def matches():
     games = pd.read_csv(HERE / "games.csv")
-    for tag in ("m1", "h1", "b1"):
+    for tag in ("m1", "h1", "b1", "j1", "j2", "i1", "i2"):
         g = games[games.tag == tag]
         pairs = g.groupby(["slot", "ply"]).score.agg(["size", "mean"])
         pairs = pairs[pairs["size"] == 2]["mean"]

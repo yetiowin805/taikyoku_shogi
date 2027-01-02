@@ -22,8 +22,9 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 KIT = ROOT / "benchmarks/policy_seven_20270101/kit.py"
 PARENT = "pol7_FERTM_Ready_S12Q"
-CAP = {"s1": 300, "s2": 300, "s3": 300, "m1": 400, "h1": 500, "b1": 400}
+CAP = {"s1": 300, "s2": 300, "s3": 300, "m1": 400, "h1": 500, "b1": 400} | dict.fromkeys(["i1", "i2", "j1", "j2"], 400)
 TERMS = {"s1": "s1.bin", "s2": "s2.bin", "s3": "s3.bin", "m1": "s2.bin", "h1": "final.bin", "b1": "final.bin"}
+TERMS |= dict.fromkeys(["i1", "i2", "j1", "j2"], "final.bin")
 
 source = (ROOT / "src/piece.rs").read_text()
 KINDS = re.findall(
