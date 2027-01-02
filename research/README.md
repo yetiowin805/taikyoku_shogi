@@ -19,8 +19,9 @@ Stopping at 1,000 plies would have said 65.4%, at 500 plies only 57.5%. Confirm 
 Chariot Soldier and the front line credit together scored 70.7% ± 3.3 against ready captures alone at one second a move. Safe promotions
 added more, 58.9% ± 4.5. **Ready to test:** that last combination, which the policy_v7 roster does not have. The report says what the roster should show.
 
-[Which parts of the combination still pay, and what goes with open lines?](../benchmarks/combinations_20270102/README.md) Open lines pay most, +14.4 ± 2.7 points at 300 ms,
-and add to the front line credit. Crediting Great Generals further forward added nothing. **Ready to test:** open lines with the learned table. **Still running:** three matches at one second a move.
+[Which parts of the combination still pay, and what goes with open lines?](../benchmarks/combinations_20270102/README.md) At one second a move, open lines scored 71.7% ± 4.3 on a second
+family, the learned table with its attack and mobility facts added 60.7% ± 4.1 to open lines, and the older v7 parts still scored 70.8% ± 4.3 beside all of that. **Ready to test:** all of them
+together. **Negative:** the learned table alone beside open lines, 49.8% ± 4.2, and credit for Great Generals further forward.
 
 [What do our evaluation and search still miss?](../benchmarks/missed_weaknesses_20270101/README.md) Whether pieces can move. **Ready to test:** `weights.open_lines`
 credits open squares in front of light and medium pieces and Great Generals further forward. It scored 67.3% ± 3.8 at one second a move on top of
