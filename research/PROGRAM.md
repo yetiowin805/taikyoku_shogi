@@ -80,7 +80,7 @@ with the 500-ply rule from middle-game positions only, and confirm with the 1,00
 | 1 | **Open lines** in the next generation, after #402 and an engine update | Ready. 67.3% ± 3.8 at 1 s, 61.7% ± 2.7 on a second family. Among random sets of the v7 parts, the lines add +14.4 ± 2.7 points, more than any other part. On `Lab390Q` 71.7% ± 4.3 at 1 s over 72 games | Development |
 | 2 | **Do the v7 terms still pay beside open lines?** Enter v6 parents with Q and open lines, and compare them with the same on v7 parents | In full games without either they gain, 66.7% ± 4.3 (#422). Needs an engine with #402 | Development, and "Combine the new agent ideas" |
 | 3 | **The self-learning cycle.** Enter the learned table of #411 on `pol7_FERTM_Ready_S12Q`, and run round three | Ready, no engine update needed. 59.7% ± 3.3 at 1 s on holdout. On top of open lines 65.3% ± 4.2 at 300 ms, **but 49.8% ± 4.2 at 1 s** over 72 games, so the two seem to overlap | Development, and "Decide whether to train a new neural evaluator" |
-| 4 | **Attack and mobility facts** on the learned table, with and without open lines | Ready, needs an engine with #417. 61.8% ± 2.6 at 1 s, and 56.3% ± 2.7 at 300 ms beside open lines. Costs about 2% | Development |
+| 4 | **Attack and mobility facts** on the learned table, with and without open lines | Ready, needs an engine with #417. 61.8% ± 2.6 at 1 s, and 56.3% ± 2.7 at 300 ms beside open lines. **Table and facts together, beside open lines: 60.7% ± 4.1 at 1 s** over 70 games, so the facts seem to carry the gain. Costs about 2% | Development |
 | 5 | Repeat the altered-agent screen from the newest agent | After open lines settles. About three core-hours a round | Open |
 
 Bigger bets, in order. Each waits for a cheap answer first.
@@ -150,6 +150,8 @@ Do not repeat these without a new reason.
 
 ## Log
 
+- **2 January 2027, 09:00 UTC.** Open lines, table and facts together hold at 1 s. 23,162 games, no new generation or engine update. Live, v7's lead is shrinking by about 200 as
+  it meets more agents, and Q is at +90 ± 52.
 - **2 January 2027, 06:50 UTC.** Beside open lines the learned table gained nothing at 1 s. Judge the learning cycle from an agent that has open lines.
 - **2 January 2027, 06:25 UTC.** Full games confirmed the v7 terms and showed that the 500-ply cutoff understates late gains (#422).
 - **2 January 2027, 05:30 UTC.** 149 new games. The v7 terms recovered to 61% ± 5, and Q fell to +99. Facts ready (#419). One candidate list in the program PR of this date.
