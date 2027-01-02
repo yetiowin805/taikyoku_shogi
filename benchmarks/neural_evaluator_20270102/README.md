@@ -39,7 +39,7 @@ table won 5 of them. Another 23 stopped at a lasting lead, where it scored 76%. 
 | 1 | **Enter `pol7_FERTM_Ready_S12Q` with `--open-lines --facts 3`**, paired with the same parent with open lines alone. Needs an engine with #402 and #417 | Does learning still pay beside open lines at 60 s + 1 s? 55% or more over 40 games supports it, 50% or less undermines it |
 | 2 | The same with `--open-lines --facts`, which is round 2 | Is round 3 better than round 2? Expect about 52% to 57%, so this needs hundreds of games and has lower priority |
 | 3 | The parent with the plain table or with `--facts`, without open lines | 59.7% ± 3.3, and 61.8% ± 2.6 more for the facts. Useful if the engine has no open lines |
-| 4 | **Keep the cycle running**, [as below](#the-next-rounds) | It has paid three times, but less each time |
+| 4 | **Round 4 only after that**, [as below](#the-next-rounds) | The cycle paid three times, but less each time, and no better labels or inputs turned up |
 
 Ken's stop on new generations from 2 January, 17:00 UTC, comes first. These wait for Ken until it is lifted.
 
@@ -158,13 +158,47 @@ several pieces at once, which no table of single pieces can replace.
 
 ## The next rounds
 
-Round 3 met its rule, at least 52% at depth 2 and not below 50% at one second, but only just. It took more than twice the data of round 2. More boards of the same kind are therefore not the best next step.
+**Pause here until live games confirm the gains.** Round 3 met its rule, at least 52% at depth 2 and not below 50% at one second, but only just. I then looked for a better round 4 and found no cheap one:
 
-1. **First try better labels on boards we already have.** Labels from depth 3 cost about six times as much as depth 2, 180 ms against 32. A trial is running on half of the 93,000 boards and half of the tournament games.
-2. **Then play round 4 with the better labels**, from all tournament games with moves plus self-play. Judge it at one second with open lines on both sides and games played on to 1,000 plies.
-3. **Or widen what the table sees**, such as four mobility classes and the price of the attacker, which did better at equal depth.
+| Idea for round 4 | Result | Verdict |
+|---|---|---|
+| **More boards** | Round 3, from 493,000 boards, scored 57.0% ± 1.5 against a table from 71,000 of them, 150 pairs at depth 2 | Still pays, about 2.5 points for each doubling |
+| Deeper labels | Depth 3 cost six times as much and gave almost the same table, correlation 0.997. It scored 47.8% ± 1.5 over 150 pairs | No |
+| A small network, 30 or 60 hidden units | Predicts no better than the table | No |
+| Exact squares in place of 3×3 regions | Predicts no better | No |
+| Four mobility classes and the price of the attacker | At most half a point of error more | Too little to pay for |
+| Whether an attacked piece is defended | At most 0.3 points more. Only 2% of pieces are under attack at all | No |
+| Distance to the royals, and how many are left | Up to 1.4 points more on tournament games, nothing on self-play | Maybe later |
 
-**Stop** when two rounds in a row gain less than 1% although each doubled its data. Then the inputs are the limit, not the data.
+Percent of the error removed 30 plies ahead on unseen games, all trained on round 3's boards. The errors shown hold for each figure alone. Differences between rows are surer than that, because the games are the same:
+
+| | Self-play | Tournament |
+|---|---:|---:|
+| **Table with yes/no facts, as in round 3** | 17.9 ± 1.0 | 12.3 ± 2.0 |
+| 30 hidden units | 17.9 ± 1.0 | 11.5 ± 1.9 |
+| 60 hidden units | 17.9 ± 1.0 | 11.0 ± 2.0 |
+| Exact squares | 17.9 ± 1.0 | 10.8 ± 2.0 |
+| Twelve states | 18.3 ± 1.0 | 12.9 ± 2.0 |
+| Twelve states, 30 hidden units | 18.4 ± 1.0 | 11.3 ± 2.0 |
+| Defended or not | 18.1 ± 1.0 | 12.5 ± 2.0 |
+| Royals left on each side | 17.7 ± 1.0 | 12.7 ± 1.9 |
+| Distance to the enemy's nearest royal | 18.0 ± 1.0 | 13.7 ± 1.8 |
+| Distance to one's own | 17.8 ± 1.0 | 13.1 ± 1.9 |
+
+**Why deeper labels do not help.** A label is the average of four later searches, so most of what it says comes from the moves played, not from the depth. And on the board itself, a search of depth 3 predicts 30 plies ahead no better than one of depth 2:
+
+| Error removed 30 plies ahead, half the boards | Self-play | Tournament |
+|---|---:|---:|
+| Round 3's table, no search | 22.8 ± 2.6 | 9.6 ± 2.6 |
+| Search of depth 2 | 25.7 ± 2.0 | 18.6 ± 2.0 |
+| Search of depth 3 | 25.7 ± 2.0 | 19.5 ± 2.1 |
+
+On self-play the table alone now nearly matches a depth-2 search at that distance. So what single pieces can teach is mostly learned, and the rest needs boards, or inputs about groups of pieces.
+
+1. **If live games confirm the gain, play round 4 as it is with twice the data**, every tournament game with moves and the rest self-play. About 750,000 new boards take about 24 core-hours with the relabeling, six hours on four cores. Expect two to three points at depth 2. Judge it at one second with open lines on both sides and games played on to 1,000 plies.
+2. **If they do not, stop.** Then these gains belong to short searches.
+
+**Stop** also when two rounds in a row gain less than 1% although each doubled its data.
 
 **Differences between moves of one board are not a better target.** [A separate study](https://github.com/yetiowin805/taikyoku_shogi/pull/412) got 58.4% ± 1.9 that way at depth 2, but only 52.3% ± 2.1 at one second.
 
@@ -228,6 +262,8 @@ python3 "$study/lab.py" train R3 relabeled new.bin@Facts new0.bin self1.bin self
 
 `Facts` is round 2's table from the same command on rounds 1 and 2. `--quota 74261 0`, `0 115000` and `37130 37130` with `--epochs 5` made the three tables of the comparison.
 
+`D2` and `D3` learned from every second game of new0 and tour2, with 6 epochs. `./mini_lab defend - study.jsonl IN.bin OUT.bin` adds whether attacked pieces are defended, for `inputs.py defended`.
+
 Run one `lab.py` command at a time in a directory. They share working files.
 
 | File | What it holds |
@@ -236,5 +272,6 @@ Run one `lab.py` command at a time in a directory. They share working files.
 | `learned_with_facts.f32.xz`, `facts.i16` | the table of round 2 fitted together with the facts, and the points of the facts as #417 reads them |
 | `learned_with_facts_3.f32.xz`, `facts_3.i16` | the same for round 3 |
 | `matches/*.csv` | one row a game: start (slot and ply, or `light` and a seed), result for the first agent, lead, depths, times and the lead every 50 plies |
-| | File names are `A_B_speed`, or `A_speed` against the parent. `R1L`, `R2L`: tables of rounds 1 and 2. `R1`, `R2N`, `R3N`: networks. `T…`: tournament boards only. `G2L`: round 2's games only. `kr…`: first tests on 35,000 boards. `R3Fast`: round 3, `LinesFacts`: round 2, both with facts and open lines. `EqS`, `SrcT`, `EqB`: 74,000 boards of self-play, tournament games or both. `R2S…`: with facts, against `R2Lx`, the same table without. `d2` is depth 2, a number is milliseconds |
+| | File names are `A_B_speed`, or `A_speed` against the parent. `R1L`, `R2L`: tables of rounds 1 and 2. `R1`, `R2N`, `R3N`: networks. `T…`: tournament boards only. `G2L`: round 2's games only. `kr…`: first tests on 35,000 boards. `R3Fast`: round 3, `LinesFacts`: round 2, both with facts and open lines. `D2`, `D3`: 71,000 boards labeled at depth 2 or 3. `EqS`, `SrcT`, `EqB`: 74,000 boards of self-play, tournament games or both. `R2S…`: with facts, against `R2Lx`, the same table without. `d2` is depth 2, a number is milliseconds |
+| `inputs.py` | the trials of other inputs and models for round 4 |
 | `lab.patch`, `trainer/`, `lab.py` | the lab engine, the trainer and everything else. The patch also holds the facts of #417 in an earlier form |
