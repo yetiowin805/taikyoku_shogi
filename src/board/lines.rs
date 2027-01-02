@@ -58,10 +58,13 @@ impl Lines {
     #[inline]
     pub(super) fn blockers(&self, pos: Position) -> [u8; 8] {
         let (file, rank) = (usize::from(pos.file()), usize::from(pos.rank()));
-        let scan = |word, bit| {
+        // The marker bit is further away than any square, and turns "none" into 64, or 0 of 6 bits.
+        let scan = |word: u64, bit: usize| {
+            let above = word >> bit >> 1 | 1 << 63;
+            let below = word << (63 - bit) << 1 | 1;
             (
-                Ray::above(word, bit).next().unwrap_or(0),
-                Ray::below(word, bit).next().unwrap_or(0),
+                (above.trailing_zeros() + 1) as u8 & 63,
+                (below.leading_zeros() + 1) as u8 & 63,
             )
         };
         let (e, w) = scan(self.ranks[rank], file);

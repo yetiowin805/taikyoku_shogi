@@ -402,17 +402,27 @@ impl Board {
     pub(crate) fn take_back(&mut self, mark: usize) {
         let still_open = self.open_moves - 1;
         self.open_moves = 0;
-        let count = self.open_lines.take();
+        let mut count = self.open_lines.take();
         while self.edits.len() > mark {
             match self.edits.pop().expect("length was checked") {
                 Edit::Placed(position) => {
                     self.remove_piece(position);
+                    if let Some(count) = &mut count {
+                        count.put_back(position, None);
+                    }
                 }
                 Edit::Moved { from, to } => {
                     self.move_piece(to, from);
+                    if let Some(count) = &mut count {
+                        count.put_back(to, None);
+                        count.put_back(from, self.squares[from.to_index()].as_ref());
+                    }
                 }
                 Edit::Removed(piece, slot) => {
                     self.place_piece(piece);
+                    if let Some(count) = &mut count {
+                        count.put_back(piece.position, Some(&piece));
+                    }
                     let list = match piece.color {
                         Color::Black => &mut self.black_pieces,
                         Color::White => &mut self.white_pieces,
@@ -425,10 +435,10 @@ impl Board {
             }
         }
         self.open_moves = still_open;
-        self.open_lines = count.map(|mut count| {
+        if let Some(count) = &mut count {
             count.restore();
-            count
-        });
+        }
+        self.open_lines = count;
     }
 
     /// Check if a position is attacked by pieces of a given color
