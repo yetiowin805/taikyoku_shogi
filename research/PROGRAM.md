@@ -67,7 +67,7 @@ scored about 66%, and by over 2,000 points 93%. Small leads at the cutoff say li
 
 | | What | State | Who |
 |---:|---|---|---|
-| 1 | **Open lines** in the next generation, after #402 and an engine update | Ready. 67.3% ± 3.8 at 1 s, 61.7% ± 2.7 on a second family. Alone, the lines scored 57.1% ± 4.0 and Great Generals forward 48.5% ± 4.5 | Development |
+| 1 | **Open lines** in the next generation, after #402 and an engine update | Ready. 67.3% ± 3.8 at 1 s, 61.7% ± 2.7 on a second family. Among random sets of the v7 parts, the lines add +14.4 ± 2.7 points, more than any other part. Enter with the learned table too | Development |
 | 2 | **Do the v7 terms and Q gain in full games?** A 2 × 2 of v6 or v7 terms, with and without Q | Needs three new agents, existing settings. An offline check at the full clock has started | Development, and "Check offline gains in full games" |
 | 3 | **The self-learning cycle.** Enter the learned table of #411 on `pol7_FERTM_Ready_S12Q`, and run round three | Ready, no engine update needed. 59.7% ± 3.3 at 1 s on holdout. On top of open lines 65.3% ± 4.2 at 300 ms | Development, and "Decide whether to train a new neural evaluator" |
 | 4 | **Attack and mobility facts as inputs**, at half the present cost | 70.3% ± 2.3 at equal depth 2, but 51.1% ± 3.3 at 300 ms with a fast version that slows the search 19% | The same, and "Make evaluation and search cheaper" |
@@ -110,6 +110,7 @@ Do not repeat these without a new reason.
 
 | Idea | Result | Where |
 |---|---|---|
+| Credit for Great Generals further forward, beside open lines | −1.1 ± 2.6 points, 48.5% ± 4.5 alone | [combinations 2](../benchmarks/combinations_20270102/README.md), #410 |
 | Great General price by board density; six weaker context effects | 46.0% ± 2.0; 48.6% ± 2.0 | [piece_context](../benchmarks/piece_context_20270101/README.md) |
 | Training on differences between moves of one board | 58.4% ± 1.9 at depth 2, then 52.3% ± 2.1 at 1 s on holdout. Retry only with depth 3 or 4 labels | #412 |
 | Hook Mover cheaper late; fuller late values; dearer spare royal | 49.5% ± 3.5; 50.4% ± 4.0; no gain | [royal_values](../benchmarks/royal_values_20270101/README.md) |
@@ -131,7 +132,7 @@ Do not repeat these without a new reason.
 
 - Do matches against a sibling, cut at 300 to 500 plies, predict full games against the field?
 - Is Q worth more on the v7 terms than on plain Ready, and does it grow with thinking time? A match at a quarter, one and three seconds is running.
-- Do open lines and the front line credit overlap? 300 random pairings are running.
+- Do the older v7 terms still pay beside open lines and the learned table? One-second matches are running ([combinations](../benchmarks/combinations_20270102/README.md)).
 - How much of the attack facts survives if only sliding and stepping attackers count? Running.
 - Can learned corrections replace the handcrafted terms one by one, so that later rounds do not inherit their mistakes?
 

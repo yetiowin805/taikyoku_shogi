@@ -13,6 +13,9 @@ earlier proposals, including experiments that have since run.
 Chariot Soldier and the front line credit together scored 70.7% ± 3.3 against ready captures alone at one second a move. Safe promotions
 added more, 58.9% ± 4.5. **Ready to test:** that last combination, which the policy_v7 roster does not have. The report says what the roster should show.
 
+[Which parts of the combination still pay, and what goes with open lines?](../benchmarks/combinations_20270102/README.md) Open lines pay most, +14.4 ± 2.7 points at 300 ms,
+and add to the front line credit. Crediting Great Generals further forward added nothing. **Ready to test:** open lines with the learned table. **Still running:** three matches at one second a move.
+
 [What do our evaluation and search still miss?](../benchmarks/missed_weaknesses_20270101/README.md) Whether pieces can move. **Ready to test:** `weights.open_lines`
 credits open squares in front of light and medium pieces and Great Generals further forward. It scored 67.3% ± 3.8 at one second a move on top of
 the full v7 combination with safe promotions, and 61.7% ± 2.7 at 300 ms on a second family. **Negative:** most other terms, and four times the thinking time before our worst
@@ -23,8 +26,8 @@ each paid. **Ready to test:** `deploy/learned_table_agents.py` adds the result t
 combination with safe promotions, at no extra time. **Negative:** learning from the scores recorded in tournament games, unless one agent scores them again. **Still open:** round three, and making attack and mobility facts cheap enough to keep their gain at equal time.
 
 [When is a piece worth more?](../benchmarks/piece_context_20270101/README.md) A Great General is worth about twice as much on a full board as
-on an empty one, and the score does not know. **Negative:** writing that into the score made 46.0% ± 2.0, and six weaker effects together 48.6% ± 2.0. **Still open:** learning from
-the difference between two moves on the same board.
+on an empty one, and the score does not know. **Negative:** writing that into the score made 46.0% ± 2.0, and six weaker effects together 48.6% ± 2.0. The follow-up, [learning from
+the difference between two moves of one board](../benchmarks/move_differences_20270102/README.md), is **negative for play**: 58.4% ± 1.9 at depth 2 but 52.3% ± 2.1 at one second a move.
 
 [What have we overlooked?](../benchmarks/overlooked_ideas_20270101/README.md) **Answered: nothing worth a new agent.** Eleven forgotten or untried ideas, including scores kept
 between moves, corrections learned during the search, better moves from unfinished depths and a refit of the tables on fresh games. Openings prepared with long searches scored

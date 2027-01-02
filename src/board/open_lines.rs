@@ -3,14 +3,20 @@
 //!
 //! Filling or emptying a square changes the count of the piece on it and of the nearest piece in
 //! each of the eight directions, and no other.
-use super::{lines::STEP, Board};
+//!
+//! The count catches up with the board only when a position is scored. A search takes most moves
+//! back before that, and a capture of many pieces then changes each square once.
+use super::{
+    lines::{Lines, STEP},
+    Board, Edit,
+};
 use crate::{
     attack_utils::adjust_directions_for_color,
     movement::{direction::Direction, MovementCapability, MovementConfig},
     piece::{Color, Piece, PieceType},
     position::Position,
 };
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
 /// Counts are kept in this fraction of a point.
 const UNIT: f32 = 64.;
@@ -29,15 +35,65 @@ struct Slides {
 pub(crate) struct Table(Vec<Slides>);
 
 /// The running count of one search.
-#[derive(Debug, Clone)]
-pub(super) struct Count {
+#[derive(Clone)]
+struct Count {
     table: Arc<Table>,
     /// Black minus White.
     sum: i32,
-    /// The sum before each open search move.
-    saved: Vec<i32>,
-    /// The table entry of whatever is on each square.
+    /// The table entry of whatever was on each square at the last update, and the lines then.
     entries: Box<[u16; 1296]>,
+    lines: Lines,
+    /// Earlier entries, oldest first.
+    journal: Vec<(u16, u16)>,
+    updates: Vec<Update>,
+    /// The board's edits that were already made when this count began.
+    base: usize,
+    /// The board changed in a way that no update covers.
+    stale: bool,
+}
+
+/// What to go back to when the board takes back an edit that an update covered.
+#[derive(Clone, Copy)]
+struct Update {
+    /// How many of the board's edits are included.
+    edits: usize,
+    journal: usize,
+    sum: i32,
+}
+
+/// The count of a board, if a search wants one. Scoring brings it up to date, hence the lock.
+#[derive(Default)]
+pub(super) struct Kept(Mutex<Option<Box<Count>>>);
+
+impl Clone for Kept {
+    fn clone(&self) -> Self {
+        Self(Mutex::new(self.lock().clone()))
+    }
+}
+
+impl Kept {
+    fn lock(&self) -> MutexGuard<'_, Option<Box<Count>>> {
+        self.0.lock().expect("updates do not panic")
+    }
+
+    fn count(&mut self) -> Option<&mut Count> {
+        let count = self.0.get_mut().expect("updates do not panic");
+        count.as_deref_mut()
+    }
+
+    /// The board changed without recording an edit.
+    pub(super) fn spoil(&mut self) {
+        if let Some(count) = self.count() {
+            count.stale = true;
+        }
+    }
+
+    /// The board is going back to its first `mark` edits.
+    pub(super) fn take_back(&mut self, mark: usize) {
+        if let Some(count) = self.count() {
+            count.take_back(mark);
+        }
+    }
 }
 
 const EMPTY: usize = PieceType::COUNT * 4;
@@ -121,20 +177,13 @@ fn open_squares(at: usize, blockers: [u8; 8]) -> [i16; 8] {
 }
 
 impl Board {
-    /// Count `piece` in (`sign` 1) or out (-1) on its square, with the slides it blocks there.
-    #[inline]
-    pub(super) fn count_open_lines(&mut self, piece: &Piece, sign: i32) {
-        if let Some(count) = &mut self.open_lines {
-            count.shift(piece, self.lines.blockers(piece.position), sign);
-        }
-    }
-
     /// Keep this count from now on, or none.
     pub(crate) fn track_open_lines(&mut self, table: Option<Arc<Table>>) {
-        self.open_lines = None;
-        let Some(table) = table else {
-            return;
-        };
+        let count = table.map(|table| Box::new(self.count_open_lines(table)));
+        self.open_lines = Kept(Mutex::new(count));
+    }
+
+    fn count_open_lines(&self, table: Arc<Table>) -> Count {
         let mut entries = Box::new([EMPTY as u16; 1296]);
         let pieces = self.black_pieces.iter().chain(&self.white_pieces);
         let sum = pieces
@@ -148,32 +197,99 @@ impl Board {
                     .sum::<i32>()
             })
             .sum();
-        self.open_lines = Some(Count {
+        Count {
             table,
             sum,
-            saved: Vec::new(),
             entries,
-        });
+            lines: self.lines.clone(),
+            journal: Vec::new(),
+            updates: Vec::new(),
+            base: self.edits.len(),
+            stale: false,
+        }
     }
 
     /// Black's points minus White's.
     pub(crate) fn open_line_points(&self, table: &Arc<Table>) -> f32 {
-        match &self.open_lines {
-            Some(count) if Arc::ptr_eq(&count.table, table) => count.sum as f32 / UNIT,
-            _ => {
-                let mut board = self.clone();
-                board.track_open_lines(Some(table.clone()));
-                board.open_line_points(table)
+        let mut kept = self.open_lines.lock();
+        let sum = match kept.as_deref_mut() {
+            Some(count) if Arc::ptr_eq(&count.table, table) => {
+                if count.stale {
+                    *count = self.count_open_lines(table.clone());
+                }
+                count.update(self);
+                count.sum
             }
-        }
+            _ => self.count_open_lines(table.clone()).sum,
+        };
+        sum as f32 / UNIT
     }
 }
 
 impl Count {
-    /// This runs for every piece that a searched move lifts or puts down, so it avoids branches
-    /// that depend on the board.
-    fn shift(&mut self, piece: &Piece, blockers: [u8; 8], sign: i32) {
-        let at = piece.position.to_index();
+    fn update(&mut self, board: &Board) {
+        let done = self.updates.last().map_or(self.base, |u| u.edits);
+        if done == board.edits.len() {
+            return;
+        }
+        self.updates.push(Update {
+            edits: board.edits.len(),
+            journal: self.journal.len(),
+            sum: self.sum,
+        });
+        for edit in &board.edits[done..] {
+            match edit {
+                Edit::Placed(at) => self.replace(board, *at),
+                Edit::Removed(piece, _) => self.replace(board, piece.position),
+                Edit::Moved { from, to } => {
+                    self.replace(board, *from);
+                    self.replace(board, *to);
+                }
+            }
+        }
+    }
+
+    /// Put what is on the board now on this square. Squares that are still to come keep their
+    /// old pieces until their turn, so the order does not matter.
+    fn replace(&mut self, board: &Board, at: Position) {
+        let index = at.to_index();
+        let (old, new) = (
+            self.entries[index],
+            board.squares[index].as_ref().map_or(EMPTY, key) as u16,
+        );
+        if old == new {
+            return;
+        }
+        self.journal.push((index as u16, old));
+        let blockers = self.lines.blockers(at);
+        if old != EMPTY as u16 {
+            self.sum -= self.worth(index, old, blockers);
+        }
+        if new != EMPTY as u16 {
+            self.sum += self.worth(index, new, blockers);
+        }
+        self.entries[index] = new;
+        if (old == EMPTY as u16) != (new == EMPTY as u16) {
+            self.lines.set(at, new != EMPTY as u16);
+        }
+    }
+
+    fn take_back(&mut self, mark: usize) {
+        self.stale |= mark < self.base;
+        while let Some(update) = self.updates.pop_if(|u| u.edits > mark) {
+            while self.journal.len() > update.journal {
+                let (index, entry) = self.journal.pop().expect("length was checked");
+                self.entries[usize::from(index)] = entry;
+                let at = Position::from_index(usize::from(index)).expect("on the board");
+                self.lines.set(at, entry != EMPTY as u16);
+            }
+            self.sum = update.sum;
+        }
+    }
+
+    /// The points of a piece on this square, less those of the slides that it blocks there. This
+    /// avoids branches that depend on the board.
+    fn worth(&mut self, at: usize, own: u16, blockers: [u8; 8]) -> i32 {
         let open = open_squares(at, blockers);
         // Without a blocker, the loop reads the piece's own square, which must not count.
         self.entries[at] = EMPTY as u16;
@@ -185,32 +301,14 @@ impl Count {
             points[i] = slides.points[(i + 4) % 8];
             reach[i] = slides.reach[(i + 4) % 8];
         }
-        let own = key(piece);
-        let slides = &table[own % ENTRIES];
-        let change: i32 = (0..8)
+        let slides = &table[usize::from(own) % ENTRIES];
+        (0..8)
             .map(|i| {
                 let longer = open[i] + 1 + open[(i + 4) % 8];
                 let blocked = longer.min(reach[i]) - open[i].min(reach[i]);
                 i32::from(slides.points[i]) * i32::from(open[i].min(slides.reach[i]))
                     - i32::from(points[i]) * i32::from(blocked)
             })
-            .sum();
-        self.sum += sign * change;
-        if sign > 0 {
-            self.entries[at] = own as u16;
-        }
-    }
-
-    pub(super) fn save(&mut self) {
-        self.saved.push(self.sum);
-    }
-
-    pub(super) fn restore(&mut self) {
-        self.sum = self.saved.pop().expect("one for each open move");
-    }
-
-    /// Note what is on a square again. [`Self::restore`] takes care of the sum.
-    pub(super) fn put_back(&mut self, at: Position, piece: Option<&Piece>) {
-        self.entries[at.to_index()] = piece.map_or(EMPTY, key) as u16;
+            .sum()
     }
 }

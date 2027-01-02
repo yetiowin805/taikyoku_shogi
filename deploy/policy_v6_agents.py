@@ -16,7 +16,7 @@ any policy agent, including one of this roster.
 benchmarks/tree_blowups_20270101. It applies to any policy agent, including one of this roster.
 --combine adds one tested setting and can be repeated. It skips those the parent already has.
 soldier is the Chariot Soldier part of --price, which combines better without the Shitennou part,
-see benchmarks/combinations_20270101. open-lines credits open lines and Great Generals further forward,
+see benchmarks/combinations_20270101. open-lines credits open lines,
 from benchmarks/missed_weaknesses_20270101. Its parent is a walk40_p10 agent, such as any policy_v7 one.
 --formation credits an intact front line and halves the walking credit, from
 benchmarks/development_denial_20261231. Its parent already has both ready credits.
@@ -50,8 +50,8 @@ READY = {
 
 READY_PROMOTIONS = {"mine": 0.5, "his": 0.3}
 COMBINABLE = ("captures", "promotions", "soldier", "formation", "recheck", "safe-promotions", "open-lines")
-# Points for each open square forward, sideways and backward, and for a Great General by rank.
-OPEN_LINES = {"light": [1.2, 0.5, 0], "medium": [0.8, 0.3, 0], "general_rank": 4}
+# Points for each open square forward, sideways and backward. Credit for a Great General by rank added nothing.
+OPEN_LINES = {"light": [1.2, 0.5, 0], "medium": [0.8, 0.3, 0], "general_rank": 0}
 FORMATION = {"light_front": 30, "medium_front": 15, "medium_next": 12, "walk_cut": 0.5}
 
 
