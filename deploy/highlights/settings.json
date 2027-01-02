@@ -1,0 +1,15 @@
+{
+  "delivery": "local",
+  "timezone": "America/Los_Angeles",
+  "hours": [9,12,15,18,21],
+  "weekly": "Sun 18",
+  "elo_change": 75,
+  "upset_gap": 200,
+  "ntfy_url": "",
+  "smtp_host": "",
+  "smtp_ssl_port": 465,
+  "sender": "",
+  "recipient": "",
+  "smtp_user": "",
+  "smtp_password": ""
+}
