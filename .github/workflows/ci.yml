@@ -5,7 +5,7 @@ on:
     paths-ignore:
       - '**/*.md'
   push:
-    branches: [main]
+    branches: [main, 'codex/engine-batch-*']
     paths-ignore:
       - '**/*.md'
   workflow_dispatch:
@@ -33,6 +33,11 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --all-features -- -D warnings
       - run: cargo test --no-fail-fast
+      - name: Freeze the pre-experiment engine
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/codex/engine-batch-')
+        run: |
+          parent=$(git rev-parse HEAD^)
+          ./deploy/freeze_history.sh --id "LOGIC_PRE_AUTO_${parent:0:12}"
 
   # Run this workflow by hand to get release builds of the scheduler tools.
   scheduler-tools:
