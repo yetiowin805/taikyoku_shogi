@@ -20,7 +20,7 @@ pub struct PhaseTable {
     cells: [Arc<Vec<i32>>; 2],
 }
 
-fn late(board: &Board) -> f32 {
+pub(super) fn late(board: &Board) -> f32 {
     let pieces =
         board.pieces_by_color(Color::Black).len() + board.pieces_by_color(Color::White).len();
     ((700. - pieces as f32) / 500.).clamp(0., 1.)

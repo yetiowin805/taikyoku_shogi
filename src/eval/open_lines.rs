@@ -158,7 +158,7 @@ mod tests {
         let table = w.open_lines.as_ref().unwrap().table().unwrap();
         let mut state = GameState::new();
         state.setup_initial_position();
-        state.prepare_search(large_victim_kinds(&w), Some(table.clone()));
+        state.prepare_search(large_victim_kinds(&w), Some(table.clone()), None);
         let fresh = |s: &GameState| {
             let mut board = s.get_board().clone();
             board.track_open_lines(None);

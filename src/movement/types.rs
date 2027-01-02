@@ -6,7 +6,7 @@ const PIECE_TYPE_SET_WORDS: usize = PieceType::COUNT.div_ceil(64);
 /// Capturing-ray blocker membership. Replaces `HashSet<PieceType>` on the
 /// per-square path check. `Debug` stays set-shaped so nested two-step NNUE
 /// feature names keep the empty-set text `{}`.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct PieceTypeSet {
     bits: [u64; PIECE_TYPE_SET_WORDS],
 }

@@ -3,6 +3,7 @@
 pub mod formation;
 pub mod open_lines;
 pub mod phase_table;
+pub mod piece_facts;
 pub mod ready_promotion;
 pub mod royal_probes;
 pub mod shitennou_price;
@@ -1069,6 +1070,10 @@ pub struct EvalWeights {
     /// Policy v5.1: network scale and piece-square tables.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub phase_table: Option<phase_table::PhaseTable>,
+    /// Experiment `neural_evaluator_20270101`: learned points for pieces that can move or are
+    /// attacked. Needs phase tables.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub piece_facts: Option<piece_facts::PieceFacts>,
     /// Experiment `generals_20261231`: credit for captures that are ready where the search stops.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ready_capture: Option<crate::search::ready_capture::ReadyCapture>,
@@ -1409,6 +1414,7 @@ impl EvalWeights {
             v9: None,
             v10: None,
             phase_table: None,
+            piece_facts: None,
             ready_capture: None,
             ready_promotion: None,
             formation: None,
@@ -1553,6 +1559,9 @@ impl EvalCheckpoint {
                 return Err("phase tables require a v10 policy parent".into());
             }
             l.load(path.as_ref())?;
+        }
+        if let Some(facts) = cp.weights.piece_facts.as_mut() {
+            facts.load(path.as_ref(), cp.weights.phase_table.as_ref())?;
         }
         if let Some(price) = cp.weights.shitennou_price {
             if cp.weights.v10.is_none() {
@@ -1785,6 +1794,7 @@ pub fn evaluate_with_ply(state: &GameState, weights: &EvalWeights, ply: usize) -
             .round() as i32;
         return ((if stm == Color::Black { v } else { -v })
             + phase_table.to_move(state.get_board())
+            + weights.piece_facts.as_ref().map_or(0, |f| f.score(state))
             + ready_promotions(state, weights))
         .clamp(-weights.mate_score / 2, weights.mate_score / 2);
     }

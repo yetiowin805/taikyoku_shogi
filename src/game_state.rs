@@ -663,10 +663,12 @@ impl GameState {
         &mut self,
         victims: crate::board::VictimKinds,
         lines: Option<std::sync::Arc<crate::board::open_lines::Table>>,
+        facts: Option<std::sync::Arc<crate::board::facts::Table>>,
     ) {
         self.board.prepare_search_cache();
         self.board.track_large_victims(victims);
         self.board.track_open_lines(lines);
+        self.board.track_facts(facts);
         self.prepare_search_repetition();
     }
 

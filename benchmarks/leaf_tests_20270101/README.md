@@ -107,6 +107,20 @@ Only about a third of searched moves ever lead to a scored position, and a gener
 - **Time is not confirmed.** That day the machine's speed swung by 10% or more between runs, even for the agent without the term. Two timings of release builds gave ×1.019 and ×0.992 for the agent with the term.
 - **Correctness:** in real searches at depth 3, the count matched a fresh one at every one of more than 350,000 scored positions.
 
+## Later: each piece's mobility and attackers, as a setting
+
+`piece_facts` adds learned points for whether each piece can move and whether an enemy that just steps or slides attacks it. It is off by default and needs phase tables with net 0. The learned points come from the neural evaluator study, which also played the matches.
+
+| Version | Cost | Against the same learned table without the facts |
+|---|---|---|
+| Updated at every board edit | about 20% more time | 51.1% ± 3.3, 40 pairs at 300 ms |
+| Updated only when a position is scored | 5.0% more instructions | 61.2% ± 2.1, 80 pairs at 300 ms |
+
+- **Why waiting works:** only about a third of searched moves lead to a score, and a sweep then counts as one change. Over 59 positions at depth 3, about 1.5 million squares are updated instead of 9.7 million.
+- **Correctness:** before this became a setting, every one of more than 400,000 scored positions in real searches matched a fresh count. The setting itself gives the same moves, scores and node counts as the build that won the match, at 59 of 59 positions at depth 3.
+- **A mistake on the way:** the 51.1% match used a version in which a fix cost some extra time. The first version of all counted a general as able to move when its only step was onto a neighbor that it may not take. No match used that one.
+- **Cost method:** callgrind, 6 positions at depth 3, with a file of zeros so that the search is the same.
+
 ## What to do next
 
 1. Merge this. It changes no moves at a given depth.

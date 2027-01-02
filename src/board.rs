@@ -3,7 +3,9 @@ use crate::piece::{Color, Piece};
 use crate::position::Position;
 use crate::tengu_attack;
 
+pub(crate) mod facts;
 mod lines;
+mod on_score;
 pub(crate) mod open_lines;
 mod search_cache;
 pub(crate) use search_cache::{KnownCaptures, SquareSet};
@@ -82,7 +84,8 @@ pub struct Board {
     white_pieces: Vec<Piece>, // Fast iteration over white pieces
     edits: Vec<Edit>,        // since the first open search move
     open_moves: u32,         // search moves made and not yet taken back
-    open_lines: open_lines::Kept, // kept only for a search that scores them
+    facts: on_score::Kept<facts::Facts>, // these two only for a search that scores them
+    open_lines: on_score::Kept<open_lines::Count>,
 }
 
 impl Default for Board {
@@ -124,7 +127,8 @@ impl Board {
             white_pieces: Vec::new(),
             edits: Vec::new(),
             open_moves: 0,
-            open_lines: open_lines::Kept::default(),
+            open_lines: Default::default(),
+            facts: Default::default(),
         }
     }
 
@@ -382,6 +386,7 @@ impl Board {
             self.edits.push(edit);
         } else {
             self.open_lines.spoil();
+            self.facts.spoil();
         }
     }
 
@@ -397,9 +402,11 @@ impl Board {
     pub(crate) fn take_back(&mut self, mark: usize) {
         let still_open = self.open_moves - 1;
         self.open_moves = 0;
-        // The edits below are not recorded, and must not spoil the count.
+        // The edits below are not recorded, and must not spoil what is kept.
         let mut count = std::mem::take(&mut self.open_lines);
         count.take_back(mark);
+        let mut facts = std::mem::take(&mut self.facts);
+        facts.take_back(mark);
         while self.edits.len() > mark {
             match self.edits.pop().expect("length was checked") {
                 Edit::Placed(position) => {
@@ -423,6 +430,7 @@ impl Board {
         }
         self.open_moves = still_open;
         self.open_lines = count;
+        self.facts = facts;
     }
 
     /// Check if a position is attacked by pieces of a given color
@@ -543,6 +551,7 @@ impl Clone for Board {
             edits: self.edits.clone(),
             open_moves: self.open_moves,
             open_lines: self.open_lines.clone(),
+            facts: self.facts.clone(),
         }
     }
 }

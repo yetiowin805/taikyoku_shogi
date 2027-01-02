@@ -194,7 +194,7 @@ fn reach_table() -> &'static [Reach] {
 }
 
 /// Reach of a line mover, or `None` if the piece needs an individual probe.
-fn line_reach(piece: &Piece) -> Reach {
+pub(super) fn line_reach(piece: &Piece) -> Reach {
     // The Whale is the one type whose moves also depend on its original piece.
     if piece.piece_type == PieceType::Whale && piece.base_piece_type.is_some() {
         return None;
