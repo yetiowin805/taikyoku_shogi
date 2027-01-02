@@ -20,6 +20,9 @@ that the next check would miss by more than an hour, schedule one extra check 15
 3. Read the PRs changed since the last cycle and the open investigations.
 4. Update this file. If a belief, a priority or a recommendation changed, update the open program PR or open a new one. Otherwise stop.
 
+**Claude usage.** Ken's limit, 2 January 2027: keep at least 2% of the weekly allowance for each day left until it resets. Close to that line, start or restart no
+investigations and keep checks minimal. Ken also suggested a cheaper model. We have not found a way to read the figure, so ask when it matters.
+
 **Merging.** Ken decided on 2 January 2027 that research merges its own safe PRs: only reports, speedups with identical play and settings that are
 off by default, once checks pass. Anything else waits for Ken. Tournament infrastructure, game rules and launching agents stay off limits.
 
