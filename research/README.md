@@ -2,6 +2,9 @@
 
 [**The research program**](PROGRAM.md) holds current priorities, predictions, failed ideas and what the tournament says. Start there.
 
+[How good are safe promotions?](../benchmarks/safe_promotions_20270102/README.md) A small, real gain: 51.9% ± 0.5 over 504 games of 80 plies, at a quarter
+second to three seconds a move. It does not grow with time, and the 14–3–4 start in the tournament became 15–5–10. Filtering losing captures in the same way gained nothing.
+
 [Policy v7 research kit](../benchmarks/policy_seven_20270101/README.md) · [Four coordinated investigations](../benchmarks/policy_seven_20270101/BRIEF.md). Start here for the newer games, controls and the safe-promotions comparison.
 
 The [archive](archive/README.md) preserves
