@@ -121,6 +121,21 @@ Only about a third of searched moves ever lead to a scored position, and a gener
 - **A mistake on the way:** the 51.1% match used a version in which a fix cost some extra time. The first version of all counted a general as able to move when its only step was onto a neighbor that it may not take. No match used that one.
 - **Cost method:** callgrind, 6 positions at depth 3, with a file of zeros so that the search is the same.
 
+### Negative result: counting attackers that jump or sweep
+
+`piece_facts` counts only attackers that step or slide. A prototype counts every attacker. It costs much more, and a table trained with such attackers predicts no better, so I dropped it.
+
+| | Merged setting | Every attacker |
+|---|---|---|
+| Instructions, against no facts | ×1.05 | ×1.39 |
+| Error removed 90 plies ahead, three sources of games | 6.3%, 6.8%, 5.9% | 6.0%, 7.0%, 6.1% |
+| Error removed 30 plies ahead | 9.1%, 12.7%, 10.5% | 9.0%, 12.9%, 10.6% |
+
+- **Limits:** this is a result on prediction, with errors of about ±1 point, and not on play. No match was played. The neural evaluator study did the training and counted legal moves, while the prototype counts moves before royal safety.
+- **How the prototype works:** it runs the move generator for each of these pieces, records the squares that it reads, and runs it again only when one of them changes. That is fewer than 3 pieces per scored position, and it matched a recount through random games and undos.
+- **Where the cost is:** Hook Movers, Tengus and Lions take over half of the extra time. Special code for them might halve it.
+- **To try it again:** apply `all_attackers.patch.xz` to `a212c50` and add `"wide": true` to `piece_facts`. It would need a reason to expect more from these attackers, such as a model that sees which piece attacks.
+
 ## What to do next
 
 1. Merge this. It changes no moves at a given depth.
