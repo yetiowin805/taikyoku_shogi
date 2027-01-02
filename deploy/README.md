@@ -1027,3 +1027,62 @@ The following widths count neural picks only.
   and Reply20H gives that side 20 neural picks. Phase60H raises the
   minimum width from ten towards 100 as the board falls from 320 to
   160 pieces, then switches to ordering only at 160 or fewer.
+
+### Adaptive standings email (optional)
+
+For Gmail, follow the [setup and test guide](GMAIL_DIGEST.md).
+
+The timer checks every two hours. After the first email, send only when
+someone joins SCC1, the SCC1 leader changes, an agent in either SCC1 top ten
+moves at least 100 Elo in either direction, or 24 hours pass. Compare raw
+ratings with the last successful msmtp submission. Skips and failures keep
+that baseline. A daily reminder can report zero games. A new run directory
+or rollback resets interval results only after a trigger fires. Use one private checkpoint per timer.
+
+SCC1 is component index zero in the published report. Directed wins give
+the agents above it by transitive reachability. Components outside its weak
+group are summarized by size. The three highest rated published generation
+representatives come from the full roster. Generations in the SCC1 top five
+get inclusive P20, P40, P60 and P80 cuts across their rated members.
+
+Results include every pairing with a newly finished slot, capped at 100 by
+combined current Elo. W/D/L is from the left agent's perspective in slot
+order. Asterisks mark new results. The first upgrade from a single-component
+count-only checkpoint estimates recent slots by game file modification time.
+An old multi-component checkpoint lacks membership and waits for the daily check.
+
+Committed pending legs come first. The matching scheduler preview or active
+policy preview-v1 command projects subsequent claims on the same state copy.
+New results can change the order. The four-hour estimate repeats the source
+mix of completions in the last four hours, approximated from the latest 1,024
+completed slot files. Missing or retimed files and changes in clock or worker
+capacity can skew the estimate. Neither forecast alters live scheduling.
+
+Preview on the coordinator without sending or saving state:
+
+```sh
+cd /opt/taikyoku_shogi
+. /etc/taikyoku/coordinator.env
+nice -n 19 python3 deploy/tourney_digest.py "$RUN_DIR"
+```
+
+Install msmtp and configure a TLS-enabled relay for the service account
+(root by default, matching the coordinator). Keep SMTP credentials outside
+the repo in a restricted msmtp config or credential helper. Verify NOTIFY_TO
+in /etc/taikyoku/notify.env before enabling. Optionally set MSMTP_ACCOUNT
+(default: default) and DIGEST_FROM (the relay's verified sender) there.
+The service calls msmtp directly because notify.sh masks failures and can
+also send push notifications. A successful submission does not guarantee
+inbox delivery. Check the service journal for errors.
+
+```sh
+sudo cp deploy/systemd/taikyoku-tourney-digest.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now taikyoku-tourney-digest.timer
+```
+
+Default hours are 08:00 through 22:00 Pacific every two hours, with no
+missed-run catch-up. To customize, use systemctl edit on the timer.
+Under [Timer], clear OnCalendar= and add a second line such as
+`OnCalendar=*-*-* 09,12,15,18,21:00:00 America/Los_Angeles`.
+Restart the timer after editing. This timer is independent of the daily digest.

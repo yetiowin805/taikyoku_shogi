@@ -1,0 +1,17 @@
+[Unit]
+Description=Taikyoku adaptive tournament email
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/taikyoku_shogi
+EnvironmentFile=/etc/taikyoku/coordinator.env
+EnvironmentFile=/etc/taikyoku/notify.env
+StateDirectory=taikyoku-digest
+ExecStart=/usr/bin/python3 deploy/tourney_digest.py ${RUN_DIR} --send
+Nice=19
+CPUQuota=50%
+TimeoutStartSec=3min
+NoNewPrivileges=true
+ProtectSystem=strict
+PrivateTmp=true
