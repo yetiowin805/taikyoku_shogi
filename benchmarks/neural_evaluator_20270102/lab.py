@@ -280,15 +280,23 @@ def tie(name, tabs):
 
 
 def fold(name, tabs):
-    """Save a tied table as points for each piece key, region and phase, with the points for the move last."""
+    """Save a tied table as points for each piece key, region and phase, with the points for the move last.
+
+    The facts go to NAME.i16, as the engine's piece_facts reads them: stuck, free, stuck and attacked, free and attacked.
+    """
     flat = np.fromfile(f"{name}.tab", np.float32).reshape(-1, WIDTH)[:, 62:] * UNIT
-    assert tabs == "kr"
+    assert tabs in ("kr", "krs")
     kind = flat[: SLOTS * 2].reshape(SLOTS, 2, 1, 2)[:, 0]
-    region = flat[SLOTS * 2 :].reshape(SLOTS, 2, 144, 2)[:, 0]
+    region = flat[SLOTS * 2 : SLOTS * 2 * 145].reshape(SLOTS, 2, 144, 2)[:, 0]
     points = (kind + region)[same_pieces()[: KINDS * 2]]
     tempo = np.fromfile(f"{name}.net", np.float32)[-2:] * UNIT
     data = np.concatenate([points.ravel(), tempo]).astype(np.float32).tobytes()
     Path(f"{name}.f32.xz").write_bytes(lzma.compress(data))
+    Path(f"{name}.i16").unlink(missing_ok=True)
+    if "s" in tabs:  # merged as in FLAGS["yesno"]
+        facts = flat[SLOTS * 2 * 145 :].reshape(SLOTS, 2, 16, 2)[:, 0, [0, 3, 1, 4]][same_pieces()[: KINDS * 2]] * 16
+        assert np.abs(facts).max() < 32767
+        facts.round().astype(np.int16).tofile(f"{name}.i16")
 
 
 def deploy(name):
@@ -299,7 +307,21 @@ def deploy(name):
     learned_table_agents.LEARNED = Path(f"{name}.f32.xz").resolve()
     out = learned_table_agents.learned_model(Path("base.json").resolve(), PARENT, Path.cwd())
     out["name"] = name
+    facts = Path(f"{name}.i16").resolve()
+    if facts.exists():
+        out["weights"]["phase_table"]["facts"] = str(facts)  # the lab engine's setting, before #417
     Path(f"{name}.json").write_text(json.dumps(out))
+
+
+def draw(y, boards, tournament, quota):
+    """Keep about so many training boards from self-play and from tournament games, by whole games."""
+    rng = np.random.default_rng(3)
+    for part, most in zip((~tournament, tournament), quota, strict=True):
+        rows = np.flatnonzero(part & ~np.isnan(y))
+        games, i = np.unique(boards.game[rows], return_inverse=True)
+        place = rng.permutation(len(games))
+        total = np.cumsum(np.bincount(place[i], minlength=len(games)))
+        y[rows[total[place[i]] > most]] = np.nan
 
 
 # ---- commands ----
@@ -323,6 +345,8 @@ def train(args):
     b = Boards(args.files, args.flags)
     y = b.target(args.mix)
     y[~b.usable | b.test] = np.nan
+    if args.quota:
+        draw(y, b, b.file == len(args.files) - 1, args.quota)
     tabs = args.tabs + ("s" if args.flags_used else "")
     guess = fit(y, args.name, tabs=tabs, w=args.hidden, ep=args.epochs, lr=args.rate, wd=0.02, th=2, save=1)
     print(args.name, int((~np.isnan(y)).sum()), "boards. Percent of error removed, by plies ahead:")
@@ -421,6 +445,7 @@ def main():
     c.add_argument("--hidden", type=int, default=0, help="0 for the plain table, 30 for the network")
     c.add_argument("--flags", choices=FLAGS, help="add the attack and mobility facts, merged this way")
     c.add_argument("--fold", action="store_true", help="write a plain table as phase table files for today's engine")
+    c.add_argument("--quota", type=int, nargs=2, help="boards from self-play and from the last file, tournament games")
     c.add_argument("--epochs", type=int, default=3)
     c.add_argument("--rate", type=float, default=0.002)
     command(predict, "file")
