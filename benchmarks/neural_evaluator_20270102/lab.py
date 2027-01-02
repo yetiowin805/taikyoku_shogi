@@ -81,7 +81,7 @@ def read(path):
         "board": np.array(boards),
         "offsets": np.concatenate([[0], np.cumsum([n for _, n in spans])]),
         "pieces": np.concatenate([raw[a : a + n] for a, n in spans]),
-        "facts": np.concatenate([raw[a + n : a + 2 * n] for a, n in spans]).view(np.uint8).reshape(-1, 4),
+        "facts": np.concatenate([raw[a + n : a + 2 * n] for a, n in spans]),
     }
 
 
@@ -116,9 +116,19 @@ def same_pieces():
     return keys
 
 
+def states(facts, flags, step=10**7):
+    """The state of every piece, in steps because the boards of a round barely fit in memory."""
+    merge, out = np.array(FLAGS[flags], np.uint8), np.empty(len(facts), np.uint8)
+    for a in range(0, len(facts), step):
+        moves, takers, cheapest = facts[a : a + step].view(np.uint8).reshape(-1, 4)[:, :3].T
+        danger = np.where(takers == 0, 0, np.where(cheapest < 96, 1, 2))  # 96 stands for 64 points
+        out[a : a + step] = merge[np.digitize(moves, [1, 4, 12]) * 3 + danger]
+    return out
+
+
 class Boards:
     def __init__(self, files, flags="all"):
-        parts = []
+        parts, keys = [], same_pieces().astype(np.uint32)
         for g, spec in enumerate(files):
             d = read(spec.split("@")[0])
             b = d["board"]
@@ -133,8 +143,8 @@ class Boards:
                 "late": ((700.0 - count) / 500.0).clip(0, 1).astype(np.float32),
                 "file": np.full(len(b), g),
                 "count": count,
-                "pieces": d["pieces"],
-                "facts": d["facts"],
+                "pieces": (d["pieces"] & 4095) | (keys[d["pieces"] >> 12] << 12),
+                "state": states(d.pop("facts"), flags),
             }
             one |= {f"later{h}": v for h, v in later_scores(d).items()}
             parts.append(one)
@@ -142,11 +152,6 @@ class Boards:
             setattr(self, name, np.concatenate([p.pop(name) for p in parts]))
         self.offsets = np.concatenate([[0], np.cumsum(self.count)])
         self.sign = (self.black * 2 - 1).astype(np.float32)
-        key = same_pieces()[self.pieces >> 12].astype(np.uint32)
-        self.pieces = (self.pieces & 4095) | (key << 12)
-        moves, takers, cheapest = self.facts[:, 0], self.facts[:, 1], self.facts[:, 2]
-        danger = np.where(takers == 0, 0, np.where(cheapest < 96, 1, 2))  # 96 stands for 64 points
-        self.state = np.array(FLAGS[flags], np.uint8)[np.digitize(moves, [1, 4, 12]) * 3 + danger]
         self.test = self.group * 2654435761 % 2**32 % 5 == 0
         self.write()
         for g, spec in enumerate(files):
