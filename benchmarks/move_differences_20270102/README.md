@@ -6,12 +6,12 @@
 
 **It works at depth 2 and fades at one second. Do not enter it.** A correction learned this way scored 58.4% ± 1.9 at equal depth 2, but
 only **52.3% ± 2.1** at one second a move on holdout starts. The table learned from *later* scores kept its gain there
-([59.7% ± 3.3](../neural_evaluator_20270102/README.md)), so that is the target to keep.
+([59.7% ± 3.3](../neural_evaluator_20270102/README.md)), so that is the target to keep. The two matches used different starts.
 
 - **Cheap data.** Half a core-hour of depth 2 searches on 6,089 recorded boards gave a correction that scored **58.4% ± 1.9** at equal depth 2.
   The same labeling time spent on later scores in self-play, the target of the neural evaluator study, gave 53.0% ± 2.2. That study's full table, from
   about 14 times the data, scored 57.0% ± 1.9 on the same starts.
-- **It fades.** The labels know one ply more than the score does. A search that is already about 4.8 plies deep finds most of that by itself. This is my reading, not a
+- **It fades.** The labels look only two plies further than the score, plus captures. A search that is already about 4.8 plies deep finds most of that by itself. This is my reading, not a
   separate test.
 - **It stops early.** A second round, labeled by the improved agent, scored 50.0% ± 1.5 against the first. On top of the study's full table the
   correction scored 52.6% ± 1.8 against that table. It is not a learning cycle of its own.
@@ -70,7 +70,7 @@ yet at depth 2 the score plays better when it values one less. Worth and the bes
 ## Limits
 
 - One parent, one family of agents. No agents without phase tables can use it.
-- Labels look one depth further than the leaf. They cannot teach plans.
+- Labels look two plies past the move. They cannot teach plans.
 - All starts are level middlegames (ply 50 to 240) from recorded games.
 
 ## Reproduce
