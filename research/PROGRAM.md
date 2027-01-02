@@ -23,6 +23,9 @@ that the next check would miss by more than an hour, schedule one extra check 15
 **Merging.** Ken decided on 2 January 2027 that research merges its own safe PRs: only reports, speedups with identical play and settings that are
 off by default, once checks pass. Anything else waits for Ken. Tournament infrastructure, game rules and launching agents stay off limits.
 
+**The feed.** It is now #408, an open draft, after merging #403 stopped the publisher. Never merge or close it. Its index lists every result, but from the second batch
+on only up to 12 games have moves, and those are picked partly for upsets. Use the index for win rates, and replays only to study moves.
+
 **Engine updates.** Ken confirmed on 2 January 2027 that the development agent can update the tournament engine. Code on main is then enough for a
 recommendation, but **an older engine silently ignores a new top-level weight**, such as `formation` or `open_lines`, and plays the agent as its parent under a new
 name. `--validate-model` passes too. Say so in each such recommendation, with this test: a copy of the model with `"open_lines": {"bogus": 1}` must be refused.
