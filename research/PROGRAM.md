@@ -19,6 +19,11 @@ Last updated 2 January 2027, after feed batch `1798848202` (22,839 games).
 **Merging.** Ken decided on 2 January 2027 that research merges its own safe PRs: only reports, speedups with identical play and settings that are
 off by default, once checks pass. Anything else waits for Ken. Tournament infrastructure, game rules and launching agents stay off limits.
 
+**Engine updates.** Ken confirmed on 2 January 2027 that the development agent can update the tournament engine. Code on main is then enough for a
+recommendation, but **an older engine silently ignores a new top-level weight**, such as `formation` or `open_lines`, and plays the agent as its parent under a new
+name. `--validate-model` passes too. Say so in each such recommendation, with this test: a copy of the model with `"open_lines": {"bogus": 1}` must be refused.
+The sign of an update is a new live engine digest in `feed.py`. It was `f9d8a7a2` when this was written, which predates #402.
+
 **Rules learned the hard way**
 
 - Early leads shrink. Q looked like 14–3–4 and then went 1–2–6. Open lines went from 68% to 62% in one match. Fix the length of a match before it starts.
@@ -74,7 +79,7 @@ Bigger bets, in order. Each waits for a cheap answer first.
 | S12NoP and FormNoP score below S12 and Form | #397 | Siblings, 40 games | Level | No sibling games |
 | E is level | #397 | Level | 45% or less, or 55% or more, over 40 games | 1 of 2 points |
 | Dropping the soldier price costs little | #397 | S12NoCS level with S12 | S12NoCS clearly below | No sibling games |
-| Open lines beat their parent at 60 s + 1 s | #402 | 58% or more over 100 games | 52% or less over 100 | Not entered |
+| Open lines beat their parent at 60 s + 1 s | #402 | 58% or more over 100 games | 52% or less over 100 | Not entered. First check that the engine includes #402 |
 | The #399 engine searches deeper in live games | #399 | Same agents, deeper under the new digest | Equal depth | Digest `f9d8a7a2` has 7 games. Its 6 to 9 Elo is too small to see |
 
 ## What we believe

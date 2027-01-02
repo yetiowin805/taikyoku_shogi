@@ -165,6 +165,8 @@ def main():
         games.update((g["slot"], g) for g in feed(args.since))
         latest = json.loads(show("latest.json"))
         print(f"Feed: batch {latest['batch']}, {latest['completed']:,} games, next about {latest['estimated_utc']}")
+        engines = collections.Counter(g["black_engine"][:8] for g in feed(args.since))
+        print(f"Live engine {latest['engine'][:8]}. Games in the feed by engine: {dict(engines)}")
     model_facts = {
         name: facts(model)
         for name, model in kit.settings(include_update=True).items()
