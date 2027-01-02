@@ -77,6 +77,22 @@ Undoing a move costs about the same again, unless the old flags are saved. For c
 - **It fits only if it replaces something.** Updated at every node, the flags would roughly double the cost of a node. Used only at leaves, in place of the ready tests, they might pay.
   I guess 4 to 6 µs is reachable with more work on the special movers.
 
+## Later: a cheaper count for open lines
+
+The [open lines term](../missed_weaknesses_20270101/README.md) keeps a running count of the squares that each piece can slide to. Its update is now about 3 to 4% of search time cheaper, with identical play.
+
+| Agent | Time at depth 4, 59 positions | Move, score and node counts |
+|---|---|---|
+| `pol7_FERTM_Ready_S12Q` + open lines | ×0.959 ± 0.002 | identical at all 59 |
+| `pol7_BEDT_Light_Form` + open lines | ×0.970 ± 0.002 | identical at all 59 |
+| `pol7_FERTM_Ready_S12Q`, without the term | ×0.984 ± 0.002 | identical at all 59 |
+
+Base is `edec47a`, with release builds for the local processor. Each time is the faster of two passes, with the two builds swapping cores. The ± is one standard error over positions.
+
+- **What helped:** a small list of which table entry is on each square, points kept as one Black-minus-White sum, and a blocker search without branches. The blocker search also serves attack tests, so agents without the term gain too.
+- **Where the time goes:** a move updates the count about 8 times on average, because a general's sweep updates it for each piece removed.
+- **What did not pay:** remembering the effect of lifting a piece for its sibling moves. It answered 80% of first lifts, but those are only a tenth of all updates.
+
 ## What to do next
 
 1. Merge this. It changes no moves at a given depth.
