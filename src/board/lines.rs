@@ -17,7 +17,7 @@ use std::sync::OnceLock;
 
 const SIDE: usize = 36;
 /// Square index change for one step, in [`Direction::ALL`] order.
-const STEP: [i32; 8] = [36, 37, 1, -35, -36, -37, -1, 35];
+pub(super) const STEP: [i32; 8] = [36, 37, 1, -35, -36, -37, -1, 35];
 
 #[derive(Clone)]
 pub(super) struct Lines {
@@ -56,7 +56,7 @@ impl Lines {
     /// Distance to the first occupied square in each direction, in
     /// [`Direction::ALL`] order. Zero when the ray is empty up to the edge.
     #[inline]
-    fn blockers(&self, pos: Position) -> [u8; 8] {
+    pub(super) fn blockers(&self, pos: Position) -> [u8; 8] {
         let (file, rank) = (usize::from(pos.file()), usize::from(pos.rank()));
         let scan = |word, bit| {
             (
