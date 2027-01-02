@@ -166,18 +166,23 @@ mod tests {
         };
         let before = state.get_board().open_line_points(table);
         assert_eq!(before, fresh(&state));
-        let mut changed = 0;
+        let (mut tried, mut changed) = (0, 0);
         for mv in state.generate_legal_moves() {
             // Sweeps clear several squares, and a second move follows each first one.
             let undo = state.make_move_for_search_with_weights(mv, &w).unwrap();
-            let middle = state.get_board().open_line_points(table);
-            assert_eq!(middle, fresh(&state));
-            changed += usize::from(middle != before);
+            // Without this, one update has to cover both moves.
+            tried += 1;
+            if tried % 2 == 0 {
+                let middle = state.get_board().open_line_points(table);
+                assert_eq!(middle, fresh(&state));
+                changed += usize::from(middle != before);
+            }
             let replies = state.generate_legal_moves();
-            let reply = replies[changed * 37 % replies.len()].clone();
+            let reply = replies[tried * 37 % replies.len()].clone();
             let second = state.make_move_for_search_with_weights(reply, &w).unwrap();
             assert_eq!(state.get_board().open_line_points(table), fresh(&state));
             state.unmake_move_for_search(second);
+            assert_eq!(state.get_board().open_line_points(table), fresh(&state));
             state.unmake_move_for_search(undo);
             assert_eq!(state.get_board().open_line_points(table), before);
         }

@@ -82,7 +82,7 @@ pub struct Board {
     white_pieces: Vec<Piece>, // Fast iteration over white pieces
     edits: Vec<Edit>,        // since the first open search move
     open_moves: u32,         // search moves made and not yet taken back
-    open_lines: Option<open_lines::Count>, // kept only for a search that scores them
+    open_lines: open_lines::Kept, // kept only for a search that scores them
 }
 
 impl Default for Board {
@@ -124,7 +124,7 @@ impl Board {
             white_pieces: Vec::new(),
             edits: Vec::new(),
             open_moves: 0,
-            open_lines: None,
+            open_lines: open_lines::Kept::default(),
         }
     }
 
@@ -239,13 +239,11 @@ impl Board {
         list.push(piece);
         self.squares[index] = Some(piece);
         self.update_change(index);
-        self.count_open_lines(&piece, 1);
         self.record(Edit::Placed(piece.position));
     }
 
     /// Constant-time removal. Deliberately changes traversal order after captures.
     fn remove_from_list(&mut self, piece: Piece) {
-        self.count_open_lines(&piece, -1);
         let list = match piece.color {
             Color::Black => &mut self.black_pieces,
             Color::White => &mut self.white_pieces,
@@ -338,7 +336,6 @@ impl Board {
         }
         let mut piece = self.get_piece(from)?;
         let captured = self.remove_piece(to);
-        self.count_open_lines(&piece, -1);
         let index = self.piece_slots[from.to_index()] as usize;
         let list = match piece.color {
             Color::Black => &mut self.black_pieces,
@@ -376,7 +373,6 @@ impl Board {
         }
         self.lines.set(from, false);
         self.lines.set(to, true);
-        self.count_open_lines(&piece, 1);
         self.record(Edit::Moved { from, to });
         captured
     }
@@ -384,15 +380,14 @@ impl Board {
     fn record(&mut self, edit: Edit) {
         if self.open_moves > 0 {
             self.edits.push(edit);
+        } else {
+            self.open_lines.spoil();
         }
     }
 
     /// Start recording a search move. [`Self::take_back`] needs the result.
     pub(crate) fn open_move(&mut self) -> usize {
         self.open_moves += 1;
-        if let Some(count) = &mut self.open_lines {
-            count.save();
-        }
         self.edits.len()
     }
 
@@ -402,27 +397,19 @@ impl Board {
     pub(crate) fn take_back(&mut self, mark: usize) {
         let still_open = self.open_moves - 1;
         self.open_moves = 0;
-        let mut count = self.open_lines.take();
+        // The edits below are not recorded, and must not spoil the count.
+        let mut count = std::mem::take(&mut self.open_lines);
+        count.take_back(mark);
         while self.edits.len() > mark {
             match self.edits.pop().expect("length was checked") {
                 Edit::Placed(position) => {
                     self.remove_piece(position);
-                    if let Some(count) = &mut count {
-                        count.put_back(position, None);
-                    }
                 }
                 Edit::Moved { from, to } => {
                     self.move_piece(to, from);
-                    if let Some(count) = &mut count {
-                        count.put_back(to, None);
-                        count.put_back(from, self.squares[from.to_index()].as_ref());
-                    }
                 }
                 Edit::Removed(piece, slot) => {
                     self.place_piece(piece);
-                    if let Some(count) = &mut count {
-                        count.put_back(piece.position, Some(&piece));
-                    }
                     let list = match piece.color {
                         Color::Black => &mut self.black_pieces,
                         Color::White => &mut self.white_pieces,
@@ -435,9 +422,6 @@ impl Board {
             }
         }
         self.open_moves = still_open;
-        if let Some(count) = &mut count {
-            count.restore();
-        }
         self.open_lines = count;
     }
 

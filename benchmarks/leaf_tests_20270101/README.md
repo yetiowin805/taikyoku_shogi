@@ -93,6 +93,20 @@ Base is `edec47a`, with release builds for the local processor. Each time is the
 - **Where the time goes:** a move updates the count about 8 times on average, because a general's sweep updates it for each piece removed.
 - **What did not pay:** remembering the effect of lifting a piece for its sibling moves. It answered 80% of first lifts, but those are only a tenth of all updates.
 
+### Later still: count only when a position is scored
+
+Only about a third of searched moves ever lead to a scored position, and a general's sweep changes many squares at once. The count now waits for a score and then handles each changed square once. Play is identical. Base is `865bcba`.
+
+| Agent | Instructions executed | Move, score and node counts |
+|---|---|---|
+| `pol7_FERTM_Ready_S12Q` + open lines | ×0.960 | identical at all 59 positions, depth 3 |
+| `pol7_FERTM_Ready_S12Q`, without the term | ×1.001 | identical at all 59 positions, depth 3 |
+
+- **The term's own cost** falls from 6.5% to 2.1% more instructions than the same agent without it.
+- **How it was measured:** callgrind, release builds, depth 3 from 6 of the 59 positions, model loading included. Instruction counts are not time. In two profiles of each version at depth 4 (builds without link-time optimization), board upkeep fell from 9.9% to 5.9% of the time.
+- **Time is not confirmed.** That day the machine's speed swung by 10% or more between runs, even for the agent without the term. Two timings of release builds gave ×1.019 and ×0.992 for the agent with the term.
+- **Correctness:** in real searches at depth 3, the count matched a fresh one at every one of more than 350,000 scored positions.
+
 ## What to do next
 
 1. Merge this. It changes no moves at a given depth.
