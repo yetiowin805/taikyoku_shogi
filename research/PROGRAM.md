@@ -89,7 +89,8 @@ Bigger bets, in order. Each waits for a cheap answer first.
 
 - **Repeated learning rounds.** Go on while each round beats the last by 3 points or more at equal time. Stop after two that do not. Round three against
   round two: 56.7% ± 4.7 at 1 s over 80 games, 52.2% ± 1.4 at depth 2 (#424), so it passes, barely. More boards of the same kind pay less each round.
-  Next: depth 3 labels on the boards we have. Tournament games and self-play teach about equally per board, so reuse every tournament game with moves.
+  **Paused after round three until live games confirm it** (#426). Each doubling of the boards pays about 2.5 points at depth 2, and nothing cheaper worked.
+  Go on, with twice the data and about 24 core-hours, if agent 1b of #421 scores 55% or more over 40 live games against agent 3. Stop at 50% or less.
 - **Learn which moves to search.** Policies trained on better inputs gained nothing in December, when the evaluator was weaker. Retry with labels from a
   learned evaluator, once priority 3 is settled.
 - **Strategy from agents that disagree.** If successive agents all make the same plans, use [persistent preferences](strategic-discovery.md) to generate other games.
@@ -131,6 +132,7 @@ Do not repeat these without a new reason.
 | Credit for Great Generals further forward, beside open lines | −1.1 ± 2.6 points, 48.5% ± 4.5 alone | [combinations 2](../benchmarks/combinations_20270102/README.md), #410 |
 | Great General price by board density; six weaker context effects | 46.0% ± 2.0; 48.6% ± 2.0 | [piece_context](../benchmarks/piece_context_20270101/README.md) |
 | Training on differences between moves of one board | 58.4% ± 1.9 at depth 2, then 52.3% ± 2.1 at 1 s on holdout. Retry only with depth 3 or 4 labels | #412 |
+| Round four ideas: depth 3 labels; small networks and exact squares; finer piece states; defended or not | 47.8% ± 1.5 at depth 2 for six times the cost; no better prediction; at most half a point | #426 |
 | Attack facts that also count jumping and sweeping attackers | No better prediction, not played | #418 |
 | Hook Mover cheaper late; fuller late values; dearer spare royal | 49.5% ± 3.5; 50.4% ± 4.0; no gain | [royal_values](../benchmarks/royal_values_20270101/README.md) |
 | Full Shitennou price (600 / −300) with ready promotions | 50.6% ± 2.5 | [combinations](../benchmarks/combinations_20270101/README.md) |
@@ -155,6 +157,7 @@ Do not repeat these without a new reason.
 
 ## Log
 
+- **2 January 2027, 13:30 UTC.** Self-learning paused after round three (#426). The feed is over an hour late, still at 23,162 games.
 - **2 January 2027, 13:10 UTC.** The learned table loses full games on BEDT Light. Withdrew agent 7 of #421. Full-length check of agent 1 against 3 due about 15:30 UTC.
 - **2 January 2027, 12:30 UTC.** Round three gained a little (#424). Added it to #421 as agent 1b. No new feed batch.
 - **2 January 2027, 11:10 UTC.** The v7 terms still pay beside everything newer. Keep v7 parents.
