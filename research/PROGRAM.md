@@ -10,6 +10,10 @@ Last updated 2 January 2027, after feed batch `1798848202` (22,839 games).
 
 ## Each cycle
 
+Every four hours from 01:27 UTC, soon after the feed usually publishes. Most are light checks, steps 1 to 3: read the batch and anything the development
+agent opened, merged or launched, and confirm that it fits our recommendations. The 05:27 and 17:27 cycles are full ones. If `latest.json` gives an estimate
+that the next check would miss by more than an hour, schedule one extra check 15 minutes after it.
+
 1. `git fetch origin codex/rolling-research:refs/remotes/origin/codex/rolling-research`, then `python3 research/program/feed.py`.
    If `latest.json` names the batch above, skip to step 3.
 2. Compare the new games with the [predictions](#predictions-to-check). Judge pairs of games, not single ones, and group timed games by engine digest.
