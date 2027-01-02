@@ -42,8 +42,8 @@ The sign of an update is a new live engine digest in `feed.py`. It was `f9d8a7a2
 - Early leads shrink. Q looked like 14–3–4 and then went 1–2–6. Open lines went from 68% to 62% in one match. Fix the length of a match before it starts.
 - Ratings of new agents rest on 2 to 20 games. Do not choose a parent by its rank alone.
 - Do not read rating gaps between generations as strength. At 22,988 games v7 and the three v6 Early agents were tied to all older agents by 24 games, 16 of them
-  against far weaker ones. The Early agents, which should play level with their v6 originals, were rated 217 to 562 above them. The program asked for v7 games against old v6
-  agents on 2 January.
+  against far weaker ones. The Early agents, which should play level with their v6 originals, were rated 217 to 562 above them. Ken does not want
+  games scheduled just to settle this.
 - A result at 100 to 300 ms is a screen. Confirm at 1 s or longer, from holdout starts, with both colors.
 - Facts that predict recorded games often fail when agents are paid for them. Games between altered agents, or boards altered by hand, decide.
 - Judge a learned correction at one second as well as at depth 2. Gains that the search finds by itself fade.
