@@ -239,7 +239,7 @@ mod tests {
             for piece in 0..70 {
                 // The moves must not depend on what was learned before the last few pieces.
                 if piece == 60 {
-                    state.prepare_search(super::super::large_victim_kinds(&weights));
+                    state.prepare_search(super::super::large_victim_kinds(&weights), None);
                 }
                 let at = Position::new(rng.gen_range(10..27), rng.gen_range(10..27)).unwrap();
                 let kinds = crate::eval::ALL_PIECE_TYPES;

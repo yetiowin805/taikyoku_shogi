@@ -1,6 +1,7 @@
 //! Static evaluation and versioned weight checkpoints for the alpha-beta agent.
 
 pub mod formation;
+pub mod open_lines;
 pub mod phase_table;
 pub mod ready_promotion;
 pub mod royal_probes;
@@ -1077,6 +1078,9 @@ pub struct EvalWeights {
     /// Experiment `development_denial_20261231`: credit for the front line, less for walking.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub formation: Option<formation::Formation>,
+    /// Experiment `missed_weaknesses_20270101`: credit for open lines and advanced generals.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub open_lines: Option<open_lines::OpenLines>,
     /// Royal attack study, #373: price a Shitennou by the enemy's royals. v10 agents only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shitennou_price: Option<shitennou_price::ShitennouPrice>,
@@ -1408,6 +1412,7 @@ impl EvalWeights {
             ready_capture: None,
             ready_promotion: None,
             formation: None,
+            open_lines: None,
             shitennou_price: None,
             policy_v1: None,
             v8_hang: None,
@@ -1530,6 +1535,10 @@ impl EvalCheckpoint {
         if let Some(f) = cp.weights.formation {
             f.validate(cp.weights.v10)?;
         }
+        if let Some(mut lines) = cp.weights.open_lines.take() {
+            lines.prepare(cp.weights.v10, |kind| cp.weights.piece_value(kind))?;
+            cp.weights.open_lines = Some(lines);
+        }
         if let Some(r) = cp.weights.ready_promotion {
             if cp.weights.v10.is_none() {
                 return Err("ready_promotion requires a v10 agent".into());
@@ -1647,6 +1656,7 @@ impl EvalInc {
             + weights
                 .shitennou_price
                 .map_or(0., |p| p.score(self.priced, self.royals))
+            + open_lines::score(board, weights)
     }
 
     pub fn matches(&self, weights: &EvalWeights) -> bool {
@@ -1840,6 +1850,7 @@ fn v10_points(trial: v10::Trial, piece: &Piece, weights: &EvalWeights) -> i32 {
         + weights
             .formation
             .map_or(0, |f| f.points(piece, credit, weights))
+        + weights.open_lines.as_ref().map_or(0, |o| o.points(piece))
 }
 
 fn ready_promotions(state: &GameState, weights: &EvalWeights) -> i32 {

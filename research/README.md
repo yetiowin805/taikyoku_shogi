@@ -13,6 +13,11 @@ earlier proposals, including experiments that have since run.
 Chariot Soldier and the front line credit together scored 70.7% ± 3.3 against ready captures alone at one second a move. Safe promotions
 added more, 58.9% ± 4.5. **Ready to test:** that last combination, which the policy_v7 roster does not have. The report says what the roster should show.
 
+[What do our evaluation and search still miss?](../benchmarks/missed_weaknesses_20270101/README.md) Whether pieces can move. **Ready to test:** `weights.open_lines`
+credits open squares in front of light and medium pieces and Great Generals further forward. It scored 67.3% ± 3.8 at one second a move on top of
+the full v7 combination with safe promotions, and 61.7% ± 2.7 at 300 ms on a second family. **Negative:** most other terms, and four times the thinking time before our worst
+surprises. **Still open:** repeating the screen from the new agent as a learning cycle.
+
 [When is a piece worth more?](../benchmarks/piece_context_20270101/README.md) A Great General is worth about twice as much on a full board as
 on an empty one, and the score does not know. **Negative:** writing that into the score made 46.0% ± 2.0, and six weaker effects together 48.6% ± 2.0. **Still open:** learning from
 the difference between two moves on the same board.

@@ -1,0 +1,10 @@
+[Unit]
+Description=Hourly tournament research check
+
+[Timer]
+OnCalendar=*-*-* *:12:00 UTC
+AccuracySec=10s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -60,7 +60,7 @@ scored about 66%, and by over 2,000 points 93%. Small leads at the cutoff say li
 
 | | What | State | Who |
 |---:|---|---|---|
-| 1 | **Open lines** in the next generation, after #402 and an engine update | Ready. 67.3% ± 3.8 at 1 s, 61.7% ± 2.7 on a second family | Development |
+| 1 | **Open lines** in the next generation, after #402 and an engine update | Ready. 67.3% ± 3.8 at 1 s, 61.7% ± 2.7 on a second family. Alone, the lines scored 57.1% ± 4.0 and Great Generals forward 48.5% ± 4.5 | Development |
 | 2 | **Do the v7 terms and Q gain in full games?** A 2 × 2 of v6 or v7 terms, with and without Q | Needs three new agents, existing settings. An offline check at the full clock has started | Development, and "Check offline gains in full games" |
 | 3 | **The self-learning cycle.** A correction learned from our own depth 2 searches, added to the score | Two rounds gained at equal depth. Needs one second and holdout | "Decide whether to train a new neural evaluator" |
 | 4 | **Attack and mobility facts as inputs**, made cheap enough | 70.3% ± 2.3 at equal depth 2, but 8 times slower | The same, and "Make evaluation and search cheaper" |
