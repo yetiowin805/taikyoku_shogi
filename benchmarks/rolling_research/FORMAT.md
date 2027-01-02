@@ -7,8 +7,13 @@ changes, start at `earliest_utc`. The forecast extrapolates the last batch's
 game rates. It cannot predict unscheduled changes or outages.
 
 Read [history.jsonl](history.jsonl) for missed batches after the #401 baseline.
-Each XZ file contains one JSON object per newly completed game, including both
-sides of a pair as they finish, potentially in different batches. Join on
+The initial XZ contains all 19 new games. For later batches, read the
+`results` JSONL for every completed game. Pair halves can span batches.
+Only selected games have a full replay in the corresponding XZ (one JSON
+object per line). The selection field labels up to three random controls,
+three strong external games, three upsets and remaining strong matchups,
+up to 12 total. Only the controls form a uniform sample within each batch.
+Use the complete index for rates. Match its slot to
 `meta.slot`, group by `meta.pair`, and use `meta.black` and `meta.white` for
 player IDs. The nested `game` contains the recorded moves, result and search
 statistics. Ratings are current at export and can move between snapshots.
