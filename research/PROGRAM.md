@@ -44,8 +44,8 @@ The sign of an update is a new live engine digest in `feed.py`. It was `f9d8a7a2
 - Do not read rating gaps between generations as strength. At 22,988 games v7 and the three v6 Early agents were tied to all older agents by 24 games, 16 of them
   against far weaker ones. The Early agents, which should play level with their v6 originals, were rated 217 to 562 above them. Ken does not want
   games scheduled just to settle this.
-- Judging on material may undersell learned tables: on last royals they led 27 to 11 and 19 to 11, in games stopped early they scored about 40% (#425). A guess
-  until full-length games are in.
+- Play learned tables to the end before believing them. Stopped early, the table looked level on BEDT Light beside open lines (52.4% ± 3.4). Played on, the same
+  starts gave 43.3% ± 4.2 at 300 ms, last royals 42 to 55. It wins some games early and loses more long ones. Agent 1 of #421 needs the same check.
 - A result at 100 to 300 ms is a screen. Confirm at 1 s or longer, from holdout starts, with both colors.
 - Facts that predict recorded games often fail when agents are paid for them. Games between altered agents, or boards altered by hand, decide.
 - Judge a learned correction at one second as well as at depth 2. Gains that the search finds by itself fade.
@@ -155,6 +155,7 @@ Do not repeat these without a new reason.
 
 ## Log
 
+- **2 January 2027, 13:10 UTC.** The learned table loses full games on BEDT Light. Withdrew agent 7 of #421. Full-length check of agent 1 against 3 due about 15:30 UTC.
 - **2 January 2027, 12:30 UTC.** Round three gained a little (#424). Added it to #421 as agent 1b. No new feed batch.
 - **2 January 2027, 11:10 UTC.** The v7 terms still pay beside everything newer. Keep v7 parents.
 - **2 January 2027, 09:00 UTC.** Open lines, table and facts together hold at 1 s. 23,162 games, no new generation or engine update. Live, v7's lead is shrinking by about 200 as
