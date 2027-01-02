@@ -490,7 +490,7 @@ mod tests {
         let mut state = GameState::new();
         state.setup_initial_position();
         let victims = crate::search::large_victim_kinds(&crate::eval::EvalWeights::seed());
-        state.prepare_search(victims, None);
+        state.prepare_search(victims, None, None);
         let mut rng = StdRng::seed_from_u64(19122026);
         let mut path = Vec::new();
         for step in 0..48 {
