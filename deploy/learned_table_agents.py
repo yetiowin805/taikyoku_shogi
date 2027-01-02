@@ -4,6 +4,9 @@ See benchmarks/neural_evaluator_20270102. The table holds points for each piece,
 pol7_FERTM_Ready_S12Q. Any parent with phase tables and no neural network can take it. Everything else stays as in the
 parent, and the parent itself is not touched.
 
+--facts also gives every piece points for being able to move and for being attacked, with the table that was fitted
+together with them. It needs an engine with #417. An older one ignores the setting and plays without those points.
+
 Each trial comes with pair.json, a tournament manifest of the trial and its parent.
 """
 
@@ -18,13 +21,16 @@ from policy_v6_agents import OPEN_LINES
 from v10_agents import write_cohort
 
 GENERATION = "policy_v7"
-LEARNED = Path(__file__).resolve().parent.parent / "benchmarks" / "neural_evaluator_20270102" / "learned.f32.xz"
+STUDY = Path(__file__).resolve().parent.parent / "benchmarks" / "neural_evaluator_20270102"
+LEARNED = STUDY / "learned.f32.xz"
+LEARNED_WITH_FACTS = STUDY / "learned_with_facts.f32.xz"
+FACTS = STUDY / "facts.i16"
 SQUARES, REGIONS, PHASES = 1296, 144, 2
 
 
-def learned_points():
+def learned_points(path=None):
     """Points by piece, region and phase, then the points for having the move in each phase."""
-    return array("f", lzma.decompress(LEARNED.read_bytes()))
+    return array("f", lzma.decompress((path or LEARNED).read_bytes()))
 
 
 def add_points(table, points, phase):
@@ -40,7 +46,7 @@ def add_points(table, points, phase):
     )
 
 
-def learned_model(path, parent_id, store, *, open_lines=False):
+def learned_model(path, parent_id, store, *, open_lines=False, facts=False):
     model = json.loads(path.read_text())
     weights = model["weights"]
     if model["name"] != parent_id:
@@ -52,8 +58,16 @@ def learned_model(path, parent_id, store, *, open_lines=False):
         if weights.get("open_lines"):
             raise ValueError(f"{parent_id} already has open lines")
         weights["open_lines"] = OPEN_LINES
-    points = learned_points()
+    points = learned_points(LEARNED_WITH_FACTS if facts else LEARNED)
     store.mkdir(parents=True, exist_ok=True)
+    if facts:
+        if weights.get("piece_facts"):
+            raise ValueError(f"{parent_id} already has piece facts")
+        data = FACTS.read_bytes()
+        digest = hashlib.sha256(data).hexdigest()
+        target = store / f"{digest}.i16"
+        target.write_bytes(data)
+        weights["piece_facts"] = {"file": str(target), "sha256": digest}
     for phase in range(PHASES):
         data = (path.parent / phases["files"][phase]).read_bytes()
         if hashlib.sha256(data).hexdigest() != phases["sha256"][phase]:
@@ -65,7 +79,9 @@ def learned_model(path, parent_id, store, *, open_lines=False):
         phases["files"][phase], phases["sha256"][phase] = str(target), digest
         phases["tempo"][phase] = round(phases["tempo"][phase] + points[phase - PHASES], 1)
     weights["nnue"]["file"] = str((path.parent / weights["nnue"]["file"]).resolve(strict=True))
-    name = model["name"] = f"pol7_{parent_id.split('_', 1)[1]}_{'Lines' if open_lines else ''}Learned"
+    name = model["name"] = (
+        f"pol7_{parent_id.split('_', 1)[1]}_{'Lines' if open_lines else ''}Learned{'Facts' if facts else ''}"
+    )
     # Running sums are kept per seed, so the trial may not share its parent's.
     weights["weight_seed"] = int(hashlib.sha256(name.encode()).hexdigest()[:12], 16)
     return model
@@ -79,11 +95,15 @@ def main():
     parser.add_argument(
         "--open-lines", action="store_true", help="credit open lines too, which needs an engine with #402"
     )
+    parser.add_argument(
+        "--facts", action="store_true", help="score mobility and attacks too, which needs an engine with #417"
+    )
     args = parser.parse_args()
     entrants = json.loads((args.run / "state.json").read_text())["entrants"]
     paths = {entry["id"]: Path(entry["model"]).resolve() for entry in entrants}
     store = args.run.resolve() / "analysis" / "phase_tables"
-    models = [learned_model(paths[parent], parent, store, open_lines=args.open_lines) for parent in args.parents]
+    options = {"open_lines": args.open_lines, "facts": args.facts}
+    models = [learned_model(paths[parent], parent, store, **options) for parent in args.parents]
     write_cohort(args.output, [(GENERATION, model) for model in models], [GENERATION], indent=None)
     for parent, model in zip(args.parents, models, strict=True):
         folder = (args.output / model["name"]).resolve()
