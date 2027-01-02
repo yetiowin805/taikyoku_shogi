@@ -1,0 +1,15 @@
+# Lab only. Not part of the engine's workspace. Build with RUSTFLAGS="-C target-cpu=native" cargo build --release
+[workspace]
+
+[package]
+name = "residual-trainer"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "trainer"
+path = "trainer.rs"
+
+[profile.release]
+lto = true
+codegen-units = 1
