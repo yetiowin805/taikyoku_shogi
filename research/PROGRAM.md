@@ -64,15 +64,18 @@ The sign of an update is a new live engine digest in `feed.py`. It was `f9d8a7a2
 with v6. It was 51% ± 6 after 21. With Q it is 92% ± 5 over 13. Against `pol6_FERTM_ReadyS12_Early` alone it has only 42% ± 9 over 9, so the question is not closed.
 
 **How far to trust an unfinished game** (`feed.py --leads`). In the first 407 of those games the median length is 553 plies. At ply 300 a side ahead by under 1,000 points
-scored about 66%, and by over 2,000 points 93%. Small leads at the cutoff say little. Taken together, though, the usual cutoff rules predicted the leader's real score well,
-94% said and 94% real. That is an interim result of "Check offline gains in full games".
+scored about 66%, and by over 2,000 points 93%. Small leads at the cutoff say little.
+
+**How long a test match must be** (#422). 48 reversed pairs at 60 s + 1 s, played to the end, scored 66.7% ± 4.3 for the v7 terms. Stopped by the 1,000-ply rule
+the same games say 65.4%, by the 500-ply rule only 57.5%, and least from openings, because the new agent is behind on material early and leads late. So screen
+with the 500-ply rule from middle-game positions only, and confirm with the 1,000-ply rule. Short matches can hide gains that come late.
 
 ## Priorities
 
 | | What | State | Who |
 |---:|---|---|---|
 | 1 | **Open lines** in the next generation, after #402 and an engine update | Ready. 67.3% ± 3.8 at 1 s, 61.7% ± 2.7 on a second family. Among random sets of the v7 parts, the lines add +14.4 ± 2.7 points, more than any other part. On `Lab390Q` 71.7% ± 4.3 at 1 s over 72 games | Development |
-| 2 | **Do the v7 terms gain in full games?** Enter v6 parents with Q and open lines, and compare them with the same on v7 parents | Needs three new agents and an engine with #402. An offline check at the full clock is running | Development, and "Check offline gains in full games" |
+| 2 | **Do the v7 terms still pay beside open lines?** Enter v6 parents with Q and open lines, and compare them with the same on v7 parents | In full games without either they gain, 66.7% ± 4.3 (#422). Needs an engine with #402 | Development, and "Combine the new agent ideas" |
 | 3 | **The self-learning cycle.** Enter the learned table of #411 on `pol7_FERTM_Ready_S12Q`, and run round three | Ready, no engine update needed. 59.7% ± 3.3 at 1 s on holdout. On top of open lines 65.3% ± 4.2 at 300 ms | Development, and "Decide whether to train a new neural evaluator" |
 | 4 | **Attack and mobility facts** on the learned table, with and without open lines | Ready, needs an engine with #417. 61.8% ± 2.6 at 1 s, and 56.3% ± 2.7 at 300 ms beside open lines. Costs about 2% | Development |
 | 5 | Repeat the altered-agent screen from the newest agent | After open lines settles. About three core-hours a round | Open |
@@ -91,7 +94,7 @@ Bigger bets, in order. Each waits for a cheap answer first.
 | The facts beat the same agent without them | #419 | 55% or more over 40 games | 50% or less over 40 | Not entered |
 | The learned table beats its parent | #411 | 55% or more over 40 games | 50% or less over 40 | Not entered |
 | Q beats its exact parent a little | #415 | 52% to 58% over 100 sibling games or more | Under 50% over 100 | 3.5 of 5 points. At 52%, only thousands of games would prove it |
-| v7 terms beat v6 without Q | #390 | 57% or more over 40 pairings | 52% or less over 40 | 61% ± 5 over 37 |
+| v7 terms beat v6 without Q | #390 | 57% or more over 40 pairings | 52% or less over 40 | 61% ± 5 over 37. Offline in full games, 66.7% ± 4.3 over 48 pairs |
 | S12NoP and FormNoP score below S12 and Form | #397 | Siblings, 40 games | Level | No sibling games |
 | E is level | #397 | Level | 45% or less, or 55% or more, over 40 games | 1 of 2 points |
 | Dropping the soldier price costs little | #397 | S12NoCS level with S12 | S12NoCS clearly below | No sibling games |
@@ -138,12 +141,13 @@ Do not repeat these without a new reason.
 
 ## Open questions
 
-- Do matches against a sibling, cut at 300 to 500 plies, predict full games against the field?
+- Do gains against a sibling carry over to the field? Full games confirm the sibling result, but not this.
 - Do the older v7 terms still pay beside open lines and the learned table? One-second matches are running ([combinations](../benchmarks/combinations_20270102/README.md)).
 - Can learned corrections replace the handcrafted terms one by one, so that later rounds do not inherit their mistakes?
 
 ## Log
 
+- **2 January 2027, 06:25 UTC.** Full games confirmed the v7 terms and showed that the 500-ply cutoff understates late gains (#422).
 - **2 January 2027, 05:30 UTC.** 149 new games. The v7 terms recovered to 61% ± 5, and Q fell to +99. Facts ready (#419). One candidate list in the program PR of this date.
 - **2 January 2027, 03:50 UTC.** Learned table ready (#411), move differences closed (#412), Q settled as small (#415). Dropped the trials of Q alone and replaced
   them with v6 parents that carry Q and open lines. No new feed batch yet.
