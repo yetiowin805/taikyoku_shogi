@@ -6,7 +6,7 @@
     python3 research/program/feed.py --kits          only the games published before the feed
     python3 research/program/feed.py --leads         how often a lead at ply 200, 300 or 500 wins
 
-Needs numpy. Reads the two policy_seven_20270101 snapshots and the rolling feed of PR 403.
+Needs numpy. Reads the two policy_seven_20270101 snapshots and the rolling research branch.
 Every number here comes from adaptive pairing, so it ranks questions and does not prove effects.
 """
 
@@ -43,10 +43,15 @@ def show(path):
 
 
 def feed(since, whole=False):
-    """Completed games in the feed after batch `since`: their metadata, or with the record too."""
+    """All result metadata after `since`, or the available replays only when whole=True."""
     for line in show("history.jsonl").decode().splitlines():
-        batch = json.loads(line)["batch"]
+        entry = json.loads(line)
+        batch = entry["batch"]
         if since and batch <= since:
+            continue
+        if not whole and entry.get("results"):
+            for row in show(entry["results"]).splitlines():
+                yield json.loads(row)
             continue
         with lzma.open(io.BytesIO(show(batch)), "rt") as rows:
             for row in rows:
@@ -127,6 +132,7 @@ def generations(games, model_facts):
 def leads(since):
     """How often the side ahead goes on to win, which is what an adjudicated match assumes."""
     records = [] if since else [*kit.games(), *kit.update.games()]
+    print("Replay analysis includes selected highlights. Use the complete results index for win rates.")
     records += feed(since, whole=True)
     records = [(m, g["moves"]) for m, g in records if {m["black"][:5], m["white"][:5]} <= {"pol6_", "pol7_"}]
     print(f"{len(records)} v6 and v7 games, median {np.median([len(m) for _, m in records]):.0f} plies")
