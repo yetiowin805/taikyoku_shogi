@@ -13,6 +13,9 @@ earlier proposals, including experiments that have since run.
 Chariot Soldier and the front line credit together scored 70.7% ± 3.3 against ready captures alone at one second a move. Safe promotions
 added more, 58.9% ± 4.5. **Ready to test:** that last combination, which the policy_v7 roster does not have. The report says what the roster should show.
 
+[Which parts of the combination still pay, and what goes with open lines?](../benchmarks/combinations_20270102/README.md) Open lines pay most, +14.4 ± 2.7 points at 300 ms,
+and add to the front line credit. Crediting Great Generals further forward added nothing. **Ready to test:** open lines with the learned table. **Still running:** three matches at one second a move.
+
 [What do our evaluation and search still miss?](../benchmarks/missed_weaknesses_20270101/README.md) Whether pieces can move. **Ready to test:** `weights.open_lines`
 credits open squares in front of light and medium pieces and Great Generals further forward. It scored 67.3% ± 3.8 at one second a move on top of
 the full v7 combination with safe promotions, and 61.7% ± 2.7 at 300 ms on a second family. **Negative:** most other terms, and four times the thinking time before our worst

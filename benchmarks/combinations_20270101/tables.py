@@ -12,9 +12,9 @@ HERE = Path(__file__).resolve().parent
 PARTS = ("captures", "promotions", "soldier", "formation", "safe")
 
 
-def matches():
-    games = pd.read_csv(HERE / "matches.csv")
-    games = games[games["round"] != 7]
+def matches(folder=HERE, screens=(7,)):
+    games = pd.read_csv(folder / "matches.csv")
+    games = games[~games["round"].isin(screens)]
     for (ms, candidate, opponent), g in games.groupby(["ms_per_move", "candidate", "opponent"], sort=False):
         starts = g.groupby(["slot", "ply"]).score.agg(["mean", "size"])
         starts = starts[starts["size"] == 2]["mean"]
@@ -27,21 +27,25 @@ def matches():
             f"last royals {(royal == 1).sum()}-{(royal == 0).sum()}, draws {(g.reason == 'draw').sum()}, "
             f"unfinished {g.reason.isin(['cap', 'lead']).mean():.0%}, depth {g.depth.mean():.2f} v {g.opponent_depth.mean():.2f}"
         )
+
+
+def soldier():
+    games = pd.read_csv(HERE / "matches.csv")
     pairs = games[games.opponent == "captures+promotions"].groupby(["slot", "ply", "candidate"]).score.mean().unstack()
     gap = (pairs["captures+promotions+soldier"] - pairs["captures+promotions+price"]).dropna()
     print(f"soldier alone minus the full price, same starts: {100 * gap.mean():.1f} ± {100 * gap.sem():.1f}")
 
 
-def screen():
+def screen(folder=HERE, number=7, parts=PARTS):
     """What each part adds when both sides have a random set of parts, in points out of 100."""
-    games = pd.read_csv(HERE / "matches.csv")
-    games = games[games["round"] == 7]
+    games = pd.read_csv(folder / "matches.csv")
+    games = games[games["round"] == number]
     starts = games.groupby(["slot", "ply", "candidate", "opponent"]).score.agg(["mean", "size"]).reset_index()
     starts = starts[starts["size"] == 2]
     has = {
         (side, p): starts[side].map(lambda x, p=p: p in x.split("+"))
         for side in ("candidate", "opponent")
-        for p in PARTS
+        for p in parts
     }
     edge = lambda *ps: np.prod([has["candidate", p] for p in ps], 0) - np.prod([has["opponent", p] for p in ps], 0)  # noqa: E731
     groups = [np.flatnonzero(starts.slot == slot) for slot in starts.slot.unique()]
@@ -55,11 +59,11 @@ def screen():
         middle = sum(np.outer(v, v) for v in (x[i].T @ e[i] for i in groups))
         return b, np.sqrt(np.diag(inverse @ middle @ inverse) * len(y) / (len(y) - len(b)))
 
-    alone = [(p,) for p in PARTS]
+    alone = [(p,) for p in parts]
     print(f"random sets: {len(starts)} starts")
-    for p, b, error in zip(PARTS, *fit(alone), strict=True):
+    for p, b, error in zip(parts, *fit(alone), strict=True):
         print(f"  {p}: {100 * b:+.1f} ± {100 * error:.1f}")
-    for pair in combinations(PARTS, 2):
+    for pair in combinations(parts, 2):
         b, error = fit([*alone, pair])
         print(f"  {' and '.join(pair)} together, beyond their sum: {100 * b[-1]:+.1f} ± {100 * error[-1]:.1f}")
 
@@ -91,6 +95,7 @@ def cost():
 
 if __name__ == "__main__":
     matches()
+    soldier()
     screen()
     recheck()
     cost()

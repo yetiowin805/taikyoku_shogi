@@ -1,0 +1,369 @@
+slot,ply,candidate,opponent,ms_per_move,candidate_black,score,reason,plies,lead,depth,opponent_depth,nodes,opponent_nodes,royals,opponent_royals,shitennou,opponent_shitennou,chariot_soldiers,opponent_chariot_soldiers,round
+22101,214,captures+promotions+formation+open lines+generals forward+safe,captures+promotions+soldier+open lines+generals forward+safe,300,0,0.072,lead,266,-2194,4.27,4.57,60517,57318,1,1,0,0,0,1,11
+21843,114,captures+soldier+formation+safe,captures+promotions+soldier+formation+open lines+generals forward+safe,300,0,0.062,lead,268,-2708,4.9,4.98,54446,46180,1,1,0,0,2,1,11
+22247,68,captures+promotions+soldier+formation+open lines+safe,captures+promotions+soldier+formation+open lines+generals forward+safe,300,0,1.0,royal,86,-476,4.49,4.3,31726,33090,2,0,1,0,1,1,11
+22101,214,captures+promotions+formation+open lines+generals forward+safe,captures+promotions+soldier+open lines+generals forward+safe,300,1,0.5,draw,420,573,4.81,4.4,39579,42606,1,2,0,1,1,0,11
+22187,81,open lines+generals forward+safe,captures+promotions+formation+generals forward+safe,300,1,0.044,lead,102,-3458,4.2,4.24,58935,49379,2,2,0,0,1,2,11
+21843,114,captures+soldier+formation+safe,captures+promotions+soldier+formation+open lines+generals forward+safe,300,1,0.567,cap,500,801,5.11,4.91,43219,40188,1,2,0,1,2,1,11
+22187,81,open lines+generals forward+safe,captures+promotions+formation+generals forward+safe,300,0,0.928,lead,308,2359,3.73,3.74,50882,34678,2,1,0,0,2,2,11
+22247,68,captures+promotions+soldier+formation+open lines+safe,captures+promotions+soldier+formation+open lines+generals forward+safe,300,1,0.481,cap,500,-48,4.44,4.5,46938,49061,2,2,0,0,0,0,11
+21931,187,soldier+formation+generals forward+safe,promotions+soldier+formation+generals forward+safe,300,1,0.94,lead,457,2501,4.47,4.34,68935,58096,2,2,0,1,1,0,11
+21919,160,captures+promotions+open lines+generals forward+safe,captures+promotions+formation+open lines+generals forward+safe,300,1,0.0,royal,272,960,4.74,4.74,43851,43453,0,1,0,0,1,0,11
+21931,187,soldier+formation+generals forward+safe,promotions+soldier+formation+generals forward+safe,300,0,0.689,cap,500,117,4.62,4.56,59608,52275,2,1,0,1,1,0,11
+21919,160,captures+promotions+open lines+generals forward+safe,captures+promotions+formation+open lines+generals forward+safe,300,0,0.373,cap,500,-279,4.72,4.78,49469,50229,1,1,0,0,0,0,11
+22425,223,captures+soldier+formation+open lines+generals forward+safe,captures+promotions+open lines+safe,300,1,0.688,cap,500,716,3.45,3.58,59073,49604,1,1,0,0,0,0,11
+22425,223,captures+soldier+formation+open lines+generals forward+safe,captures+promotions+open lines+safe,300,0,0.486,cap,500,-48,3.91,3.68,47321,54994,1,1,0,0,1,0,11
+22811,238,captures+promotions+formation+open lines+safe,captures+promotions+formation+open lines+generals forward+safe,300,1,0.671,cap,500,270,4.54,4.42,55217,51148,2,1,0,0,2,1,11
+22491,220,soldier+formation+safe,captures+formation+open lines+generals forward+safe,300,1,0.074,lead,137,-1962,4.43,4.47,50088,42309,2,2,0,0,0,0,11
+22811,238,captures+promotions+formation+open lines+safe,captures+promotions+formation+open lines+generals forward+safe,300,0,0.442,cap,500,-754,4.58,4.7,52028,51670,2,1,0,0,0,1,11
+22253,65,captures+promotions+soldier+formation+open lines+generals forward+safe,promotions+soldier+open lines+generals forward+safe,300,1,0.679,cap,500,854,3.14,3.17,35674,41591,1,1,0,0,2,1,11
+22253,65,captures+promotions+soldier+formation+open lines+generals forward+safe,promotions+soldier+open lines+generals forward+safe,300,0,0.095,cap,500,-2271,4.35,4.65,43999,46804,1,1,0,0,1,0,11
+22491,220,soldier+formation+safe,captures+formation+open lines+generals forward+safe,300,0,0.051,lead,352,-1258,4.84,4.66,61973,52463,1,2,0,0,0,0,11
+22795,134,captures+soldier+formation+generals forward+safe,captures+promotions+soldier+formation+open lines+generals forward+safe,300,0,0.0,royal,49,-2147,3.96,4.28,24818,23363,0,2,0,2,1,0,11
+22849,100,captures+promotions+soldier+generals forward+safe,captures+promotions+soldier+formation+open lines+safe,300,1,0.0,royal,212,1916,3.76,3.8,38246,38645,0,2,0,0,0,0,11
+22185,220,captures+soldier+open lines+safe,captures+promotions+soldier+open lines+generals forward+safe,300,1,0.727,cap,500,953,4.61,4.49,53620,46793,2,2,1,1,0,0,11
+22185,220,captures+soldier+open lines+safe,captures+promotions+soldier+open lines+generals forward+safe,300,0,0.969,lead,369,2328,4.53,4.26,43240,42513,2,1,0,0,1,0,11
+22849,100,captures+promotions+soldier+generals forward+safe,captures+promotions+soldier+formation+open lines+safe,300,0,1.0,royal,64,272,3.69,3.34,22901,25764,2,0,0,0,1,1,11
+22795,134,captures+soldier+formation+generals forward+safe,captures+promotions+soldier+formation+open lines+generals forward+safe,300,1,0.835,cap,500,1312,4.68,4.76,48642,47788,1,1,0,0,1,0,11
+22183,93,soldier+formation+open lines+safe,captures+soldier+formation+safe,300,0,1.0,royal,373,2108,4.73,4.67,36621,40613,2,0,1,0,0,1,11
+22183,93,soldier+formation+open lines+safe,captures+soldier+formation+safe,300,1,0.6,cap,500,-33,3.72,4.14,34849,35160,2,1,0,0,2,2,11
+22409,203,open lines+generals forward+safe,soldier+generals forward+safe,300,1,0.639,cap,500,606,4.01,4.44,54291,46882,1,1,1,0,1,2,11
+22409,203,open lines+generals forward+safe,soldier+generals forward+safe,300,0,1.0,royal,395,1843,4.62,4.55,47900,47876,1,0,0,0,2,2,11
+22871,139,captures+soldier+open lines+generals forward+safe,captures+promotions+soldier+formation+open lines+safe,300,0,0.0,royal,178,135,3.75,3.57,36734,34031,0,1,0,1,1,1,11
+22871,139,captures+soldier+open lines+generals forward+safe,captures+promotions+soldier+formation+open lines+safe,300,1,0.0,royal,227,-1202,4.03,4.39,40039,34882,0,1,0,0,2,1,11
+21863,69,captures+promotions+soldier+formation+open lines+generals forward+safe,promotions+soldier+open lines+generals forward+safe,300,1,0.5,draw,41,-215,4.2,3.0,43059,30732,2,2,0,0,2,2,11
+22377,180,captures+promotions+soldier+formation+open lines+generals forward+safe,formation+generals forward+safe,300,1,0.521,cap,500,-398,3.67,5.21,23721,25501,2,1,1,0,0,2,11
+22377,180,captures+promotions+soldier+formation+open lines+generals forward+safe,formation+generals forward+safe,300,0,0.816,cap,500,1085,3.28,3.08,34666,44859,2,1,0,0,1,0,11
+22685,191,soldier+formation+open lines+generals forward+safe,captures+promotions+soldier+formation+open lines+safe,300,1,0.0,royal,17,-722,3.88,5.56,25402,25208,0,2,0,1,2,0,11
+21863,69,captures+promotions+soldier+formation+open lines+generals forward+safe,promotions+soldier+open lines+generals forward+safe,300,0,0.951,lead,286,3049,3.53,3.46,32457,35806,2,2,0,0,2,1,11
+22815,61,captures+promotions+generals forward+safe,captures+promotions+soldier+formation+safe,300,1,0.427,cap,500,218,4.36,4.24,38765,44906,1,2,1,1,1,0,11
+22685,191,soldier+formation+open lines+generals forward+safe,captures+promotions+soldier+formation+open lines+safe,300,0,1.0,royal,271,1105,4.88,5.01,38481,34735,2,0,1,0,0,2,11
+22057,117,promotions+soldier+formation+generals forward+safe,promotions+soldier+open lines+generals forward+safe,300,1,0.0,royal,331,-2082,4.76,5.01,51676,47495,0,2,0,1,2,0,11
+22815,61,captures+promotions+generals forward+safe,captures+promotions+soldier+formation+safe,300,0,0.522,cap,500,-411,4.62,4.58,48592,52344,2,1,0,0,0,1,11
+22057,117,promotions+soldier+formation+generals forward+safe,promotions+soldier+open lines+generals forward+safe,300,0,0.934,lead,466,1573,4.33,4.27,42487,43471,2,1,0,1,1,0,11
+22679,135,captures+promotions+soldier+formation+open lines+generals forward+safe,promotions+soldier+formation+open lines+generals forward+safe,300,1,0.938,lead,371,1814,4.35,3.87,48443,73545,2,2,1,1,0,0,11
+22639,80,captures+promotions+formation+open lines+generals forward+safe,captures+promotions+soldier+formation+safe,300,1,0.568,cap,500,305,4.43,4.61,52121,43945,2,2,0,0,1,1,11
+22679,135,captures+promotions+soldier+formation+open lines+generals forward+safe,promotions+soldier+formation+open lines+generals forward+safe,300,0,1.0,royal,131,584,3.48,3.62,28846,34281,2,0,0,0,2,2,11
+22639,80,captures+promotions+formation+open lines+generals forward+safe,captures+promotions+soldier+formation+safe,300,0,0.614,cap,500,512,4.41,4.52,49813,51778,2,2,0,0,2,2,11
+22615,104,captures+soldier+generals forward+safe,soldier+formation+open lines+safe,300,0,0.0,royal,251,-2869,4.54,4.88,39269,39758,0,1,0,1,1,1,11
+22615,104,captures+soldier+generals forward+safe,soldier+formation+open lines+safe,300,1,0.734,cap,500,1197,4.47,4.17,38200,68282,1,1,0,0,1,1,11
+22651,233,captures+open lines+safe,captures+formation+open lines+generals forward+safe,300,1,0.0,royal,289,-1389,4.52,4.81,40791,39219,0,1,0,0,0,0,11
+22043,126,captures+promotions+generals forward+safe,captures+promotions+open lines+safe,300,0,1.0,royal,478,923,4.43,4.33,31085,31038,1,0,0,0,0,1,11
+22043,126,captures+promotions+generals forward+safe,captures+promotions+open lines+safe,300,1,0.899,cap,500,1588,4.6,4.51,36432,37742,1,1,0,0,1,0,11
+22651,233,captures+open lines+safe,captures+formation+open lines+generals forward+safe,300,0,1.0,royal,139,1604,4.87,4.68,45053,44353,1,0,0,0,0,0,11
+21855,167,captures+soldier+formation+generals forward+safe,promotions+soldier+open lines+generals forward+safe,300,0,0.941,lead,134,2407,4.75,4.61,50445,52777,1,1,0,0,0,1,11
+21963,205,captures+formation+generals forward+safe,promotions+soldier+formation+open lines+safe,300,1,0.932,lead,113,2078,4.89,4.46,51525,52676,2,1,0,1,2,0,11
+21963,205,captures+formation+generals forward+safe,promotions+soldier+formation+open lines+safe,300,0,0.0,royal,236,-165,5.48,4.94,40725,47564,0,2,0,2,1,0,11
+21855,167,captures+soldier+formation+generals forward+safe,promotions+soldier+open lines+generals forward+safe,300,1,1.0,royal,486,508,5.05,4.97,48394,47403,1,0,1,0,0,0,11
+22901,64,captures+promotions+formation+open lines+generals forward+safe,soldier+generals forward+safe,300,1,0.948,lead,358,3206,4.46,4.64,48447,58936,1,2,1,0,1,1,11
+22901,64,captures+promotions+formation+open lines+generals forward+safe,soldier+generals forward+safe,300,0,0.428,cap,500,-244,4.33,4.5,46053,56459,2,2,0,0,1,1,11
+21845,152,captures+promotions+soldier+formation+open lines+generals forward+safe,promotions+soldier+open lines+generals forward+safe,300,0,0.955,lead,241,2745,3.81,3.8,38567,42004,1,1,0,0,1,1,11
+21845,152,captures+promotions+soldier+formation+open lines+generals forward+safe,promotions+soldier+open lines+generals forward+safe,300,1,0.487,cap,500,-53,4.26,4.27,61468,64110,1,1,1,0,0,1,11
+21853,221,captures+promotions+soldier+open lines+generals forward+safe,captures+promotions+soldier+formation+open lines+generals forward+safe,300,0,0.0,royal,32,-1015,4.69,5.62,55414,49342,0,2,0,1,1,0,11
+21853,221,captures+promotions+soldier+open lines+generals forward+safe,captures+promotions+soldier+formation+open lines+generals forward+safe,300,1,1.0,royal,128,1779,4.08,3.7,58293,61136,2,0,1,0,0,1,11
+22181,212,captures+promotions+soldier+formation+open lines+generals forward+safe,promotions+formation+safe,300,1,1.0,royal,145,1150,5.29,5.24,50965,46747,2,0,1,0,1,0,11
+22867,80,captures+promotions+soldier+formation+generals forward+safe,promotions+soldier+formation+open lines+generals forward+safe,300,1,0.438,cap,500,198,3.54,3.5,46611,44247,1,2,0,0,1,1,11
+22867,80,captures+promotions+soldier+formation+generals forward+safe,promotions+soldier+formation+open lines+generals forward+safe,300,0,0.185,cap,500,-1428,4.29,4.11,40198,44074,1,1,0,1,1,0,11
+21921,227,promotions+soldier+open lines+safe,promotions+soldier+open lines+generals forward+safe,300,0,0.068,lead,135,-1891,3.96,4.07,30424,33499,1,2,0,1,1,0,11
+21921,227,promotions+soldier+open lines+safe,promotions+soldier+open lines+generals forward+safe,300,1,0.5,draw,240,-1212,4.5,4.9,44590,39766,2,1,1,0,0,2,11
+22181,212,captures+promotions+soldier+formation+open lines+generals forward+safe,promotions+formation+safe,300,0,0.927,lead,475,2044,5.0,4.95,51832,64864,2,2,0,0,0,0,11
+22735,103,captures+soldier+formation+open lines+generals forward+safe,captures+promotions+soldier+formation+open lines+generals forward+safe,300,0,0.939,lead,64,3678,3.78,3.12,31674,30198,1,2,0,0,2,1,11
+21897,106,promotions+formation+open lines+generals forward+safe,captures+promotions+soldier+generals forward+safe,300,1,0.943,lead,222,3012,4.08,3.98,44203,37406,2,2,0,0,1,0,11
+21897,106,promotions+formation+open lines+generals forward+safe,captures+promotions+soldier+generals forward+safe,300,0,1.0,royal,462,1535,4.13,3.98,41839,38976,2,0,0,0,1,1,11
+22881,109,captures+promotions+soldier+formation+safe,captures+promotions+formation+open lines+generals forward+safe,300,1,1.0,royal,24,299,4.83,3.17,32538,22263,2,0,0,0,2,2,11
+22735,103,captures+soldier+formation+open lines+generals forward+safe,captures+promotions+soldier+formation+open lines+generals forward+safe,300,1,0.069,lead,484,-2565,3.98,4.04,38098,36700,2,1,0,0,0,0,11
+22191,210,captures+promotions+generals forward+safe,captures+soldier+open lines+generals forward+safe,300,0,0.0,royal,313,-3039,3.55,4.01,53596,56381,0,2,0,0,2,2,11
+22881,109,captures+promotions+soldier+formation+safe,captures+promotions+formation+open lines+generals forward+safe,300,0,0.0,royal,134,-81,4.04,4.01,33768,31930,0,2,0,0,0,1,11
+22191,210,captures+promotions+generals forward+safe,captures+soldier+open lines+generals forward+safe,300,1,0.698,cap,500,907,4.36,4.48,47695,56855,1,1,0,0,2,2,11
+22451,144,captures+generals forward+safe,soldier+generals forward+safe,300,0,0.0,royal,187,1846,3.48,3.34,28329,31096,0,2,0,1,2,1,11
+22699,79,captures+promotions+safe,captures+promotions+soldier+formation+safe,300,0,0.929,lead,480,2078,4.0,3.89,35755,36107,1,1,0,0,0,0,11
+22699,79,captures+promotions+safe,captures+promotions+soldier+formation+safe,300,1,0.912,cap,500,890,4.46,4.36,49044,50793,2,1,0,0,0,0,11
+21947,154,promotions+soldier+formation+open lines+generals forward+safe,captures+promotions+soldier+open lines+generals forward+safe,300,1,0.065,lead,203,-2286,4.42,4.37,40200,36118,2,2,0,0,0,1,11
+22451,144,captures+generals forward+safe,soldier+generals forward+safe,300,1,0.485,cap,500,446,4.77,4.81,45832,50523,1,2,0,0,1,2,11
+21947,154,promotions+soldier+formation+open lines+generals forward+safe,captures+promotions+soldier+open lines+generals forward+safe,300,0,0.535,cap,500,114,4.2,4.23,51421,48606,2,2,0,0,1,0,11
+22505,85,captures+promotions+soldier+formation+generals forward+safe,formation+open lines+safe,300,1,0.128,cap,500,-1768,4.04,4.2,26138,35584,1,2,0,0,0,1,11
+22505,85,captures+promotions+soldier+formation+generals forward+safe,formation+open lines+safe,300,0,0.135,cap,500,-2056,3.44,3.66,37390,47699,1,1,0,0,0,0,11
+22649,133,captures+promotions+soldier+formation+open lines+generals forward+safe,captures+soldier+formation+generals forward+safe,300,1,0.685,cap,500,316,4.59,4.77,50168,43001,2,1,0,0,1,1,11
+22649,133,captures+promotions+soldier+formation+open lines+generals forward+safe,captures+soldier+formation+generals forward+safe,300,0,1.0,royal,343,1816,4.95,4.74,42768,46467,2,0,1,0,0,2,11
+22365,80,promotions+formation+open lines+safe,captures+soldier+formation+open lines+generals forward+safe,300,1,0.177,cap,500,-1110,3.88,4.06,33226,39865,1,2,0,0,1,2,11
+22365,80,promotions+formation+open lines+safe,captures+soldier+formation+open lines+generals forward+safe,300,0,0.749,cap,500,1664,3.76,3.47,34188,33694,1,2,1,0,1,1,11
+22225,145,captures+promotions+formation+open lines+generals forward+safe,captures+promotions+soldier+formation+open lines+safe,300,1,0.212,cap,500,-963,3.58,3.44,34654,38474,1,2,0,0,0,2,11
+22225,145,captures+promotions+formation+open lines+generals forward+safe,captures+promotions+soldier+formation+open lines+safe,300,0,0.782,cap,500,1423,3.76,3.9,41813,36540,1,1,0,0,2,1,11
+22379,156,captures+soldier+formation+generals forward+safe,captures+formation+safe,300,1,0.075,lead,289,-2779,4.26,4.48,48699,54766,2,2,0,0,1,1,11
+21987,133,captures+promotions+soldier+formation+open lines+safe,captures+formation+safe,300,1,0.964,cap,500,3358,3.48,4.01,36288,41173,2,1,1,0,0,1,11
+22379,156,captures+soldier+formation+generals forward+safe,captures+formation+safe,300,0,0.945,lead,189,2443,4.27,3.98,36900,37552,2,1,0,0,1,2,11
+21987,133,captures+promotions+soldier+formation+open lines+safe,captures+formation+safe,300,0,0.926,cap,500,2074,3.41,3.34,41009,53845,2,1,0,0,1,1,11
+22885,174,captures+promotions+soldier+formation+open lines+generals forward+safe,promotions+soldier+safe,300,1,1.0,royal,165,1290,3.71,3.44,27263,24259,2,0,0,0,2,2,11
+22305,219,captures+promotions+formation+safe,promotions+soldier+generals forward+safe,300,0,0.0,royal,418,1076,4.78,4.73,43713,46068,0,1,0,0,0,0,11
+22305,219,captures+promotions+formation+safe,promotions+soldier+generals forward+safe,300,1,0.922,cap,500,2739,4.93,4.82,44100,40014,1,1,1,0,1,1,11
+22885,174,captures+promotions+soldier+formation+open lines+generals forward+safe,promotions+soldier+safe,300,0,0.925,lead,395,2499,3.59,3.64,51445,68468,2,1,0,0,1,2,11
+22077,79,captures+promotions+soldier+formation+safe,captures+promotions+formation+generals forward+safe,300,0,0.5,draw,130,-1484,4.72,5.18,27044,23979,2,1,1,0,1,2,11
+22077,79,captures+promotions+soldier+formation+safe,captures+promotions+formation+generals forward+safe,300,1,0.925,lead,379,2680,4.46,4.36,37532,35022,1,2,0,0,0,0,11
+22281,98,captures+soldier+formation+open lines+generals forward+safe,captures+promotions+formation+open lines+generals forward+safe,300,1,0.056,lead,113,-2290,3.96,3.93,47861,39782,1,2,0,0,1,1,11
+22121,115,captures+promotions+formation+open lines+generals forward+safe,captures+soldier+formation+generals forward+safe,300,1,1.0,royal,256,-129,4.25,4.82,34014,38015,2,0,1,0,1,2,11
+22363,211,captures+promotions+formation+open lines+safe,captures+promotions+open lines+generals forward+safe,300,1,0.592,cap,500,857,3.75,3.48,27259,27865,1,2,0,0,0,1,11
+22363,211,captures+promotions+formation+open lines+safe,captures+promotions+open lines+generals forward+safe,300,0,0.907,cap,500,2165,3.66,3.68,41530,35618,2,2,1,0,1,0,11
+22063,137,formation+generals forward+safe,captures+promotions+open lines+generals forward+safe,300,0,0.0,royal,50,-1731,3.52,4.16,20976,16395,0,2,0,1,0,0,11
+22281,98,captures+soldier+formation+open lines+generals forward+safe,captures+promotions+formation+open lines+generals forward+safe,300,0,0.616,cap,500,407,4.41,4.11,47481,45666,1,1,0,1,1,0,11
+22063,137,formation+generals forward+safe,captures+promotions+open lines+generals forward+safe,300,1,0.038,lead,226,-2121,3.59,3.43,52148,41750,2,2,0,0,0,0,11
+22475,236,promotions+soldier+formation+open lines+generals forward+safe,promotions+formation+open lines+safe,300,1,0.5,draw,18,652,8.44,6.22,19813,37558,1,1,1,1,0,1,11
+22461,229,captures+promotions+soldier+formation+open lines+generals forward+safe,promotions+formation+open lines+safe,300,1,0.0,royal,357,28,4.12,4.21,28585,34299,0,1,0,1,1,0,11
+22121,115,captures+promotions+formation+open lines+generals forward+safe,captures+soldier+formation+generals forward+safe,300,0,0.292,cap,500,-1004,3.46,3.31,31024,32611,2,2,1,0,0,1,11
+22255,232,captures+promotions+open lines+generals forward+safe,captures+soldier+formation+open lines+safe,300,1,1.0,royal,183,1286,3.64,3.45,39598,40096,1,0,1,0,1,1,11
+22461,229,captures+promotions+soldier+formation+open lines+generals forward+safe,promotions+formation+open lines+safe,300,0,0.633,cap,500,-57,4.06,4.32,32865,34283,2,1,0,1,0,0,11
+22475,236,promotions+soldier+formation+open lines+generals forward+safe,promotions+formation+open lines+safe,300,0,0.517,cap,500,67,4.11,4.15,42901,43487,1,1,1,0,0,0,11
+22255,232,captures+promotions+open lines+generals forward+safe,captures+soldier+formation+open lines+safe,300,0,0.976,lead,353,2682,4.81,4.71,51711,50758,1,1,0,0,0,1,11
+22311,158,captures+soldier+formation+generals forward+safe,captures+promotions+generals forward+safe,300,1,0.071,lead,265,-2738,4.06,3.83,39287,39137,2,1,0,0,1,0,11
+22311,158,captures+soldier+formation+generals forward+safe,captures+promotions+generals forward+safe,300,0,0.0,royal,261,825,4.37,4.22,34050,32720,0,1,0,1,1,0,11
+22289,125,promotions+safe,promotions+soldier+generals forward+safe,300,1,0.066,lead,338,-1751,3.82,3.86,39380,38720,1,2,0,0,1,1,11
+22289,125,promotions+safe,promotions+soldier+generals forward+safe,300,0,0.372,cap,500,-469,4.0,3.98,36010,33186,1,1,0,1,2,0,11
+22631,207,captures+promotions+open lines+generals forward+safe,captures+promotions+soldier+open lines+generals forward+safe,300,1,0.247,cap,500,-1100,4.82,4.79,41497,44067,1,1,0,1,0,1,11
+22631,207,captures+promotions+open lines+generals forward+safe,captures+promotions+soldier+open lines+generals forward+safe,300,0,0.496,cap,500,486,4.66,4.54,43762,43629,1,2,1,0,1,1,11
+22807,198,captures+promotions+formation+open lines+generals forward+safe,captures+soldier+formation+open lines+generals forward+safe,300,1,0.89,cap,500,2362,4.62,4.48,47721,53332,1,2,1,0,0,1,11
+22257,189,captures+soldier+formation+open lines+generals forward+safe,captures+soldier+formation+generals forward+safe,300,0,0.944,lead,286,2823,3.31,3.5,39560,39191,2,2,0,0,1,2,11
+22807,198,captures+promotions+formation+open lines+generals forward+safe,captures+soldier+formation+open lines+generals forward+safe,300,0,0.622,cap,500,26,4.85,4.91,38923,41956,2,1,1,0,0,1,11
+22257,189,captures+soldier+formation+open lines+generals forward+safe,captures+soldier+formation+generals forward+safe,300,1,0.798,cap,500,970,4.4,4.22,66188,68412,2,1,0,0,1,1,11
+22313,162,captures+promotions+soldier+open lines+generals forward+safe,captures+promotions+soldier+generals forward+safe,300,0,0.5,draw,111,-2903,3.47,4.46,28396,24874,2,1,0,0,2,2,11
+22313,162,captures+promotions+soldier+open lines+generals forward+safe,captures+promotions+soldier+generals forward+safe,300,1,0.935,lead,196,3020,4.0,3.86,43634,33425,1,1,0,0,1,2,11
+22051,120,captures+formation+open lines+safe,captures+promotions+soldier+generals forward+safe,300,1,0.894,cap,500,1816,4.68,4.7,42346,40310,2,1,0,0,1,2,11
+22051,120,captures+formation+open lines+safe,captures+promotions+soldier+generals forward+safe,300,0,0.273,cap,500,-331,4.31,4.26,42231,39090,1,2,0,0,1,1,11
+22381,116,captures+promotions+soldier+formation+generals forward+safe,captures+soldier+formation+open lines+safe,300,0,0.038,lead,328,-3022,2.99,3.03,40614,40117,1,2,0,0,1,1,11
+22381,116,captures+promotions+soldier+formation+generals forward+safe,captures+soldier+formation+open lines+safe,300,1,0.318,cap,500,-297,4.94,4.86,32058,36371,1,2,0,0,2,1,11
+21923,67,captures+open lines+generals forward+safe,promotions+soldier+formation+generals forward+safe,300,1,0.951,lead,475,3052,3.9,3.71,33729,28670,1,1,0,0,1,1,11
+21923,67,captures+open lines+generals forward+safe,promotions+soldier+formation+generals forward+safe,300,0,0.952,lead,424,3267,4.02,4.08,32421,32495,1,2,0,0,2,1,11
+22683,173,promotions+soldier+formation+generals forward+safe,captures+promotions+soldier+generals forward+safe,300,1,0.047,lead,73,-1847,4.53,4.51,50539,47665,1,2,0,0,0,0,11
+22889,113,promotions+formation+generals forward+safe,promotions+soldier+formation+open lines+safe,300,1,0.069,lead,338,-1811,4.4,4.22,41785,45165,1,2,0,0,1,1,11
+22683,173,promotions+soldier+formation+generals forward+safe,captures+promotions+soldier+generals forward+safe,300,0,0.032,lead,137,-1711,4.91,5.13,59175,52773,1,2,0,0,0,0,11
+22889,113,promotions+formation+generals forward+safe,promotions+soldier+formation+open lines+safe,300,0,0.0,royal,318,-602,4.16,4.02,31404,31467,0,2,0,1,0,0,11
+21847,115,captures+promotions+soldier+formation+open lines+generals forward+safe,captures+promotions+soldier+formation+generals forward+safe,300,1,0.5,draw,189,-425,4.48,4.12,31265,35344,1,1,0,0,2,1,11
+21847,115,captures+promotions+soldier+formation+open lines+generals forward+safe,captures+promotions+soldier+formation+generals forward+safe,300,0,0.035,lead,191,-2655,4.05,4.39,33133,34091,1,1,0,1,0,0,11
+21893,65,promotions+soldier+formation+open lines+generals forward+safe,captures+promotions+formation+open lines+generals forward+safe,300,1,1.0,royal,154,-652,3.38,3.26,29490,27715,2,0,0,1,0,1,11
+22139,90,promotions+formation+generals forward+safe,captures+promotions+soldier+open lines+generals forward+safe,300,1,0.044,lead,219,-2401,4.31,4.32,39853,36605,1,2,0,1,1,0,11
+21893,65,promotions+soldier+formation+open lines+generals forward+safe,captures+promotions+formation+open lines+generals forward+safe,300,0,1.0,royal,71,-150,3.97,3.83,24294,23109,2,0,1,0,0,1,11
+22799,146,captures+promotions+soldier+formation+open lines+generals forward+safe,captures+formation+open lines+safe,300,1,0.0,royal,124,1394,4.92,5.1,55794,49454,0,2,1,0,0,0,11
+22173,169,soldier+formation+open lines+generals forward+safe,captures+promotions+open lines+generals forward+safe,300,1,1.0,royal,210,-627,4.3,4.26,32752,29235,2,0,0,0,2,1,11
+22799,146,captures+promotions+soldier+formation+open lines+generals forward+safe,captures+formation+open lines+safe,300,0,1.0,royal,204,-791,4.31,4.37,49787,47815,1,0,0,0,0,1,11
+22139,90,promotions+formation+generals forward+safe,captures+promotions+soldier+open lines+generals forward+safe,300,0,0.173,cap,500,-1337,4.5,4.37,33882,33077,1,1,0,2,1,1,11
+22261,86,promotions+soldier+formation+open lines+safe,promotions+open lines+safe,300,1,0.927,lead,152,1942,3.84,3.74,42126,39914,2,1,0,0,0,0,11
+22261,86,promotions+soldier+formation+open lines+safe,promotions+open lines+safe,300,0,0.0,royal,185,-1434,3.58,3.6,41830,41435,0,2,0,1,1,0,11
+22173,169,soldier+formation+open lines+generals forward+safe,captures+promotions+open lines+generals forward+safe,300,0,0.519,cap,500,85,4.42,3.8,37077,33136,1,1,1,0,1,0,11
+22903,205,captures+soldier+formation+open lines+generals forward+safe,formation+open lines+safe,300,0,0.5,draw,56,1046,4.04,4.57,48805,40372,1,2,0,0,2,2,11
+22613,226,captures+promotions+soldier+formation+open lines+generals forward+safe,captures+soldier+formation+open lines+safe,300,1,0.85,cap,500,1614,4.95,4.98,51219,52772,2,2,0,0,0,0,11
+22613,226,captures+promotions+soldier+formation+open lines+generals forward+safe,captures+soldier+formation+open lines+safe,300,0,0.33,cap,500,-688,4.22,4.15,54273,58711,1,1,0,0,0,0,11
+22903,205,captures+soldier+formation+open lines+generals forward+safe,formation+open lines+safe,300,1,0.346,cap,500,-1225,3.89,3.8,63830,84591,2,1,0,0,2,2,11
+22838,107,captures+promotions+soldier+open lines+generals forward+safe,promotions+soldier+formation+open lines+generals forward+safe,300,1,0.932,lead,169,2731,4.5,4.11,41645,45887,2,2,0,0,2,2,11
+22172,188,captures+soldier+formation+generals forward+safe,captures+promotions+soldier+formation+safe,300,1,0.767,cap,500,1081,4.87,4.76,56286,49625,1,1,0,0,1,0,11
+22590,98,captures+promotions+soldier+formation+open lines+generals forward+safe,captures+promotions+soldier+formation+generals forward+safe,300,1,1.0,royal,185,342,4.47,4.39,36387,34400,1,0,0,0,0,1,11
+22838,107,captures+promotions+soldier+open lines+generals forward+safe,promotions+soldier+formation+open lines+generals forward+safe,300,0,0.0,royal,238,2426,4.02,4.25,38568,40465,0,2,0,0,1,0,11
+22172,188,captures+soldier+formation+generals forward+safe,captures+promotions+soldier+formation+safe,300,0,0.222,cap,500,-729,4.82,4.83,59256,51550,1,2,0,1,2,1,11
+22590,98,captures+promotions+soldier+formation+open lines+generals forward+safe,captures+promotions+soldier+formation+generals forward+safe,300,0,0.144,cap,500,-539,4.84,4.9,51025,48956,1,2,0,0,0,0,11
+22632,115,captures+promotions+soldier+formation+safe,captures+open lines+generals forward+safe,300,0,0.069,lead,345,-2428,4.27,4.56,48645,45910,1,1,0,0,0,0,11
+22814,63,promotions+soldier+formation+open lines+generals forward+safe,captures+promotions+soldier+formation+open lines+generals forward+safe,300,1,0.057,lead,106,-2895,3.91,4.08,46771,40845,2,2,0,0,1,2,11
+22632,115,captures+promotions+soldier+formation+safe,captures+open lines+generals forward+safe,300,1,0.921,cap,500,2502,4.38,4.36,45257,51807,2,2,0,0,2,1,11
+22066,235,captures+soldier+formation+open lines+safe,captures+promotions+generals forward+safe,300,0,1.0,royal,181,166,3.89,3.3,39962,47213,2,0,0,0,2,2,11
+22066,235,captures+soldier+formation+open lines+safe,captures+promotions+generals forward+safe,300,1,0.51,cap,500,42,4.25,4.02,52456,46901,2,2,1,1,1,1,11
+22042,69,captures+promotions+soldier+formation+safe,captures+soldier+open lines+safe,300,1,0.929,lead,277,2453,3.96,3.65,37100,36497,2,1,0,0,3,1,11
+22814,63,promotions+soldier+formation+open lines+generals forward+safe,captures+promotions+soldier+formation+open lines+generals forward+safe,300,0,0.937,lead,300,2639,4.2,3.84,47392,44911,2,2,0,0,2,1,11
+22042,69,captures+promotions+soldier+formation+safe,captures+soldier+open lines+safe,300,0,0.247,cap,500,-1665,3.69,3.94,54834,46750,2,1,0,0,1,0,11
+22452,217,captures+soldier+open lines+generals forward+safe,promotions+soldier+formation+open lines+generals forward+safe,300,1,0.065,lead,412,-2862,4.01,4.17,56711,51035,2,1,0,0,0,0,11
+22292,91,soldier+formation+open lines+generals forward+safe,captures+soldier+formation+safe,300,1,0.932,lead,309,2329,4.44,4.29,55275,53591,1,1,1,0,0,2,11
+22510,79,captures+promotions+soldier+generals forward+safe,promotions+soldier+formation+safe,300,1,0.93,lead,177,2429,4.24,4.17,39089,48047,1,1,0,0,1,1,11
+22292,91,soldier+formation+open lines+generals forward+safe,captures+soldier+formation+safe,300,0,1.0,royal,227,-1427,4.55,4.35,46289,42260,1,0,1,0,0,0,11
+22452,217,captures+soldier+open lines+generals forward+safe,promotions+soldier+formation+open lines+generals forward+safe,300,0,0.685,cap,500,1247,4.6,4.63,44320,47603,1,2,0,1,2,0,11
+22836,60,captures+promotions+soldier+open lines+generals forward+safe,promotions+generals forward+safe,300,1,0.5,draw,32,331,3.12,4.12,20754,29011,2,2,0,0,2,2,11
+22510,79,captures+promotions+soldier+generals forward+safe,promotions+soldier+formation+safe,300,0,0.952,lead,278,2584,4.65,4.57,39772,52091,1,1,0,0,0,0,11
+22200,83,captures+soldier+formation+open lines+generals forward+safe,promotions+soldier+formation+open lines+safe,300,1,0.936,lead,173,2946,3.95,3.6,36824,32524,1,2,0,0,2,1,11
+22200,83,captures+soldier+formation+open lines+generals forward+safe,promotions+soldier+formation+open lines+safe,300,0,0.0,royal,230,165,4.61,4.09,29448,35564,0,1,0,1,2,0,11
+22836,60,captures+promotions+soldier+open lines+generals forward+safe,promotions+generals forward+safe,300,0,0.748,cap,500,1144,4.09,4.16,51252,52411,2,2,0,1,2,1,11
+22076,65,captures+promotions+formation+open lines+generals forward+safe,promotions+soldier+formation+open lines+safe,300,1,0.258,cap,500,-564,3.73,3.66,34059,39112,1,2,0,0,0,1,11
+22076,65,captures+promotions+formation+open lines+generals forward+safe,promotions+soldier+formation+open lines+safe,300,0,0.741,cap,500,1594,4.02,4.26,48001,41444,1,2,0,0,1,1,11
+22860,195,captures+promotions+soldier+formation+open lines+generals forward+safe,captures+soldier+formation+generals forward+safe,300,1,0.877,cap,500,1763,4.8,4.58,49553,54979,1,1,0,0,0,1,11
+22142,61,captures+promotions+soldier+formation+generals forward+safe,captures+soldier+formation+generals forward+safe,300,1,0.936,lead,117,2474,4.5,4.41,37442,37494,2,1,0,0,2,2,11
+22860,195,captures+promotions+soldier+formation+open lines+generals forward+safe,captures+soldier+formation+generals forward+safe,300,0,0.5,draw,390,-969,4.76,4.9,44339,44780,2,1,1,0,0,1,11
+22254,65,captures+promotions+soldier+generals forward+safe,captures+soldier+open lines+generals forward+safe,300,1,0.065,lead,310,-3156,3.63,3.64,33869,36138,2,1,0,0,1,2,11
+22142,61,captures+promotions+soldier+formation+generals forward+safe,captures+soldier+formation+generals forward+safe,300,0,0.068,lead,219,-3145,3.91,4.33,32132,32721,2,1,1,0,0,1,11
+22254,65,captures+promotions+soldier+generals forward+safe,captures+soldier+open lines+generals forward+safe,300,0,0.059,lead,415,-2687,3.56,3.5,42548,49118,1,1,0,0,1,0,11
+22074,175,promotions+soldier+formation+open lines+safe,soldier+formation+open lines+generals forward+safe,300,1,0.255,cap,500,-774,4.98,5.08,58037,54570,1,1,1,0,0,0,11
+22074,175,promotions+soldier+formation+open lines+safe,soldier+formation+open lines+generals forward+safe,300,0,0.636,cap,500,-113,4.67,4.76,50783,49315,2,1,0,0,0,1,11
+22771,229,captures+promotions+soldier+open lines+safe,captures+promotions+soldier+formation+open lines+generals forward+safe,300,1,0.554,cap,500,170,4.72,4.67,34241,34990,1,1,0,0,0,0,11
+22771,229,captures+promotions+soldier+open lines+safe,captures+promotions+soldier+formation+open lines+generals forward+safe,300,0,0.148,cap,500,-1234,4.46,4.43,52220,51460,1,2,0,0,0,0,11
+22688,74,captures+promotions+soldier+formation+open lines+safe,captures+promotions+soldier+formation+safe,300,0,0.927,lead,145,2803,3.47,3.55,38872,43823,2,2,0,0,2,1,11
+22782,150,captures+soldier+open lines+generals forward+safe,promotions+soldier+formation+open lines+generals forward+safe,300,1,0.097,cap,500,-1758,4.75,4.66,36223,43550,1,2,0,2,1,0,11
+22782,150,captures+soldier+open lines+generals forward+safe,promotions+soldier+formation+open lines+generals forward+safe,300,0,0.051,lead,498,-2786,4.16,4.45,52408,45602,1,1,0,0,1,0,11
+22688,74,captures+promotions+soldier+formation+open lines+safe,captures+promotions+soldier+formation+safe,300,1,0.782,cap,500,432,3.97,4.1,34320,38854,2,1,0,0,0,0,11
+22506,111,captures+promotions+soldier+formation+generals forward+safe,captures+formation+open lines+safe,300,1,0.12,cap,500,-1787,3.76,3.94,36945,39449,2,2,0,0,0,0,11
+22234,113,captures+promotions+formation+open lines+generals forward+safe,captures+promotions+soldier+safe,300,0,0.94,lead,245,2331,4.02,3.81,37574,44587,2,2,0,0,0,0,11
+22234,113,captures+promotions+formation+open lines+generals forward+safe,captures+promotions+soldier+safe,300,1,0.064,lead,444,-2218,4.95,4.82,48199,52177,2,1,0,0,0,0,11
+22506,111,captures+promotions+soldier+formation+generals forward+safe,captures+formation+open lines+safe,300,0,0.65,cap,500,1090,3.48,3.44,33994,39835,1,2,0,0,0,0,11
+22140,159,captures+promotions+soldier+formation+open lines+safe,captures+promotions+formation+open lines+generals forward+safe,300,1,0.5,draw,233,501,5.1,4.3,39349,37915,1,2,1,1,1,0,11
+22574,60,captures+promotions+soldier+formation+generals forward+safe,promotions+soldier+open lines+safe,300,1,0.928,lead,128,2832,4.08,4.12,27801,33797,2,1,0,0,1,1,11
+22140,159,captures+promotions+soldier+formation+open lines+safe,captures+promotions+formation+open lines+generals forward+safe,300,0,1.0,royal,229,-406,4.7,4.69,35234,36394,2,0,1,0,1,1,11
+22648,189,captures+promotions+soldier+formation+open lines+generals forward+safe,captures+promotions+soldier+formation+generals forward+safe,300,1,1.0,royal,168,-717,4.49,4.49,32024,32465,1,0,0,0,0,0,11
+22574,60,captures+promotions+soldier+formation+generals forward+safe,promotions+soldier+open lines+safe,300,0,0.037,lead,416,-3124,4.17,4.28,38734,41871,1,2,0,0,0,0,11
+22648,189,captures+promotions+soldier+formation+open lines+generals forward+safe,captures+promotions+soldier+formation+generals forward+safe,300,0,0.0,royal,380,-1555,4.53,4.35,37258,39121,0,1,0,1,1,0,11
+22090,136,promotions+soldier+formation+generals forward+safe,formation+open lines+generals forward+safe,300,0,0.5,draw,95,12,3.77,4.6,21475,20210,2,1,0,0,0,0,11
+22090,136,promotions+soldier+formation+generals forward+safe,formation+open lines+generals forward+safe,300,1,0.0,royal,224,89,4.71,4.84,45153,40800,0,1,1,0,0,0,11
+22070,149,promotions+soldier+formation+open lines+generals forward+safe,captures+promotions+soldier+formation+open lines+safe,300,1,0.085,cap,500,-2310,3.18,2.94,43971,36090,2,2,0,0,0,2,11
+22462,187,captures+promotions+soldier+formation+generals forward+safe,promotions+soldier+formation+open lines+safe,300,1,0.0,royal,45,327,3.59,3.74,25718,31191,0,2,0,1,1,0,11
+22070,149,promotions+soldier+formation+open lines+generals forward+safe,captures+promotions+soldier+formation+open lines+safe,300,0,0.238,cap,500,-716,3.68,3.27,33193,35097,1,2,0,0,2,1,11
+22462,187,captures+promotions+soldier+formation+generals forward+safe,promotions+soldier+formation+open lines+safe,300,0,0.5,draw,103,-699,4.13,4.78,40217,28991,2,1,1,0,0,1,11
+21848,82,captures+soldier+open lines+generals forward+safe,captures+promotions+soldier+formation+open lines+generals forward+safe,300,0,0.067,lead,206,-2742,4.06,4.17,43983,44348,2,2,0,0,2,2,11
+22458,162,promotions+soldier+open lines+generals forward+safe,captures+formation+open lines+generals forward+safe,300,1,0.058,lead,135,-2115,4.13,3.96,47511,46858,2,2,0,0,0,0,11
+22266,239,captures+promotions+formation+open lines+generals forward+safe,captures+promotions+soldier+formation+open lines+safe,300,0,0.074,lead,209,-1978,3.76,4.05,50670,47392,1,2,0,0,1,1,11
+21848,82,captures+soldier+open lines+generals forward+safe,captures+promotions+soldier+formation+open lines+generals forward+safe,300,1,0.795,cap,500,1768,4.23,4.23,46771,39964,1,2,0,0,1,1,11
+21928,127,captures+promotions+soldier+formation+open lines+generals forward+safe,promotions+formation+open lines+generals forward+safe,300,0,0.927,lead,100,2566,3.68,3.72,26296,26785,2,1,0,0,2,2,11
+21928,127,captures+promotions+soldier+formation+open lines+generals forward+safe,promotions+formation+open lines+generals forward+safe,300,1,0.068,lead,206,-3157,3.67,4.18,30014,30473,2,1,0,0,1,2,11
+22266,239,captures+promotions+formation+open lines+generals forward+safe,captures+promotions+soldier+formation+open lines+safe,300,1,0.506,cap,500,519,4.53,4.39,53660,52581,1,2,0,0,1,1,11
+22710,142,captures+promotions+soldier+formation+open lines+generals forward+safe,captures+promotions+soldier+formation+generals forward+safe,300,1,0.934,lead,234,2235,4.85,4.66,35436,35487,1,1,0,0,0,1,11
+22652,76,captures+promotions+soldier+formation+open lines+safe,captures+promotions+open lines+generals forward+safe,300,1,0.932,lead,160,1899,3.94,3.9,38031,36312,2,1,0,0,1,0,11
+22038,63,captures+promotions+soldier+generals forward+safe,promotions+soldier+formation+open lines+generals forward+safe,300,1,0.5,draw,76,-469,3.61,2.79,19487,19972,2,2,0,0,1,2,11
+22458,162,promotions+soldier+open lines+generals forward+safe,captures+formation+open lines+generals forward+safe,300,0,0.892,cap,500,1004,4.98,4.84,63774,54498,1,1,0,0,0,0,11
+22652,76,captures+promotions+soldier+formation+open lines+safe,captures+promotions+open lines+generals forward+safe,300,0,1.0,royal,168,-664,3.81,3.54,24322,24989,2,0,0,0,2,1,11
+22710,142,captures+promotions+soldier+formation+open lines+generals forward+safe,captures+promotions+soldier+formation+generals forward+safe,300,0,0.06,lead,288,-2003,4.63,4.49,29826,30645,1,1,0,1,1,0,11
+22044,187,captures+promotions+soldier+generals forward+safe,captures+soldier+open lines+generals forward+safe,300,1,1.0,royal,104,-374,2.98,3.4,18750,16232,1,0,1,0,0,1,11
+22044,187,captures+promotions+soldier+generals forward+safe,captures+soldier+open lines+generals forward+safe,300,0,1.0,royal,45,-455,3.3,2.55,21777,23707,2,0,1,0,1,2,11
+22638,120,promotions+soldier+formation+open lines+generals forward+safe,captures+promotions+soldier+formation+open lines+generals forward+safe,300,1,0.043,lead,319,-2146,4.07,4.25,39278,32616,1,1,0,0,0,0,11
+22638,120,promotions+soldier+formation+open lines+generals forward+safe,captures+promotions+soldier+formation+open lines+generals forward+safe,300,0,0.065,lead,296,-2091,3.41,3.41,25112,22148,1,2,0,0,0,0,11
+22038,63,captures+promotions+soldier+generals forward+safe,promotions+soldier+formation+open lines+generals forward+safe,300,0,0.0,royal,418,1064,3.62,3.3,25758,26505,0,1,0,1,1,0,11
+22886,126,captures+promotions+soldier+formation+open lines+generals forward+safe,captures+soldier+formation+generals forward+safe,300,1,0.07,lead,221,-2254,3.31,3.7,37183,38133,1,1,0,0,1,1,11
+22674,86,captures+formation+open lines+generals forward+safe,promotions+formation+generals forward+safe,300,1,0.5,draw,60,674,3.37,4.6,43656,45358,2,2,0,0,1,2,11
+22144,172,soldier+formation+open lines+generals forward+safe,captures+promotions+formation+open lines+generals forward+safe,300,1,0.852,cap,500,1018,4.32,4.24,43725,35549,2,1,0,0,1,1,11
+22886,126,captures+promotions+soldier+formation+open lines+generals forward+safe,captures+soldier+formation+generals forward+safe,300,0,0.943,lead,361,1969,3.69,3.6,38539,44456,2,1,0,0,0,0,11
+22144,172,soldier+formation+open lines+generals forward+safe,captures+promotions+formation+open lines+generals forward+safe,300,0,0.492,cap,500,-28,3.56,2.77,43072,39847,1,1,0,0,1,1,11
+22674,86,captures+formation+open lines+generals forward+safe,promotions+formation+generals forward+safe,300,0,0.955,lead,283,3331,3.4,3.5,48062,53368,1,2,1,0,0,1,11
+22378,150,captures+promotions+soldier+formation+open lines+safe,promotions+soldier+formation+open lines+generals forward+safe,300,0,0.074,lead,206,-1345,4.54,4.75,37633,39920,1,2,0,1,0,0,11
+22378,150,captures+promotions+soldier+formation+open lines+safe,promotions+soldier+formation+open lines+generals forward+safe,300,1,0.0,royal,342,256,4.75,4.79,33924,40242,0,1,0,1,1,0,11
+22030,102,captures+open lines+generals forward+safe,promotions+open lines+generals forward+safe,300,1,0.329,cap,500,-754,3.61,3.64,35252,33961,2,2,0,0,2,0,11
+22030,102,captures+open lines+generals forward+safe,promotions+open lines+generals forward+safe,300,0,0.098,cap,500,-2237,3.97,3.92,34331,40789,2,2,0,0,1,2,11
+21910,89,captures+promotions+soldier+formation+safe,captures+promotions+soldier+generals forward+safe,300,0,1.0,royal,223,1132,3.05,2.81,30800,27751,2,0,1,0,1,1,11
+21910,89,captures+promotions+soldier+formation+safe,captures+promotions+soldier+generals forward+safe,300,1,0.931,lead,387,2607,4.06,3.73,44734,43124,2,2,0,0,2,0,11
+22206,124,soldier+open lines+generals forward+safe,captures+formation+open lines+generals forward+safe,300,1,0.712,cap,500,455,3.2,3.56,70666,50751,2,1,0,0,0,2,11
+22206,124,soldier+open lines+generals forward+safe,captures+formation+open lines+generals forward+safe,300,0,0.93,lead,487,2458,4.31,3.94,47955,49197,2,2,0,0,1,0,11
+22318,141,captures+promotions+soldier+formation+open lines+generals forward+safe,captures+promotions+soldier+formation+generals forward+safe,300,1,0.044,lead,56,-3251,2.86,3.64,27951,28773,1,2,0,0,1,1,11
+22318,141,captures+promotions+soldier+formation+open lines+generals forward+safe,captures+promotions+soldier+formation+generals forward+safe,300,0,1.0,royal,189,1993,3.71,3.74,25643,24212,1,0,1,1,0,1,11
+22344,102,captures+promotions+formation+open lines+generals forward+safe,promotions+soldier+formation+open lines+generals forward+safe,300,1,0.959,lead,440,2724,3.68,3.96,34772,31367,2,1,1,0,0,2,11
+22344,102,captures+promotions+formation+open lines+generals forward+safe,promotions+soldier+formation+open lines+generals forward+safe,300,0,0.046,lead,396,-2858,4.88,4.64,36066,43775,1,2,0,1,2,0,11
+22328,208,captures+promotions+soldier+open lines+safe,captures+promotions+formation+open lines+generals forward+safe,300,1,0.298,cap,500,-752,4.28,4.37,36279,36657,1,1,1,0,2,1,11
+22328,208,captures+promotions+soldier+open lines+safe,captures+promotions+formation+open lines+generals forward+safe,300,0,0.702,cap,500,777,4.35,4.34,39421,37460,1,1,1,0,1,1,11
+22498,63,captures+promotions+soldier+safe,captures+formation+open lines+generals forward+safe,300,1,0.069,lead,412,-2192,3.85,4.02,34096,34653,2,2,0,1,0,0,11
+22870,72,captures+promotions+soldier+open lines+generals forward+safe,captures+promotions+formation+open lines+safe,300,1,0.0,royal,294,-782,4.07,4.37,36534,33455,0,1,1,0,0,0,11
+22498,63,captures+promotions+soldier+safe,captures+formation+open lines+generals forward+safe,300,0,0.178,cap,500,-1912,4.48,4.74,40124,42807,2,1,0,0,1,1,11
+22870,72,captures+promotions+soldier+open lines+generals forward+safe,captures+promotions+formation+open lines+safe,300,0,1.0,royal,426,800,4.33,4.31,37033,37731,2,0,0,0,0,1,11
+22418,175,promotions+soldier+formation+open lines+generals forward+safe,captures+soldier+formation+open lines+generals forward+safe,300,0,1.0,royal,19,284,5.9,5.33,27100,32415,2,0,1,0,1,1,11
+22288,64,soldier+safe,promotions+formation+generals forward+safe,300,1,0.765,cap,500,1384,3.74,3.62,39719,34290,1,1,0,0,1,1,11
+21968,199,promotions+soldier+formation+generals forward+safe,promotions+soldier+formation+open lines+generals forward+safe,300,0,0.932,lead,68,2408,4.0,3.59,52309,47999,2,2,1,0,1,0,11
+21968,199,promotions+soldier+formation+generals forward+safe,promotions+soldier+formation+open lines+generals forward+safe,300,1,0.024,lead,212,-2781,4.17,4.11,50892,52076,2,2,0,1,0,0,11
+22288,64,soldier+safe,promotions+formation+generals forward+safe,300,0,0.812,cap,500,1775,3.74,3.78,51726,39616,2,2,0,0,2,2,11
+22418,175,promotions+soldier+formation+open lines+generals forward+safe,captures+soldier+formation+open lines+generals forward+safe,300,1,0.082,cap,500,-1477,4.93,4.99,42897,45205,1,2,0,0,0,2,11
+21886,69,captures+soldier+open lines+generals forward+safe,promotions+soldier+formation+generals forward+safe,300,0,0.925,lead,148,1989,3.85,3.97,43579,41998,2,2,0,1,0,0,11
+21886,69,captures+soldier+open lines+generals forward+safe,promotions+soldier+formation+generals forward+safe,300,1,1.0,royal,188,-437,3.69,3.71,27233,27823,1,0,0,0,1,0,11
+22394,109,captures+promotions+soldier+formation+open lines+generals forward+safe,captures+soldier+open lines+safe,300,0,0.929,lead,190,2152,3.66,3.27,22846,26770,2,1,0,0,2,1,11
+22394,109,captures+promotions+soldier+formation+open lines+generals forward+safe,captures+soldier+open lines+safe,300,1,0.5,draw,236,-2729,4.06,4.44,27531,30635,2,1,1,0,0,2,11
+22554,89,captures+promotions+soldier+open lines+generals forward+safe,captures+promotions+soldier+formation+open lines+generals forward+safe,300,1,0.07,lead,30,-3340,1.8,2.07,16796,16142,2,2,0,0,1,2,11
+22554,89,captures+promotions+soldier+open lines+generals forward+safe,captures+promotions+soldier+formation+open lines+generals forward+safe,300,0,0.929,lead,40,2842,2.3,2.05,21448,18746,2,1,0,0,2,1,11
+22812,84,captures+promotions+formation+open lines+generals forward+safe,captures+promotions+soldier+generals forward+safe,300,0,0.952,lead,167,2418,3.57,3.5,42898,46187,2,2,0,0,0,0,11
+22812,84,captures+promotions+formation+open lines+generals forward+safe,captures+promotions+soldier+generals forward+safe,300,1,1.0,royal,209,1194,4.5,4.19,38882,40091,1,0,0,0,0,1,11
+22650,190,captures+promotions+soldier+formation+open lines+generals forward+safe,promotions+soldier+generals forward+safe,300,1,0.951,lead,430,2338,4.95,4.77,45854,43785,2,1,0,0,0,0,11
+22650,190,captures+promotions+soldier+formation+open lines+generals forward+safe,promotions+soldier+generals forward+safe,300,0,0.377,cap,500,-25,4.42,4.39,44629,44291,1,2,0,1,0,0,11
+22775,175,soldier+open lines+safe,captures+promotions+formation+safe,300,1,0.216,cap,500,-824,3.6,4.01,37542,37204,1,2,0,0,0,1,11
+22775,175,soldier+open lines+safe,captures+promotions+formation+safe,300,0,0.078,cap,500,-2014,4.09,4.1,45754,41326,2,2,0,0,0,0,11
+21914,154,promotions+formation+safe,captures+soldier+formation+generals forward+safe,300,1,0.323,cap,500,-468,4.77,4.53,47308,44685,2,2,0,0,1,0,11
+22304,194,captures+promotions+soldier+formation+generals forward+safe,captures+open lines+safe,300,1,1.0,royal,363,-501,3.33,3.56,45322,43471,1,0,0,0,1,2,11
+21914,154,promotions+formation+safe,captures+soldier+formation+generals forward+safe,300,0,0.899,cap,500,1948,5.35,5.52,41031,35695,1,1,1,0,0,0,11
+22304,194,captures+promotions+soldier+formation+generals forward+safe,captures+open lines+safe,300,0,0.0,royal,481,-1981,4.07,4.31,36538,40474,0,1,0,0,0,1,11
+22250,67,captures+soldier+open lines+generals forward+safe,soldier+formation+open lines+generals forward+safe,300,1,0.93,lead,265,1561,4.23,4.25,37291,42369,2,1,0,0,1,1,11
+22250,67,captures+soldier+open lines+generals forward+safe,soldier+formation+open lines+generals forward+safe,300,0,0.967,lead,152,2672,3.72,3.47,28186,33739,2,1,0,0,1,0,11
+22298,97,promotions+soldier+formation+open lines+generals forward+safe,soldier+formation+open lines+safe,300,1,0.519,cap,500,68,4.43,4.4,38038,45907,1,1,0,1,0,0,11
+22904,209,promotions+soldier+formation+generals forward+safe,promotions+soldier+formation+open lines+generals forward+safe,300,1,0.5,draw,187,1090,4.92,4.4,36351,40433,1,2,0,1,0,0,11
+22298,97,promotions+soldier+formation+open lines+generals forward+safe,soldier+formation+open lines+safe,300,0,0.787,cap,500,581,4.64,4.67,40879,45270,2,1,1,0,0,0,11
+22602,126,captures+soldier+formation+generals forward+safe,promotions+soldier+formation+open lines+generals forward+safe,300,0,0.938,lead,187,2829,3.73,3.24,27578,29333,1,1,0,0,2,2,11
+22904,209,promotions+soldier+formation+generals forward+safe,promotions+soldier+formation+open lines+generals forward+safe,300,0,0.068,lead,495,-2310,4.38,4.49,29750,29535,2,1,1,0,0,0,11
+22602,126,captures+soldier+formation+generals forward+safe,promotions+soldier+formation+open lines+generals forward+safe,300,1,0.5,draw,387,872,4.16,3.82,25373,27133,1,2,0,1,2,0,11
+22158,64,soldier+formation+open lines+safe,captures+promotions+soldier+open lines+generals forward+safe,300,1,0.069,lead,175,-1762,4.58,4.32,42886,36845,1,2,0,0,2,0,11
+22034,84,captures+soldier+formation+open lines+generals forward+safe,captures+promotions+formation+open lines+generals forward+safe,300,1,0.861,cap,500,1218,4.28,4.17,46542,42234,2,1,0,0,2,0,11
+22158,64,soldier+formation+open lines+safe,captures+promotions+soldier+open lines+generals forward+safe,300,0,0.044,lead,224,-2675,4.34,4.29,45384,38545,2,2,0,0,0,1,11
+22034,84,captures+soldier+formation+open lines+generals forward+safe,captures+promotions+formation+open lines+generals forward+safe,300,0,0.07,lead,442,-2581,4.3,4.34,49105,44291,2,2,0,1,1,0,11
+21974,82,promotions+formation+safe,captures+promotions+soldier+formation+open lines+safe,300,0,0.048,lead,72,-3307,3.42,3.5,38396,30428,2,2,0,0,0,2,11
+22484,146,soldier+formation+open lines+generals forward+safe,captures+promotions+soldier+formation+safe,300,1,0.95,lead,466,2481,4.9,4.79,58694,51783,1,1,0,0,1,1,11
+22484,146,soldier+formation+open lines+generals forward+safe,captures+promotions+soldier+formation+safe,300,0,0.814,cap,500,1626,4.82,4.78,56691,39461,2,2,0,0,2,2,11
+22564,171,soldier+formation+open lines+safe,soldier+formation+open lines+generals forward+safe,300,1,0.022,lead,7,-3995,2.33,2.5,25805,25703,1,2,0,0,0,2,11
+21974,82,promotions+formation+safe,captures+promotions+soldier+formation+open lines+safe,300,1,0.253,cap,500,-605,4.79,4.44,26743,24967,1,2,0,1,1,0,11
+22564,171,soldier+formation+open lines+safe,soldier+formation+open lines+generals forward+safe,300,0,0.98,lead,7,4070,3.0,3.0,18695,25863,2,1,0,0,2,0,11
+21972,60,captures+soldier+formation+open lines+generals forward+safe,captures+promotions+soldier+formation+generals forward+safe,300,1,0.0,royal,62,1313,3.26,3.42,12464,9632,0,2,0,1,2,0,11
+22472,85,captures+promotions+soldier+formation+generals forward+safe,captures+promotions+soldier+open lines+safe,300,1,0.084,cap,500,-1682,4.93,4.84,31276,31848,1,2,0,0,1,1,11
+21972,60,captures+soldier+formation+open lines+generals forward+safe,captures+promotions+soldier+formation+generals forward+safe,300,0,0.0,royal,143,-651,3.99,4.12,26726,26071,0,2,0,0,0,0,11
+22472,85,captures+promotions+soldier+formation+generals forward+safe,captures+promotions+soldier+open lines+safe,300,0,0.932,lead,324,1365,4.19,4.2,49251,53644,2,1,0,0,0,0,11
+22302,215,captures+promotions+open lines+generals forward+safe,captures+open lines+generals forward+safe,300,1,1.0,royal,132,1221,4.52,4.11,34045,36411,1,0,1,0,0,1,11
+22302,215,captures+promotions+open lines+generals forward+safe,captures+open lines+generals forward+safe,300,0,0.5,draw,155,-700,4.42,5.13,42909,40258,1,1,1,0,0,1,11
+22672,164,captures+promotions+soldier+open lines+safe,captures+promotions+soldier+formation+open lines+safe,300,1,0.0,royal,192,-541,4.32,4.65,49602,46717,0,2,0,0,0,0,11
+22672,164,captures+promotions+soldier+open lines+safe,captures+promotions+soldier+formation+open lines+safe,300,0,1.0,royal,154,841,4.86,4.7,46807,51591,1,0,0,0,0,0,11
+22700,66,captures+promotions+soldier+formation+open lines+generals forward+safe,promotions+formation+generals forward+safe,300,1,0.711,cap,500,567,4.82,5.06,36219,38991,2,1,1,0,1,2,11
+22700,66,captures+promotions+soldier+formation+open lines+generals forward+safe,promotions+formation+generals forward+safe,300,0,0.899,cap,500,2165,4.3,4.41,38883,43256,2,1,1,0,1,1,11
+22412,67,captures+promotions+soldier+generals forward+safe,captures+soldier+formation+generals forward+safe,300,0,0.0,royal,236,646,4.23,4.19,35081,37773,0,2,0,0,0,0,11
+22412,67,captures+promotions+soldier+generals forward+safe,captures+soldier+formation+generals forward+safe,300,1,0.065,lead,354,-2420,3.23,3.58,22183,23751,1,1,0,0,0,0,11
+21996,171,captures+promotions+soldier+formation+open lines+generals forward+safe,captures+soldier+formation+open lines+generals forward+safe,300,1,0.123,cap,500,-1494,3.3,3.2,35424,40768,1,2,0,0,1,1,11
+22875,170,captures+promotions+soldier+formation+open lines+generals forward+safe,promotions+soldier+formation+generals forward+safe,300,1,0.947,lead,356,1940,4.75,4.76,44653,50430,2,1,0,1,0,0,11
+21996,171,captures+promotions+soldier+formation+open lines+generals forward+safe,captures+soldier+formation+open lines+generals forward+safe,300,0,0.926,cap,500,1887,3.59,3.64,46710,45806,2,1,0,0,1,1,11
+22651,96,captures+soldier+formation+open lines+generals forward+safe,captures+promotions+soldier+formation+open lines+safe,300,0,0.0,royal,95,-1027,4.47,4.52,35839,34192,0,1,0,1,0,0,11
+22875,170,captures+promotions+soldier+formation+open lines+generals forward+safe,promotions+soldier+formation+generals forward+safe,300,0,0.752,cap,500,1176,4.56,4.54,42605,42990,2,2,0,0,2,1,11
+22651,96,captures+soldier+formation+open lines+generals forward+safe,captures+promotions+soldier+formation+open lines+safe,300,1,0.546,cap,500,88,5.0,5.0,52030,55030,1,1,0,0,0,0,11
+22859,71,captures+promotions+soldier+formation+generals forward+safe,promotions+soldier+formation+open lines+safe,300,1,0.35,cap,500,-208,3.86,3.91,33544,32831,1,2,0,1,1,0,11
+22859,71,captures+promotions+soldier+formation+generals forward+safe,promotions+soldier+formation+open lines+safe,300,0,0.262,cap,500,-1130,3.84,3.8,49433,50466,2,2,0,0,0,1,11
+22139,175,captures+promotions+open lines+generals forward+safe,promotions+soldier+generals forward+safe,300,0,0.0,royal,12,-1111,4.83,7.33,21684,17105,0,1,0,1,1,1,11
+22139,175,captures+promotions+open lines+generals forward+safe,promotions+soldier+generals forward+safe,300,1,0.95,lead,63,2810,5.19,4.34,29507,27193,1,1,0,0,1,1,11
+22103,192,promotions+soldier+generals forward+safe,captures+soldier+formation+open lines+safe,300,1,0.075,lead,469,-1717,4.8,4.98,45234,46960,1,2,0,1,1,2,11
+22849,106,captures+promotions+soldier+formation+open lines+safe,captures+soldier+formation+open lines+safe,300,1,0.0,royal,266,-221,4.8,5.04,37477,40893,0,2,0,0,0,0,11
+22103,192,promotions+soldier+generals forward+safe,captures+soldier+formation+open lines+safe,300,0,0.099,cap,500,-1928,4.65,5.06,43383,53613,2,2,0,1,0,0,11
+22871,207,promotions+formation+open lines+generals forward+safe,captures+promotions+formation+open lines+safe,300,1,1.0,royal,428,544,4.6,4.43,31279,33457,2,0,0,0,0,1,11
+22849,106,captures+promotions+soldier+formation+open lines+safe,captures+soldier+formation+open lines+safe,300,0,1.0,royal,162,-876,3.65,3.64,31801,40960,2,0,1,0,0,1,11
+22871,207,promotions+formation+open lines+generals forward+safe,captures+promotions+formation+open lines+safe,300,0,0.431,cap,500,-271,4.36,4.42,44045,34039,1,1,0,0,1,0,11
+22493,84,captures+soldier+formation+open lines+generals forward+safe,captures+promotions+soldier+formation+open lines+generals forward+safe,300,1,0.055,lead,133,-3177,3.73,4.06,28807,24162,2,2,0,0,2,2,11
+22169,184,captures+soldier+formation+open lines+generals forward+safe,captures+soldier+formation+open lines+safe,300,1,0.939,lead,298,2205,4.2,4.14,38799,38603,2,2,0,0,1,1,11
+22493,84,captures+soldier+formation+open lines+generals forward+safe,captures+promotions+soldier+formation+open lines+generals forward+safe,300,0,0.931,lead,325,2556,4.35,4.05,33243,29869,2,2,0,0,2,2,11
+22169,184,captures+soldier+formation+open lines+generals forward+safe,captures+soldier+formation+open lines+safe,300,0,0.532,cap,500,632,3.21,3.33,39223,35029,1,2,0,0,2,2,11
+22607,116,captures+soldier+open lines+generals forward+safe,captures+formation+open lines+generals forward+safe,300,1,0.925,lead,200,3012,4.04,3.74,29599,31851,1,2,0,0,2,0,11
+22807,76,promotions+soldier+formation+generals forward+safe,captures+promotions+soldier+open lines+generals forward+safe,300,1,0.454,cap,500,-204,4.01,3.84,32627,31535,2,2,0,0,0,1,11
+22807,76,promotions+soldier+formation+generals forward+safe,captures+promotions+soldier+open lines+generals forward+safe,300,0,0.697,cap,500,1322,3.97,3.77,31870,32215,1,2,0,0,1,1,11
+21997,77,promotions+soldier+open lines+generals forward+safe,captures+promotions+soldier+formation+safe,300,1,0.067,lead,268,-3062,3.16,3.13,30449,26950,2,2,0,0,1,2,11
+22607,116,captures+soldier+open lines+generals forward+safe,captures+formation+open lines+generals forward+safe,300,0,0.512,cap,500,46,4.38,4.36,33978,32184,1,1,2,0,0,2,11
+22375,177,captures+promotions+open lines+safe,promotions+soldier+formation+open lines+generals forward+safe,300,1,0.0,royal,137,-828,2.65,2.99,26819,33534,0,2,0,0,2,1,11
+21997,77,promotions+soldier+open lines+generals forward+safe,captures+promotions+soldier+formation+safe,300,0,0.197,cap,500,-1979,3.89,3.88,34052,46714,2,1,0,0,2,2,11
+22677,203,promotions+formation+open lines+generals forward+safe,captures+promotions+formation+safe,300,1,0.0,royal,491,-480,4.82,4.74,57496,52446,0,1,0,0,0,1,11
+22677,203,promotions+formation+open lines+generals forward+safe,captures+promotions+formation+safe,300,0,0.035,lead,321,-1920,4.72,4.49,55874,54035,1,1,0,0,0,0,11
+22065,67,captures+promotions+soldier+formation+open lines+generals forward+safe,captures+promotions+formation+safe,300,1,0.933,lead,101,2636,4.16,3.84,32261,32035,2,2,0,1,1,0,11
+22585,60,captures+promotions+formation+open lines+safe,promotions+soldier+open lines+safe,300,1,0.938,lead,166,3179,2.66,2.94,18433,19223,1,1,0,0,0,0,11
+22665,162,captures+promotions+soldier+generals forward+safe,captures+promotions+soldier+open lines+safe,300,1,0.935,lead,258,1860,4.35,4.15,45191,44062,2,1,0,0,0,0,11
+22065,67,captures+promotions+soldier+formation+open lines+generals forward+safe,captures+promotions+formation+safe,300,0,0.5,draw,463,-1559,4.45,4.81,41725,42131,2,1,1,0,0,1,11
+22375,177,captures+promotions+open lines+safe,promotions+soldier+formation+open lines+generals forward+safe,300,0,0.205,cap,500,-901,3.62,3.79,39499,38837,1,2,0,0,0,1,11
+22585,60,captures+promotions+formation+open lines+safe,promotions+soldier+open lines+safe,300,0,1.0,royal,436,2497,3.44,3.79,33953,37292,2,0,0,0,0,0,11
+22191,143,captures+promotions+formation+open lines+generals forward+safe,promotions+formation+open lines+generals forward+safe,300,0,0.0,royal,216,481,4.41,4.15,31394,38452,0,2,0,1,1,0,11
+22881,88,captures+promotions+formation+safe,captures+promotions+soldier+formation+open lines+generals forward+safe,300,1,0.0,royal,268,-763,4.09,4.13,40210,38745,0,1,0,0,1,0,11
+22665,162,captures+promotions+soldier+generals forward+safe,captures+promotions+soldier+open lines+safe,300,0,0.0,royal,447,-1857,4.2,4.37,51720,48927,0,1,0,1,0,0,11
+22191,143,captures+promotions+formation+open lines+generals forward+safe,promotions+formation+open lines+generals forward+safe,300,1,0.876,cap,500,1658,4.38,4.36,40009,42902,2,1,1,0,0,2,11
+22457,194,captures+safe,soldier+formation+open lines+generals forward+safe,300,0,1.0,royal,214,2772,5.23,5.05,58417,58541,1,0,0,0,0,0,11
+22881,88,captures+promotions+formation+safe,captures+promotions+soldier+formation+open lines+generals forward+safe,300,0,0.679,cap,500,498,3.89,3.71,36807,33171,1,1,0,0,0,1,11
+22457,194,captures+safe,soldier+formation+open lines+generals forward+safe,300,1,0.931,lead,372,909,5.25,5.25,58357,64462,2,1,0,0,0,0,11
+22411,69,captures+promotions+formation+open lines+safe,captures+promotions+open lines+generals forward+safe,300,1,0.517,cap,500,-437,3.94,3.93,36924,36999,2,1,0,0,0,0,11
+21931,215,promotions+soldier+formation+safe,captures+promotions+generals forward+safe,300,0,0.935,lead,418,2802,4.57,4.39,68162,56547,1,1,0,0,2,1,11
+22447,105,captures+promotions+soldier+open lines+generals forward+safe,captures+promotions+soldier+formation+open lines+safe,300,1,0.952,lead,109,2381,4.11,4.02,39974,36090,2,1,1,0,0,0,11
+22411,69,captures+promotions+formation+open lines+safe,captures+promotions+open lines+generals forward+safe,300,0,0.841,cap,500,1009,3.93,3.77,34577,35213,2,1,0,0,0,0,11
+21931,215,promotions+soldier+formation+safe,captures+promotions+generals forward+safe,300,1,0.449,cap,500,-655,4.92,4.6,51707,41688,2,1,0,0,0,1,11
+22057,234,captures+promotions+soldier+formation+generals forward+safe,promotions+soldier+open lines+generals forward+safe,300,1,0.927,lead,438,2213,4.45,4.37,42643,63430,2,2,0,1,1,0,11
+22447,105,captures+promotions+soldier+open lines+generals forward+safe,captures+promotions+soldier+formation+open lines+safe,300,0,0.545,cap,500,166,4.7,5.14,45174,44798,1,1,0,0,0,0,11
+22631,108,captures+promotions+soldier+formation+generals forward+safe,captures+promotions+soldier+formation+open lines+safe,300,1,0.745,cap,500,1230,3.94,3.67,54069,56694,2,2,1,0,0,1,11
+22631,108,captures+promotions+soldier+formation+generals forward+safe,captures+promotions+soldier+formation+open lines+safe,300,0,0.193,cap,500,-971,4.75,4.75,42721,47277,1,2,0,0,1,0,11
+22057,234,captures+promotions+soldier+formation+generals forward+safe,promotions+soldier+open lines+generals forward+safe,300,0,0.065,lead,270,-2743,4.39,4.5,46408,52569,2,2,0,0,2,1,11
+21919,92,captures+soldier+formation+safe,captures+promotions+open lines+safe,300,1,0.0,royal,456,646,4.2,4.26,44815,44785,0,2,0,0,0,0,11
+21919,92,captures+soldier+formation+safe,captures+promotions+open lines+safe,300,0,0.0,royal,447,-2416,4.28,4.28,48529,38633,0,1,0,0,2,0,11
+22867,72,captures+promotions+soldier+open lines+safe,captures+promotions+soldier+formation+generals forward+safe,300,1,0.911,cap,500,2535,3.92,3.74,34292,33584,2,2,0,0,1,1,11
+22776,167,captures+open lines+safe,captures+formation+open lines+generals forward+safe,300,0,1.0,royal,83,244,3.1,2.37,15764,19620,2,0,1,0,0,2,11
+22776,167,captures+open lines+safe,captures+formation+open lines+generals forward+safe,300,1,0.0,royal,179,-293,3.54,3.79,37375,32611,0,1,1,0,1,0,11
+22119,72,formation+open lines+generals forward+safe,captures+soldier+formation+open lines+generals forward+safe,300,0,0.072,lead,204,-2040,3.71,3.74,37904,33343,1,2,0,0,1,1,11
+22867,72,captures+promotions+soldier+open lines+safe,captures+promotions+soldier+formation+generals forward+safe,300,0,0.47,cap,500,-130,3.49,3.64,26418,23870,1,1,0,0,1,1,11
+22119,72,formation+open lines+generals forward+safe,captures+soldier+formation+open lines+generals forward+safe,300,1,0.318,cap,500,-86,4.04,4.03,34716,32929,1,2,0,0,1,1,11
+22811,64,captures+formation+open lines+generals forward+safe,captures+promotions+open lines+generals forward+safe,300,1,0.04,lead,279,-2917,4.23,4.17,42093,40636,1,2,0,0,1,2,11
+22423,151,captures+promotions+soldier+formation+open lines+generals forward+safe,promotions+formation+open lines+generals forward+safe,300,1,0.532,cap,500,-422,4.09,4.33,43978,45731,2,1,0,0,0,0,11
+21921,173,promotions+soldier+generals forward+safe,promotions+soldier+formation+open lines+safe,300,1,0.5,draw,95,759,5.32,4.67,33752,38383,1,1,0,1,1,1,11
+21921,173,promotions+soldier+generals forward+safe,promotions+soldier+formation+open lines+safe,300,0,0.0,royal,40,-1706,4.35,5.0,38098,33122,0,2,0,1,2,1,11
+22423,151,captures+promotions+soldier+formation+open lines+generals forward+safe,promotions+formation+open lines+generals forward+safe,300,0,0.051,lead,427,-1451,4.78,4.95,43376,45495,1,2,0,0,0,0,11
+22379,111,captures+promotions+soldier+open lines+generals forward+safe,captures+promotions+soldier+formation+open lines+generals forward+safe,300,1,0.048,lead,312,-3032,4.38,4.62,41723,39849,1,1,0,0,1,1,11
