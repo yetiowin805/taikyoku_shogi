@@ -1,0 +1,21 @@
+[Unit]
+Description=Check for new tournament research results
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=ts-feed
+WorkingDirectory=/var/lib/ts-feed/repo
+EnvironmentFile=/etc/taikyoku/research-feed.env
+ExecStart=/usr/bin/python3 /opt/ts-research-feed/feed.py ${RUN_DIR} /var/lib/ts-feed/prior.json --pr ${PR}
+Environment=GIT_TERMINAL_PROMPT=0
+Nice=19
+IOSchedulingClass=idle
+CPUQuota=70%
+MemoryMax=384M
+TimeoutStartSec=15min
+NoNewPrivileges=true
+PrivateTmp=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/ts-feed/repo
+ProtectHome=true
