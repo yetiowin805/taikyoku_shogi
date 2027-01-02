@@ -16,6 +16,9 @@ Last updated 2 January 2027, after feed batch `1798848202` (22,839 games).
 3. Read the PRs changed since the last cycle and the open investigations.
 4. Update this file. If a belief, a priority or a recommendation changed, update the open program PR or open a new one. Otherwise stop.
 
+**Merging.** Ken decided on 2 January 2027 that research merges its own safe PRs: only reports, speedups with identical play and settings that are
+off by default, once checks pass. Anything else waits for Ken. Tournament infrastructure, game rules and launching agents stay off limits.
+
 **Rules learned the hard way**
 
 - Early leads shrink. Q looked like 14–3–4 and then went 1–2–6. Open lines went from 68% to 62% in one match. Fix the length of a match before it starts.
@@ -49,7 +52,7 @@ scored about 66%, and by over 2,000 points 93%. Small leads at the cutoff say li
 | | What | State | Who |
 |---:|---|---|---|
 | 1 | **Open lines** in the next generation, after #402 and an engine update | Ready. 67.3% ± 3.8 at 1 s, 61.7% ± 2.7 on a second family | Development |
-| 2 | **Do the v7 terms and Q gain in full games?** A 2 × 2 of v6 or v7 terms, with and without Q | Needs three new agents, existing settings. An offline check at the full clock is proposed | Development, and a new investigation |
+| 2 | **Do the v7 terms and Q gain in full games?** A 2 × 2 of v6 or v7 terms, with and without Q | Needs three new agents, existing settings. An offline check at the full clock has started | Development, and "Check offline gains in full games" |
 | 3 | **The self-learning cycle.** A correction learned from our own depth 2 searches, added to the score | Two rounds gained at equal depth. Needs one second and holdout | "Decide whether to train a new neural evaluator" |
 | 4 | **Attack and mobility facts as inputs**, made cheap enough | 70.3% ± 2.3 at equal depth 2, but 8 times slower | The same, and "Make evaluation and search cheaper" |
 | 5 | **Training on differences between moves** of one board | 58.4% ± 1.9 against 53.0% ± 2.2 for later scores, at equal labeling cost and depth 2 | "Find when pieces become more valuable" |
