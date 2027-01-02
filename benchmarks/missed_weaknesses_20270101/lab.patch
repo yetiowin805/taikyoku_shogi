@@ -1,0 +1,674 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 880b24d..18c0ee7 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -50,3 +50,8 @@ required-features = ["royal-probes"]
+ [lints.clippy]
+ dbg_macro = "warn"
+ todo = "warn"
++
++[profile.lab]
++inherits = "release"
++lto = "thin"
++codegen-units = 16
+diff --git a/src/bin/lab.rs b/src/bin/lab.rs
+new file mode 100644
+index 0000000..4b398b2
+--- /dev/null
++++ b/src/bin/lab.rs
+@@ -0,0 +1,170 @@
++//! Offline probes for missed_weaknesses_20270101. lab dump MODEL GAMES POSITIONS OUT
++use std::{collections::HashMap, io::Write};
++use taikyoku_shogi::{alphabeta_player::AlphaBetaPlayer, eval::{evaluate, material_piece_value, EvalCheckpoint, EvalWeights}, game_state::GameState, piece::Color, lab, training::record::GameRecordV2};
++fn games(path: &str, want: &dyn Fn(u32) -> bool) -> HashMap<u32, GameRecordV2> {
++    std::fs::read_to_string(path).unwrap().lines().filter_map(|l| {
++        let (id, rest) = l.split_once('\t').unwrap();
++        let id = id.parse().unwrap();
++        want(id).then(|| (id, serde_json::from_str(rest).unwrap()))
++    }).collect()
++}
++fn shard() -> (usize, usize) {
++    std::env::var("SHARD").map_or((0, 1), |s| { let (a, b) = s.split_once('/').unwrap(); (a.parse().unwrap(), b.parse().unwrap()) })
++}
++#[derive(serde::Deserialize, Clone)]
++struct Job { slot: u32, ply: usize, ms: u64, cap: u32, a: Vec<f32>, b: Vec<f32>, #[serde(default)] tag: String, #[serde(default)] ma: Option<String>, #[serde(default)] mb: Option<String>, #[serde(default)] track: bool, #[serde(default)] z: f32, a_black: bool, #[serde(default)] depth: u32 }
++fn side(s: &GameState, c: Color, w: &EvalWeights) -> (f32, usize, usize) {
++    let v = s.get_board().pieces_by_color(c);
++    (v.iter().map(|x| material_piece_value(x, w)).sum(), v.iter().filter(|p| p.piece_type.is_royal()).count(), v.len())
++}
++/// Same rules as the combination study: a spare royal counts 500 points, and a lead must settle for eight turns.
++fn play(s: &mut GameState, j: &Job, ps: [&AlphaBetaPlayer; 2], price: &EvalWeights) -> String {
++    let (mut plies, mut decided) = (0u32, 0);
++    let (mut d, mut t, mut n) = ([0u32; 2], [0u32; 2], [0u64; 2]);
++    let mut trace = Vec::new();
++    let (black, reason) = loop {
++        let (b, w) = (side(s, Color::Black, price), side(s, Color::White, price));
++        let lead = b.0 - w.0 + 500. * (b.1 as f32 - w.1 as f32);
++        if plies % 50 == 0 { trace.push(format!("{:.0}", if j.a_black { lead } else { -lead })); }
++        let z = 0.6714 * lead / ((b.2 + w.2) as f32 + 288.);
++        let e = 1. / (1. + (-z).exp());
++        decided = if z.abs() > if j.z > 0. { j.z } else { 2.5 } { decided + 1 } else { 0 };
++        if s.draw_reason().is_some() { break (0.5, "draw"); }
++        if let Some(c) = s.get_winner() { break (f32::from(u8::from(c == Color::Black)), "royal"); }
++        if decided >= 8 { break (e, "lead"); }
++        if plies >= j.cap { break (e, "cap"); }
++        let c = s.get_current_turn();
++        let i = usize::from((c == Color::Black) != j.a_black);
++        let f = lab::search(ps[i], s, j.depth, j.ms);
++        let Some(mv) = f.best_move else { break (f32::from(u8::from(c == Color::White)), "nomove") };
++        d[i] += f.completed_depth; t[i] += 1; n[i] += f.nodes; plies += 1;
++        s.make_move(mv);
++    };
++    let (b, w) = (side(s, Color::Black, price), side(s, Color::White, price));
++    let lead = (b.0 - w.0) * if j.a_black { 1. } else { -1. };
++    let (ra, rb) = if j.a_black { (b.1, w.1) } else { (w.1, b.1) };
++    let f = |i: usize| d[i] as f32 / t[i].max(1) as f32;
++    format!("{}\t{}\t{}\t{}\t{}\t{:?}\t{:?}\t{:.4}\t{reason}\t{plies}\t{lead:.0}\t{ra}\t{rb}\t{:.3}\t{:.3}\t{}\t{}\t{}", j.tag, j.slot, j.ply, j.ms, u8::from(j.a_black), j.a, j.b, if j.a_black { black } else { 1. - black }, f(0), f(1), n[0] / u64::from(t[0].max(1)), n[1] / u64::from(t[1].max(1)), trace.join(" "))
++}
++fn main() {
++    let a: Vec<String> = std::env::args().collect();
++    let (k, n) = shard();
++    let p = AlphaBetaPlayer::from_checkpoint(EvalCheckpoint::load_path(&a[2]).unwrap()).unwrap();
++    match a[1].as_str() {
++        "dump" => {
++            let mut want: HashMap<u32, Vec<usize>> = HashMap::new();
++            for l in std::fs::read_to_string(&a[4]).unwrap().lines() {
++                let (s, q) = l.split_once(' ').unwrap();
++                want.entry(s.parse().unwrap()).or_default().push(q.parse().unwrap());
++            }
++            let mut slots: Vec<u32> = want.keys().copied().collect();
++            slots.sort();
++            let mine: Vec<u32> = slots.into_iter().enumerate().filter(|(i, _)| i % n == k).map(|x| x.1).collect();
++            let g = games(&a[3], &|s| mine.contains(&s));
++            let mut out = std::io::BufWriter::new(std::fs::File::create(format!("{}.{k}", a[5])).unwrap());
++            for s in mine {
++                let rec = &g[&s];
++                let plies = &want[&s];
++                let last = *plies.iter().max().unwrap();
++                let mut st = rec.start.to_state().unwrap();
++                for i in 0..last {
++                    // Position before ply i + 1.
++                    if plies.contains(&(i + 1)) {
++                        let mut b = st.clone_board();
++                        let mut rows = Vec::new();
++                        lab::piece_rows(&mut b, p.weights(), &mut rows);
++                        for x in [s, (i + 1) as u32, (rows.len() / 16) as u32] { out.write_all(&x.to_le_bytes()).unwrap(); }
++                        out.write_all(&evaluate(&st, p.weights()).to_le_bytes()).unwrap();
++                        out.write_all(&rows).unwrap();
++                    }
++                    lab::step(&mut st, rec, i).unwrap();
++                }
++            }
++        }
++        "score" => {
++            // MODEL GAMES POSITIONS OUT DEPTH MS
++            let (depth, ms): (u32, u64) = (a[6].parse().unwrap(), a[7].parse().unwrap());
++            let mut want: Vec<(u32, usize)> = std::fs::read_to_string(&a[4]).unwrap().lines().map(|l| {
++                let (s, q) = l.split_once(' ').unwrap();
++                (s.parse().unwrap(), q.parse().unwrap())
++            }).enumerate().filter(|(i, _)| i % n == k).map(|x| x.1).collect();
++            want.sort();
++            let g = games(&a[3], &|s| want.iter().any(|w| w.0 == s));
++            let mut out = std::io::BufWriter::new(std::fs::File::create(format!("{}.{k}", a[5])).unwrap());
++            for (s, q) in want {
++                let st = lab::root(&g[&s], q - 1);
++                let f = lab::search(&p, &st, depth, ms);
++                writeln!(out, "{s},{q},{},{},{},{}", f.score, evaluate(&st, p.weights()), f.completed_depth, f.best_move.map_or(String::new(), |m| taikyoku_shogi::notation::move_encode(&m))).unwrap();
++            }
++        }
++        // MODEL GAMES JOBS TERMS OUT
++        "match" => {
++            let jobs: Vec<Job> = std::fs::read_to_string(&a[4]).unwrap().lines().enumerate().filter(|(i, _)| i / 2 % n == k).map(|(_, l)| serde_json::from_str(l).unwrap()).collect();
++            let terms = lab::Terms::load(&a[5]);
++            let g = games(&a[3], &|s| jobs.iter().any(|j| j.slot == s));
++            let mut models: HashMap<String, AlphaBetaPlayer> = HashMap::new();
++            let mut out = std::fs::OpenOptions::new().create(true).append(true).open(format!("{}.{k}", a[6])).unwrap();
++            for (x, j) in jobs.iter().enumerate() {
++                let mut ready = Vec::new();
++                for (i, (m, dose)) in [(&j.ma, &j.a), (&j.mb, &j.b)].into_iter().enumerate() {
++                    let base = match m {
++                        None => &p,
++                        Some(f) => &*models.entry(f.clone()).or_insert_with(|| AlphaBetaPlayer::from_checkpoint(EvalCheckpoint::load_path(f).unwrap()).unwrap()),
++                    };
++                    let w = terms.apply(base.weights(), dose, j.track, (x * 2 + i + 1) as u64 * 7919 + k as u64);
++                    ready.push(AlphaBetaPlayer::new(w, base.config().clone()));
++                }
++                let mut s = lab::root(&g[&j.slot], j.ply);
++                let line = play(&mut s, j, [&ready[0], &ready[1]], p.weights());
++                writeln!(out, "{line}").unwrap();
++            }
++        }
++        // MODEL GAMES POSITIONS OUT MS LONG_MS: what the quick choice loses to the slow one, judged by slow searches of both children.
++        "regret" => {
++            let (ms, long): (u64, u64) = (a[6].parse().unwrap(), a[7].parse().unwrap());
++            let want: Vec<(u32, usize)> = std::fs::read_to_string(&a[4]).unwrap().lines().map(|l| {
++                let (s, q) = l.split_once(' ').unwrap();
++                (s.parse().unwrap(), q.parse().unwrap())
++            }).enumerate().filter(|(i, _)| i % n == k).map(|x| x.1).collect();
++            let g = games(&a[3], &|s| want.iter().any(|w| w.0 == s));
++            let mut out = std::fs::File::create(format!("{}.{k}", a[5])).unwrap();
++            for (s, q) in want {
++                let st = lab::root(&g[&s], q - 1);
++                let enc = |m: &Option<taikyoku_shogi::game_state::Move>| m.as_ref().map_or(String::new(), taikyoku_shogi::notation::move_encode);
++                let (x, y) = (lab::search(&p, &st, 0, ms), lab::search(&p, &st, 0, long));
++                let child = |m: &Option<taikyoku_shogi::game_state::Move>| {
++                    let mut c = st.clone();
++                    c.make_move(m.clone().unwrap());
++                    let f = lab::search(&p, &c, 0, long);
++                    (-f.score, f.completed_depth, enc(&f.best_move))
++                };
++                let (cx, cy) = if x.best_move == y.best_move { let c = child(&x.best_move); (c.clone(), c) } else { (child(&x.best_move), child(&y.best_move)) };
++                writeln!(out, "{s}\t{q}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}", x.score, x.completed_depth, enc(&x.best_move), y.score, y.completed_depth, enc(&y.best_move), cx.0, cx.1, cx.2, cy.0, cy.2).unwrap();
++            }
++        }
++        // The same starting boards as "match", as one-move games for analyze_position.
++        "rooted" => for l in std::fs::read_to_string(&a[4]).unwrap().lines() {
++            let (s, q) = l.split_once(' ').unwrap();
++            let (s, q): (u32, usize) = (s.parse().unwrap(), q.parse().unwrap());
++            let mut r = games(&a[3], &|x| x == s).remove(&s).unwrap();
++            let st = taikyoku_shogi::training::worker::replay_to_ply(&r, q - 1).unwrap();
++            r.moves = vec![r.moves[q - 1].clone()];
++            r.result = None;
++            r.rules_version = taikyoku_shogi::training::record::RulesVersion::CURRENT;
++            r.start = taikyoku_shogi::training::record::GameStart::Position { position: taikyoku_shogi::board_position::BoardPosition::from_state(&st) };
++            println!("{}", serde_json::to_string(&r).unwrap());
++        },
++        "check" => {
++            let want: Vec<(u32, usize)> = std::fs::read_to_string(&a[4]).unwrap().lines().map(|l| {
++                let (s, q) = l.split_once(' ').unwrap();
++                (s.parse().unwrap(), q.parse().unwrap())
++            }).collect();
++            let g = games(&a[3], &|s| want.iter().any(|w| w.0 == s));
++            let terms = lab::Terms::load(&a[5]);
++            let all = vec![1.; a[6].parse().unwrap()];
++            let w = terms.apply(p.weights(), &all, true, 99);
++            for (s, q) in want { println!("{s} {q} {} checks", lab::check_mobility(&lab::root(&g[&s], q - 1), &w)); }
++        }
++        _ => panic!(),
++    }
++}
+diff --git a/src/board.rs b/src/board.rs
+index dafce0c..3dbfbee 100644
+--- a/src/board.rs
++++ b/src/board.rs
+@@ -4,6 +4,7 @@ use crate::position::Position;
+ use crate::tengu_attack;
+ 
+ mod lines;
++pub mod mobility;
+ mod search_cache;
+ pub(crate) use search_cache::{KnownCaptures, SquareSet};
+ 
+@@ -81,6 +82,9 @@ pub struct Board {
+     white_pieces: Vec<Piece>, // Fast iteration over white pieces
+     edits: Vec<Edit>,        // since the first open search move
+     open_moves: u32,         // search moves made and not yet taken back
++    mob_table: Option<std::sync::Arc<mobility::Table>>,
++    mob: [i32; 2],
++    mob_saved: Vec<[i32; 2]>,
+ }
+ 
+ impl Default for Board {
+@@ -106,6 +110,9 @@ impl Board {
+             white_pieces: Vec::new(),
+             edits: Vec::new(),
+             open_moves: 0,
++            mob_table: None,
++            mob: [0; 2],
++            mob_saved: Vec::new(),
+         }
+     }
+ 
+@@ -220,11 +227,13 @@ impl Board {
+         list.push(piece);
+         self.squares[index] = Some(piece);
+         self.update_change(index);
++        self.mob_shift(&piece, 1);
+         self.record(Edit::Placed(piece.position));
+     }
+ 
+     /// Constant-time removal. Deliberately changes traversal order after captures.
+     fn remove_from_list(&mut self, piece: Piece) {
++        self.mob_shift(&piece, -1);
+         let list = match piece.color {
+             Color::Black => &mut self.black_pieces,
+             Color::White => &mut self.white_pieces,
+@@ -317,6 +326,7 @@ impl Board {
+         }
+         let mut piece = self.get_piece(from)?;
+         let captured = self.remove_piece(to);
++        self.mob_shift(&piece, -1);
+         let index = self.piece_slots[from.to_index()] as usize;
+         let list = match piece.color {
+             Color::Black => &mut self.black_pieces,
+@@ -354,6 +364,7 @@ impl Board {
+         }
+         self.lines.set(from, false);
+         self.lines.set(to, true);
++        self.mob_shift(&piece, 1);
+         self.record(Edit::Moved { from, to });
+         captured
+     }
+@@ -367,6 +378,7 @@ impl Board {
+     /// Start recording a search move. [`Self::take_back`] needs the result.
+     pub(crate) fn open_move(&mut self) -> usize {
+         self.open_moves += 1;
++        self.mob_saved.push(self.mob);
+         self.edits.len()
+     }
+ 
+@@ -376,6 +388,7 @@ impl Board {
+     pub(crate) fn take_back(&mut self, mark: usize) {
+         let still_open = self.open_moves - 1;
+         self.open_moves = 0;
++        let table = self.mob_table.take();
+         while self.edits.len() > mark {
+             match self.edits.pop().expect("length was checked") {
+                 Edit::Placed(position) => {
+@@ -398,6 +411,8 @@ impl Board {
+             }
+         }
+         self.open_moves = still_open;
++        self.mob_table = table;
++        self.mob = self.mob_saved.pop().expect("one per open move");
+     }
+ 
+     /// Check if a position is attacked by pieces of a given color
+@@ -517,6 +532,9 @@ impl Clone for Board {
+             white_pieces: self.white_pieces.clone(),
+             edits: self.edits.clone(),
+             open_moves: self.open_moves,
++            mob_table: self.mob_table.clone(),
++            mob: self.mob,
++            mob_saved: self.mob_saved.clone(),
+         }
+     }
+ }
+diff --git a/src/board/lines.rs b/src/board/lines.rs
+index b4a37f8..e4614b2 100644
+--- a/src/board/lines.rs
++++ b/src/board/lines.rs
+@@ -15,7 +15,7 @@ use std::sync::OnceLock;
+ 
+ const SIDE: usize = 36;
+ /// Square index change for one step, in [`Direction::ALL`] order.
+-const STEP: [i32; 8] = [36, 37, 1, -35, -36, -37, -1, 35];
++pub(super) const STEP: [i32; 8] = [36, 37, 1, -35, -36, -37, -1, 35];
+ 
+ #[derive(Clone)]
+ pub(super) struct Lines {
+@@ -54,7 +54,7 @@ impl Lines {
+     /// Distance to the first occupied square in each direction, in
+     /// [`Direction::ALL`] order. Zero when the ray is empty up to the edge.
+     #[inline]
+-    fn blockers(&self, pos: Position) -> [u8; 8] {
++    pub(super) fn blockers(&self, pos: Position) -> [u8; 8] {
+         let (file, rank) = (usize::from(pos.file()), usize::from(pos.rank()));
+         let scan = |word, bit| {
+             (
+@@ -367,7 +367,7 @@ mod tests {
+     use rand::{rngs::StdRng, Rng, SeedableRng};
+ 
+     #[test]
+-    fn blockers_match_a_square_by_square_walk() {
++    pub(super) fn blockers_match_a_square_by_square_walk() {
+         let mut rng = StdRng::seed_from_u64(24122026);
+         for density in [0.0, 0.02, 0.3, 1.0] {
+             let mut lines = Lines::new();
+diff --git a/src/board/mobility.rs b/src/board/mobility.rs
+new file mode 100644
+index 0000000..a72e245
+--- /dev/null
++++ b/src/board/mobility.rs
+@@ -0,0 +1,107 @@
++//! Lab: weighted count of empty squares each piece can slide or step to, kept during a search.
++use super::Board;
++use crate::{movement::{direction::Direction, MovementCapability, MovementConfig, MovementGenerator}, piece::{Color, Piece, PieceType}, position::Position};
++use std::sync::Arc;
++/// Squares counted as near.
++const NEAR: u8 = 3;
++/// One direction: 1/64 points for each near and each further square, and the reach.
++#[derive(Debug, Clone, Copy, Default)]
++struct Slide { near: i16, far: i16, reach: u8 }
++impl Slide {
++    #[inline]
++    fn value(self, run: u8) -> i32 {
++        let n = run.min(self.reach);
++        let close = n.min(NEAR);
++        i32::from(self.near) * i32::from(close) + i32::from(self.far) * i32::from(n - close)
++    }
++}
++/// By kind, promotion and color.
++#[derive(Debug)]
++pub struct Table { slides: Vec<[Slide; 8]> }
++fn key(p: &Piece) -> usize { (p.piece_type as usize * 2 + usize::from(p.is_promoted)) * 2 + usize::from(p.color == Color::White) }
++fn slides_of(cap: &MovementCapability) -> Option<(u8, u8)> {
++    match cap {
++        MovementCapability::Simple { directions, max_distance } => Some((*directions, *max_distance)),
++        MovementCapability::Range { directions, .. } => Some((*directions, 35)),
++        MovementCapability::TwoStep { first, .. } => slides_of(first),
++        _ => None,
++    }
++}
++impl Table {
++    /// `points` by kind * 2 + promoted, then direction (north is forward), then near or far.
++    pub fn new(points: &[f32]) -> Self {
++        let n = PieceType::COUNT * 4;
++        let mut slides = vec![[Slide::default(); 8]; n];
++        for &kind in PieceType::ALL { for promoted in [false, true] { for color in [Color::Black, Color::White] {
++            let mut p = Piece::new(kind, color, Position::new(0, 0).unwrap());
++            p.is_promoted = promoted;
++            let k = key(&p);
++            for (dirs, far) in MovementConfig::for_piece(&p).capabilities.iter().filter_map(slides_of) {
++                let dirs = MovementGenerator::adjust_directions_for_color(dirs, color);
++                for d in 0..8 { if dirs & Direction::ALL[d].to_bit() != 0 { let r = &mut slides[k][d].reach; *r = (*r).max(far); } }
++            }
++            for d in 0..8 {
++                let own = if color == Color::Black { d } else { (d + 4) % 8 };
++                let at = |x: usize| (points[(k / 2) * 16 + own * 2 + x] * 64.).round() as i16;
++                let s = &mut slides[k][d];
++                (s.near, s.far) = (at(0), at(1));
++                if (s.near, s.far) == (0, 0) { s.reach = 0; }
++            }
++        }}}
++        Self { slides }
++    }
++}
++fn rooms() -> &'static [[u8; 8]] {
++    static ROOMS: std::sync::OnceLock<Vec<[u8; 8]>> = std::sync::OnceLock::new();
++    ROOMS.get_or_init(|| (0..1296).map(|s| {
++        let (file, rank) = ((s % 36) as u8, (s / 36) as u8);
++        std::array::from_fn(|i| {
++            let (x, y) = Direction::ALL[i].to_offset();
++            let along = |s: i8, a: u8| match s { 0 => u8::MAX, 1 => 35 - a, _ => a };
++            along(x, file).min(along(y, rank))
++        })
++    }).collect())
++}
++impl Board {
++    /// Add (`sign` 1) or take away (-1) `p`, and shorten or extend the nearest slides through its square.
++    #[inline]
++    pub(super) fn mob_shift(&mut self, p: &Piece, sign: i32) {
++        let Some(t) = &self.mob_table else { return };
++        let square = p.position.to_index();
++        let rooms = &rooms()[square];
++        let hits = self.lines.blockers(p.position);
++        let free: [u8; 8] = std::array::from_fn(|i| if hits[i] == 0 { rooms[i] } else { hits[i] as u8 - 1 });
++        let own = key(p);
++        let mut change = [0; 2];
++        let mine = &t.slides[own];
++        change[own & 1] += (0..8).map(|i| mine[i].value(free[i])).sum::<i32>();
++        for i in 0..8 {
++            if hits[i] == 0 { continue; }
++            let at = (square as i32 + super::lines::STEP[i] * i32::from(hits[i])) as usize;
++            let Some(q) = self.squares[at] else { continue };
++            let k = key(&q);
++            let back = (i + 4) % 8;
++            let slide = t.slides[k][back];
++            if slide.reach <= free[i] { continue; }
++            change[k & 1] -= slide.value(free[i] + 1 + free[back]) - slide.value(free[i]);
++        }
++        self.mob[0] += sign * change[0];
++        self.mob[1] += sign * change[1];
++    }
++    pub(crate) fn track_mobility(&mut self, table: Option<Arc<Table>>) {
++        self.mob = [0; 2];
++        self.mob_table = table;
++        let Some(t) = self.mob_table.clone() else { return };
++        for p in self.black_pieces.iter().chain(&self.white_pieces) {
++            let (k, hits) = (key(p), self.lines.blockers(p.position));
++            self.mob[k & 1] += (0..8).map(|i| t.slides[k][i].value(if hits[i] == 0 { rooms()[p.position.to_index()][i] } else { hits[i] as u8 - 1 })).sum::<i32>();
++        }
++    }
++    /// Black's points minus White's, if `table` is the one being tracked.
++    pub(crate) fn mobility(&self, table: &Arc<Table>) -> f32 {
++        if self.mob_table.as_ref().is_some_and(|t| Arc::ptr_eq(t, table)) { return (self.mob[0] - self.mob[1]) as f32 / 64.; }
++        let mut b = self.clone();
++        b.track_mobility(Some(table.clone()));
++        (b.mob[0] - b.mob[1]) as f32 / 64.
++    }
++}
+diff --git a/src/eval.rs b/src/eval.rs
+index c943d55..704bd42 100644
+--- a/src/eval.rs
++++ b/src/eval.rs
+@@ -1080,6 +1080,8 @@ pub struct EvalWeights {
+     /// Royal attack study, #373: price a Shitennou by the enemy's royals. v10 agents only.
+     #[serde(default, skip_serializing_if = "Option::is_none")]
+     pub shitennou_price: Option<shitennou_price::ShitennouPrice>,
++    #[serde(skip)]
++    pub lab_mobility: Option<std::sync::Arc<crate::board::mobility::Table>>,
+     /// V9 experiments: optional strategic evaluator. The ordinary piece table stays tactical.
+     #[serde(default, skip_serializing_if = "Option::is_none")]
+     pub v9: Option<Box<v9::Model>>,
+@@ -1408,6 +1410,7 @@ impl EvalWeights {
+             ready_capture: None,
+             ready_promotion: None,
+             formation: None,
++            lab_mobility: None,
+             shitennou_price: None,
+             policy_v1: None,
+             v8_hang: None,
+@@ -1647,6 +1650,7 @@ impl EvalInc {
+             + weights
+                 .shitennou_price
+                 .map_or(0., |p| p.score(self.priced, self.royals))
++            + weights.lab_mobility.as_ref().map_or(0., |t| board.mobility(t))
+     }
+ 
+     pub fn matches(&self, weights: &EvalWeights) -> bool {
+diff --git a/src/eval/phase_table.rs b/src/eval/phase_table.rs
+index 026a965..166cd33 100644
+--- a/src/eval/phase_table.rs
++++ b/src/eval/phase_table.rs
+@@ -17,7 +17,7 @@ pub struct PhaseTable {
+     pub files: [String; 2],
+     pub sha256: [String; 2],
+     #[serde(skip)]
+-    cells: [Arc<Vec<i32>>; 2],
++    pub(crate) cells: [Arc<Vec<i32>>; 2],
+ }
+ 
+ fn late(board: &Board) -> f32 {
+diff --git a/src/game_state.rs b/src/game_state.rs
+index dac8931..66c5f2e 100644
+--- a/src/game_state.rs
++++ b/src/game_state.rs
+@@ -659,6 +659,9 @@ impl GameState {
+         copy
+     }
+ 
++    pub(crate) fn lab_track_mobility(&mut self, table: Option<std::sync::Arc<crate::board::mobility::Table>>) {
++        self.board.track_mobility(table);
++    }
+     pub(crate) fn prepare_search(&mut self, victims: crate::board::VictimKinds) {
+         self.board.prepare_search_cache();
+         self.board.track_large_victims(victims);
+diff --git a/src/lab.rs b/src/lab.rs
+new file mode 100644
+index 0000000..897813e
+--- /dev/null
++++ b/src/lab.rs
+@@ -0,0 +1,161 @@
++//! Offline probes for missed_weaknesses_20270101. Never belongs in a tournament build.
++use crate::{
++    board::Board,
++    eval::{material_piece_value, EvalWeights},
++    game_state::GameState,
++    movement::{MovementConfig, MovementGenerator},
++    piece::Piece,
++    training::record::GameRecordV2,
++};
++
++/// Advance one recorded move.
++pub fn step(state: &mut GameState, rec: &GameRecordV2, i: usize) -> Result<(), String> {
++    let mv = crate::game_history::GameHistory::record_to_move(&rec.moves[i])?;
++    let turn = state.get_current_turn();
++    let _ = state.apply_recorded_move(mv, rec.rules_version);
++    if state.get_current_turn() == turn {
++        return Err(format!("replay failed at {i}"));
++    }
++    Ok(())
++}
++
++/// kind, promoted, color, square, flags, targets, safe targets, cheapest attacker's price.
++pub fn piece_rows(board: &mut Board, w: &EvalWeights, out: &mut Vec<u8>) {
++    let all: Vec<Piece> = [crate::piece::Color::Black, crate::piece::Color::White]
++        .into_iter()
++        .flat_map(|c| board.pieces_by_color(c).to_vec())
++        .collect();
++    for p in &all {
++        let foe = p.color.opposite();
++        let attacked = board.is_position_attacked_by_color(p.position, foe);
++        let mut flip = *p;
++        flip.color = foe;
++        board.remove_piece(p.position);
++        board.place_piece(flip);
++        let defended = board.is_position_attacked_by_color(p.position, p.color);
++        board.remove_piece(p.position);
++        board.place_piece(*p);
++        let (mut n, mut safe) = (0u32, 0u32);
++        for q in MovementGenerator::generate_targets(
++            p,
++            board,
++            &MovementConfig::for_piece(p).capabilities,
++        ) {
++            n += 1;
++            if board.is_empty(q) && !board.is_position_attacked_by_color(q, foe) {
++                safe += 1;
++            }
++        }
++        let cheapest = if attacked {
++            cheapest(board, p.position, foe, w)
++        } else {
++            0.
++        };
++        out.extend_from_slice(&(p.piece_type as u16).to_le_bytes());
++        out.push(u8::from(p.is_promoted) | u8::from(p.color == crate::piece::Color::White) << 1
++            | u8::from(attacked) << 2 | u8::from(defended) << 3);
++        out.push(p.position.file());
++        out.push(p.position.rank());
++        out.push(n.min(255) as u8);
++        out.push(safe.min(255) as u8);
++        out.push(0);
++        out.extend_from_slice(&cheapest.to_le_bytes());
++        out.extend_from_slice(&material_piece_value(p, w).to_le_bytes());
++    }
++}
++
++fn cheapest(board: &Board, at: crate::position::Position, by: crate::piece::Color, w: &EvalWeights) -> f32 {
++    let line = board.line_attackers(at, by).map(|p| material_piece_value(&p, w));
++    let probed = board
++        .probed_candidates(at, by)
++        .filter(|p| crate::board::is_position_attacked_by_piece_iter(board, at, [*p], false))
++        .map(|p| material_piece_value(p, w));
++    line.chain(probed).fold(f32::MAX, f32::min)
++}
++
++/// The position before ply `ply + 1`, as the start of a new game under current rules.
++pub fn root(r: &GameRecordV2, ply: usize) -> GameState {
++    use crate::training::{record::{GameStart, RulesVersion}, worker::replay_to_ply};
++    let s = replay_to_ply(r, ply).unwrap();
++    let mut r = r.clone();
++    r.moves.clear();
++    r.result = None;
++    r.rules_version = RulesVersion::CURRENT;
++    r.start = GameStart::Position { position: crate::board_position::BoardPosition::from_state(&s) };
++    replay_to_ply(&r, 0).unwrap()
++}
++pub fn search(p: &crate::alphabeta_player::AlphaBetaPlayer, s: &GameState, depth: u32, ms: u64) -> crate::search::SearchResult {
++    let mut c = p.config().clone();
++    c.depth = if depth > 0 { depth } else { 12 };
++    c.max_time_ms = (ms > 0).then_some(ms);
++    c.collect_trace = false;
++    p.search(s, &c)
++}
++
++/// Candidate terms: for each, points by early and late phase, kind, promotion and square, then points per
++/// reachable square by kind and promotion. All little-endian f32.
++pub struct Terms { pst: Vec<Vec<f32>>, mob: Vec<Vec<f32>> }
++impl Terms {
++    pub fn load(path: &str) -> Self {
++        let kinds = crate::piece::PieceType::COUNT * 2;
++        let (a, b) = (kinds * 1296 * 2, kinds * 16);
++        let all: Vec<f32> = std::fs::read(path).unwrap().chunks_exact(4).map(|b| f32::from_le_bytes(b.try_into().unwrap())).collect();
++        assert_eq!(all.len() % (a + b), 0);
++        let (mut pst, mut mob) = (vec![], vec![]);
++        for t in all.chunks_exact(a + b) { pst.push(t[..a].to_vec()); mob.push(t[a..].to_vec()); }
++        Self { pst, mob }
++    }
++    /// A copy of `base` with each term times its dose. `track` keeps the mobility count even when it is worth nothing.
++    pub fn apply(&self, base: &EvalWeights, dose: &[f32], track: bool, seed: u64) -> EvalWeights {
++        let mut w = base.clone();
++        let n = self.pst[0].len() / 2;
++        if dose.iter().zip(&self.pst).any(|(d, t)| *d != 0. && t.iter().any(|x| *x != 0.)) {
++            let table = w.phase_table.as_mut().unwrap();
++            for phase in 0..2 {
++                let mut cells: Vec<f32> = table.cells[phase].iter().map(|x| *x as f32).collect();
++                for (d, t) in dose.iter().zip(&self.pst) {
++                    if *d != 0. { for (c, x) in cells.iter_mut().zip(&t[phase * n..(phase + 1) * n]) { *c += d * x * 64.; } }
++                }
++                table.cells[phase] = std::sync::Arc::new(cells.iter().map(|x| x.round() as i32).collect());
++            }
++        }
++        let mut points = vec![0f32; self.mob[0].len()];
++        for (d, t) in dose.iter().zip(&self.mob) { for (p, x) in points.iter_mut().zip(t) { *p += d * x; } }
++        if track || points.iter().any(|x| *x != 0.) { w.lab_mobility = Some(std::sync::Arc::new(crate::board::mobility::Table::new(&points))); }
++        w.weight_seed = seed;
++        w
++    }
++}
++
++/// Make and take back every legal move, and a second one after each, comparing the kept mobility with a fresh count.
++pub fn check_mobility(root: &GameState, w: &EvalWeights) -> usize {
++    let t = w.lab_mobility.as_ref().unwrap();
++    let mut s = root.clone();
++    s.prepare_search(crate::search::large_victim_kinds(w));
++    s.lab_track_mobility(Some(t.clone()));
++    let fresh = |s: &GameState| {
++        let mut b = s.get_board().clone();
++        b.track_mobility(None);
++        b.mobility(t)
++    };
++    let (mut n, start) = (0, s.get_board().mobility(t));
++    assert_eq!(start, fresh(&s));
++    for (i, mv) in s.generate_legal_moves().into_iter().enumerate() {
++        let Some(u) = s.make_move_for_search_with_weights(mv, w) else { continue };
++        let one = s.get_board().mobility(t);
++        assert_eq!(one, fresh(&s));
++        let second = s.generate_legal_moves();
++        if let Some(mv) = second.get(i * 37 % second.len().max(1)).cloned() {
++            if let Some(v) = s.make_move_for_search_with_weights(mv, w) {
++                assert_eq!(s.get_board().mobility(t), fresh(&s));
++                s.unmake_move_for_search(v);
++                n += 1;
++            }
++        }
++        assert_eq!(s.get_board().mobility(t), one);
++        s.unmake_move_for_search(u);
++        assert_eq!(s.get_board().mobility(t), start);
++        n += 1;
++    }
++    n
++}
+diff --git a/src/lib.rs b/src/lib.rs
+index f18a985..1ef3503 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -39,3 +39,4 @@ pub mod zobrist;
+ pub(crate) mod test_support;
+ 
+ pub mod nnue;
++pub mod lab;
+diff --git a/src/search.rs b/src/search.rs
+index f0caea8..5fd66ef 100644
+--- a/src/search.rs
++++ b/src/search.rs
+@@ -2175,6 +2175,7 @@ pub fn search_with_progress(
+     let mut pos = nnue_root.take().unwrap_or_else(|| state.clone());
+     pos.ensure_eval_inc(weights);
+     pos.prepare_search(large_victim_kinds(weights));
++    pos.lab_track_mobility(weights.lab_mobility.clone());
+     let mut in_lr_check = stm_last_royal_in_check(&pos);
+     let mut moves = if in_lr_check {
+         let moves = moves_resolving_last_royal_check(&mut pos);
