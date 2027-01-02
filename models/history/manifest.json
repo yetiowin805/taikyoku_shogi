@@ -282,6 +282,12 @@
       "git": "5232c904599a22ed24101334b720402aa1eee1ab",
       "kind": "logic",
       "summary": "Before the opt-in quiescence rule that skips promotions the enemy simply takes back."
+    },
+    {
+      "id": "LOGIC_PRE_AUTO_5d10f7778bcc",
+      "git": "5d10f7778bccb0e3ca47015b6819897b2e34d691",
+      "kind": "logic",
+      "summary": "Before opt-in policy_v8 experiments."
     }
   ]
 }

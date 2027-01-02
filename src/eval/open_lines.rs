@@ -20,6 +20,9 @@ pub struct OpenLines {
     pub medium: [f32; 3],
     /// Points for a Great General for each rank past the eleventh, and against it for each before.
     pub general_rank: i16,
+    /// Experiment `open_lines.ray_limit`: only reward the nearest empty squares per ray.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ray_limit: Option<u8>,
     #[serde(skip)]
     table: Option<Arc<Table>>,
 }
@@ -42,7 +45,11 @@ impl OpenLines {
             return Err("open_lines points must be 0 to 10 a square and 0 to 50 a rank".into());
         }
         let (light, medium) = (self.light, self.medium);
-        self.table = Some(Arc::new(Table::new(|kind| {
+        let limit = self.ray_limit.unwrap_or(35);
+        if !(1..=35).contains(&limit) {
+            return Err("open_lines ray_limit must be 1 to 35".into());
+        }
+        let points = |kind: PieceType| {
             if kind.is_royal()
                 || super::formation::walks(kind)
                 || is_range_capturer(kind)
@@ -55,7 +62,8 @@ impl OpenLines {
                 v if (60. ..300.).contains(&v) => medium,
                 _ => [0.; 3],
             }
-        })));
+        };
+        self.table = Some(Arc::new(Table::new(limit, points)));
         Ok(())
     }
 
@@ -97,6 +105,7 @@ mod tests {
         let mut w = EvalCheckpoint::seed("open-lines").weights;
         w.v10 = Some(Trial::Walk40P10);
         for (kind, price) in [
+            (PieceType::Pawn, 1.),
             (PieceType::Rook, 30.),
             (PieceType::GoldGeneral, 70.),
             (PieceType::GreatGeneral, 855.),
@@ -108,6 +117,7 @@ mod tests {
             light: [1., 0.5, 0.25],
             medium: [2., 0., 0.],
             general_rank: 4,
+            ray_limit: None,
             table: None,
         };
         lines.prepare(w.v10, |kind| w.piece_value(kind)).unwrap();
@@ -137,6 +147,20 @@ mod tests {
         let mut gold = Board::new();
         gold.place_piece(piece(PieceType::GoldGeneral, Color::Black, 5, 10));
         assert_eq!(score(&gold, &w), 6.);
+    }
+
+    #[test]
+    fn ray_limit_applies_per_direction_and_respects_nearer_blockers() {
+        let mut w = weights();
+        let mut lines = w.open_lines.take().unwrap();
+        lines.ray_limit = Some(4);
+        lines.prepare(w.v10, |kind| w.piece_value(kind)).unwrap();
+        w.open_lines = Some(lines);
+        let mut board = Board::new();
+        board.place_piece(piece(PieceType::Rook, Color::Black, 5, 10));
+        assert_eq!(score(&board, &w), 9.);
+        board.place_piece(piece(PieceType::Pawn, Color::Black, 5, 12));
+        assert_eq!(score(&board, &w), 6.);
     }
 
     #[test]

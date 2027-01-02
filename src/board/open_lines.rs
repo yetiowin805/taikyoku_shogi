@@ -81,7 +81,7 @@ fn rooms() -> &'static [[i16; 8]] {
 
 impl Table {
     /// `points` gives each kind its points for an open square forward, sideways and backward.
-    pub(crate) fn new(points: impl Fn(PieceType) -> [f32; 3]) -> Self {
+    pub(crate) fn new(limit: u8, points: impl Fn(PieceType) -> [f32; 3]) -> Self {
         let mut table = vec![Slides::default(); ENTRIES];
         for &kind in PieceType::ALL {
             let points = points(kind);
@@ -97,6 +97,7 @@ impl Table {
                 let ahead = if color == Color::Black { 1 } else { -1 };
                 let capabilities = &MovementConfig::for_piece(&piece).capabilities;
                 for (directions, reach) in capabilities.iter().filter_map(slide) {
+                    let reach = reach.min(limit);
                     let directions = adjust_directions_for_color(directions, color);
                     for d in Direction::ALL {
                         let points = points[(1 - d.to_offset().1 * ahead) as usize];
