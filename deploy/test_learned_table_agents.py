@@ -15,10 +15,14 @@ class LearnedTableTest(unittest.TestCase):
     def test_scores_both_copies_alike(self):
         with open(SHARED.parent / "results" / "kinds.csv") as f:
             numbers = {row["kind"]: int(row["number"]) for row in csv.DictReader(f)}
-        points, width = agents.learned_points(), agents.REGIONS * agents.PHASES
-        for kind in ALIKE:
-            a = 2 * numbers[kind] * width
-            self.assertEqual(points[a : a + width], points[a + width : a + 2 * width])
+        tables = [
+            (agents.learned_points(path), agents.REGIONS * agents.PHASES) for path in (None, agents.LEARNED_WITH_FACTS)
+        ]
+        tables.append((array("h", agents.FACTS.read_bytes()), 8))
+        for points, width in tables:
+            for kind in ALIKE:
+                a = 2 * numbers[kind] * width
+                self.assertEqual(points[a : a + width], points[a + width : a + 2 * width])
 
     def test_adds_the_points_of_each_region(self):
         with tempfile.TemporaryDirectory() as name:

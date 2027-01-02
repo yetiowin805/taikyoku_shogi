@@ -12,7 +12,14 @@ Answers direction 2 of [the policy v7 brief](../policy_seven_20270101/BRIEF.md).
 | Equal depth 2 | Study games | 40 | 66.3% ± 3.0 | 4, 0 |
 | 300 ms a move, both sides with [open lines](../missed_weaknesses_20270101/README.md) | Study games | 40 | 65.3% ± 4.2 | 5, 4 |
 
-It runs at its parent's speed, because it only changes numbers in the phase tables. Both sides reached the same depth, 4.7 plies. Of the 80 one-second games, 7 took the last royal and the
+**And it can learn more from two simple facts about each piece:** whether it can move, and whether an enemy can take it. An engine with #417 keeps both as pieces move, for about 2% of its time.
+
+| `LearnedFacts` against `Learned`, equal time | Starts | Pairs | Score | Last royals taken, lost |
+|---|---|---:|---:|---:|
+| **One second a move** | **Holdout games, none used above** | 40 | **61.8% ± 2.6** | 3, 1 |
+| 300 ms a move | Study games | 80 | 61.2% ± 2.1 | 6, 4 |
+
+The plain table runs at its parent's speed, because it only changes numbers in the phase tables. Both sides reached the same depth, 4.7 plies. Of the 80 one-second games, 7 took the last royal and the
 table won 5 of them. Another 23 stopped at a lasting lead, where it scored 76%. Two were drawn, and 48 reached 240 plies, where it scored 51%. See [limits](#limits).
 
 ## What to do next
@@ -20,13 +27,16 @@ table won 5 of them. Another 23 stopped at a lasting lead, where it scored 76%. 
 | Priority | What | Why, and what would change our mind |
 |---:|---|---|
 | 1 | **Enter `pol7_FERTM_Ready_S12Q` with the learned table**, paired with its parent. Needs no engine code | Does the gain hold at 60 s + 1 s? About 100 games separate 120 Elo from nothing. Below 50% after 100, learning from depth-2 searches does not survive deeper play |
-| 2 | The same pair with open lines on both sides. Needs an engine with #402 | The gains add at 300 ms, 65.3% ± 4.2. If the learned agent wins alone but not here, the two teach the same thing |
-| 3 | **Keep the cycle running.** Round three is [described below](#the-next-rounds) | Each round costs about 10 core-hours, and nothing has levelled off |
-| 4 | Make attack facts twice as fast | The largest gain at equal depth, but level at equal time so far. See [what to teach it next](#what-to-teach-it-next) |
+| 2 | **Enter the same with `--facts`**, paired with the plain table and with the parent. Needs an engine with #417 | The facts should add to the table. Below 50% against it after 40 games, they do not last in full games |
+| 3 | The learned table with open lines on both sides. Needs an engine with #402 | The gains add at 300 ms, 65.3% ± 4.2. If the learned agent wins alone but not here, the two teach the same thing |
+| 4 | **Keep the cycle running.** Round three is [described below](#the-next-rounds) | Each round costs about 10 core-hours, and nothing has levelled off |
 
 ```sh
-python3 deploy/learned_table_agents.py RUN OUTPUT PARENT...
+python3 deploy/learned_table_agents.py RUN OUTPUT PARENT...            # the learned table
+python3 deploy/learned_table_agents.py RUN OUTPUT PARENT... --facts    # with the facts, for an engine with #417
 ```
+
+**Update the engine before using `--facts`.** An older engine silently ignores the setting and plays without those points.
 
 Each trial comes with a `pair.json` of itself and its parent. The parent must score with phase tables and without the neural network, as the FERTM and BEDT families do.
 It may already have open lines. The table was fitted to the parent named above, so it may fit others less well. I have tested no other.
@@ -96,9 +106,17 @@ The evaluator does not know whether a piece can move or be taken. I gave the tab
 | Can move, and attacked by a piece that only steps or slides | 40 | 63.4% ± 2.8 | 4, 1 |
 | Can move | 40 | 56.4% ± 3.2 | 6, 2 |
 
-**At equal time the gain is gone so far: 51.1% ± 3.3** over 40 pairs at 300 ms. That match used the second version, fitted to all the data and kept up to date as pieces move, against `Learned`. Keeping the facts
-makes a typical search 19% longer, and it reached 3.4 plies against 3.6. An earlier try with less training data stood at 47.7% ± 4.7 when I stopped it after 16 pairs. At equal depth the facts are worth a lot, so this is a question of speed.
-It is worth another match once the facts cost half as much. Attackers that jump or sweep may add more, but they cost more too.
+The lab version counted from scratch and was about eight times slower. What matters is equal time:
+
+| Way of keeping the facts | Slower by | Pairs | Score at 300 ms |
+|---|---:|---:|---:|
+| Updated at every move | 19% | 40 | 51.1% ± 3.3 |
+| **Updated only when a position is scored** ([#417](https://github.com/yetiowin805/taikyoku_shogi/pull/417)) | 2% | 80 | **61.2% ± 2.1** |
+
+Both rows played the same learned points, fitted to all the data, against `Learned`. An earlier try with less training data stood at 47.7% ± 4.7 when I stopped it after 16 pairs.
+
+**Attackers that jump or sweep add nothing to prediction:** 6.0%, 7.0% and 6.1% of the error removed 90 plies ahead on the three sources, against 6.3%, 6.8% and 5.9% without them. I did not play that version. Four mobility classes and
+the price of the attacker may still be worth adding.
 
 Some handcrafted terms can go. Fitted without the phase tables, the walking credit and the front line, the table played level with the one that had them: 50.5% ± 2.0 over 100 pairs. It
 lost more royals, 19 against 9, so I kept them for now. Ready captures, ready promotions and the Shitennou prices look at
@@ -110,15 +128,14 @@ several pieces at once, which no table of single pieces can replace.
 
 | Round | Data | Model | Cost | Go on if |
 |---|---|---|---|---|
-| 3 | 300,000 self-play boards by `Learned`, with open lines if that is the new parent, and about 500 random tournament games searched again | Table | About 10 core-hours | At least 52% over 200 pairs at depth 2 against round 2, and not below 50% at one second |
+| 3 | 300,000 self-play boards by `Learned`, with the facts, and about 500 random tournament games searched again | Table | About 10 core-hours | At least 52% over 200 pairs at depth 2 against round 2, and not below 50% at one second |
 | 4 | 1 million boards | Table and network, side by side | About 30 core-hours | The network wins at equal time. Otherwise drop it |
-| 5 | 1 million boards by round 4, with attack facts if they have become cheap | The better one | About 50 core-hours | It beats round 4 at one second |
+| 5 | 1 million boards by round 4 | The better one | About 50 core-hours | It beats round 4 at one second |
 
 **Stop** when two rounds in a row gain less than 1% at depth 2 although each doubled its data. Then the inputs are the limit, not the data.
 **Raise the depth** of the labels to 3 if a round gains at depth 2 but not at one second. That costs about three times as much for each board.
 
-**One cheap addition for round 3:** train on differences between moves of one board as well. A separate study got 58.4% ± 1.9 from 6,100 boards that way, against 53.0% ± 2.2 from the later
-scores of 13,500 boards at the same labeling cost. It stopped helping after one round, so it belongs beside the cycle and not in its place.
+**Differences between moves of one board are not a better target.** [A separate study](https://github.com/yetiowin805/taikyoku_shogi/pull/412) got 58.4% ± 1.9 that way at depth 2, but only 52.3% ± 2.1 at one second.
 
 All of this fits in our free cloud sessions. Rented, a million boards would cost about one dollar at $0.034 a core-hour, so price is no reason to hurry or wait. On the VPS it would
 take cores from the tournament. There is no case yet for the 100 million positions that chess networks use.
@@ -166,13 +183,14 @@ python3 "$study/lab.py" score out.csv
 ```
 
 For the facts, `LAB_PLAIN=1 ./mini_lab rerel base.json study.jsonl OLD.bin NEW.bin` counts them again with ordinary attackers only, and `train --flags yesno` uses them. The 63.4% match also counted a few
-sliders that pass over pieces as attackers. The fast version does not.
+sliders that pass over pieces as attackers. The later ones do not.
 
 Run one `lab.py` command at a time in a directory. They share working files.
 
 | File | What it holds |
 |---|---|
 | `learned.f32.xz` | the table: points for each piece key, 144 regions and two phases, then the points for having the move |
+| `learned_with_facts.f32.xz`, `facts.i16` | the table fitted together with the facts, and the points of the facts as #417 reads them |
 | `matches/*.csv` | one row a game: start (slot and ply, or `light` and a seed), result for the first agent, lead, depths, times and the lead every 50 plies |
 | | File names are `A_B_speed`, or `A_speed` against the parent. `R1L`, `R2L`: tables of rounds 1 and 2. `R1`, `R2N`, `R3N`: networks. `T…`: tournament boards only. `G2L`: round 2's games only. `kr…`: first tests on 35,000 boards. `R2S…`: with facts, against `R2Lx`, the same table without. `d2` is depth 2, a number is milliseconds |
-| `lab.patch`, `trainer/`, `lab.py` | the lab engine, the trainer and everything else. The patch also holds the fast facts, written in a separate study |
+| `lab.patch`, `trainer/`, `lab.py` | the lab engine, the trainer and everything else. The patch also holds the facts of #417 in an earlier form |

@@ -14,10 +14,10 @@ index 880b24d..48dfbe7 100644
 +incremental = true
 diff --git a/src/bin/mini_lab.rs b/src/bin/mini_lab.rs
 new file mode 100644
-index 0000000..7f4e9fc
+index 0000000..fbdf517
 --- /dev/null
 +++ b/src/bin/mini_lab.rs
-@@ -0,0 +1,542 @@
+@@ -0,0 +1,588 @@
 +//! Lab for the neural evaluator study. gen | sib | match | leads | speed
 +use rand::{rngs::StdRng, seq::SliceRandom, Rng, SeedableRng};
 +use std::{
@@ -543,6 +543,51 @@ index 0000000..7f4e9fc
 +    let out = append(&a[3]);
 +    for x in parts { out.lock().unwrap().write_all(&x.into_inner().unwrap()).unwrap(); }
 +}
++/// relabel BASE GAMES IN OUT SEARCHER LIMIT: the same boards, with the leaf score of BASE and the search score of SEARCHER.
++/// Plies without a board lose their score.
++fn relabel(a: &[String]) {
++    let (p, games) = (player(&a[0]), load_games(&a[1]));
++    let q = player(&a[4]);
++    let c = limit(&q, &a[5]);
++    let raw: Vec<u32> = std::fs::read(&a[2]).unwrap().chunks_exact(4).map(|b| u32::from_le_bytes(b.try_into().unwrap())).collect();
++    let mut at = vec![];
++    let mut i = 0;
++    while i + 12 < raw.len() {
++        let b = raw[i + 3] >> 4 & 1 == 1;
++        let end = i + 12 + if b { 1 + 2 * raw[i + 12] as usize } else { 0 };
++        if end > raw.len() { break; }
++        at.push((i, end, b));
++        i = end;
++    }
++    let types: HashMap<u32, _> = taikyoku_shogi::eval::ALL_PIECE_TYPES.iter().map(|t| (*t as u32, *t)).collect();
++    let parts: Vec<Mutex<Vec<u8>>> = (0..at.len() / 2000 + 1).map(|_| Mutex::new(vec![])).collect();
++    parallel(0, parts.len(), 4, |k| {
++        let mut buf = vec![];
++        for &(i, end, b) in &at[k * 2000..at.len().min((k + 1) * 2000)] {
++            for x in &raw[i..i + 10] { buf.extend(x.to_le_bytes()); }
++            if !b {
++                buf.extend(raw[i + 10].to_le_bytes());
++                buf.extend(f32::NAN.to_le_bytes());
++                continue;
++            }
++            let n = raw[i + 12] as usize;
++            let pieces = raw[i + 13..i + 13 + n].iter().map(|w| {
++                let c = if w >> 11 & 1 == 1 { Color::White } else { Color::Black };
++                let mut x = taikyoku_shogi::piece::Piece::new(types[&(w >> 13)], c, Position::from_index((w & 2047) as usize).unwrap());
++                x.is_promoted = w >> 12 & 1 == 1;
++                x
++            }).collect();
++            let turn = if raw[i + 3] & 1 == 1 { Color::Black } else { Color::White };
++            let s = from_board(BoardPosition { pieces, turn, draw_counter: 0 }, &games);
++            let sign = if turn == Color::Black { 1. } else { -1. };
++            for x in [lab_leaf(&s, p.weights()) as f32 * sign, q.search(&s, &c).score as f32 * sign] { buf.extend(x.to_le_bytes()); }
++            dump(&s, &p, &mut buf);
++        }
++        *parts[k].lock().unwrap() = buf;
++    });
++    let out = append(&a[3]);
++    for x in parts { out.lock().unwrap().write_all(&x.into_inner().unwrap()).unwrap(); }
++}
 +fn main() {
 +    let a: Vec<String> = std::env::args().skip(1).collect();
 +    match a[0].as_str() {
@@ -553,6 +598,7 @@ index 0000000..7f4e9fc
 +        "speed" => speed(&a[1..]),
 +        "squares" => squares(&a[1..]),
 +        "conv" => conv(&a[1..]),
++        "relabel" => relabel(&a[1..]),
 +        "rerel" => rerel(&a[1..]),
 +        "canon" => canon(&a[1..]),
 +        "time" => time(&a[1..]),
@@ -561,7 +607,7 @@ index 0000000..7f4e9fc
 +    }
 +}
 diff --git a/src/board.rs b/src/board.rs
-index a1040cc..5dc0caa 100644
+index a1040cc..d452d4b 100644
 --- a/src/board.rs
 +++ b/src/board.rs
 @@ -3,6 +3,7 @@ use crate::piece::{Color, Piece};
@@ -576,7 +622,7 @@ index a1040cc..5dc0caa 100644
      white_pieces: Vec<Piece>, // Fast iteration over white pieces
      edits: Vec<Edit>,        // since the first open search move
      open_moves: u32,         // search moves made and not yet taken back
-+    facts: Option<Box<facts::Facts>>,
++    facts: facts::Kept,
      open_lines: Option<open_lines::Count>, // kept only for a search that scores them
  }
  
@@ -584,71 +630,37 @@ index a1040cc..5dc0caa 100644
              edits: Vec::new(),
              open_moves: 0,
              open_lines: None,
-+            facts: None,
++            facts: facts::Kept::default(),
          }
      }
  
-@@ -240,12 +243,14 @@ impl Board {
-         self.squares[index] = Some(piece);
-         self.update_change(index);
-         self.count_open_lines(&piece, 1);
-+        self.shift_facts(&piece, 1);
-         self.record(Edit::Placed(piece.position));
-     }
- 
-     /// Constant-time removal. Deliberately changes traversal order after captures.
-     fn remove_from_list(&mut self, piece: Piece) {
-         self.count_open_lines(&piece, -1);
-+        self.shift_facts(&piece, -1);
-         let list = match piece.color {
-             Color::Black => &mut self.black_pieces,
-             Color::White => &mut self.white_pieces,
-@@ -339,6 +344,7 @@ impl Board {
-         let mut piece = self.get_piece(from)?;
-         let captured = self.remove_piece(to);
-         self.count_open_lines(&piece, -1);
-+        self.shift_facts(&piece, -1);
-         let index = self.piece_slots[from.to_index()] as usize;
-         let list = match piece.color {
-             Color::Black => &mut self.black_pieces,
-@@ -377,6 +383,7 @@ impl Board {
-         self.lines.set(from, false);
-         self.lines.set(to, true);
-         self.count_open_lines(&piece, 1);
-+        self.shift_facts(&piece, 1);
-         self.record(Edit::Moved { from, to });
-         captured
-     }
-@@ -393,6 +400,9 @@ impl Board {
-         if let Some(count) = &mut self.open_lines {
-             count.save();
+@@ -384,6 +387,8 @@ impl Board {
+     fn record(&mut self, edit: Edit) {
+         if self.open_moves > 0 {
+             self.edits.push(edit);
++        } else {
++            self.facts.spoil();
          }
-+        if let Some(facts) = &mut self.facts {
-+            facts.open_move();
-+        }
-         self.edits.len()
      }
  
-@@ -403,6 +413,7 @@ impl Board {
+@@ -401,6 +406,8 @@ impl Board {
+     /// could change what the search finds after it.
+     pub(crate) fn take_back(&mut self, mark: usize) {
          let still_open = self.open_moves - 1;
++        let mut facts = std::mem::take(&mut self.facts);
++        facts.take_back(mark);
          self.open_moves = 0;
          let mut count = self.open_lines.take();
-+        let mut facts = self.facts.take();
          while self.edits.len() > mark {
-             match self.edits.pop().expect("length was checked") {
-                 Edit::Placed(position) => {
-@@ -439,6 +450,10 @@ impl Board {
+@@ -439,6 +446,7 @@ impl Board {
              count.restore();
          }
          self.open_lines = count;
-+        if let Some(facts) = &mut facts {
-+            facts.take_back();
-+        }
 +        self.facts = facts;
      }
  
      /// Check if a position is attacked by pieces of a given color
-@@ -559,6 +574,7 @@ impl Clone for Board {
+@@ -559,6 +567,7 @@ impl Clone for Board {
              edits: self.edits.clone(),
              open_moves: self.open_moves,
              open_lines: self.open_lines.clone(),
@@ -658,10 +670,10 @@ index a1040cc..5dc0caa 100644
  }
 diff --git a/src/board/facts.rs b/src/board/facts.rs
 new file mode 100644
-index 0000000..a31ee22
+index 0000000..f50fbd7
 --- /dev/null
 +++ b/src/board/facts.rs
-@@ -0,0 +1,654 @@
+@@ -0,0 +1,735 @@
 +//! Experiment `neural_evaluator_20270101`: for every piece, whether it can move and whether an
 +//! enemy that just steps or slides can take it, kept during a search with a learned score for each
 +//! combination.
@@ -670,7 +682,7 @@ index 0000000..a31ee22
 +//! directions. Only boxed-in pieces that can jump need a second look when something else changes.
 +use super::{
 +    lines::{line_reach, needs_probe, STEP},
-+    Board,
++    Board, Edit,
 +};
 +use crate::{
 +    attack_utils::adjust_directions_for_color,
@@ -680,7 +692,7 @@ index 0000000..a31ee22
 +    piece::{Color, Piece, PieceType},
 +    position::Position,
 +};
-+use std::sync::Arc;
++use std::sync::{Arc, Mutex, MutexGuard};
 +
 +const EMPTY: usize = PieceType::COUNT * 4;
 +const KEYS: usize = (EMPTY + 1).next_power_of_two();
@@ -884,61 +896,70 @@ index 0000000..a31ee22
 +    /// Pieces with no open step that might jump.
 +    boxed: [[u64; 21]; 2],
 +    sums: [i32; 2],
-+    /// Earlier squares, oldest first, and where each open search move starts.
++    /// Earlier squares, oldest first.
 +    journal: Vec<(u16, Square)>,
-+    moves: Vec<(usize, [i32; 2])>,
++    updates: Vec<Update>,
++    /// The board's edits that were already made when these facts were first worked out.
++    base: usize,
++    /// The board changed in a way that no update covers, so nothing here holds.
++    stale: bool,
++}
++
++/// What to go back to when the board takes back an edit that an update covered.
++#[derive(Debug, Clone, Copy)]
++struct Update {
++    /// The board's edits that it covers.
++    edits: (usize, usize),
++    journal: usize,
++    sums: [i32; 2],
++}
++
++/// The facts are brought up to date only when a position is scored. Most search moves are taken
++/// back before that, and a capture of many pieces then counts as one change.
++#[derive(Debug, Default)]
++pub(super) struct Kept(Mutex<Option<Box<Facts>>>);
++
++impl Clone for Kept {
++    fn clone(&self) -> Self {
++        Self(Mutex::new(self.lock().clone()))
++    }
++}
++
++impl Kept {
++    fn lock(&self) -> MutexGuard<'_, Option<Box<Facts>>> {
++        self.0.lock().expect("no panic while updating")
++    }
++
++    /// The board changed in a way that it does not record.
++    pub(super) fn spoil(&mut self) {
++        if let Some(facts) = self.0.get_mut().expect("no panic while updating") {
++            facts.stale = true;
++        }
++    }
++
++    pub(super) fn take_back(&mut self, mark: usize) {
++        if let Some(facts) = self.0.get_mut().expect("no panic while updating") {
++            facts.take_back(mark);
++        }
++    }
 +}
 +
 +impl Board {
-+    #[inline]
-+    pub(super) fn shift_facts(&mut self, piece: &Piece, sign: i32) {
-+        if self.facts.is_some() {
-+            let blockers = self.lines.blockers(piece.position);
-+            let mut facts = self.facts.take().expect("checked above");
-+            facts.shift(piece, blockers, sign > 0);
-+            self.facts = Some(facts);
-+        }
-+    }
-+
-+    pub(crate) fn has_facts(&self) -> bool {
-+        self.facts.is_some()
-+    }
-+
-+    /// Look at boxed-in pieces again. Call once the squares of a move have their final pieces.
-+    pub(crate) fn settle_facts(&mut self, changed: impl Iterator<Item = Position>) {
-+        let Some(mut facts) = self.facts.take() else {
-+            return;
-+        };
-+        let passing = facts.boxed[1].iter().any(|&word| word != 0);
-+        for at in changed {
-+            let [near, aligned] = &regions()[at.to_index()];
-+            // Jumps span at most seven ranks.
-+            let first = usize::from(at.rank()).saturating_sub(3) * 36 / 64;
-+            for word in first..(first + 5).min(21) {
-+                facts.look_at(self, word, facts.boxed[0][word] & near[word]);
-+            }
-+            if passing {
-+                for (word, aligned) in aligned.iter().enumerate() {
-+                    facts.look_at(self, word, facts.boxed[1][word] & aligned);
-+                }
-+            }
-+        }
-+        self.facts = Some(facts);
-+    }
-+
 +    /// Keep these facts from now on, or none.
 +    pub(crate) fn track_facts(&mut self, table: Option<Arc<Table>>) {
-+        self.facts = None;
-+        let Some(table) = table else {
-+            return;
-+        };
++        self.facts = Kept(Mutex::new(table.map(|table| self.all_facts(table))));
++    }
++
++    fn all_facts(&self, table: Arc<Table>) -> Box<Facts> {
 +        let mut facts = Box::new(Facts {
 +            table,
 +            squares: Box::new([VACANT; 1296]),
 +            boxed: [[0; 21]; 2],
 +            sums: [0; 2],
 +            journal: Vec::new(),
-+            moves: Vec::new(),
++            updates: Vec::new(),
++            base: self.edits.len(),
++            stale: false,
 +        });
 +        let pieces = || self.black_pieces.iter().chain(&self.white_pieces);
 +        for piece in pieces() {
@@ -953,17 +974,30 @@ index 0000000..a31ee22
 +            facts.look_again(self, piece.position.to_index());
 +        }
 +        facts.journal.clear();
-+        self.facts = Some(facts);
++        facts
++    }
++
++    fn current_facts(&self) -> MutexGuard<'_, Option<Box<Facts>>> {
++        let mut kept = self.facts.lock();
++        if let Some(facts) = kept.as_deref_mut() {
++            if facts.stale {
++                *facts = *self.all_facts(facts.table.clone());
++            } else {
++                facts.update(self);
++            }
++        }
++        kept
 +    }
 +
 +    /// Early and late points, Black minus White.
 +    pub(crate) fn fact_points(&self) -> Option<[i32; 2]> {
-+        self.facts.as_ref().map(|f| f.sums)
++        self.current_facts().as_ref().map(|f| f.sums)
 +    }
 +
 +    /// 1 if the piece can move, plus 2 if a slider attacks it. 4 for an empty square.
 +    pub(crate) fn fact_state(&self, at: Position) -> u8 {
-+        self.facts.as_ref().expect("tracked").squares[at.to_index()].state
++        let kept = self.current_facts();
++        kept.as_ref().expect("tracked").squares[at.to_index()].state
 +    }
 +}
 +
@@ -1013,18 +1047,73 @@ index 0000000..a31ee22
 +        square.open = edges & !open;
 +    }
 +
-+    fn shift(&mut self, piece: &Piece, blockers: [u8; 8], arrives: bool) {
-+        let at = piece.position.to_index();
-+        self.journal.push((at as u16, self.squares[at]));
-+        let own = key(piece) as u16;
-+        let reach = self.slides(own).reach;
-+        if !arrives {
-+            self.set_state(at, NONE);
-+            self.squares[at] = VACANT;
-+            if self.slides(own).extra != 0 {
-+                self.mark_boxed(at);
++    /// Bring everything up to date with the board's recorded edits.
++    fn update(&mut self, board: &Board) {
++        let start = self.updates.last().map_or(self.base, |u| u.edits.1);
++        if start == board.edits.len() {
++            return;
++        }
++        let first = self.journal.len();
++        self.updates.push(Update {
++            edits: (start, board.edits.len()),
++            journal: first,
++            sums: self.sums,
++        });
++        for edit in &board.edits[start..] {
++            match edit {
++                Edit::Placed(at) => self.replace(board, *at),
++                Edit::Removed(piece, _) => self.replace(board, piece.position),
++                Edit::Moved { from, to } => {
++                    self.replace(board, *from);
++                    self.replace(board, *to);
++                }
 +            }
 +        }
++        // The changed squares, each once.
++        let changed = first..self.journal.len();
++        for n in changed.clone() {
++            let at = usize::from(self.journal[n].0);
++            self.look_around(at, board.lines.blockers(position(at)));
++        }
++        let passing = self.boxed[1].iter().any(|&word| word != 0);
++        for n in changed {
++            let at = usize::from(self.journal[n].0);
++            let [near, aligned] = &regions()[at];
++            // Jumps span at most seven ranks.
++            let first = (at / 36).saturating_sub(3) * 36 / 64;
++            for word in first..(first + 5).min(21) {
++                self.look_at(board, word, self.boxed[0][word] & near[word]);
++            }
++            if passing {
++                for (word, aligned) in aligned.iter().enumerate() {
++                    self.look_at(board, word, self.boxed[1][word] & aligned);
++                }
++            }
++        }
++    }
++
++    /// Put the piece that is on the board now on this square, without looking around yet.
++    fn replace(&mut self, board: &Board, at: Position) {
++        let at = at.to_index();
++        let now = board.squares[at].as_ref().map_or(EMPTY, key) as u16;
++        let before = self.squares[at];
++        if before.key == now {
++            return;
++        }
++        self.journal.push((at as u16, before));
++        self.set_state(at, NONE);
++        self.squares[at] = VACANT;
++        if self.slides(before.key).extra != 0 {
++            self.mark_boxed(at);
++        }
++        self.squares[at].key = now;
++    }
++
++    /// Work out a changed square, and what the nearest pieces see in its direction.
++    fn look_around(&mut self, at: usize, blockers: [u8; 8]) {
++        let own = self.squares[at].key;
++        let filled = own != EMPTY as u16;
++        let reach = self.slides(own).reach;
 +        let (mut attacked, mut shut) = (0, 0);
 +        for i in 0..8 {
 +            let distance = blockers[i];
@@ -1034,8 +1123,8 @@ index 0000000..a31ee22
 +            let other = step(at, i, distance);
 +            let (back, behind) = (i ^ 4, blockers[i ^ 4]);
 +            let before = self.squares[other];
-+            let enemies = (own ^ before.key) & 1 != 0;
-+            let hit = if arrives {
++            let hit = if filled {
++                let enemies = (own ^ before.key) & 1 != 0;
 +                let hits_back = enemies && self.slides(before.key).reach[back] >= distance;
 +                attacked |= u8::from(hits_back) << i;
 +                shut |= u8::from(distance == 1 && !self.steps_onto(own, i, before.key)) << i;
@@ -1047,7 +1136,7 @@ index 0000000..a31ee22
 +            let mut after = before;
 +            after.attacked = before.attacked & !(1 << back) | u8::from(hit) << back;
 +            if distance == 1 {
-+                let open = !arrives || self.steps_onto(before.key, back, own);
++                let open = !filled || self.steps_onto(before.key, back, own);
 +                after.open = before.open & !(1 << back) | u8::from(open) << back;
 +            }
 +            if (after.attacked, after.open) != (before.attacked, before.open) {
@@ -1059,13 +1148,10 @@ index 0000000..a31ee22
 +                }
 +            }
 +        }
-+        if arrives {
-+            self.squares[at] = Square {
-+                key: own,
-+                attacked,
-+                open: open_edges(at) & !shut,
-+                state: NONE,
-+            };
++        if filled {
++            let square = &mut self.squares[at];
++            square.attacked = attacked;
++            square.open = open_edges(at) & !shut;
 +            self.refresh(at);
 +        }
 +    }
@@ -1141,20 +1227,22 @@ index 0000000..a31ee22
 +        }
 +    }
 +
-+    pub(super) fn open_move(&mut self) {
-+        self.moves.push((self.journal.len(), self.sums));
-+    }
-+
-+    pub(super) fn take_back(&mut self) {
-+        let (start, sums) = self.moves.pop().expect("one for each open move");
-+        while self.journal.len() > start {
-+            let (at, square) = self.journal.pop().expect("length was checked");
-+            let at = usize::from(at);
-+            self.squares[at] = square;
-+            self.mark_boxed(at);
++    fn take_back(&mut self, mark: usize) {
++        self.stale |= mark < self.base;
++        while let Some(update) = self.updates.pop_if(|u| u.edits.1 > mark) {
++            while self.journal.len() > update.journal {
++                let (at, square) = self.journal.pop().expect("length was checked");
++                let at = usize::from(at);
++                self.squares[at] = square;
++                self.mark_boxed(at);
++            }
++            self.sums = update.sums;
 +        }
-+        self.sums = sums;
 +    }
++}
++
++fn position(at: usize) -> Position {
++    Position::from_index(at).expect("on the board")
 +}
 +
 +fn step(at: usize, direction: usize, distance: u8) -> usize {
@@ -1241,6 +1329,8 @@ index 0000000..a31ee22
 +    }
 +
 +    fn check(board: &Board, table: &Table) {
++        let stale = board.facts.lock().as_ref().unwrap().stale;
++        assert!(!stale, "updates should be enough");
 +        let mut sums = [0; 2];
 +        for color in [Color::Black, Color::White] {
 +            for p in board.pieces_by_color(color) {
@@ -1289,7 +1379,7 @@ index 0000000..a31ee22
 +            state.track_facts(Some(table.clone()));
 +            check(state.get_board(), &table);
 +            let mut undos = Vec::new();
-+            for turn in 0..400 {
++            for turn in 0..800 {
 +                if undos.len() > 4 && rng.gen_bool(0.5) {
 +                    state.unmake_move_for_search(undos.pop().unwrap());
 +                } else {
@@ -1307,7 +1397,10 @@ index 0000000..a31ee22
 +                    }
 +                    undos.push(state.make_move_for_search(mv).unwrap());
 +                }
-+                check(state.get_board(), &table);
++                // Searches take most moves back without scoring them.
++                if rng.gen_bool(0.5) {
++                    check(state.get_board(), &table);
++                }
 +            }
 +            while let Some(undo) = undos.pop() {
 +                state.unmake_move_for_search(undo);
@@ -1713,7 +1806,7 @@ index 026a965..0961f76 100644
          });
          state.ensure_eval_inc(&w);
 diff --git a/src/game_state.rs b/src/game_state.rs
-index 3edf6cf..662f35d 100644
+index 3edf6cf..ea0e0da 100644
 --- a/src/game_state.rs
 +++ b/src/game_state.rs
 @@ -659,6 +659,13 @@ impl GameState {
@@ -1730,19 +1823,6 @@ index 3edf6cf..662f35d 100644
      pub(crate) fn prepare_search(
          &mut self,
          victims: crate::board::VictimKinds,
-@@ -2000,6 +2007,12 @@ impl GameState {
-             return None;
-         };
- 
-+        if self.board.has_facts() {
-+            let ends = [original_mover.position, final_to];
-+            let changed = ends.into_iter().chain(removed.iter().map(|(at, _)| *at));
-+            self.board.settle_facts(changed);
-+        }
-+
-         // Incremental Zobrist: XOR out prior side/draw/mover/captures; XOR in
-         // final piece + new side/draw. Path shape does not matter.
-         let mut h = prev_hash;
 diff --git a/src/movement/types.rs b/src/movement/types.rs
 index d364be5..dd660ed 100644
 --- a/src/movement/types.rs

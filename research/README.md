@@ -26,7 +26,9 @@ surprises. **Still open:** repeating the screen from the new agent as a learning
 
 [Should we train another neural evaluator?](../benchmarks/neural_evaluator_20270102/README.md) **Yes, as a small correction learned from our own searches, over repeated rounds.** Two rounds
 each paid. **Ready to test:** `deploy/learned_table_agents.py` adds the result to an agent's phase tables. It scored 59.7% ± 3.3 at one second a move from holdout games on top of the full v7
-combination with safe promotions, at no extra time. **Negative:** learning from the scores recorded in tournament games, unless one agent scores them again. **Still open:** round three, and making attack and mobility facts cheap enough to keep their gain at equal time.
+combination with safe promotions, at no extra time. With `--facts` it also scores whether each piece
+can move and can be taken, for an engine with #417. That added 61.8% ± 2.6 over the table alone at one second from other holdout games. **Negative:** learning from the scores recorded in tournament games, unless one agent
+scores them again. **Still open:** round three, and finer facts.
 
 [When is a piece worth more?](../benchmarks/piece_context_20270101/README.md) A Great General is worth about twice as much on a full board as
 on an empty one, and the score does not know. **Negative:** writing that into the score made 46.0% ± 2.0, and six weaker effects together 48.6% ± 2.0. The follow-up, [learning from
