@@ -1,4 +1,4 @@
-# Rolling tournament research
+# Rolling tournament research · keep this feed open
 
 **Updated 2027-01-02 00:03 UTC** · 22,839 completed games · 19 new
 

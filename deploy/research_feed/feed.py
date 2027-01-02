@@ -5,6 +5,7 @@ import collections
 import json
 import lzma
 import math
+import random
 import re
 import subprocess
 import time
@@ -133,6 +134,41 @@ def select(state, fit, run, old, prior, now):
     )
 
 
+def sample(games, info):
+    """Use a uniform control sample first, then distinct matchups for highlights."""
+    ratings, gen = info["ratings"], info["groups"]
+    picks = {}
+    seen = set()
+
+    def take(pool, n, reason, diverse=True):
+        for t in pool:
+            key = tuple(sorted((t["model_a"], t["model_b"])))
+            if t["id"] in picks or (diverse and key in seen):
+                continue
+            picks[t["id"]] = reason
+            seen.add(key)
+            n -= 1
+            if not n:
+                break
+
+    def strength(t):
+        return min(ratings[t["model_a"]], ratings[t["model_b"]])
+
+    def upset(t):
+        gap = ratings[t["model_a"]] - ratings[t["model_b"]]
+        return gap * (1 - 2 * t["score_a"])
+
+    take(random.Random(info["timestamp"]).sample(games, min(3, len(games))), 3, "random", False)
+    strong = sorted(games, key=strength, reverse=True)
+    outside = [
+        t for t in strong if (gen[t["model_a"]] == info["generation"]) != (gen[t["model_b"]] == info["generation"])
+    ]
+    take(outside, 3, "external")
+    take(sorted([t for t in games if upset(t) > 0], key=upset, reverse=True), 3, "upset")
+    take(strong, 12 - len(picks), "strong")
+    return picks
+
+
 def render(state, games, old, info, now, elapsed):
     gen, ratings = info["groups"], info["ratings"]
     focus = info["generation"]
@@ -141,6 +177,8 @@ def render(state, games, old, info, now, elapsed):
     tag = str(now)
     path = OUT / f"{tag}.jsonl.xz"
     brief = []
+    picks = sample(games, info)
+    results = []
     with lzma.open(path, "wt", preset=2) as stream:
         for t in games:
             a, b = t["model_a"], t["model_b"]
@@ -148,7 +186,9 @@ def render(state, games, old, info, now, elapsed):
             pair = pairs[t["id"]]
             meta = dict(slot=t["id"], pair=min(pair["slot_ids"]), black=black, white=white, reason=pair["reason"])
             packet = record(t, meta)
-            print(dump(packet), file=stream)
+            results.append(dict(meta, selection=picks.get(t["id"])))
+            if t["id"] in picks:
+                print(dump(packet), file=stream)
             if gen[a] != focus and gen[b] != focus:
                 continue
             if gen[a] != focus:
@@ -168,6 +208,9 @@ def render(state, games, old, info, now, elapsed):
             scores[group][outcome] += 1
     if path.stat().st_size > 45_000_000:
         raise ValueError("Oversized research batch. Split manually.")
+    index = OUT / f"{tag}.results.jsonl"
+    index.write_text("".join(dump(row) + "\n" for row in results))
+    info.update(results=index.name, replays=len(picks))
     # Estimate a publication window, conditional on recent pace and unchanged scheduling.
     tick = now // HOUR * HOUR + 12 * 60
     if now > tick + 180:
@@ -186,13 +229,16 @@ def render(state, games, old, info, now, elapsed):
         estimated_unix=tick + forecast * HOUR,
     )
     lines = [
-        "# Rolling tournament research",
+        "# Rolling tournament research · keep this feed open",
         f"**Updated {utc(now)}** · {info['completed']:,} completed games · {len(games)} new",
         f"**Next update likely around {info['estimated_utc']}** at this pace. Earliest window {utc(floor)}.",
         "Checks run hourly at :12 UTC. Publication requires four hours since the previous push. "
         "A change in leader, roster, connectivity or build may bring the next update forward to that window. "
         "Quiet periods may run longer. [Latest metadata](latest.json) · [How to read the feed](FORMAT.md)",
         "Published for " + ", ".join(info["reasons"]) + ".",
+        f"[All results]({index.name}) · [{len(picks)} selected replays]({path.name}). "
+        "Use all results for rates. Only the random subset is sampled without regard to matchup or outcome. "
+        "Request additional positions or replays by slot in a research PR.",
         f"## {focus} in this batch",
         f"{info['focus_games']} games involving this generation. {info['strong_games']} against the current "
         "top 20 outside it in the largest rating component. Records are wins, draws and losses.",
@@ -215,7 +261,7 @@ def render(state, games, old, info, now, elapsed):
     (OUT / "README.md").write_text("\n\n".join(lines[:7]) + "\n\n" + "\n".join(lines[7:]) + "\n")
     (OUT / "latest.json").write_text(dump(info) + "\n")
     with (OUT / "history.jsonl").open("a") as f:
-        print(dump(dict(batch=path.name, slots=[t["id"] for t in games], timestamp=now)), file=f)
+        print(dump(dict(batch=path.name, results=index.name, slots=[t["id"] for t in games], timestamp=now)), file=f)
 
 
 def main():
@@ -258,9 +304,14 @@ def main():
     if args.initialize:
         print("Initial export", info["completed"], len(games))
         return
-    git("add", "--", str(OUT))
+    source = Path("deploy/research_feed/feed.py")
+    installed = Path(__file__).resolve()
+    if installed.parent == Path("/opt/ts-research-feed"):
+        source.write_bytes(installed.read_bytes())
+        (OUT / "FORMAT.md").write_bytes(installed.with_name("FORMAT.md").read_bytes())
+    git("add", "--", str(OUT), str(source))
     paths = git("diff", "--cached", "--name-only").splitlines()
-    if not paths or any(Path(path).parent != OUT for path in paths):
+    if not paths or any(Path(path).parent != OUT and Path(path) != source for path in paths):
         raise ValueError("Unexpected staged changes")
     check_branch(args.pr)
     git("commit", "-m", f"Research through {info['completed']} games · {', '.join(reasons)}")
