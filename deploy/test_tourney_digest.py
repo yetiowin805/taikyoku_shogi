@@ -8,6 +8,23 @@ import tourney_digest as digest
 
 
 class TestDigest(unittest.TestCase):
+    def test_forecast_uses_matching_policy_and_discards_stale_predictions(self):
+        with tempfile.TemporaryDirectory() as folder:
+            run = Path(folder)
+            build = "a" * 64
+            analysis = run / "analysis"
+            analysis.mkdir()
+            active = analysis / "active-policy"
+            active.write_text(build)
+            (run / "state.json").write_text("{}")
+            with patch.object(subprocess, "run") as invoke:
+                invoke.return_value.stdout = b"[]"
+                self.assertEqual(digest.forecast(run, build), [])
+                self.assertEqual(invoke.call_args.args[0], [analysis / f"policy-{build}", "preview-v1"])
+                invoke.side_effect = lambda *args, **kwargs: active.write_text("b" * 64)
+                with patch("builtins.print"):
+                    self.assertIsNone(digest.forecast(run, build))
+
     def test_successful_delivery_is_the_baseline(self):
         with tempfile.TemporaryDirectory() as folder:
             run = Path(folder)

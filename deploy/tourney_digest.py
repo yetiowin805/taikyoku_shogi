@@ -86,10 +86,12 @@ def forecast(run, build):
             or (run / "analysis/active-policy").read_text().strip() != build
         ):
             raise ValueError("No matching active policy")
+        legacy = run / "analysis" / f"preview-{build}"
+        command = [legacy] if legacy.is_file() else [run / "analysis" / f"policy-{build}", "preview-v1"]
         with (run / "state.json").open("rb") as state:
-            result = subprocess.run(
-                [run / "analysis" / f"preview-{build}"], stdin=state, stdout=subprocess.PIPE, check=True, timeout=90
-            )
+            result = subprocess.run(command, stdin=state, stdout=subprocess.PIPE, check=True, timeout=90)
+        if (run / "analysis/active-policy").read_text().strip() != build:
+            raise ValueError("Active policy changed during preview")
         return json.loads(result.stdout)
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         print(f"Scheduler preview unavailable: {exc}", file=sys.stderr)

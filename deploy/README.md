@@ -1043,7 +1043,7 @@ counts use published exposure (20 qualifying fast games, the individual
 opponent target, four outside games and a positive score). Stage numbers
 identify priorities, not permanent milestones. New pair counts track
 allocations, not finished games. Forecasts run the active build's
-analysis/preview-<digest> against a separate read of state.json, so an
+matching preview binary or the policy's `preview-v1` command on a copy of state.json. An
 intervening result can change them. Missing or failed previews leave the
 standings usable. The digest never claims live slots.
 
