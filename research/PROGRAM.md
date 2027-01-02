@@ -1,0 +1,120 @@
+# Research program
+
+Read this first in every cycle. It is the memory of the program: what we believe, why, what failed and what comes next.
+Keep it under 150 lines. Replace old statements when evidence changes, and leave details in the linked reports.
+
+**Goal.** Much stronger play at 60 s + 1 s, then a plain self-learning cycle in which agents improve from their own search results,
+and in the end the strategic logic of the game.
+
+Last updated 2 January 2027, after feed batch `1798848202` (22,839 games).
+
+## Each cycle
+
+1. `git fetch origin codex/rolling-research:refs/remotes/origin/codex/rolling-research`, then `python3 research/program/feed.py`.
+   If `latest.json` names the batch above, skip to step 3.
+2. Compare the new games with the [predictions](#predictions-to-check). Judge pairs of games, not single ones, and group timed games by engine digest.
+3. Read the PRs changed since the last cycle and the open investigations.
+4. Update this file. If a belief, a priority or a recommendation changed, update the open program PR or open a new one. Otherwise stop.
+
+**Rules learned the hard way**
+
+- Early leads shrink. Q looked like 14–3–4 and then went 1–2–6. Open lines went from 68% to 62% in one match. Fix the length of a match before it starts.
+- Ratings of new agents rest on 2 to 20 games. Do not choose a parent by its rank alone.
+- A result at 100 to 300 ms is a screen. Confirm at 1 s or longer, from holdout starts, with both colors.
+- Facts that predict recorded games often fail when agents are paid for them. Games between altered agents, or boards altered by hand, decide.
+- Labels must come from one evaluator. Scores saved in tournament games come from many.
+- Never use slots 22815, 22816, 22841 or 22842 as blind tests. Their report discusses them.
+
+## What the tournament says now
+
+407 games between v6 and v7 agents, adaptive pairing, from `feed.py`. Effects are Elo with one standard error, shrunk toward zero.
+
+| Setting | Live effect | Offline, same change | Reading |
+|---|---:|---|---|
+| Safe promotions (Q) | +136 ± 67 | 58.9% ± 4.5 at 1 s on the v7 terms, 49.8% ± 1.5 on plain Ready | Probably good, size unknown. Was +223 ± 75 before the last 17 games |
+| Front line credit | +32 ± 103 | 53.8% ± 2.0 and 56.7% ± 2.5 at 300 ms | No live answer |
+| Ready promotions | −8 ± 69 | 57.2% ± 2.6 at 500 ms, less inside the combination | No live answer |
+| Chariot Soldier +200 | +2 ± 89 | 57.0% ± 3.8 at 100 ms, +3.1 ± 2.6 points in the combination | No live answer |
+| Shitennou 600 against a last royal | +62 ± 45 | 49.4% ± 2.9 with the −300 for a spare, never played without it | Open |
+| Early stops (E) | −14 ± 58 | 48.8% ± 2.8, saves no time after #399 | Drop |
+
+**The uncomfortable result.** Offline, the v7 terms scored 63% to 71% against v6 parents. Live, v7 without Q scored **51% ± 6** over 21 pairings with v6, and
+with Q 90% ± 7 over 10. Either the v7 terms gain little in full games, or the pairings mislead. See priority 2.
+
+**How far to trust an unfinished game** (`feed.py --leads`). In those 407 games the median length is 553 plies. At ply 300 a side ahead by under 1,000 points
+scored about 66%, and by over 2,000 points 93%. Small leads at the cutoff say little.
+
+## Priorities
+
+| | What | State | Who |
+|---:|---|---|---|
+| 1 | **Open lines** in the next generation, after #402 and an engine update | Ready. 67.3% ± 3.8 at 1 s, 61.7% ± 2.7 on a second family | Development |
+| 2 | **Do the v7 terms and Q gain in full games?** A 2 × 2 of v6 or v7 terms, with and without Q | Needs three new agents, existing settings. An offline check at the full clock is proposed | Development, and a new investigation |
+| 3 | **The self-learning cycle.** A correction learned from our own depth 2 searches, added to the score | Two rounds gained at equal depth. Needs one second and holdout | "Decide whether to train a new neural evaluator" |
+| 4 | **Attack and mobility facts as inputs**, made cheap enough | 70.3% ± 2.3 at equal depth 2, but 8 times slower | The same, and "Make evaluation and search cheaper" |
+| 5 | **Training on differences between moves** of one board | 58.4% ± 1.9 against 53.0% ± 2.2 for later scores, at equal labeling cost and depth 2 | "Find when pieces become more valuable" |
+| 6 | Repeat the altered-agent screen from the newest agent | After open lines settles. About three core-hours a round | Open |
+
+Bigger bets, in order. Each waits for a cheap answer first.
+
+- **Repeated learning rounds on fresh self-play.** Go on while each round beats the last by 3 points or more at equal time. Stop after two that do not.
+- **Learn which moves to search.** Policies trained on better inputs gained nothing in December, when the evaluator was weaker. Retry with labels from a
+  learned evaluator, once priority 3 is settled.
+- **Strategy from agents that disagree.** If successive agents all make the same plans, use [persistent preferences](strategic-discovery.md) to generate other games.
+
+## Predictions to check
+
+| Claim | Made in | Supports it | Undermines it | So far |
+|---|---|---|---|---|
+| Q beats its exact parent | #397 | 55% or more over 40 games between siblings | 50% or less over 40 | 3.5 of 5 points |
+| v7 terms beat v6 without Q | #390 | 57% or more over 40 pairings | 52% or less over 40 | 51% ± 6 over 21 |
+| S12NoP and FormNoP score below S12 and Form | #397 | Siblings, 40 games | Level | No sibling games |
+| E is level | #397 | Level | 45% or less, or 55% or more, over 40 games | 1 of 2 points |
+| Dropping the soldier price costs little | #397 | S12NoCS level with S12 | S12NoCS clearly below | No sibling games |
+| Open lines beat their parent at 60 s + 1 s | #402 | 58% or more over 100 games | 52% or less over 100 | Not entered |
+| The #399 engine searches deeper in live games | #399 | Same agents, deeper under the new digest | Equal depth | Digest `f9d8a7a2` has 7 games. Its 6 to 9 Elo is too small to see |
+
+## What we believe
+
+- **The evaluation at the end of a line matters more than search rules.** The gains came from seeing ready captures, ready promotions and open lines.
+  Another ply is worth about 75 Elo, and doubling the speed about 38.
+- **The promotion fight decides games, not the finish.** Three times the thinking time is worth about 105 Elo while a side is on its last royal and no
+  Shitennou faces it, and 18 after. ([report](../benchmarks/royal_gains_20270101/README.md))
+- **At least 90% of quiescence moves are promotions that are mostly taken back.** Q halves the tree at every depth from 3 to 5.
+- **A learned table of piece kind, side and region beats our hand-made score at equal depth**, and a second round beat the first.
+  A small network is slightly better than the table. Handcrafted square terms can then go. Interim, from an open investigation.
+- **Sudden score drops are evaluation errors.** Four times the time rarely found a better move. ([#402](https://github.com/yetiowin805/taikyoku_shogi/pull/402))
+
+## What did not work
+
+Do not repeat these without a new reason.
+
+| Idea | Result | Where |
+|---|---|---|
+| Great General price by board density; six weaker context effects | 46.0% ± 2.0; 48.6% ± 2.0 | [piece_context](../benchmarks/piece_context_20270101/README.md) |
+| Hook Mover cheaper late; fuller late values; dearer spare royal | 49.5% ± 3.5; 50.4% ± 4.0; no gain | [royal_values](../benchmarks/royal_values_20270101/README.md) |
+| Full Shitennou price (600 / −300) with ready promotions | 50.6% ± 2.5 | [combinations](../benchmarks/combinations_20270101/README.md) |
+| Credit for attacking a royal at the leaf | 43.5% ± 2.1 | [development_denial](../benchmarks/development_denial_20261231/README.md) |
+| Long-term value from simple counts | Explains 2% on unseen games | The same |
+| Advanced pieces, trapped majors, royal guards, stronger front line | No clear gain | #402 |
+| Spending the clock early | 57.4% short, then 49.4% ± 2.3 on holdout | [search_limits](../benchmarks/search_limits_20270101/README.md) |
+| Exchange count for captures; sixteen quiet-search rules | Changes 4 moves in 100; no gain | The same, and [quiet_search](../benchmarks/quiet_search_20261231/README.md) |
+| Filtering losing captures near the leaves as Q does promotions | 49.7% ± 1.2, 50.7% ± 1.0 | "Explain search tree blowups", unpublished |
+| No capture search at quiet leaves; early stops | 49.5% ± 1.4; 48.8% ± 2.8 | [generals](../benchmarks/generals_20261231/README.md), combinations |
+| Eleven overlooked ideas, including refitted tables and learned search corrections | None worth an agent | [overlooked_ideas](../benchmarks/overlooked_ideas_20270101/README.md) |
+| `recheck_losses` on top of the combination | About 1 Elo | combinations |
+| Vivid mate tools: solver, perpetual detector | No gain | [royal_attack](../benchmarks/royal_attack_20261231/README.md) |
+
+**Decided by Ken.** No opening book in play. Aspiration windows (perhaps 5 Elo) and clock ideas wait until search is deeper or the learned evaluator settles.
+
+## Open questions
+
+- Do matches against a sibling, cut at 300 to 500 plies, predict full games against the field?
+- Is Q worth more on the v7 terms than on plain Ready, and does it grow with thinking time? A match at a quarter, one and three seconds is running.
+- Do open lines and the front line credit overlap? 300 random pairings are running.
+- How much of the attack facts survives if only sliding and stepping attackers count? Running.
+- Can learned corrections replace the handcrafted terms one by one, so that later rounds do not inherit their mistakes?
+
+## Log
+
+- **2 January 2027.** Memory created from #387 to #405 and six open investigations. Q revised down from +223 to +136. Raised the v7 transfer question.

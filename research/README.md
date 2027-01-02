@@ -1,5 +1,7 @@
 # Open research questions
 
+[**The research program**](PROGRAM.md) holds current priorities, predictions, failed ideas and what the tournament says. Start there.
+
 [Policy v7 research kit](../benchmarks/policy_seven_20270101/README.md) · [Four coordinated investigations](../benchmarks/policy_seven_20270101/BRIEF.md). Start here for the newer games, controls and the safe-promotions comparison.
 
 The [archive](archive/README.md) preserves
