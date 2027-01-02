@@ -18,7 +18,7 @@ credit: `pol7_FERTM_Ready_S12Q`, which already has every policy_v7 term and safe
 |---:|---|---|
 | 1 | **Enter `pol7_FERTM_Ready_S12Q` with the setting,** paired with its parent | The exact agent tested. Does the gain hold at 60 s + 1 s? About 100 games separate 120 Elo from nothing |
 | 2 | Enter a second family with it, such as BEDT Light | Does it carry over? |
-| 3 | Enter one agent with only the open lines (`general_rank` 0) | I never matched the two parts separately |
+| 3 | Enter one agent with only the open lines (`general_rank` 0) | The Great General part [showed no gain of its own](#are-both-parts-needed) |
 | 4 | **Run the screen again from the new agent** | Each round took under an hour on four cores. See [a learning cycle](#a-learning-cycle-that-works-now) |
 | 5 | Give a neural evaluator the distance to the first blocker in each direction | Piece-square inputs cannot express open lines |
 
@@ -54,6 +54,19 @@ So 59 of 80 games never finished. The judge uses our own piece prices and does n
 
 The second family scored 68% after its first 23 pairs and 62% after all 40, so treat the one-second figure as likely to shrink too.
 
+## Are both parts needed?
+
+Perhaps not. I matched each part alone against `pol7_BEDT_Light_Form`, at 300 ms from the same 40 study starts.
+
+| Part | Pairs | Score | Elo (95%) | Last royals taken, lost |
+|---|---:|---:|---:|---:|
+| Open lines only | 40 | 57.1% ± 4.0 | +49 (−6 to +108) | 14, 6 |
+| Great Generals forward only | 40 | 48.5% ± 4.5 | −11 (−72 to +50) | 7, 12 |
+
+Neither result is clear by itself, and the gap between them is 8.6 ± 6.4 points. So this leans towards open lines doing the work, but does not prove it. The same split on `pol7_FERTM_Ready_S12Q` had 13 and
+14 pairs (60.1% ± 7.7 and 52.7% ± 6.4) when I stopped it, because a larger test of both parts on that agent had begun in the next combination study. Until that reports, keep the setting as tested and
+enter a copy with `general_rank` 0 beside it.
+
 ## What the newer tournament games change
 
 [The 131 games added on 1 January](../policy_seven_20270101/update/README.md) came after these tests. They support the choice of parent: v7 agents with safe promotions went 14–3–4 against v7 agents
@@ -78,7 +91,7 @@ A square is open if the piece could slide or step to it with nothing in between.
 4 points for each rank past the eleventh, and loses 4 for each rank before it.
 
 **It is cheap because little changes.** Filling or emptying a square matters only to the piece on it and to the nearest piece in each of eight directions.
-The count follows the board through each move ([code](../../src/board/open_lines.rs)). Keeping a count costs about 8% more time at the same depth.
+The count follows the board through each move ([code](../../src/board/open_lines.rs)). Keeping a count cost about 8% more time at the same depth in these matches. #405 has since made agents with the setting 3 to 4% faster.
 
 ## How I found it
 
@@ -186,7 +199,7 @@ probe=$work/repo/target/lab/lab
 cd "$work"
 curl -fLO https://github.com/yetiowin805/taikyoku_shogi/releases/download/policy-v1-lab-20261228/6Cm.nnue
 python3 "$lab/lab.py" games && python3 "$lab/lab.py" model 6Cm.nnue && python3 "$lab/lab.py" terms
-python3 "$lab/lab.py" jobs h1      # or s1, s2, s3, m1. For b1, rerun model with pol7_BEDT_Light_Form. Prints the next command
+python3 "$lab/lab.py" jobs h1      # or s1, s2, s3, m1, i1, i2. For b1, j1 and j2, rerun model with pol7_BEDT_Light_Form. Prints the next command
 $probe match base.json games.tsv h1.jobs final.bin h1.out
 $probe dump base.json games.tsv positions.txt dump
 $probe score base.json games.tsv positions.txt scores 3 2000
