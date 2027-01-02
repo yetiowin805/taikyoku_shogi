@@ -7,10 +7,12 @@ import os
 import re
 import subprocess
 import sys
+import time
 from collections import Counter
 from datetime import datetime
 from email.message import EmailMessage
 from pathlib import Path
+from statistics import quantiles
 from zoneinfo import ZoneInfo
 
 PACIFIC = ZoneInfo("America/Los_Angeles")
@@ -36,50 +38,151 @@ def stage(reason):
     return STAGES.get(reason, reason)
 
 
-def snapshot(run):
-    report = json.loads((run / "order-neutral-ratings.json").read_text())
-    scheduler = json.loads((run / "adaptive-scheduler.json").read_text())
-    if scheduler.get("error") or scheduler["completed_games"] != report["games"]:
-        raise ValueError("Scheduler and ratings not in sync. Retry after the next save.")
-    groups = report["retirement"]["generations"]
-    exposure = report["retirement"]["adaptive_exposure"]
+def standings(report):
     ratings = report["ratings"]
-    ranked = sorted(ratings, key=lambda name: (-ratings[name], name))
-    ranks = {name: i for i, name in enumerate(ranked, 1)}
-    generations = {}
-    for key in scheduler["generation_order"][-3:]:
-        members = sorted(set(groups[key]["members"]) & ranks.keys(), key=ranks.get)
-        if members:
-            generations[key] = {
-                "leader": members[0],
-                "top": sum(ranks[name] <= 10 for name in members),
-                "ready": sum(fast_ready(exposure[name]) for name in members),
-                "size": len(members),
-            }
-    pairs = scheduler["pairs"]
+    components = report["components"]
+    main = sorted(components[0], key=lambda name: (-ratings[name], name))
+    # Directed paths run from winners to losers, including indirect wins.
+    above = {0}
+    while True:
+        more = {a for a, b in report["component_edges"] if b in above} - above
+        if not more:
+            break
+        above.update(more)
+    connected = set(next(group for group in report["weak_components"] if main[0] in group))
+    groups = report["retirement"]["generations"]
+    reps = []
+    bands = {}
+    for key, group in groups.items():
+        name = group["representative"]
+        if name in ratings:
+            reps.append((key, name))
+        members = set(group["members"]) & ratings.keys()
+        if members.intersection(main[:5]):
+            values = sorted(ratings[name] for name in members)
+            cuts = quantiles(values, n=5, method="inclusive") if len(values) > 1 else values * 4
+            bands[key] = (len(values), cuts)
+    reps.sort(key=lambda item: (-ratings[item[1]], item[0]))
     return {
-        "run": str(run.resolve()),
         "games": report["games"],
         "ratings": ratings,
-        "ranks": ranks,
-        "groups": generations,
-        "components": len(report["components"]),
-        "last": pairs[-1]["reason"] if pairs else None,
-        "counts": dict(Counter(pair["reason"] for pair in pairs)),
-    }, scheduler["policy_build"]
+        "scc": main,
+        "above": [name for i in sorted(above - {0}) for name in components[i]],
+        "isolated": sorted((len(c) for c in components if c[0] not in connected), reverse=True),
+        "components": len(components),
+        "reps": reps[:3],
+        "bands": bands,
+    }
 
 
-def fast_ready(row):
-    target = row.get("fast_opponent_target")
-    return (
-        row["games"] >= 20
-        and row["opponents"] >= (6 if target is None else target)
-        and row["fast_score_positive"]
-        and not row["needs_generation_opponents"]
-    )
+def changes(now, old, stamp):
+    if old is None:
+        return ["First snapshot"]
+    reasons = []
+    previous = set(old["scc"])
+    added = [a for a in now["scc"] if a not in previous]
+    if added:
+        reasons.append(
+            f"{len(added)} joined SCC1 · " + ", ".join(map(display, added[:5])) + (" …" if len(added) > 5 else "")
+        )
+    if now["scc"][0] != old["scc"][0]:
+        reasons.append("New SCC1 leader · " + display(now["scc"][0]))
+    shared = previous.intersection(now["ratings"])
+    for name in sorted((set(now["scc"][:10]) | set(old["scc"][:10])) & shared):
+        delta = now["ratings"][name] - old["ratings"][name]
+        if abs(delta) >= 100:
+            reasons.append(f"{display(name)} {delta:+.0f} Elo")
+    if stamp - old["sent_at"] >= 86400:
+        reasons.append("Daily update")
+    return reasons
 
 
-def forecast(run, build):
+def game_summary(slots, pairs, old, ratings, stamp):
+    done = {g["id"]: g for g in slots if g["status"] == "done"}
+    source = {i: p["reason"] for p in pairs for i in p["slot_ids"]}
+    pending = [
+        (g["id"], g["model_a"], g["model_b"], source.get(g["id"], "unknown")) for g in slots if g["status"] == "pending"
+    ]
+    # File times approximate recent completions. Only the first upgrade from
+    # a count-only checkpoint needs them to reconstruct interval membership.
+    legacy = old is not None and "done" not in old
+    count = max(0, len(done) - old["games"]) if legacy else 0
+    recent = {}
+    for i in list(done)[-max(1024, count + 128) :]:
+        try:
+            recent[i] = Path(done[i]["game_path"]).stat().st_mtime
+        except (OSError, TypeError):
+            continue
+    mix = Counter(source.get(i, "unknown") for i, when in recent.items() if stamp - 14400 < when <= stamp)
+    if legacy:
+        fresh = set(sorted(recent, key=recent.get, reverse=True)[:count])
+    elif old:
+        fresh = done.keys() - set(old["done"])
+    else:
+        fresh = done.keys()
+    rows = []
+
+    def record(ids, agents, reason):
+        if not fresh.intersection(ids):
+            return
+        a, b = agents
+        results = []
+        for i in ids:
+            if i not in done:
+                results.append("–")
+                continue
+            game = done[i]
+            score = game["score_a"]
+            if score is not None and game["model_a"] != a:
+                score = 1 - score
+            results.append({1: "W", 0: "L", 0.5: "D", None: "?"}[score] + ("*" if i in fresh else ""))
+        total = ratings.get(a, 0) + ratings.get(b, 0)
+        rows.append(
+            (total, ids[0], f"{total:.0f} · #{ids[0]} {display(a)} {' '.join(results)} {display(b)} · {reason}")
+        )
+
+    for pair in pairs:
+        record(pair["slot_ids"], pair["agents"], pair["reason"])
+    for i in fresh - source.keys():
+        record([i], (done[i]["model_a"], done[i]["model_b"]), "untracked")
+    rows.sort(reverse=True)
+    return {
+        "done": list(done),
+        "mix": mix,
+        "pending": pending,
+        "rows": [row[2] for row in rows[:100]],
+        "total": len(rows),
+        "legacy": legacy,
+    }
+
+
+def snapshot(run, old, stamp):
+    report = json.loads((run / "order-neutral-ratings.json").read_bytes())
+    now = standings(report)
+    now["run"] = str(run.resolve())
+    reasons = changes(now, old, stamp)
+    if old and (old["run"] != now["run"] or old["games"] > now["games"]):
+        old = None
+    now["time"] = datetime.fromtimestamp(stamp, PACIFIC).strftime("%b %d %H:%M %Z")
+    return now, old, reasons
+
+
+def details(run, now, old, stamp):
+    raw = (run / "state.json").read_bytes()
+    state = json.loads(raw)
+    scheduler = state["adaptive"]
+    if scheduler.get("error") or scheduler["completed_games"] != now["games"]:
+        raise ValueError("Scheduler and ratings not in sync")
+    pairs = scheduler["pairs"]
+    now.update(game_summary(state["slots"], pairs, old, now["ratings"], stamp))
+    if len(now["done"]) != now["games"]:
+        raise ValueError("Slot and rating totals disagree")
+    now["counts"] = dict(Counter(p["reason"] for p in pairs))
+    now["last"] = pairs[-1]["reason"] if pairs else None
+    return scheduler["policy_build"], raw
+
+
+def forecast(run, build, raw):
     try:
         if (
             not re.fullmatch("[0-9a-f]{64}", build or "")
@@ -88,8 +191,7 @@ def forecast(run, build):
             raise ValueError("No matching active policy")
         legacy = run / "analysis" / f"preview-{build}"
         command = [legacy] if legacy.is_file() else [run / "analysis" / f"policy-{build}", "preview-v1"]
-        with (run / "state.json").open("rb") as state:
-            result = subprocess.run(command, stdin=state, stdout=subprocess.PIPE, check=True, timeout=90)
+        result = subprocess.run(command, input=raw, stdout=subprocess.PIPE, check=True, timeout=90)
         if (run / "analysis/active-policy").read_text().strip() != build:
             raise ValueError("Active policy changed during preview")
         return json.loads(result.stdout)
@@ -98,71 +200,73 @@ def forecast(run, build):
         return None
 
 
+def outlook(now, predictions):
+    lines = ["Next 3 games · queued first, then projected"]
+    games = list(now["pending"])
+    for pair in predictions or []:
+        games.extend((i, *pair["agents"], pair["stage"]) for i in pair["slots"])
+    for i, a, b, reason in games[:3]:
+        kind = "queued" if i in {g[0] for g in now["pending"]} else "projected"
+        lines.append(f"#{i} {display(a)} vs {display(b)} · {reason} ({kind})")
+    if len(games) < 3:
+        lines.append("Further forecast unavailable" if predictions is None else "No further claims projected")
+    mix = now["mix"]
+    lines.extend(["", "Next 4 hours · rough estimate at the last 4 hours’ pace"])
+    if mix:
+        lines.append(f"~{sum(mix.values())} games · " + ", ".join(f"{reason} ~{n}" for reason, n in mix.most_common()))
+    else:
+        lines.append("No recent completions to estimate from")
+    return lines
+
+
 def render(now, old, predictions):
-    ranks = now["ranks"]
     ratings = now["ratings"]
-    top = sorted(ranks, key=ranks.get)[:10]
+    top = now["scc"][:10]
 
     def entry(name):
-        line = f"#{ranks[name]} {display(name)} · {ratings[name]:,.0f}"
-        if old and name in old["ranks"]:
-            move = old["ranks"][name] - ranks[name]
-            change = round(ratings[name]) - round(old["ratings"][name])
-            line += f" ({change:+} Elo" + (f", {move:+} rank" if move else "") + ")"
-        elif old:
-            line += " (new)"
-        return line
-
-    def delta(group, field):
-        if old and group in old["groups"]:
-            diff = now["groups"][group][field] - old["groups"][group][field]
-            if diff:
-                return f" ({diff:+})"
-        return ""
+        text = f"{display(name)} · {ratings[name]:,.0f}"
+        if old:
+            if name not in old["scc"]:
+                return text + " (new)"
+            text += f" ({ratings[name] - old['ratings'][name]:+.0f})"
+        return text
 
     headline = f"{now['games']:,} games"
     if old:
         headline = f"{now['games'] - old['games']} games since {old['time']}"
-    lines = [now["time"], headline, "", "Top 10 · combined Elo", *map(entry, top)]
-    if now["components"] > 1:
-        lines.append(f"{now['components']} rating components (SCCs). Gaps between them are provisional.")
-    lines.extend(["", "Newest generations"])
-    for key, group in reversed(now["groups"].items()):
-        prior = old["groups"].get(key) if old else None
-        leader = group["leader"]
-        lines.append(f"{key} · {entry(leader)}")
-        if prior and prior["leader"] != leader:
-            lines.append(f"  Takes over from {display(prior['leader'])}")
-        lines.append(
-            f"  {group['top']} in top 10{delta(key, 'top')} · "
-            f"{group['ready']}/{group['size']} fast-ready{delta(key, 'ready')}"
-        )
-    lines.extend(["", "Scheduler · latest pair"])
-    last = stage(now["last"] or "none")
-    if old and old["last"] and old["last"] != now["last"]:
-        last = stage(old["last"]) + " → " + last
-    lines.append(last)
+    lines = [now["time"], headline, *now["reasons"], "", f"SCC1 · top 10 of {len(now['scc'])} · Elo"]
+    lines.extend(f"#{i} {entry(name)}" for i, name in enumerate(top, 1))
+    if now["isolated"]:
+        lines.append(f"{len(now['isolated'])} disconnected SCCs · sizes " + ", ".join(map(str, now["isolated"])))
+    if now["components"] > 1 + len(now["isolated"]):
+        lines.append("Above SCC1 · " + (", ".join(map(display, now["above"])) or "none"))
+        lines.append("Ratings across SCCs are provisional.")
+    lines.extend(["", "Top 3 generation representatives"])
+    for group, name in now["reps"]:
+        lines.append(f"{group} · {display(name)} · {ratings[name]:,.0f}")
+    lines.extend(["", "SCC1 top-five generations · full roster Elo", "Quintile boundaries · P20 / P40 / P60 / P80"])
+    for group, (n, cuts) in now["bands"].items():
+        lines.append(f"{group} (n={n}) · " + " / ".join(f"{v:,.0f}" for v in cuts))
+    latest = stage(now["last"] or "none")
+    if old and old.get("last") and old["last"] != now["last"]:
+        latest = stage(old["last"]) + " → " + latest
+    lines.extend(["", "Scheduler · " + latest])
     if old:
-        counts = Counter(now["counts"]) - Counter(old["counts"])
-        lines.extend(f"{n} new pairs · {stage(reason)}" for reason, n in counts.most_common())
-    lines.extend(["", "Projected pairs · may change after each result"])
-    if predictions is None:
-        lines.append("Forecast unavailable")
-    elif not predictions:
-        lines.append("No new pairs projected")
-    for pair in predictions or []:
-        a, b = pair["agents"]
-        label = ""
-        if a in top and b in top:
-            label = "Top 10 clash! "
-        elif top[0] in (a, b):
-            label = "Leader watch! "
-        elif re.match(r"^pol[0-9.]+_", a) and b.startswith("pol") and a.split("_")[0] != b.split("_")[0]:
-            label = "Generation showdown! "
-        matchup = f"#{ranks.get(a, '?')} {display(a)} vs #{ranks.get(b, '?')} {display(b)}"
-        lines.append(f"{label}{matchup} · {stage(pair['stage'])}")
-    verb = "takes the lead" if old and old["ranks"].get(top[0]) != 1 else "leads"
-    return f"Taikyoku | {display(top[0])} {verb} | {headline}", "\n".join(lines)
+        counts = Counter(now["counts"]) - Counter(old.get("counts", {}))
+        if counts:
+            lines.append("New pairs · " + ", ".join(f"{k} {n}" for k, n in counts.most_common()))
+    lines.extend(
+        ["", *outlook(now, predictions), "", f"Pair results · {len(now['rows'])} of {now['total']} by combined Elo"]
+    )
+    if now["legacy"]:
+        lines.append("First interval estimated from game file times.")
+    if now["rows"]:
+        lines.append("Sum · first slot · left agent W/D/L by leg · right agent · source")
+        lines.append("* new result · – unfinished")
+        lines.extend(now["rows"])
+    leader = display(top[0])
+    verb = "takes the lead" if old and old["scc"][0] != top[0] else "leads"
+    return f"Taikyoku | {leader} {verb} | {headline}", "\n".join(lines)
 
 
 def send(subject, body):
@@ -178,19 +282,32 @@ def send(subject, body):
 
 def digest(run, checkpoint, deliver):
     old = json.loads(checkpoint.read_text()) if checkpoint.exists() else None
-    now, build = snapshot(run)
-    now["time"] = datetime.now(PACIFIC).strftime("%b %d %H:%M %Z")
-    if old and (old["run"] != now["run"] or old["games"] > now["games"]):
-        old = None
-    if deliver and old and old["games"] == now["games"]:
+    stamp = time.time()
+    if old and "scc" not in old:
+        # The old checkpoint only recorded a component count. A single SCC
+        # means every rated agent belonged to it, as in the first live email.
+        if old["components"] == 1:
+            old["scc"] = sorted(old["ranks"], key=old["ranks"].get)
+            old["sent_at"] = checkpoint.stat().st_mtime
+        else:
+            if deliver and stamp - checkpoint.stat().st_mtime < 86400:
+                return
+            old = None
+    now, old, reasons = snapshot(run, old, stamp)
+    if deliver and not reasons:
+        print("No digest trigger. Retaining last sent snapshot.")
         return
-    subject, body = render(now, old, forecast(run, build))
+    now["reasons"] = reasons
+    build, raw = details(run, now, old, stamp)
+    subject, body = render(now, old, forecast(run, build, raw))
     if not deliver:
         print(subject, body, sep="\n\n")
         return
     send(subject, body)
+    baseline = {key: now[key] for key in ("run", "games", "ratings", "scc", "time", "done", "counts", "last")}
+    baseline["sent_at"] = time.time()
     temp = checkpoint.with_suffix(".tmp")
-    temp.write_text(json.dumps(now))
+    temp.write_text(json.dumps(baseline))
     temp.replace(checkpoint)
 
 

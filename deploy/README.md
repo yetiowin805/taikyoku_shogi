@@ -1032,20 +1032,31 @@ The following widths count neural picks only.
 
 For Gmail, follow the [setup and test guide](GMAIL_DIGEST.md).
 
-The first email shows the current combined standings. Later emails compare
-against the last successful msmtp submission, including overnight games.
-An unchanged completed-game count skips delivery. A different run directory
-or a lower game count starts a fresh baseline. Use a separate checkpoint for
-each timer. Keep the checkpoint directory private and writable.
+The timer checks every two hours. After the first email, send only when
+someone joins SCC1, the SCC1 leader changes, an agent in either SCC1 top ten
+moves at least 100 Elo in either direction, or 24 hours pass. Compare raw
+ratings with the last successful msmtp submission. Skips and failures keep
+that baseline. A daily reminder can report zero games. A new run directory
+or rollback resets interval results only after a trigger fires. Use one private checkpoint per timer.
 
-The three newest generations follow scheduler registration order. Fast-ready
-counts use published exposure (20 qualifying fast games, the individual
-opponent target, four outside games and a positive score). Stage numbers
-identify priorities, not permanent milestones. New pair counts track
-allocations, not finished games. Forecasts run the active build's
-matching preview binary or the policy's `preview-v1` command on a copy of state.json. An
-intervening result can change them. Missing or failed previews leave the
-standings usable. The digest never claims live slots.
+SCC1 is component index zero in the published report. Directed wins give
+the agents above it by transitive reachability. Components outside its weak
+group are summarized by size. The three highest rated published generation
+representatives come from the full roster. Generations in the SCC1 top five
+get inclusive P20, P40, P60 and P80 cuts across their rated members.
+
+Results include every pairing with a newly finished slot, capped at 100 by
+combined current Elo. W/D/L is from the left agent's perspective in slot
+order. Asterisks mark new results. The first upgrade from a single-component
+count-only checkpoint estimates recent slots by game file modification time.
+An old multi-component checkpoint lacks membership and waits for the daily check.
+
+Committed pending legs come first. The matching scheduler preview or active
+policy preview-v1 command projects subsequent claims on the same state copy.
+New results can change the order. The four-hour estimate repeats the source
+mix of completions in the last four hours, approximated from the latest 1,024
+completed slot files. Missing or retimed files and changes in clock or worker
+capacity can skew the estimate. Neither forecast alters live scheduling.
 
 Preview on the coordinator without sending or saving state:
 

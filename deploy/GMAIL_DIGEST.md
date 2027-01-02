@@ -118,7 +118,7 @@ journalctl -u taikyoku-tourney-digest.service -n 15 --no-pager
 Check your inbox and spam folder for **Taikyoku**. If authentication fails,
 check the sender and app password. Changing your Google account password
 revokes app passwords. If the connection times out, check outbound TCP port
-587 with the VPS provider. A second run skips sending until another game finishes.
+587 with the VPS provider. A second run skips sending until a digest trigger fires.
 
 ## 5. Turn on the schedule after the email arrives
 
@@ -129,7 +129,8 @@ systemctl list-timers --all taikyoku-tourney-digest.timer
 
 Check the next run time. The server may display UTC. The schedule is every
 two hours from 8 AM through 10 PM Pacific, including both endpoints.
-The morning email includes overnight results. No new games means no email.
+Checks include overnight changes. Email goes out for SCC1 arrivals, a leader change,
+a top-ten move of at least 100 Elo or 24 hours since the previous delivery.
 
 To pause, run `systemctl disable --now taikyoku-tourney-digest.timer`.
 To remove Gmail access, also revoke **Taikyoku Shogi** on the Google
