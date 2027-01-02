@@ -31,7 +31,8 @@ surprises. **Still open:** repeating the screen from the new agent as a learning
 [Should we train another neural evaluator?](../benchmarks/neural_evaluator_20270102/README.md) **Yes, as a small correction learned from our own searches, over repeated rounds.** Three rounds
 each scored above the one before, by less each time. Round three made 56.7% ± 4.7 against round two at one second a move from holdout games and 52.2% ± 1.4 at equal depth 2. **Ready to test:** `deploy/learned_table_agents.py` with
 `--open-lines --facts 3`, for an engine with #402 and #417. The table alone added 59.7% ± 3.3 at one second without open lines and nothing beside them, so pair it with the facts.
-Self-play and tournament games taught about equally much from equally many boards. **Negative:** learning from the scores recorded in tournament games, unless one agent scores them again. **Still open:** labels from deeper searches, and finer facts.
+Self-play and tournament games taught about equally much from equally many boards. **Negative:** learning from the scores recorded in tournament games, unless one agent scores them again. Also negative: labels from
+depth 3, small networks, exact squares, and finer facts about single pieces. Seven times the boards still gave 57.0% ± 1.5 at depth 2. **Next:** live games, then a fourth round with twice the data if they confirm the gain.
 
 [When is a piece worth more?](../benchmarks/piece_context_20270101/README.md) A Great General is worth about twice as much on a full board as
 on an empty one, and the score does not know. **Negative:** writing that into the score made 46.0% ± 2.0, and six weaker effects together 48.6% ± 2.0. The follow-up, [learning from

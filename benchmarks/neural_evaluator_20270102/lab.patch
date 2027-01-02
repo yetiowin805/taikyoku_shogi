@@ -14,10 +14,10 @@ index 880b24d..48dfbe7 100644
 +incremental = true
 diff --git a/src/bin/mini_lab.rs b/src/bin/mini_lab.rs
 new file mode 100644
-index 0000000..fbdf517
+index 0000000..ea34e79
 --- /dev/null
 +++ b/src/bin/mini_lab.rs
-@@ -0,0 +1,588 @@
+@@ -0,0 +1,634 @@
 +//! Lab for the neural evaluator study. gen | sib | match | leads | speed
 +use rand::{rngs::StdRng, seq::SliceRandom, Rng, SeedableRng};
 +use std::{
@@ -508,6 +508,51 @@ index 0000000..fbdf517
 +    }
 +}
 +/// rerel MODEL GAMES IN OUT: the same records with the facts about each piece computed again.
++fn defend(a: &[String]) {
++    let games = load_games(&a[1]);
++    let raw: Vec<u32> = std::fs::read(&a[2]).unwrap().chunks_exact(4).map(|b| u32::from_le_bytes(b.try_into().unwrap())).collect();
++    let mut at = vec![];
++    let mut i = 0;
++    while i + 12 < raw.len() {
++        let b = raw[i + 3] >> 4 & 1 == 1;
++        let end = i + 12 + if b { 1 + 2 * raw[i + 12] as usize } else { 0 };
++        if end > raw.len() { break; }
++        at.push((i, end, b));
++        i = end;
++    }
++    let types: HashMap<u32, _> = taikyoku_shogi::eval::ALL_PIECE_TYPES.iter().map(|t| (*t as u32, *t)).collect();
++    let parts: Vec<Mutex<Vec<u8>>> = (0..at.len() / 2000 + 1).map(|_| Mutex::new(vec![])).collect();
++    parallel(0, parts.len(), 4, |k| {
++        let mut buf = vec![];
++        for &(i, end, b) in &at[k * 2000..at.len().min((k + 1) * 2000)] {
++            for x in &raw[i..if b { i + 12 } else { end }] { buf.extend(x.to_le_bytes()); }
++            if !b { continue; }
++            let n = raw[i + 12] as usize;
++            let pieces: Vec<taikyoku_shogi::piece::Piece> = raw[i + 13..i + 13 + n].iter().map(|w| {
++                let c = if w >> 11 & 1 == 1 { Color::White } else { Color::Black };
++                let mut x = taikyoku_shogi::piece::Piece::new(types[&(w >> 13)], c, Position::from_index((w & 2047) as usize).unwrap());
++                x.is_promoted = w >> 12 & 1 == 1;
++                x
++            }).collect();
++            let mut facts: Vec<[u8; 4]> = raw[i + 13 + n..end].iter().map(|w| w.to_le_bytes()).collect();
++            for (j, x) in pieces.iter().enumerate() {
++                facts[j][3] = 0;
++                if facts[j][1] == 0 { continue; }
++                // Its own side can take back there: put an enemy pawn in its place and look.
++                let mut other = pieces.clone();
++                let c = if x.color == Color::White { Color::Black } else { Color::White };
++                other[j] = taikyoku_shogi::piece::Piece::new(taikyoku_shogi::piece::PieceType::Pawn, c, x.position);
++                let s = from_board(BoardPosition { pieces: other, turn: x.color, draw_counter: 0 }, &games);
++                facts[j][3] = u8::from(s.generate_legal_moves().iter().any(|m| m.to == x.position));
++            }
++            for w in &raw[i + 12..i + 13 + n] { buf.extend(w.to_le_bytes()); }
++            for r in facts { buf.extend(r); }
++        }
++        *parts[k].lock().unwrap() = buf;
++    });
++    let out = append(&a[3]);
++    for x in parts { out.lock().unwrap().write_all(&x.into_inner().unwrap()).unwrap(); }
++}
 +fn rerel(a: &[String]) {
 +    let (p, games) = (player(&a[0]), load_games(&a[1]));
 +    let raw: Vec<u32> = std::fs::read(&a[2]).unwrap().chunks_exact(4).map(|b| u32::from_le_bytes(b.try_into().unwrap())).collect();
@@ -599,6 +644,7 @@ index 0000000..fbdf517
 +        "squares" => squares(&a[1..]),
 +        "conv" => conv(&a[1..]),
 +        "relabel" => relabel(&a[1..]),
++        "defend" => defend(&a[1..]),
 +        "rerel" => rerel(&a[1..]),
 +        "canon" => canon(&a[1..]),
 +        "time" => time(&a[1..]),
