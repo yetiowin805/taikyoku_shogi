@@ -50,7 +50,7 @@ The sign of an update is a new live engine digest in `feed.py`. It was `f9d8a7a2
 
 | Setting | Live effect | Offline, same change | Reading |
 |---|---:|---|---|
-| Safe promotions (Q) | +136 ± 67 | 58.9% ± 4.5 at 1 s on the v7 terms, 49.8% ± 1.5 on plain Ready | Probably good, size unknown. Was +223 ± 75 before the last 17 games |
+| Safe promotions (Q) | +136 ± 67 | 58.9% ± 4.5 at 1 s on the v7 terms, 49.8% ± 1.5 on plain Ready | Real but small offline, 51.9% ± 0.5 over 504 sibling games (#415). Keep it on by default and don't choose parents by it. Counting each live pairing once gives 54% ± 9 |
 | Front line credit | +32 ± 103 | 53.8% ± 2.0 and 56.7% ± 2.5 at 300 ms | No live answer |
 | Ready promotions | −8 ± 69 | 57.2% ± 2.6 at 500 ms, less inside the combination | No live answer |
 | Chariot Soldier +200 | +2 ± 89 | 57.0% ± 3.8 at 100 ms, +3.1 ± 2.6 points in the combination | No live answer |
@@ -68,7 +68,7 @@ scored about 66%, and by over 2,000 points 93%. Small leads at the cutoff say li
 | | What | State | Who |
 |---:|---|---|---|
 | 1 | **Open lines** in the next generation, after #402 and an engine update | Ready. 67.3% ± 3.8 at 1 s, 61.7% ± 2.7 on a second family. Among random sets of the v7 parts, the lines add +14.4 ± 2.7 points, more than any other part. Enter with the learned table too | Development |
-| 2 | **Do the v7 terms and Q gain in full games?** A 2 × 2 of v6 or v7 terms, with and without Q | Needs three new agents, existing settings. An offline check at the full clock has started | Development, and "Check offline gains in full games" |
+| 2 | **Do the v7 terms gain in full games?** Enter v6 parents with Q and open lines, and compare them with the same on v7 parents | Needs three new agents and an engine with #402. An offline check at the full clock is running | Development, and "Check offline gains in full games" |
 | 3 | **The self-learning cycle.** Enter the learned table of #411 on `pol7_FERTM_Ready_S12Q`, and run round three | Ready, no engine update needed. 59.7% ± 3.3 at 1 s on holdout. On top of open lines 65.3% ± 4.2 at 300 ms | Development, and "Decide whether to train a new neural evaluator" |
 | 4 | **Attack and mobility facts as inputs**, at half the present cost | 70.3% ± 2.3 at equal depth 2, but 51.1% ± 3.3 at 300 ms with a fast version that slows the search 19% | The same, and "Make evaluation and search cheaper" |
 | 5 | Repeat the altered-agent screen from the newest agent | After open lines settles. About three core-hours a round | Open |
@@ -85,11 +85,12 @@ Bigger bets, in order. Each waits for a cheap answer first.
 | Claim | Made in | Supports it | Undermines it | So far |
 |---|---|---|---|---|
 | The learned table beats its parent | #411 | 55% or more over 40 games | 50% or less over 40 | Not entered |
-| Q beats its exact parent | #397 | 55% or more over 40 games between siblings | 50% or less over 40 | 3.5 of 5 points |
+| Q beats its exact parent a little | #415 | 52% to 58% over 100 sibling games or more | Under 50% over 100 | 3.5 of 5 points. At 52%, only thousands of games would prove it |
 | v7 terms beat v6 without Q | #390 | 57% or more over 40 pairings | 52% or less over 40 | 51% ± 6 over 21 |
 | S12NoP and FormNoP score below S12 and Form | #397 | Siblings, 40 games | Level | No sibling games |
 | E is level | #397 | Level | 45% or less, or 55% or more, over 40 games | 1 of 2 points |
 | Dropping the soldier price costs little | #397 | S12NoCS level with S12 | S12NoCS clearly below | No sibling games |
+| v7 terms still pay beside Q and open lines | this file | 55% or more over 60 games, v7 against v6 parent with both | 50% or less over 60 | Not entered |
 | Open lines beat their parent at 60 s + 1 s | #402 | 58% or more over 100 games | 52% or less over 100 | Not entered. First check that the engine includes #402 |
 | The #399 engine searches deeper in live games | #399 | Same agents, deeper under the new digest | Equal depth | Digest `f9d8a7a2` has 7 games. Its 6 to 9 Elo is too small to see |
 
@@ -99,9 +100,10 @@ Bigger bets, in order. Each waits for a cheap answer first.
   Another ply is worth about 75 Elo, and doubling the speed about 38.
 - **The promotion fight decides games, not the finish.** Three times the thinking time is worth about 105 Elo while a side is on its last royal and no
   Shitennou faces it, and 18 after. ([report](../benchmarks/royal_gains_20270101/README.md))
-- **At least 90% of quiescence moves are promotions that are mostly taken back.** Q halves the tree at every depth from 3 to 5.
+- **At least 90% of quiescence moves are promotions that are mostly taken back.** Q halves the time at every depth from 3 to 5, and its gain does not grow with
+  thinking time.
 - **A learned table of piece kind, side and region beats our hand-made score at equal depth**, and a second round beat the first.
-  A small network is slightly better than the table. Handcrafted square terms can then go. Interim, from an open investigation.
+  A small network is slightly better than the table. Handcrafted square terms can then go. It kept its gain at one second. ([#411](https://github.com/yetiowin805/taikyoku_shogi/pull/411))
 - **Sudden score drops are evaluation errors.** Four times the time rarely found a better move. ([#402](https://github.com/yetiowin805/taikyoku_shogi/pull/402))
 
 ## What did not work
@@ -120,7 +122,7 @@ Do not repeat these without a new reason.
 | Advanced pieces, trapped majors, royal guards, stronger front line | No clear gain | #402 |
 | Spending the clock early | 57.4% short, then 49.4% ± 2.3 on holdout | [search_limits](../benchmarks/search_limits_20270101/README.md) |
 | Exchange count for captures; sixteen quiet-search rules | Changes 4 moves in 100; no gain | The same, and [quiet_search](../benchmarks/quiet_search_20261231/README.md) |
-| Filtering losing captures near the leaves as Q does promotions | 49.7% ± 1.2, 50.7% ± 1.0 | "Explain search tree blowups", unpublished |
+| Filtering losing captures near the leaves as Q does promotions | 49.7% ± 1.2, 50.7% ± 1.0 | [safe_promotions](https://github.com/yetiowin805/taikyoku_shogi/pull/415), #415 |
 | No capture search at quiet leaves; early stops | 49.5% ± 1.4; 48.8% ± 2.8 | [generals](../benchmarks/generals_20261231/README.md), combinations |
 | Eleven overlooked ideas, including refitted tables and learned search corrections | None worth an agent | [overlooked_ideas](../benchmarks/overlooked_ideas_20270101/README.md) |
 | `recheck_losses` on top of the combination | About 1 Elo | combinations |
@@ -131,11 +133,12 @@ Do not repeat these without a new reason.
 ## Open questions
 
 - Do matches against a sibling, cut at 300 to 500 plies, predict full games against the field?
-- Is Q worth more on the v7 terms than on plain Ready, and does it grow with thinking time? A match at a quarter, one and three seconds is running.
 - Do the older v7 terms still pay beside open lines and the learned table? One-second matches are running ([combinations](../benchmarks/combinations_20270102/README.md)).
 - How much of the attack facts survives if only sliding and stepping attackers count? Running.
 - Can learned corrections replace the handcrafted terms one by one, so that later rounds do not inherit their mistakes?
 
 ## Log
 
+- **2 January 2027, 03:50 UTC.** Learned table ready (#411), move differences closed (#412), Q settled as small (#415). Dropped the trials of Q alone and replaced
+  them with v6 parents that carry Q and open lines. [#413](https://github.com/yetiowin805/taikyoku_shogi/pull/413) holds the main candidate list. No new feed batch yet.
 - **2 January 2027.** Memory created from #387 to #405 and six open investigations. Q revised down from +223 to +136. Raised the v7 transfer question.
