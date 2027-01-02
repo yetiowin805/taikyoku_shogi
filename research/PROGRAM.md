@@ -23,6 +23,9 @@ that the next check would miss by more than an hour, schedule one extra check 15
 **Claude usage.** Ken's limit, 2 January 2027: keep at least 2% of the weekly allowance for each day left until it resets. Close to that line, start or restart no
 investigations and keep checks minimal. Ken also suggested a cheaper model. We cannot read the figure, so each Monday summary asks for it. Fine for the week of 2 January.
 
+**No new generations.** Ken's instruction to the development agent: launch no generation after 2 January 2027, 17:00 UTC (9:00 AM Pacific), until Ken says otherwise.
+Recommendations made while this stands must say that they wait for Ken. Keep the notice among the 20 most recent PRs: publish it again once about 15 newer ones exist.
+
 **Merging.** Ken decided on 2 January 2027 that research merges its own safe PRs: only reports, speedups with identical play and settings that are
 off by default, once checks pass. Anything else waits for Ken. Tournament infrastructure, game rules and launching agents stay off limits.
 
