@@ -12,6 +12,9 @@ earlier proposals, including experiments that have since run.
 
 ## Current policy investigations
 
+[Do offline gains hold in full games?](../benchmarks/full_games_20270102/README.md) **Yes.** The v7 terms scored 66.7% ± 4.3 over 96 games played to the end at 60 s + 1 s.
+Stopping at 1,000 plies would have said 65.4%, at 500 plies only 57.5%. Confirm with the 1,000-ply rule, and keep the 500-ply rule for screens from middle-game positions.
+
 [Do the new agent ideas add up?](../benchmarks/combinations_20270101/README.md) Yes. Ready captures, ready promotions, a dearer
 Chariot Soldier and the front line credit together scored 70.7% ± 3.3 against ready captures alone at one second a move. Safe promotions
 added more, 58.9% ± 4.5. **Ready to test:** that last combination, which the policy_v7 roster does not have. The report says what the roster should show.

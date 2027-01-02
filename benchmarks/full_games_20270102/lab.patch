@@ -1,0 +1,81 @@
+diff --git a/src/bin/full_game.rs b/src/bin/full_game.rs
+new file mode 100644
+index 0000000..e6c3d98
+--- /dev/null
++++ b/src/bin/full_game.rs
+@@ -0,0 +1,75 @@
++//! Lab: whole games at the tournament clock. full_game play JOBS OUTDIR THREADS MINUTES | trace JOBS OUTDIR MODEL
++use serde::Deserialize;
++use std::{path::{Path, PathBuf}, sync::atomic::{AtomicUsize, Ordering}};
++use taikyoku_shogi::{
++    board_position::BoardPosition,
++    eval::{material_piece_value, EvalCheckpoint, EvalWeights},
++    game_state::GameState,
++    piece::Color,
++    training::{
++        clock::FischerControl,
++        record::{AgentSpec, GameRecordV2, GameStart},
++        worker::{play_one_game, replay_to_ply, WorkerConfig},
++    },
++};
++#[derive(Deserialize)]
++struct Job { id: String, source: PathBuf, ply: usize, black: String, white: String }
++/// The source board before its move `ply + 1`, without the moves that led to it.
++fn start(j: &Job) -> GameStart {
++    let r = GameRecordV2::load_path(&j.source).unwrap();
++    if j.ply == 0 { return r.start; }
++    GameStart::Position { position: BoardPosition::from_state(&replay_to_ply(&r, j.ply).unwrap()) }
++}
++fn play(j: &Job, out: &Path) {
++    let to = out.join(format!("{}.json", j.id));
++    if to.exists() { return; }
++    let spec = |m: &str| { let mut s = AgentSpec::new("ab"); s.depth = Some(64); s.model = Some(format!("models/{m}.json")); s };
++    let c = WorkerConfig { time_control: Some(FischerControl::ONE_PLUS_ONE), black: spec(&j.black), white: spec(&j.white), start: start(j), ..Default::default() };
++    match play_one_game(&c) {
++        Ok(r) => {
++            let part = out.join(format!("{}.part", j.id));
++            r.save_path(&part).unwrap();
++            std::fs::rename(part, to).unwrap();
++            println!("{} {:?} {} plies {} s", j.id, r.result, r.moves.len(), r.stats.elapsed_ms.unwrap() / 1000);
++        }
++        Err(e) => println!("{} FAILED {}", j.id, e.message),
++    }
++}
++/// Material, royals and pieces of both sides before each move, and after the last.
++fn trace(j: &Job, out: &Path, w: &EvalWeights) {
++    let Ok(r) = GameRecordV2::load_path(&out.join(format!("{}.json", j.id))) else { return };
++    let side = |s: &GameState, c| {
++        let v = s.get_board().pieces_by_color(c);
++        (v.iter().map(|x| material_piece_value(x, w)).sum::<f32>(), v.iter().filter(|p| p.piece_type.is_royal()).count(), v.len())
++    };
++    let mut s = replay_to_ply(&r, 0).unwrap();
++    for ply in 0..=r.moves.len() {
++        let (b, w) = (side(&s, Color::Black), side(&s, Color::White));
++        println!("{},{ply},{:.0},{:.0},{},{},{},{}", j.id, b.0, w.0, b.1, w.1, b.2, w.2);
++        if let Some(m) = r.moves.get(ply) {
++            s.make_move(taikyoku_shogi::game_history::GameHistory::record_to_move(m).unwrap());
++        }
++    }
++}
++fn main() {
++    let a: Vec<String> = std::env::args().collect();
++    let jobs: Vec<Job> = std::fs::read_to_string(&a[2]).unwrap().lines().map(|l| serde_json::from_str(l).unwrap()).collect();
++    let out = Path::new(&a[3]);
++    if a[1] == "trace" {
++        let w = EvalCheckpoint::load_path(&a[4]).unwrap().weights;
++        println!("id,ply,black,white,black_royals,white_royals,black_pieces,white_pieces");
++        jobs.iter().for_each(|j| trace(j, out, &w));
++        return;
++    }
++    let next = AtomicUsize::new(0);
++    let (began, minutes) = (std::time::Instant::now(), a[5].parse::<f64>().unwrap());
++    std::thread::scope(|scope| {
++        for _ in 0..a[4].parse::<usize>().unwrap() {
++            // No game starts after MINUTES, and every started game is finished. Killing one and replaying it would favor short games.
++            scope.spawn(|| while began.elapsed().as_secs_f64() < 60. * minutes {
++                let Some(j) = jobs.get(next.fetch_add(1, Ordering::SeqCst)) else { break };
++                play(j, out);
++            });
++        }
++    });
++}
