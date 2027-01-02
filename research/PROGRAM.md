@@ -44,6 +44,8 @@ The sign of an update is a new live engine digest in `feed.py`. It was `f9d8a7a2
 - Do not read rating gaps between generations as strength. At 22,988 games v7 and the three v6 Early agents were tied to all older agents by 24 games, 16 of them
   against far weaker ones. The Early agents, which should play level with their v6 originals, were rated 217 to 562 above them. Ken does not want
   games scheduled just to settle this.
+- Judging on material may undersell learned tables: on last royals they led 27 to 11 and 19 to 11, in games stopped early they scored about 40% (#425). A guess
+  until full-length games are in.
 - A result at 100 to 300 ms is a screen. Confirm at 1 s or longer, from holdout starts, with both colors.
 - Facts that predict recorded games often fail when agents are paid for them. Games between altered agents, or boards altered by hand, decide.
 - Judge a learned correction at one second as well as at depth 2. Gains that the search finds by itself fade.
@@ -85,7 +87,9 @@ with the 500-ply rule from middle-game positions only, and confirm with the 1,00
 
 Bigger bets, in order. Each waits for a cheap answer first.
 
-- **Repeated learning rounds on fresh self-play.** Go on while each round beats the last by 3 points or more at equal time. Stop after two that do not.
+- **Repeated learning rounds.** Go on while each round beats the last by 3 points or more at equal time. Stop after two that do not. Round three against
+  round two: 56.7% ± 4.7 at 1 s over 80 games, 52.2% ± 1.4 at depth 2 (#424), so it passes, barely. More boards of the same kind pay less each round.
+  Next: depth 3 labels on the boards we have. Tournament games and self-play teach about equally per board, so reuse every tournament game with moves.
 - **Learn which moves to search.** Policies trained on better inputs gained nothing in December, when the evaluator was weaker. Retry with labels from a
   learned evaluator, once priority 3 is settled.
 - **Strategy from agents that disagree.** If successive agents all make the same plans, use [persistent preferences](strategic-discovery.md) to generate other games.
@@ -95,6 +99,7 @@ Bigger bets, in order. Each waits for a cheap answer first.
 | Claim | Made in | Supports it | Undermines it | So far |
 |---|---|---|---|---|
 | The facts beat the same agent without them | #419 | 55% or more over 40 games | 50% or less over 40 | Not entered |
+| Learning round three beats round two | #424 | 55% or more over 40 games, 1b against 1 in #421 | 50% or less over 40 | Not entered |
 | The learned table beats its parent | #411 | 55% or more over 40 games | 50% or less over 40 | Not entered |
 | Q beats its exact parent a little | #415 | 52% to 58% over 100 sibling games or more | Under 50% over 100 | 3.5 of 5 points. At 52%, only thousands of games would prove it |
 | v7 terms beat v6 without Q | #390 | 57% or more over 40 pairings | 52% or less over 40 | 61% ± 5 over 37. Offline in full games, 66.7% ± 4.3 over 48 pairs |
@@ -150,6 +155,7 @@ Do not repeat these without a new reason.
 
 ## Log
 
+- **2 January 2027, 12:30 UTC.** Round three gained a little (#424). Added it to #421 as agent 1b. No new feed batch.
 - **2 January 2027, 11:10 UTC.** The v7 terms still pay beside everything newer. Keep v7 parents.
 - **2 January 2027, 09:00 UTC.** Open lines, table and facts together hold at 1 s. 23,162 games, no new generation or engine update. Live, v7's lead is shrinking by about 200 as
   it meets more agents, and Q is at +90 ± 52.
